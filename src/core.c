@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "bf.h"
+#include "input.h"
 #include "unzip.h"
 
 __attribute__((weak)) void bf_mmap_changed(void) {}
@@ -290,7 +291,12 @@ static bool environment(unsigned cmd, void* data)
     case RETRO_ENVIRONMENT_GET_LED_INTERFACE: return false;
     case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER: return bf_direct_framebuffer(data);
     case RETRO_ENVIRONMENT_GET_GAME_INFO_EXT: return false;
-    case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK: return true;
+    case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+        // a computer's keyboard (VICE's C64, ...): the core's keys come from main.c's queue and the on-screen
+        // keyboard (osk.c). The callback itself is called between frames, on the frontend's thread.
+        if (data) { g_core.kbd = *(const struct retro_keyboard_callback*)data; g_core.kbd_set = g_core.kbd.callback != NULL; }
+        bf_log("core: keyboard %s", g_core.kbd_set ? "wanted (F + B: the on-screen keyboard)" : "call");
+        return true;
     case RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK: return false;
     case RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK: return false;
     case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {
@@ -425,3 +431,15 @@ void bf_core_close(void)
 }
 
 double bf_core_fps(void) { return g_core.av.timing.fps > 1 ? g_core.av.timing.fps : 60.0; }
+
+// a key of the emulated computer: the core's own callback (VICE) and the state the polling cores read (Fuse)
+bool bf_core_key(bool down, unsigned keycode, uint32_t character)
+{
+    bf_input_set_key(keycode, down);
+    if (g_core.kbd_set && g_core.kbd.callback) {
+        g_core.kbd.callback(down, keycode, character, 0);
+        return true;
+    }
+    return false;
+}
+bool bf_core_has_keyboard(void) { return g_core.kbd_set; }

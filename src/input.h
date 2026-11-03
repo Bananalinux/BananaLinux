@@ -22,5 +22,13 @@ void bf_input_set_pad(bool swap_ab, bool stick_dpad);
 // the menu: raw evdev key events (code, value 1 down / 0 up; the hat as BTN_DPAD_*) queued instead of played
 void bf_input_raw(bool on);
 bool bf_input_raw_take(int* code, int* value);
+// keyboards: a USB/Bluetooth one is read as the libretro keyboard (RETRO_DEVICE_KEYBOARD, and the core's
+// RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK), not as a pad: its letters and keys go to the emulated computer.
+// One event is taken per call, the oldest first (main forwards them a frame apart, so a press and its release
+// are not one frame's blur to the core); the state of every key is kept for cores that poll RETRO_DEVICE_KEYBOARD
+bool bf_input_key_event(bool* down, unsigned* key);
+void bf_input_set_key(unsigned key, bool down);
+bool bf_input_key_state(unsigned key);
+void bf_input_keys_clear(void);
 void bf_input_hotplug_tick(void);  // between frames: pads that appeared, opened
 void bf_input_close(void);

@@ -7,7 +7,7 @@ BOARD ?= rgds-plus
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
 SRC_COMMON := src/main.c src/core.c src/util.c src/resample.c src/statefile.c src/unzip.c src/memmap.c src/input.c \
-	src/frontend.c src/cpugov.c src/gpufloor.c src/archive.c src/ra.c src/menu.c src/menu_host.c src/lang.c src/third_party/bcomp/bcomp.c
+	src/frontend.c src/cpugov.c src/gpufloor.c src/archive.c src/ra.c src/menu.c src/menu_host.c src/lang.c src/osk.c src/third_party/bcomp/bcomp.c
 SRC_DEVICE := $(SRC_COMMON) src/kms.c src/shader.c src/audio.c
 SRC_HOST := $(SRC_COMMON) src/video_null.c src/audio_null.c
 WARN := -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation
@@ -64,10 +64,15 @@ build/host/test_gpufloor: tests/test_gpufloor.c src/gpufloor.c src/gpufloor.h
 build/host/test_cpugov: tests/test_cpugov.c src/cpugov.c src/cpugov.h
 	@mkdir -p build/host
 	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 -Isrc -o $@ tests/test_cpugov.c src/cpugov.c
-test: build/host/test_unit build/host/test_cpugov build/host/test_gpufloor build/host/bananafront build/host/testcore.so
+
+build/host/test_osk: tests/test_osk.c src/osk.c src/osk.h
+	@mkdir -p build/host
+	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 $(WARN) -Isrc -o $@ tests/test_osk.c src/osk.c -lm
+test: build/host/test_unit build/host/test_cpugov build/host/test_gpufloor build/host/test_osk build/host/bananafront build/host/testcore.so
 	./build/host/test_unit
 	./build/host/test_cpugov
 	./build/host/test_gpufloor
+	./build/host/test_osk
 	tests/core-test.sh
 
 # the shared companion code: the copies in src/third_party/bcomp follow ~/banana-emu/common/companion

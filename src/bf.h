@@ -106,6 +106,8 @@ typedef struct {
     bool achievements;    // SET_SUPPORT_ACHIEVEMENTS
     bool av_changed;      // SET_SYSTEM_AV_INFO / SET_GEOMETRY since the frontend last looked
     bool options_changed; // GET_VARIABLE_UPDATE answers true once
+    struct retro_keyboard_callback kbd;  // SET_KEYBOARD_CALLBACK: the core wants keys (VICE)
+    bool kbd_set;         // (the core registered one)
     void* rom_data;       // the content in memory (need_fullpath false), kept for the core's lifetime
     size_t rom_size;
     char rom_path[1024];  // the file the core loaded (a zip's member is unpacked first when the core can't read zips)
@@ -118,6 +120,10 @@ void bf_core_options_load(const char* config_dir, const char* game);
 bool bf_core_load_game(const char* rom);
 void bf_core_close(void);
 double bf_core_fps(void);
+// the emulated computer's keyboard (RETROK_*): the core's callback when it registered one, and its state for the
+// cores that poll RETRO_DEVICE_KEYBOARD. false: this core has no keyboard (a pad-only system)
+bool bf_core_key(bool down, unsigned keycode, uint32_t character);
+bool bf_core_has_keyboard(void);
 
 // ---- frontend callbacks the core calls (main.c / the drivers) -----------------------------------------------------
 void bf_video_frame(const void* data, unsigned w, unsigned h, size_t pitch);

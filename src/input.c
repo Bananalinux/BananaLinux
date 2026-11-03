@@ -16,6 +16,7 @@
 
 #include "bf.h"
 #include "input.h"
+#include "osk.h"
 
 #define MAXDEV 16
 typedef struct {
@@ -24,9 +25,11 @@ typedef struct {
     struct input_absinfo ax[ABS_CNT > 0x40 ? 0x40 : ABS_CNT];
     bool has_abs[0x40];
     int port;  // the player: the handheld's own pad (and keyboards) 0, other pads 1-3 in the order they were found
+    bool kb;   // a keyboard: its keys go to the core's keyboard (RETRO_DEVICE_KEYBOARD), not to the pad
 } dev_t_;
 static dev_t_ devs[MAXDEV];
 static int ndevs;
+static int cur_kb;  // (the device whose events are being read is a keyboard)
 
 #define NPORT 4
 static uint32_t pbuttons[NPORT];   // RETRO_DEVICE_ID_JOYPAD_* bits per player, as the pads have them
@@ -94,6 +97,69 @@ static int map_key(int code)
 }
 static bool is_hotkey(int code) { return code == BTN_MODE || code == KEY_F1; }
 
+// ---- keyboards: an evdev key code -> libretro's RETROK_* (0: not a key the cores want) -----------------------------
+// Letters are the lower-case RETROK_a..z (the cores' keyboard maps take a shift from LSHIFT's own state); the
+// punctuation evdev reports unshifted is the RETROK_* of that character, the shifted one being LSHIFT + it.
+static const unsigned short EVKEY[0x100] = {
+    [KEY_ESC] = RETROK_ESCAPE, [KEY_TAB] = RETROK_TAB, [KEY_ENTER] = RETROK_RETURN,
+    [KEY_BACKSPACE] = RETROK_BACKSPACE, [KEY_SPACE] = RETROK_SPACE, [KEY_DELETE] = RETROK_DELETE,
+    [KEY_MINUS] = RETROK_MINUS, [KEY_EQUAL] = RETROK_EQUALS, [KEY_LEFTBRACE] = RETROK_LEFTBRACKET,
+    [KEY_RIGHTBRACE] = RETROK_RIGHTBRACKET, [KEY_BACKSLASH] = RETROK_BACKSLASH, [KEY_SEMICOLON] = RETROK_SEMICOLON,
+    [KEY_APOSTROPHE] = RETROK_QUOTE, [KEY_GRAVE] = RETROK_BACKQUOTE, [KEY_COMMA] = RETROK_COMMA,
+    [KEY_DOT] = RETROK_PERIOD, [KEY_SLASH] = RETROK_SLASH, [KEY_KPASTERISK] = RETROK_ASTERISK,
+    [KEY_LEFTSHIFT] = RETROK_LSHIFT, [KEY_RIGHTSHIFT] = RETROK_RSHIFT, [KEY_LEFTCTRL] = RETROK_LCTRL,
+    [KEY_RIGHTCTRL] = RETROK_RCTRL, [KEY_LEFTALT] = RETROK_LALT, [KEY_RIGHTALT] = RETROK_RALT,
+    [KEY_CAPSLOCK] = RETROK_CAPSLOCK, [KEY_NUMLOCK] = RETROK_NUMLOCK, [KEY_SCROLLLOCK] = RETROK_SCROLLOCK,
+    [KEY_HOME] = RETROK_HOME, [KEY_END] = RETROK_END, [KEY_INSERT] = RETROK_INSERT,
+    [KEY_PAGEUP] = RETROK_PAGEUP, [KEY_PAGEDOWN] = RETROK_PAGEDOWN, [KEY_LEFTMETA] = RETROK_LMETA,
+    [KEY_UP] = RETROK_UP, [KEY_DOWN] = RETROK_DOWN, [KEY_LEFT] = RETROK_LEFT, [KEY_RIGHT] = RETROK_RIGHT,
+    [KEY_1] = RETROK_1, [KEY_2] = RETROK_2, [KEY_3] = RETROK_3, [KEY_4] = RETROK_4, [KEY_5] = RETROK_5,
+    [KEY_6] = RETROK_6, [KEY_7] = RETROK_7, [KEY_8] = RETROK_8, [KEY_9] = RETROK_9, [KEY_0] = RETROK_0,
+    [KEY_Q] = RETROK_q, [KEY_W] = RETROK_w, [KEY_E] = RETROK_e, [KEY_R] = RETROK_r, [KEY_T] = RETROK_t,
+    [KEY_Y] = RETROK_y, [KEY_U] = RETROK_u, [KEY_I] = RETROK_i, [KEY_O] = RETROK_o, [KEY_P] = RETROK_p,
+    [KEY_A] = RETROK_a, [KEY_S] = RETROK_s, [KEY_D] = RETROK_d, [KEY_F] = RETROK_f, [KEY_G] = RETROK_g,
+    [KEY_H] = RETROK_h, [KEY_J] = RETROK_j, [KEY_K] = RETROK_k, [KEY_L] = RETROK_l,
+    [KEY_Z] = RETROK_z, [KEY_X] = RETROK_x, [KEY_C] = RETROK_c, [KEY_V] = RETROK_v, [KEY_B] = RETROK_b,
+    [KEY_N] = RETROK_n, [KEY_M] = RETROK_m,
+    [KEY_F1] = RETROK_F1, [KEY_F2] = RETROK_F2, [KEY_F3] = RETROK_F3, [KEY_F4] = RETROK_F4, [KEY_F5] = RETROK_F5,
+    [KEY_F6] = RETROK_F6, [KEY_F7] = RETROK_F7, [KEY_F8] = RETROK_F8, [KEY_F9] = RETROK_F9, [KEY_F10] = RETROK_F10,
+    [KEY_F11] = RETROK_F11, [KEY_F12] = RETROK_F12,
+};
+
+// every key's state, for the cores that poll RETRO_DEVICE_KEYBOARD (Fuse) and the callback ones (VICE); the events
+// themselves queue here too, and main hands them to the core one per frame
+static uint8_t keys_down[RETROK_LAST];
+static struct { uint8_t down; uint16_t key; } kq[64];
+static int kq_head, kq_n;
+void bf_input_set_key(unsigned key, bool down)
+{
+    if (key < RETROK_LAST) keys_down[key] = down;
+}
+bool bf_input_key_state(unsigned key) { return key < RETROK_LAST && keys_down[key]; }
+void bf_input_keys_clear(void)
+{
+    memset(keys_down, 0, sizeof keys_down);
+    kq_head = kq_n = 0;
+}
+static void key_push(bool down, unsigned key)
+{
+    if (kq_n == 64) { kq_head = (kq_head + 1) % 64; kq_n--; }  // (a flood: the oldest goes)
+    kq[(kq_head + kq_n) % 64].down = down;
+    kq[(kq_head + kq_n) % 64].key = (uint16_t)key;
+    kq_n++;
+    bf_input_set_key(key, down);
+}
+bool bf_input_key_event(bool* down, unsigned* key)
+{
+    if (!kq_n) return false;
+    *down = kq[kq_head].down;
+    *key = kq[kq_head].key;
+    kq_head = (kq_head + 1) % 64;
+    kq_n--;
+    return true;
+}
+
+
 static void open_dev(const char* path)
 {
     if (ndevs >= MAXDEV) return;
@@ -107,13 +173,16 @@ static void open_dev(const char* path)
     const bool pad = BIT(keys, BTN_SOUTH) || BIT(keys, BTN_DPAD_UP) || BIT(abs, ABS_HAT0X) || BIT(keys, KEY_UP) ||
                      BIT(keys, KEY_VOLUMEUP);
     if (touch || !pad) { close(fd); return; }
+    const bool joypad = BIT(keys, BTN_SOUTH) || BIT(keys, BTN_DPAD_UP) || BIT(abs, ABS_HAT0X);
+    // a keyboard (letters and space, no gamepad buttons): its keys are the core's keyboard's, not the pad's
+    const bool keyboard = !joypad && BIT(keys, KEY_A) && BIT(keys, KEY_SPACE);
     dev_t_* d = &devs[ndevs++];
     memset(d, 0, sizeof *d);
     d->fd = fd;
+    d->kb = keyboard;
     ioctl(fd, EVIOCGNAME(sizeof d->name), d->name);
     // players: the built-in pad first; another pad (USB, Bluetooth) the next free player; keyboards, the volume keys:
     // player 1
-    const bool joypad = BIT(keys, BTN_SOUTH) || BIT(keys, BTN_DPAD_UP) || BIT(abs, ABS_HAT0X);
     d->port = 0;
     if (joypad && !strstr(d->name, "retrogame")) {
         bool used[NPORT] = { false };
@@ -191,6 +260,11 @@ static void key_event(int code, int value)
     if (value == 2) return;  // (autorepeat)
     if (raw_mode) { raw_push(code, value); return; }
     const bool down = value != 0;
+    if (cur_kb) {
+        const unsigned k = code < 0x100 ? EVKEY[code] : 0;
+        if (k) key_push(down, k);
+        return;
+    }
     if (is_hotkey(code)) {
         // F alone opens the menu only as a TAP: pressed and let go here, in the game, with no other button held or
         // pressed in between. A release whose press wasn't seen in the game is ignored: the menu closes on F's press
@@ -259,6 +333,7 @@ void bf_input_read(int fd)
         if (devs[i].fd != fd) continue;
         dev_t_* d = &devs[i];
         cur_port = d->port;
+        cur_kb = d->kb;
         struct input_event ev[64];
         ssize_t r;
         while ((r = read(fd, ev, sizeof ev)) > 0) {
@@ -309,6 +384,8 @@ void bf_input_poll(void)
         b = s;
     }
     game_buttons[0] = hotkey_down ? 0 : b & ~job_mask;
+    // (the on-screen keyboard's keys: the pad drives it, the game hears none of them)
+    if (bf_osk_active()) game_buttons[0] = 0;
     for (int p = 1; p < NPORT; p++) game_buttons[p] = pbuttons[p];
 }
 
@@ -319,6 +396,9 @@ int16_t bf_input_state(unsigned port, unsigned device, unsigned index, unsigned 
     case RETRO_DEVICE_JOYPAD:
         if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)game_buttons[port];
         return id < 16 ? (game_buttons[port] >> id) & 1 : 0;
+    case RETRO_DEVICE_KEYBOARD:
+        // the emulated computer's keyboard: a USB/Bluetooth one, or BananaFront's on-screen keyboard (F + B)
+        return bf_input_key_state(id);
     case RETRO_DEVICE_ANALOG:
         if (hotkey_down && port == 0) return 0;
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT && id < 2) return paxes[port][id];

@@ -45,6 +45,7 @@
 #include "frontend.h"
 #include "input.h"
 #include "memmap.h"
+#include "osk.h"
 #include "ra.h"
 
 __attribute__((weak)) bool bf_menu_run_pending(void) { return false; }
@@ -193,6 +194,7 @@ bool bf_direct_framebuffer(struct retro_framebuffer* fb)
 {
     if (direct_on < 0) direct_on = !getenv("BANANAFRONT_DIRECT") || atoi(getenv("BANANAFRONT_DIRECT"));
     if (!direct_on || bf_video_wants_xrgb() || g_core.fmt == RETRO_PIXEL_FORMAT_0RGB1555) return false;
+    if (bf_osk_active()) return false;  // (the on-screen keyboard draws into the picture: a copy it can draw in)
     int pitch = 0;
     void* p = bf_video_begin(fb->width, fb->height, g_core.fmt, g_core.av.geometry.aspect_ratio, &pitch);
     if (!p) return false;
@@ -255,6 +257,7 @@ static void video_frame_(const void* data, unsigned w, unsigned h, size_t pitch)
         else
             for (unsigned y = 0; y < h; y++) memcpy(dst + (size_t)y * dp, src + y * pitch, row);
     }
+    if (bf_osk_active()) bf_osk_draw(dst, dp, (int)w, (int)h, fmt);
     frame_new = true;
 }
 
@@ -536,6 +539,8 @@ static bool hotkeys_on;
 // (called from input reading, between frames)
 static void on_button(int id, bool down, bool f)
 {
+    // the on-screen keyboard (F + B) has the pad while it is open: it types the game's keys
+    if (bf_osk_active() && !f) { bf_osk_input(id, down); return; }
     if (!down) {
         if (id == RETRO_DEVICE_ID_JOYPAD_R2 && ff_hold) { ff = false; ff_hold = false; }
         return;
@@ -554,6 +559,7 @@ static void on_button(int id, bool down, bool f)
     case RETRO_DEVICE_ID_JOYPAD_R2: ff = !ff; break;
     case RETRO_DEVICE_ID_JOYPAD_X: frontend_menu(); break;
     case RETRO_DEVICE_ID_JOYPAD_Y: frontend_fps_toggle(); break;
+    case RETRO_DEVICE_ID_JOYPAD_B: bf_osk_toggle(); break;   // the on-screen keyboard (computers: C64, ZX Spectrum)
     case RETRO_DEVICE_ID_JOYPAD_SELECT: frontend_screenshot(); break;
     case RETRO_DEVICE_ID_JOYPAD_UP: if (slot < 999) slot++; frontend_event(BF_EV_SLOT, slot); break;
     case RETRO_DEVICE_ID_JOYPAD_DOWN: if (slot > 0) slot--; frontend_event(BF_EV_SLOT, slot); break;
@@ -706,6 +712,11 @@ int main(int argc, char** argv)
 
     load_jobs();
     frontend_init(A.system, A.rom);
+    if (bf_core_has_keyboard()) {
+        extern void bmenu_popup(const char* line1, const char* line2, int ms);
+        bmenu_popup("Keyboard", "F + B: the on-screen keyboard. A USB keyboard types too.", 5000);
+        bf_log("this core wants keys: F + B for the on-screen keyboard");
+    }
     if (A.border && A.brect[2] > 0) frontend_border(A.border, A.brect[0], A.brect[1], A.brect[2], A.brect[3]);
 
     // the command pipe: stdin when it's a pipe/FIFO (run-bananafront: < $BANANA_RA_CMD)
@@ -803,6 +814,7 @@ int main(int argc, char** argv)
             if (cmd_fd >= 0 && cpos < n && (pf[cpos].revents & (POLLIN | POLLHUP))) bf_commands_poll();
         }
         bf_input_hotplug_tick();
+        bf_osk_tick();  // (the on-screen keyboard's key release, a few frames after its press)
         if (bf_menu_run_pending()) want_frame = true;  // (the menu took the flip events while it was open)
         if (paused) { frontend_paused(); continue; }
         // owed frames a refresh couldn't hold (a core frame of 10-13 ms: two don't fit in one refresh): one is run
@@ -830,6 +842,14 @@ int main(int argc, char** argv)
         if (bf_video_flip_pending() || !want_frame) continue;
         if (ll && bf_now_ms() < bf_video_last_flip_ms() + 1000.0 / refresh - ll_budget - 0.5) continue;
         const double input_at = bf_now_ms();
+
+        // the keyboard's next event (a USB/Bluetooth keyboard): one a frame, so a press and its release are two
+        // frames to the core's own matrix scan, never one frame's blur
+        {
+            bool kd;
+            unsigned kk;
+            if (bf_input_key_event(&kd, &kk)) bf_core_key(kd, kk, 0);
+        }
 
         // the frame(s) for this refresh
         // (only as many as fit in a refresh at the last frames' pace: catching up must never make the next one late)

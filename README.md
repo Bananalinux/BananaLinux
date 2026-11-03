@@ -20,6 +20,13 @@ resume (SIGUSR1), PR #151's button jobs, the direct framebuffer for cores that a
 pads connected while playing (players 2-4), frames a slow refresh left behind caught up when they fit, the sound
 device opened on a thread (the Plus's amps take 0.3 s), RetroArch hotkeys off (ra_hotkeys) honoured.
 
+Computers (2026-11-03): the Commodore 64 (VICE) and the ZX Spectrum (Fuse) want keys the handheld has none of.
+A USB or Bluetooth keyboard is one to the core (RETRO_DEVICE_KEYBOARD and the core's keyboard callback); without
+one, F + B draws BananaFront's own keyboard over the bottom half of the game's picture (5x7 pixel font, letters,
+symbols and the keys a game uses: F1-F10, RUN/STOP, Return, Shift, the arrows), the pad moves and types: A a key,
+X delete, Y or L/R the page, START Return, SELECT Escape, B closes. Both systems run at 50 Hz, time-paced on the
+60 Hz panel with the sound rate matched (the same path a 50 Hz game always took).
+
 Measured against RetroArch through the same menu launch (tools/ab.sh, CPU% x clock = cycles, both handhelds): GBC
 -50/-57 %, GBA -40 %, MD -33/-25 %, SNES -23 %, PICO-8 -6/-7 %, NES -4/-3 %; RSS 37-53 MB -> 7-27 MB. Saves and states
 carry over both ways (tools/xcompat.sh: GB, NES, MD, PICO-8 on both handhelds).

@@ -15,6 +15,7 @@
 #include "frontend.h"
 #include "input.h"
 #include "menu.h"
+#include "osk.h"
 #include "ra.h"
 #include "video.h"
 
@@ -131,8 +132,8 @@ static int hotkey(void* ctx, int i, const char** keys, const char** what)
     (void)ctx;
     static const char* K[][2] = { { "F / F + X", "This menu" }, { "F + R", "Save state (slot 1)" },
                                   { "F + L", "Load state (slot 1)" }, { "F + R2", "Fast-forward on / off" },
-                                  { "F + SELECT", "Screenshot" }, { "F + Y", "FPS counter" }, { "F + START", "Quit game" },
-                                  { "VOL + / -", "Volume" }, { "F + VOL + / -", "Brightness" } };
+                                  { "F + SELECT", "Screenshot" }, { "F + Y", "FPS counter" }, { "F + B", "On-screen keyboard" },
+                                  { "F + START", "Quit game" }, { "VOL + / -", "Volume" }, { "F + VOL + / -", "Brightness" } };
     if (i < 0 || i >= (int)(sizeof K / sizeof *K)) return 0;
     *keys = K[i][0];
     *what = K[i][1];
@@ -239,6 +240,7 @@ bool bf_menu_run_pending(void)
     }
     menu_open = true;
     frontend_overlay_pause(true);
+    bf_osk_close();  // (the menu takes the pad: no keyboard under it)
     bf_input_raw(true);
     bf_audio_pause(true);
     const int ok = bmenu_run(0);
