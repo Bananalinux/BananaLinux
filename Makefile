@@ -38,6 +38,21 @@ $(OUT)/bananafront: $(SRC_DEVICE) src/*.h Makefile $(OUT)/librc.a
 	@mv -f $@.new $@  # (whole: a test copying it meanwhile never gets half a program)
 	@ls -la $@
 
+# a handheld whose panels a Wayland compositor holds (ROCKNIX's sway on the AYN Thor): the game in an SDL2 window
+# (video_sdl.c), sound through ALSA, the pad from evdev as on the handhelds: build/sdl/bananafront
+SRC_SDL := $(SRC_COMMON) src/video_sdl.c src/audio.c
+PKG_CONFIG ?= pkg-config
+sdl: build/sdl/bananafront
+build/sdl/rc/%.o: $(RC)/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(RC_FLAGS) -c -o $@ $<
+build/sdl/librc.a: $(patsubst $(RC)/src/%.c,build/sdl/rc/%.o,$(RC_SRC))
+	$(AR) rcs $@ $^
+build/sdl/bananafront: $(SRC_SDL) src/*.h Makefile build/sdl/librc.a
+	@mkdir -p build/sdl
+	$(CC) $(CFLAGS) -O2 $(shell $(PKG_CONFIG) --cflags sdl2) -Isrc -I$(RC)/include -std=gnu11 $(WARN) $(MENU_WARN) $(DEFS) -o $@ $(SRC_SDL) \
+		build/sdl/librc.a $(LDFLAGS) $(shell $(PKG_CONFIG) --libs sdl2) -lasound -lz -lm -ldl -lpthread
+
 HOSTCC ?= cc
 host: build/host/bananafront
 build/host/rc/%.o: $(RC)/src/%.c
