@@ -25,6 +25,19 @@ for f in "$D"/../premade/*.json; do
 done
 echo "  ok"
 echo
+echo "== editor languages =="
+L=$(mktemp)
+cp "$D/../locales/messages.js" "$L"
+python3 "$D/../make-locales.py"
+if ! cmp -s "$L" "$D/../locales/messages.js"; then
+    cp "$L" "$D/../locales/messages.js"
+    rm -f "$L"
+    echo "  FAIL locale bundle was stale: run python3 tools/theme-studio/make-locales.py"
+    exit 1
+fi
+rm -f "$L"
+node "$D/i18n.test.js"
+echo
 echo "== expressions (port vs the real engine) =="
 node "$D/expr.test.js"
 echo

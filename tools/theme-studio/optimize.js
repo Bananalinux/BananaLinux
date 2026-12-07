@@ -12,6 +12,8 @@
 // file://; require()-able from Node for tests.
 (function (global) {
   "use strict";
+  // Translate only editor-owned messages, never theme data or protocol values.
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
   const X = typeof module !== "undefined" && module.exports ? require("./expr.js") : global.BananaExpr;
 
   const W = 640, H = 480;
@@ -179,7 +181,7 @@
     keyPath(k) { return (this.src[k] || this.path).concat(k); }
     label() {
       const e = this.eff;
-      if ((this.listRole === "item" || this.listRole === "child") && this.parent) return "each item of " + this.parent.label();
+      if ((this.listRole === "item" || this.listRole === "child") && this.parent) return T("each item of ") + this.parent.label();
       if (isStr(e.id)) return '"' + e.id + '"';
       const what = { text: "text", image: "picture", rect: "box", group: "group", list: "list" }[this.kind] || this.kind;
       let hint = "";
@@ -381,7 +383,7 @@
     return out.map((f, i) => [f, i]).sort((a, b) => (order[a[0].category] - order[b[0].category]) || (b[0].weight - a[0].weight) || (a[1] - b[1])).map((x) => x[0]);
   }
   function viewsText(views) {
-    const names = { home: "home", library: "game list", launch: "launch" };
+    const names = { home: "home", library: T("game list"), launch: "launch" };
     const vs = ["home", "library", "launch"].filter((v) => views.has(v)).map((v) => names[v]);
     return vs.length <= 2 ? vs.join(" and ") : vs.slice(0, -1).join(", ") + " and " + vs[vs.length - 1];
   }
@@ -407,11 +409,11 @@
     const work = [];
     const anyOf = (ks) => ks.some((k) => keys.has(k));
     const plain = (n.kind === "rect" || n.kind === "group") && !["radius", "gradient", "border", "shadow"].some((k) => has(n.eff, k));
-    if (n.kind === "image" && anyOf(["w", "h", "scale"])) work.push("its picture is read and resized again in the background for each new size (and stretched meanwhile)");
-    if ((n.kind === "rect" || n.kind === "group") && !plain && anyOf(SHAPE_KEYS)) work.push("its rounded/gradient/shadow shape is painted again pixel by pixel for each new size or colour");
-    if (n.kind === "text" && anyOf(["size", "scale", "spacing", "text", "font"])) work.push("its text is rendered again");
-    if (anyOf(["opacity", "tint"]) || (anyOf(["fill", "color"]) && n.kind !== "text" && !plain)) work.push("its fading is drawn by blending every one of its pixels (about 10 times the cost of moving it)");
-    if (anyOf(["x", "y", "right", "bottom", "anchor", "ax", "ay"]) && !work.length) work.push("its old and new place are drawn again");
+    if (n.kind === "image" && anyOf(["w", "h", "scale"])) work.push(T("its picture is read and resized again in the background for each new size (and stretched meanwhile)"));
+    if ((n.kind === "rect" || n.kind === "group") && !plain && anyOf(SHAPE_KEYS)) work.push(T("its rounded/gradient/shadow shape is painted again pixel by pixel for each new size or colour"));
+    if (n.kind === "text" && anyOf(["size", "scale", "spacing", "text", "font"])) work.push(T("its text is rendered again"));
+    if (anyOf(["opacity", "tint"]) || (anyOf(["fill", "color"]) && n.kind !== "text" && !plain)) work.push(T("its fading is drawn by blending every one of its pixels (about 10 times the cost of moving it)"));
+    if (anyOf(["x", "y", "right", "bottom", "anchor", "ax", "ay"]) && !work.length) work.push(T("its old and new place are drawn again"));
     return work;
   }
   function ruleTime(theme, nodes, live) {
@@ -435,44 +437,44 @@
       if (!views.size) return;
       const many = views.size > 1;
       const work = workOf(theme, n, keys);
-      let detail = cap(n.label()) + ' changes with the clock (it reads "time"), so the ' + viewsText(views) + " screen" + (many ? "s" : "") +
-        " redraw" + (many ? "" : "s") + " " + trunc(fps) + " times a second for as long as the menu is open, even when nobody touches anything.";
-      if (work.length) detail += " Each of those frames, " + work.join("; ") + ".";
-      detail += " Holding it still draws it as it looks when the menu starts.";
+      let detail = cap(n.label()) + T(' changes with the clock (it reads "time"), so the ') + viewsText(views) + " screen" + (many ? "s" : "") +
+        " redraw" + (many ? "" : "s") + " " + trunc(fps) + T(" times a second for as long as the menu is open, even when nobody touches anything.");
+      if (work.length) detail += T(" Each of those frames, ") + work.join("; ") + ".";
+      detail += T(" Holding it still draws it as it looks when the menu starts.");
       let more = 0; views.forEach((v) => { more += (awake[v] || []).length - 1; });
-      if (more) detail += " " + more + " other thing" + (more > 1 ? "s" : "") + " move" + (more > 1 ? "" : "s") + " with the clock there too; the screen only rests when all of them are still.";
+      if (more) detail += " " + more + T(" other thing") + (more > 1 ? "s" : "") + " move" + (more > 1 ? "" : "s") + T(" with the clock there too; the screen only rests when all of them are still.");
       const tpaths = nodeLeaves(n).filter((l) => namesOr(l[1]).has("time")).map((l) => l[0]);
-      out.push(F("hold-still:" + pathStr(n.path), "hold-still", LOOK, "Hold " + n.label() + " still", detail, n.path,
-        { saving: "with everything still, the " + viewsText(views) + " screen" + (many ? "s stop redrawing" : " stops redrawing") + " at rest", weight: 3, data: { paths: tpaths } }));
+      out.push(F("hold-still:" + pathStr(n.path), "hold-still", LOOK, T("Hold ") + n.label() + " still", detail, n.path,
+        { saving: T("with everything still, the ") + viewsText(views) + " screen" + (many ? T("s stop redrawing") : T(" stops redrawing")) + T(" at rest"), weight: 3, data: { paths: tpaths } }));
     });
     [...theme.timeVars].sort((a, b) => theme.varIndex.get(a) - theme.varIndex.get(b)).forEach((name) => {
       const i = theme.varIndex.get(name), [, val, vpath] = theme.vars[i];
       const direct = namesOr(val).has("time");
       const users = live.filter((n) => nodeLeaves(n).some((l) => namesOr(l[1]).has(name)));
       let uviews = new Set(); users.forEach((u) => { uviews = union(uviews, nodeViews(theme, u)); });
-      const detail = 'The var "' + name + '" changes with the clock (it reads "time"). Vars are worked out for every frame on every screen, so it keeps all of them redrawing ' +
-        trunc(fps) + " times a second, even where nothing uses it. Holding it still freezes everything that uses it (" + users.length + " element" + (users.length === 1 ? "" : "s") + ") as it looks when the menu starts.";
-      if (direct) out.push(F("hold-still:" + pathStr(vpath), "hold-still", LOOK, 'Hold the var "' + name + '" still', detail, vpath,
-        { saving: "with everything still, every screen stops redrawing at rest", weight: 3, data: { paths: [vpath] } }));
+      const detail = T('The var "') + name + T('" changes with the clock (it reads "time"). Vars are worked out for every frame on every screen, so it keeps all of them redrawing ') +
+        trunc(fps) + T(" times a second, even where nothing uses it. Holding it still freezes everything that uses it (") + users.length + " element" + (users.length === 1 ? "" : "s") + T(") as it looks when the menu starts.");
+      if (direct) out.push(F("hold-still:" + pathStr(vpath), "hold-still", LOOK, T('Hold the var "') + name + '" still', detail, vpath,
+        { saving: T("with everything still, every screen stops redrawing at rest"), weight: 3, data: { paths: [vpath] } }));
       if (canInline(theme, name)[0]) {
         const idle = new Set(["home", "library"].filter((v) => !uviews.has(v)));
         const busy = new Set([...idle].filter((v) => (awake[v] || []).some((x) => !(isStr(x) && x.startsWith("var "))) || (awake[v] || []).some((x) => isStr(x) && x !== "var " + name)));
         const gain = new Set([...idle].filter((v) => !busy.has(v)));
         const nref = varRefs(theme, name).length;
         out.push(F("inline-time-var:" + pathStr(vpath), "inline-time-var", SAFE,
-          'Move the moving var "' + name + '" into the ' + (nref === 1 ? "place" : nref + " places") + " that use" + (nref === 1 ? "s" : "") + " it",
-          'The var "' + name + '" reads "time", and vars are worked out on every screen for every frame, so it keeps every screen redrawing ' + trunc(fps) +
-          " times a second. Writing its formula into the elements that use it instead keeps exactly the same picture, and the screens that don't use it (" +
-          (viewsText(new Set(["home", "library"].filter((v) => !uviews.has(v)))) || "none") + ") no longer redraw because of it.",
-          vpath, { weight: gain.size ? 3 : 1, saving: gain.size ? "the " + viewsText(gain) + " screen can rest" : "nothing yet: the other screens also move for other reasons", data: { name: name } }));
+          T('Move the moving var "') + name + T('" into the ') + (nref === 1 ? "place" : nref + " places") + T(" that use") + (nref === 1 ? "s" : "") + " it",
+          T('The var "') + name + T('" reads "time", and vars are worked out on every screen for every frame, so it keeps every screen redrawing ') + trunc(fps) +
+          T(" times a second. Writing its formula into the elements that use it instead keeps exactly the same picture, and the screens that don't use it (") +
+          (viewsText(new Set(["home", "library"].filter((v) => !uviews.has(v)))) || "none") + T(") no longer redraw because of it."),
+          vpath, { weight: gain.size ? 3 : 1, saving: gain.size ? "the " + viewsText(gain) + T(" screen can rest") : T("nothing yet: the other screens also move for other reasons"), data: { name: name } }));
       }
     });
     if (rest.size && fps > 20) {
       const pct = pyRound(100 * (1 - 20 / fps));
-      out.push(F("lower-fps", "lower-fps", LOOK, "Redraw moving things 20 times a second instead of " + trunc(fps),
-        "Something on the " + viewsText(rest) + " screen moves all the time, so the menu draws " + trunc(fps) + " frames a second. At 20 the drifting and twinkling looks a little less smooth, and the menu does " +
-        pct + "% less work for it (button presses and scrolling still run at full speed).", ["behavior", "fps"],
-        { saving: pct + "% fewer frames while only the clock moves", weight: 2, data: { fps: 20 } }));
+      out.push(F("lower-fps", "lower-fps", LOOK, T("Redraw moving things 20 times a second instead of ") + trunc(fps),
+        T("Something on the ") + viewsText(rest) + T(" screen moves all the time, so the menu draws ") + trunc(fps) + T(" frames a second. At 20 the drifting and twinkling looks a little less smooth, and the menu does ") +
+        pct + T("% less work for it (button presses and scrolling still run at full speed)."), ["behavior", "fps"],
+        { saving: pct + T("% fewer frames while only the clock moves"), weight: 2, data: { fps: 20 } }));
     }
     return out;
   }
@@ -486,11 +488,11 @@
   }
   function canInline(theme, name) {
     const i = theme.varIndex.get(name), val = theme.vars[i][1];
-    if (!isStr(val) || !val.startsWith("=") || X.parseProp(val).error) return [false, "not an expression"];
-    if (theme.shadowable.has(name)) return [false, "a component parameter or list item name has the same name"];
+    if (!isStr(val) || !val.startsWith("=") || X.parseProp(val).error) return [false, T("not an expression")];
+    if (theme.shadowable.has(name)) return [false, T("a component parameter or list item name has the same name")];
     for (const m of namesOr(val)) {
-      if (theme.shadowable.has(m)) return [false, '"' + m + '" means something else inside a component or list'];
-      if (theme.varIndex.has(m) && theme.varIndex.get(m) > i) return [false, "it reads a var written after it"];
+      if (theme.shadowable.has(m)) return [false, '"' + m + T('" means something else inside a component or list')];
+      if (theme.varIndex.has(m) && theme.varIndex.get(m) > i) return [false, T("it reads a var written after it")];
     }
     return [true, ""];
   }
@@ -513,10 +515,10 @@
     const hits = [];
     for (const n of live) { const ks = inter(smoothKeys(n.eff), measured(n)); if (ks.size) hits.push([n, ks]); }
     if (!(hits.length >= 2 || hits.some((h) => h[0].listRole === "item"))) return [];
-    return hits.map(([n, ks]) => F("flow-smooth:" + pathStr(n.path), "flow-smooth", LOOK, "Stop " + n.label() + " easing its " + dims(ks) + " inside a row",
-      cap(n.label()) + " eases its " + dims(ks) + ' ("smooth") while it sits in a row, column or "flow" list. The engine measures such elements under one shared name, so the eased values never settle: the menu redraws every refresh ' +
-      "(60 times a second) forever, and the items are also spaced as if they all had the first one's size. Without the easing the size changes at once instead of sliding.",
-      n.keyPath("smooth"), { saving: "the screen can rest (now it redraws 60 times a second)", weight: 3, data: { keys: [...ks].sort() } }));
+    return hits.map(([n, ks]) => F("flow-smooth:" + pathStr(n.path), "flow-smooth", LOOK, T("Stop ") + n.label() + T(" easing its ") + dims(ks) + T(" inside a row"),
+      cap(n.label()) + T(" eases its ") + dims(ks) + T(' ("smooth") while it sits in a row, column or "flow" list. The engine measures such elements under one shared name, so the eased values never settle: the menu redraws every refresh ') +
+      T("(60 times a second) forever, and the items are also spaced as if they all had the first one's size. Without the easing the size changes at once instead of sliding."),
+      n.keyPath("smooth"), { saving: T("the screen can rest (now it redraws 60 times a second)"), weight: 3, data: { keys: [...ks].sort() } }));
   }
 
   // -- settleMs
@@ -553,10 +555,10 @@
     const need = Math.ceil((longest + SETTLE_MARGIN) / 10) * 10;
     if (theme.settle - need < 50) return [];
     const frames = pyRound((theme.settle - need) / (1000 / 60));
-    return [F("settle", "settle", SAFE, "Stop redrawing " + trunc(need) + " ms after a button press instead of " + trunc(theme.settle),
-      "After every press the menu keeps drawing for behavior.settleMs (" + trunc(theme.settle) + ' ms) so that animations of "moved" and "entered" can finish. The longest of this theme\'s ends after ' +
-      trunc(longest) + " ms; the frames after that draw the same picture again. Lowering it to " + trunc(need) + " ms (with a " + SETTLE_MARGIN + " ms margin) changes nothing on screen.",
-      ["behavior", "settleMs"], { saving: "about " + frames + " fewer frames after every press", weight: 1, data: { settleMs: Math.trunc(need) } })];
+    return [F("settle", "settle", SAFE, T("Stop redrawing ") + trunc(need) + T(" ms after a button press instead of ") + trunc(theme.settle),
+      T("After every press the menu keeps drawing for behavior.settleMs (") + trunc(theme.settle) + T(' ms) so that animations of "moved" and "entered" can finish. The longest of this theme\'s ends after ') +
+      trunc(longest) + T(" ms; the frames after that draw the same picture again. Lowering it to ") + trunc(need) + T(" ms (with a ") + SETTLE_MARGIN + T(" ms margin) changes nothing on screen."),
+      ["behavior", "settleMs"], { saving: "about " + frames + T(" fewer frames after every press"), weight: 1, data: { settleMs: Math.trunc(need) } })];
   }
 
   // -- vars nothing reads
@@ -565,9 +567,9 @@
     for (const [name, , vpath] of theme.vars) {
       if (varRefs(theme, name).length) continue;
       const t = theme.timeVars.has(name);
-      out.push(F("unused-var:" + pathStr(vpath), "unused-var", SAFE, 'Remove the unused var "' + name + '"',
-        'Nothing reads the var "' + name + '", but every var is worked out again for every frame.' + (t ? ' It also reads "time", which keeps every screen redrawing ' + trunc(theme.fps) + " times a second." : ""),
-        vpath, { saving: t ? "every screen can rest" : "one expression less per frame", weight: t ? 3 : 0 }));
+      out.push(F("unused-var:" + pathStr(vpath), "unused-var", SAFE, T('Remove the unused var "') + name + '"',
+        T('Nothing reads the var "') + name + T('", but every var is worked out again for every frame.') + (t ? T(' It also reads "time", which keeps every screen redrawing ') + trunc(theme.fps) + T(" times a second.") : ""),
+        vpath, { saving: t ? T("every screen can rest") : T("one expression less per frame"), weight: t ? 3 : 0 }));
     }
     return out;
   }
@@ -583,9 +585,9 @@
       const lit = literalFor(c);
       if (lit === null || lit === v) continue;
       const shortV = Array.from(v).length <= 40 ? v : Array.from(v).slice(0, 37).join("") + "...";
-      out.push(F("fold:" + pathStr(p), "fold", SAFE, "Write " + show(lit) + ' instead of "' + shortV + '"',
-        '"' + v + '" gives ' + show(lit) + " in every frame; writing the value instead saves working it out again for every frame (and for every list item). The formula is replaced by its value.",
-        p, { saving: "one expression less per frame", weight: 0, data: { value: lit } }));
+      out.push(F("fold:" + pathStr(p), "fold", SAFE, T("Write ") + show(lit) + T(' instead of "') + shortV + '"',
+        '"' + v + '" gives ' + show(lit) + T(" in every frame; writing the value instead saves working it out again for every frame (and for every list item). The formula is replaced by its value."),
+        p, { saving: T("one expression less per frame"), weight: 0, data: { value: lit } }));
     }
     return out;
   }
@@ -602,8 +604,8 @@
         const c = theme.const(isNum(w) ? String(literalFor(w)) : w);
         if (c !== NOTCONST && !truthy(c)) {
           done.add(key);
-          out.push(F("dead-state:" + pathStr(sp.concat(i)), "dead-state", SAFE, "Remove a state of " + n.label() + " that never applies",
-            'Its "when" (' + show(isStr(w) ? w : literalValue(w)) + ") is never true, but it is checked for every frame.", sp.concat(i), { saving: "one check less per frame", weight: 0 }));
+          out.push(F("dead-state:" + pathStr(sp.concat(i)), "dead-state", SAFE, T("Remove a state of ") + n.label() + T(" that never applies"),
+            T('Its "when" (') + show(isStr(w) ? w : literalValue(w)) + T(") is never true, but it is checked for every frame."), sp.concat(i), { saving: T("one check less per frame"), weight: 0 }));
         }
       });
     }
@@ -642,9 +644,9 @@
         const fid = "noop:" + pathStr(owner);
         if (done.has(fid)) return;
         done.add(fid);
-        const words = ks.map((k) => (k.startsWith("smooth:") ? '"smooth" of ' + k.split(":").slice(1).join(":") + " (the value never changes)" : '"' + k + '"'));
-        out.push(F(fid, "noop", SAFE, "Remove properties of " + n.label() + " that do nothing", "These properties have their default value or no effect: " + words.join(", ") + ".",
-          owner.slice(), { saving: "a little less to look up per frame", weight: 0,
+        const words = ks.map((k) => (k.startsWith("smooth:") ? '"smooth" of ' + k.split(":").slice(1).join(":") + T(" (the value never changes)") : '"' + k + '"'));
+        out.push(F(fid, "noop", SAFE, T("Remove properties of ") + n.label() + T(" that do nothing"), T("These properties have their default value or no effect: ") + words.join(", ") + ".",
+          owner.slice(), { saving: T("a little less to look up per frame"), weight: 0,
             data: { keys: ks.filter((k) => !k.startsWith("smooth:")), smooth: ks.some((k) => k.startsWith("smooth:")) ? dropSmooth : [] } }));
       });
     }
@@ -659,10 +661,10 @@
       if (n.ancestors().some((a) => hidden.has(a))) return;
       if (n.listRole === "item" || n.listRole === "child") return;
       if (why === "opacity" && n.flowChild) return;
-      const what = { visible: 'is never visible ("visible" is always false)', if: 'is never shown ("if" is always false)', opacity: "is fully transparent" }[why];
-      out.push(F("hidden:" + pathStr(n.path), "hidden", SAFE, "Remove " + n.label() + ", which is never drawn",
-        cap(n.label()) + " " + what + ", but the engine still looks at it" + (n.children.length ? " and everything in it" : "") + " for every frame.",
-        n.path, { saving: (1 + count(n)) + " element" + (count(n) === 0 ? "" : "s") + " less per frame", weight: n.children.length ? 1 : 0 }));
+      const what = { visible: T('is never visible ("visible" is always false)'), if: T('is never shown ("if" is always false)'), opacity: T("is fully transparent") }[why];
+      out.push(F("hidden:" + pathStr(n.path), "hidden", SAFE, T("Remove ") + n.label() + T(", which is never drawn"),
+        cap(n.label()) + " " + what + T(", but the engine still looks at it") + (n.children.length ? T(" and everything in it") : "") + T(" for every frame."),
+        n.path, { saving: (1 + count(n)) + " element" + (count(n) === 0 ? "" : "s") + T(" less per frame"), weight: n.children.length ? 1 : 0 }));
     });
     return out;
   }
@@ -726,11 +728,11 @@
       if (!isFinite(jp)) continue;
       const best = Math.max(1, Math.ceil(seenR + jp - 1));
       if (best < rng && goneFrom(best + 1 - jp, rng + jp)) {
-        out.push(F("range:" + pathStr(n.path), "range", LOOK, "Let " + n.label() + " work out " + best + " items each side instead of " + rng,
-          'A "free" list works out every item within "range" (' + rng + ") of the selection, but its items are invisible from " + seenR +
-          " places away from where the list has scrolled to (found by trying the item's opacity and visible there), and one press or tap moves at most " + trunc(jp) +
-          ' places. With "range" at ' + best + " the list should look the same; check the scrolling.",
-          has(n.eff, "range") ? n.keyPath("range") : n.path.concat("range"), { saving: (2 * (rng - best)) + " fewer items worked out per frame while it moves", weight: 1, data: { range: best } }));
+        out.push(F("range:" + pathStr(n.path), "range", LOOK, T("Let ") + n.label() + T(" work out ") + best + T(" items each side instead of ") + rng,
+          T('A "free" list works out every item within "range" (') + rng + T(") of the selection, but its items are invisible from ") + seenR +
+          T(" places away from where the list has scrolled to (found by trying the item's opacity and visible there), and one press or tap moves at most ") + trunc(jp) +
+          T(' places. With "range" at ') + best + T(" the list should look the same; check the scrolling."),
+          has(n.eff, "range") ? n.keyPath("range") : n.path.concat("range"), { saving: (2 * (rng - best)) + T(" fewer items worked out per frame while it moves"), weight: 1, data: { range: best } }));
       }
     }
     return out;
@@ -857,17 +859,17 @@
         const [nw, nh] = capSize(need, sw, sh);
         if (nw * nh <= 0.75 * sw * sh) {
           const times = pyRound(sw * sh / (nw * nh));
-          out.push(F("image-cap:" + rel, "image-cap", LOOK, "Shrink the picture " + rel + " from " + sw + "x" + sh + " to " + nw + "x" + nh,
-            "The picture file is " + sw + "x" + sh + " but is never drawn bigger than " + Math.ceil(tw / CAP_SCALE * PLUS_SCALE) + "x" + Math.ceil(th / CAP_SCALE * PLUS_SCALE) +
-            " (on the RG DS Plus). The engine reads and shrinks the whole file each time it needs the picture at a new size, so a file " + times + " times too big costs " + times +
-            " times the time and memory. A copy at " + nw + "x" + nh + " (still twice what the RG DS shows) looks the same apart from rare one-level colour differences.",
-            us[0][0].keyPath(us[0][1]), { saving: pyRound(100 * (1 - nw * nh / (sw * sh))) + "% less to decode", weight: sw * sh > 4 * nw * nh ? 2 : 1,
+          out.push(F("image-cap:" + rel, "image-cap", LOOK, T("Shrink the picture ") + rel + " from " + sw + "x" + sh + " to " + nw + "x" + nh,
+            T("The picture file is ") + sw + "x" + sh + T(" but is never drawn bigger than ") + Math.ceil(tw / CAP_SCALE * PLUS_SCALE) + "x" + Math.ceil(th / CAP_SCALE * PLUS_SCALE) +
+            T(" (on the RG DS Plus). The engine reads and shrinks the whole file each time it needs the picture at a new size, so a file ") + times + T(" times too big costs ") + times +
+            T(" times the time and memory. A copy at ") + nw + "x" + nh + T(" (still twice what the RG DS shows) looks the same apart from rare one-level colour differences."),
+            us[0][0].keyPath(us[0][1]), { saving: pyRound(100 * (1 - nw * nh / (sw * sh))) + T("% less to decode"), weight: sw * sh > 4 * nw * nh ? 2 : 1,
               data: { file: f, ref: refs[f], old: [sw, sh], new: [nw, nh] } }));
         }
       } else if (sw * sh > 1024 * 768 * 1.5) {
-        out.push(F("image-big:" + rel, "image-big", ADVICE, "The picture " + rel + " is " + sw + "x" + sh,
-          "It is bigger than either handheld's screen (1024x768 at most), and its drawn size can't be worked out from the theme (it depends on expressions), so it is left alone. " +
-          "Saving it at the largest size it is shown at makes it load faster and take less memory.", us[0][0].keyPath(us[0][1]), { weight: 1, fixable: false }));
+        out.push(F("image-big:" + rel, "image-big", ADVICE, T("The picture ") + rel + " is " + sw + "x" + sh,
+          T("It is bigger than either handheld's screen (1024x768 at most), and its drawn size can't be worked out from the theme (it depends on expressions), so it is left alone. ") +
+          T("Saving it at the largest size it is shown at makes it load faster and take less memory."), us[0][0].keyPath(us[0][1]), { weight: 1, fixable: false }));
       }
     });
     return out;
@@ -887,9 +889,9 @@
     return out;
   }
   function how(when) {
-    if (when.has("time")) return "all the time";
-    if (when.has("launch.t") || when.has("launch.progress")) return "during the launch";
-    return subset(when, new Set(["scroll", "pos"])) ? "while the selection moves" : "after every move";
+    if (when.has("time")) return T("all the time");
+    if (when.has("launch.t") || when.has("launch.progress")) return T("during the launch");
+    return subset(when, new Set(["scroll", "pos"])) ? T("while the selection moves") : T("after every move");
   }
   const shaped = (n) => (n.kind === "rect" || n.kind === "group") && ["radius", "gradient", "border", "shadow"].some((k) => has(n.eff, k)) &&
     (n.kind === "rect" || ["fill", "gradient", "border", "shadow"].some((k) => has(n.eff, k)));
@@ -902,21 +904,21 @@
       const hw = how(union(...dk.map((k) => d[k]))), w = hw === "all the time" ? 3 : 2;
       const any = (ks) => ks.some((k) => has(d, k));
       if (n.kind === "image" && any(IMAGE_SIZE_KEYS)) {
-        out.push(F("resize-image:" + pathStr(n.path), "resize-image", ADVICE, cap(n.label()) + " changes size " + hw,
-          "Pictures are made at the exact size they are drawn. Each new size makes the engine read and resize the whole picture file again in the background, and until that is " +
-          "done it stretches the last size it made, so it also looks blurry or wrong. Moving or fading it is much cheaper; scaling a group around it costs the same.",
+        out.push(F("resize-image:" + pathStr(n.path), "resize-image", ADVICE, cap(n.label()) + T(" changes size ") + hw,
+          T("Pictures are made at the exact size they are drawn. Each new size makes the engine read and resize the whole picture file again in the background, and until that is ") +
+          T("done it stretches the last size it made, so it also looks blurry or wrong. Moving or fading it is much cheaper; scaling a group around it costs the same."),
           n.path, { weight: w, fixable: false }));
       } else if (shaped(n) && any(SHAPE_KEYS)) {
         const sh = isObj(n.eff.shadow) ? n.eff.shadow : {};
         const blur = Object.keys(sh).length ? len(theme, sh.blur, null) : 0;
-        out.push(F("reshape:" + pathStr(n.path), "reshape", ADVICE, cap(n.label()) + " is repainted " + hw,
-          "Its " + dk.slice().sort().join(", ") + " change" + (dk.length === 1 ? "s" : "") + " " + hw + ". Boxes with rounded corners, gradients, borders or shadows are " +
-          "painted pixel by pixel on the processor and kept for reuse, but each new size, radius or colour is painted from scratch" +
-          (blur && blur >= 20 ? " (its " + g(blur) + "-unit shadow blur adds a " + g(blur) + "-unit margin to paint all round)" : "") +
-          ". Moving it is free; keeping its size and colours fixed (or using a plain box) avoids the work.", n.path, { weight: w, fixable: false }));
+        out.push(F("reshape:" + pathStr(n.path), "reshape", ADVICE, cap(n.label()) + T(" is repainted ") + hw,
+          T("Its ") + dk.slice().sort().join(", ") + " change" + (dk.length === 1 ? "s" : "") + " " + hw + T(". Boxes with rounded corners, gradients, borders or shadows are ") +
+          T("painted pixel by pixel on the processor and kept for reuse, but each new size, radius or colour is painted from scratch") +
+          (blur && blur >= 20 ? " (its " + g(blur) + T("-unit shadow blur adds a ") + g(blur) + T("-unit margin to paint all round)") : "") +
+          T(". Moving it is free; keeping its size and colours fixed (or using a plain box) avoids the work."), n.path, { weight: w, fixable: false }));
       } else if (n.kind === "text" && any(["size", "scale"])) {
-        out.push(F("resize-text:" + pathStr(n.path), "resize-text", ADVICE, cap(n.label()) + " changes text size " + hw,
-          "Text is rendered once per size and reused; a size that changes every frame renders the text again every frame. Moving or fading it is cheaper.", n.path, { weight: w, fixable: false }));
+        out.push(F("resize-text:" + pathStr(n.path), "resize-text", ADVICE, cap(n.label()) + T(" changes text size ") + hw,
+          T("Text is rendered once per size and reused; a size that changes every frame renders the text again every frame. Moving or fading it is cheaper."), n.path, { weight: w, fixable: false }));
       }
     }
     for (const n of live) {
@@ -932,13 +934,13 @@
       }
       if (!inside.image && !inside.shape && !inside.text) continue;
       const hw = how(d.scale);
-      const parts = [inside.image ? inside.image + " picture" + (inside.image > 1 ? "s are" : " is") + " read and resized again" : "",
-        inside.shape ? inside.shape + " rounded or shaded box" + (inside.shape > 1 ? "es" : "") + " repainted" : "",
-        inside.text ? inside.text + " text" + (inside.text > 1 ? "s" : "") + " rendered again" : ""];
-      out.push(F("scaled-group:" + pathStr(n.path), "scaled-group", ADVICE, cap(n.label()) + " grows and shrinks " + hw,
-        'Its "scale" changes ' + hw + ", and everything in it is drawn at its new size: for each new size " + parts.filter(Boolean).join(", ") +
-        ". A scale that only switches between two values (selected or not) costs this once per value; one that slides through many sizes costs it for every frame of the slide.",
-        n.keyPath("scale"), { weight: hw === "all the time" ? 3 : 2, fixable: false }));
+      const parts = [inside.image ? inside.image + " picture" + (inside.image > 1 ? T("s are") : " is") + T(" read and resized again") : "",
+        inside.shape ? inside.shape + T(" rounded or shaded box") + (inside.shape > 1 ? "es" : "") + " repainted" : "",
+        inside.text ? inside.text + " text" + (inside.text > 1 ? "s" : "") + T(" rendered again") : ""];
+      out.push(F("scaled-group:" + pathStr(n.path), "scaled-group", ADVICE, cap(n.label()) + T(" grows and shrinks ") + hw,
+        T('Its "scale" changes ') + hw + T(", and everything in it is drawn at its new size: for each new size ") + parts.filter(Boolean).join(", ") +
+        T(". A scale that only switches between two values (selected or not) costs this once per value; one that slides through many sizes costs it for every frame of the slide."),
+        n.keyPath("scale"), { weight: hw === T("all the time") ? 3 : 2, fixable: false }));
     }
     return out;
   }
@@ -949,17 +951,17 @@
       if (!names) continue;
       names.forEach((m) => { if (!theme.known(m) && !bad.has(m)) bad.set(m, p); });
     }
-    return [...bad.keys()].sort().map((m) => F("unknown-name:" + m, "unknown-name", ADVICE, 'Nothing is called "' + m + '"',
-      '"' + m + '" (first at ' + pathStr(bad.get(m)) + ") is not a var, a hook or a component parameter, so it is always empty. A typing mistake?", bad.get(m), { weight: 0, fixable: false }));
+    return [...bad.keys()].sort().map((m) => F("unknown-name:" + m, "unknown-name", ADVICE, T('Nothing is called "') + m + '"',
+      '"' + m + T('" (first at ') + pathStr(bad.get(m)) + T(") is not a var, a hook or a component parameter, so it is always empty. A typing mistake?"), bad.get(m), { weight: 0, fixable: false }));
   }
   function ruleMisc(theme) {
     const out = [], dbg = theme.doc.debug;
     if (truthy(literalValue(has(theme.doc, "debug") ? dbg : false)) && (typeof dbg === "boolean" || isNum(dbg)))
-      out.push(F("debug", "debug", ADVICE, 'Turn "debug" off before sharing the theme', 'With "debug": true the theme\'s errors are drawn in red on the top screen.', ["debug"], { weight: 0, fixable: false }));
+      out.push(F("debug", "debug", ADVICE, T('Turn "debug" off before sharing the theme'), T('With "debug": true the theme\'s errors are drawn in red on the top screen.'), ["debug"], { weight: 0, fixable: false }));
     if (theme.fps > 30)
-      out.push(F("fps-high", "fps-high", LOOK, "Redraw moving things 30 times a second instead of " + trunc(theme.fps),
-        'behavior.fps sets how often things that read "time" are redrawn. Above 30 the handheld spends twice the work on slow drifting motion for little visible gain.',
-        ["behavior", "fps"], { saving: "half the frames while only the clock moves", weight: 2, data: { fps: 30 } }));
+      out.push(F("fps-high", "fps-high", LOOK, T("Redraw moving things 30 times a second instead of ") + trunc(theme.fps),
+        T('behavior.fps sets how often things that read "time" are redrawn. Above 30 the handheld spends twice the work on slow drifting motion for little visible gain.'),
+        ["behavior", "fps"], { saving: T("half the frames while only the clock moves"), weight: 2, data: { fps: 30 } }));
     return out;
   }
 
