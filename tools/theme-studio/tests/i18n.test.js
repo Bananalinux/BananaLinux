@@ -6,6 +6,7 @@ require("../locales/messages.js");
 const I = require("../i18n.js");
 const S = require("../schema.js");
 const O = require("../optimize.js");
+const E = require("../expr.js");
 const { "zh-Hans": hans, "zh-Hant": hant } = global.BananaMessages;
 assert.deepEqual(Object.keys(hans), Object.keys(hant));
 const slots = (s) => (s.match(/\{\d+\}/g) || []).sort();
@@ -28,6 +29,10 @@ const output = O.apply(doc, before, {});
 for (const [code, expect] of [["zh-Hans", "图层"], ["zh-Hant", "圖層"], ["bad", "Layers"]]) {
   I.setLocale(code);
   assert.equal(I.t("Layers"), expect);
+  const expression = "1 + ?";
+  const diagnostic = E.compileExpr(expression).error;
+  assert.ok(diagnostic.includes(expression));
+  assert.equal(diagnostic.includes("unexpected"), code === "bad");
   assert.equal(I.t("Missing {0} {game.title}", ["Text"]), "Missing Text {game.title}");
   assert.deepEqual(S.BUTTON_ACTIONS.map(([value]) => value), actions);
   assert.deepEqual(S.HOOK_NAMES, hooks);

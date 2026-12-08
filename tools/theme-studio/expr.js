@@ -8,6 +8,7 @@
 // Loaded as a classic script (so the editor works from file:// with no server) and require()-able from Node.
 (function (global) {
   "use strict";
+  const T = (text, values) => global.BananaI18n ? global.BananaI18n.t(text, values) : text.replace(/\{(\d+)\}/g, (_, n) => values[n]);
 
   // ---- the C library, as expr.cpp sees it ---------------------------------------------------------
   // The engine's strings are UTF-8 bytes and its character classes are the C locale's (ASCII only); its numbers
@@ -231,7 +232,7 @@
     constructor(s) { this.s = s; this.i = 0; this.err = ""; }
     ws() { while (this.i < this.s.length && isSpaceC(this.s[this.i])) this.i++; }
     eat(t) { this.ws(); if (this.s.startsWith(t, this.i)) { this.i += t.length; return true; } return false; }
-    fail(m) { if (!this.err) this.err = m + " at " + utf8Len(this.s.slice(0, this.i)); return null; }	// (a byte offset, as the engine's)
+    fail(m) { if (!this.err) this.err = T("{0} at {1}", [m, utf8Len(this.s.slice(0, this.i))]); return null; }	// (a byte offset, as the engine's)
     node(op, a) { return { op: op, a: a }; }
 
     ternary() {
@@ -240,7 +241,7 @@
       if (!this.eat("?")) return c;
       const a = this.ternary();
       if (!a) return null;
-      if (!this.eat(":")) return this.fail("':' expected");
+      if (!this.eat(":")) return this.fail(T("':' expected"));
       const b = this.ternary();
       if (!b) return null;
       return this.node("tern", [c, a, b]);
@@ -307,13 +308,13 @@
     }
     primary() {
       this.ws();
-      if (this.i >= this.s.length) return this.fail("a value expected");
+      if (this.i >= this.s.length) return this.fail(T("a value expected"));
       const c = this.s[this.i];
       if (c === "(") {
         this.i++;
         const e = this.ternary();
         if (!e) return null;
-        if (!this.eat(")")) return this.fail("')' expected");
+        if (!this.eat(")")) return this.fail(T("')' expected"));
         return e;
       }
       if (c === "'" || c === '"') {
@@ -322,7 +323,7 @@
           if (this.s[j] === "\\" && j + 1 < this.s.length) { j++; v += this.s[j] === "n" ? "\n" : this.s[j]; }
           else v += this.s[j];
         }
-        if (j >= this.s.length) return this.fail("a string that doesn't end");
+        if (j >= this.s.length) return this.fail(T("a string that doesn't end"));
         this.i = j + 1;
         return { op: "lit", lit: v };
       }
@@ -349,13 +350,13 @@
             if (!a) return null;
             n.a.push(a);
             if (this.eat(")")) break;
-            if (!this.eat(",")) return this.fail("',' or ')' expected");
+            if (!this.eat(",")) return this.fail(T("',' or ')' expected"));
           }
           return n;
         }
         return { op: "var", name: id.charAt(0) === "$" ? id.slice(1) : id };
       }
-      return this.fail("unexpected '" + c + "'");
+      return this.fail(T("unexpected '{0}'", [c]));
     }
   }
 
@@ -364,8 +365,8 @@
     const s = text === undefined || text === null ? "" : String(text);
     const p = new Parser(s);
     let e = p.ternary();
-    if (e) { p.ws(); if (p.i < s.length) e = p.fail("more after the end"); }
-    return { expr: e, error: e ? "" : p.err + ' in "' + s + '"' };
+    if (e) { p.ws(); if (p.i < s.length) e = p.fail(T("more after the end")); }
+    return { expr: e, error: e ? "" : T('{0} in "{1}"', [p.err, s]) };
   }
 
   // ---- evaluation ---------------------------------------------------------------------------------

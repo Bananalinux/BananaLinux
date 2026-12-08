@@ -13,7 +13,7 @@
 (function (global) {
   "use strict";
   // Translate only editor-owned messages, never theme data or protocol values.
-  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : values ? text.replace(/\{(\d+)\}/g, (_, n) => values[n]) : text;
   const X = typeof module !== "undefined" && module.exports ? require("./expr.js") : global.BananaExpr;
 
   const W = 640, H = 480;
@@ -437,15 +437,21 @@
       if (!views.size) return;
       const many = views.size > 1;
       const work = workOf(theme, n, keys);
-      let detail = cap(n.label()) + T(' changes with the clock (it reads "time"), so the ') + viewsText(views) + " screen" + (many ? "s" : "") +
-        " redraw" + (many ? "" : "s") + " " + trunc(fps) + T(" times a second for as long as the menu is open, even when nobody touches anything.");
+      const viewsLabel = viewsText(views);
+      let detail = T(many
+        ? '{0} changes with the clock (it reads "time"), so the {1} screens redraw {2} times a second for as long as the menu is open, even when nobody touches anything.'
+        : '{0} changes with the clock (it reads "time"), so the {1} screen redraws {2} times a second for as long as the menu is open, even when nobody touches anything.',
+        [cap(n.label()), viewsLabel, trunc(fps)]);
       if (work.length) detail += T(" Each of those frames, ") + work.join("; ") + ".";
       detail += T(" Holding it still draws it as it looks when the menu starts.");
       let more = 0; views.forEach((v) => { more += (awake[v] || []).length - 1; });
-      if (more) detail += " " + more + T(" other thing") + (more > 1 ? "s" : "") + " move" + (more > 1 ? "" : "s") + T(" with the clock there too; the screen only rests when all of them are still.");
+      if (more) detail += T(more > 1
+        ? " {0} other things move with the clock there too; the screen only rests when all of them are still."
+        : " {0} other thing moves with the clock there too; the screen only rests when all of them are still.", [more]);
       const tpaths = nodeLeaves(n).filter((l) => namesOr(l[1]).has("time")).map((l) => l[0]);
-      out.push(F("hold-still:" + pathStr(n.path), "hold-still", LOOK, T("Hold ") + n.label() + " still", detail, n.path,
-        { saving: T("with everything still, the ") + viewsText(views) + " screen" + (many ? T("s stop redrawing") : T(" stops redrawing")) + T(" at rest"), weight: 3, data: { paths: tpaths } }));
+      out.push(F("hold-still:" + pathStr(n.path), "hold-still", LOOK, T("Hold {0} still", [n.label()]), detail, n.path,
+        { saving: T(many ? "with everything still, the {0} screens stop redrawing at rest"
+          : "with everything still, the {0} screen stops redrawing at rest", [viewsLabel]), weight: 3, data: { paths: tpaths } }));
     });
     [...theme.timeVars].sort((a, b) => theme.varIndex.get(a) - theme.varIndex.get(b)).forEach((name) => {
       const i = theme.varIndex.get(name), [, val, vpath] = theme.vars[i];
