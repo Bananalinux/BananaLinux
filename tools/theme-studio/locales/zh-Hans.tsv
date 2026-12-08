@@ -1,0 +1,795 @@
+# Columns: part, context, English, translation.
+# In the English and translation columns, use \\ for a backslash and \n, \r, \t for control characters. Use \s for trailing spaces.
+#: language = 简体中文
+#: language-en = Simplified Chinese
+theme-studio		That isn't valid JSON, so it could not be used.\n\n	这不是有效的 JSON，因此无法使用。\n\n
+theme-studio		You were editing: 	正在编辑：
+theme-studio		What went wrong: 	错误原因：
+theme-studio		The usual slips: a missing comma between two items, a comma just before a } or ], 	常见问题：两项之间缺少逗号，} 或 ] 前多了逗号，
+theme-studio		or a word that needs "quotes" around it.	或文本缺少“双引号”。
+theme-studio		Back to a plain value	恢复为普通值
+theme-studio		Use an expression instead: =sel ? accent : '#202430'	改用表达式：=sel ? accent : '#202430'
+theme-studio		an expression	表达式
+theme-studio		text with {expressions}	含有 {expressions} 的文本
+theme-studio		  (not one of the list)	  （不在列表中）
+theme-studio		The colour	颜色
+theme-studio		Opacity: 0 is clear, 255 is solid	不透明度：0 为透明，255 为不透明
+theme-studio		Remove this stop	移除此色标
+theme-studio		apply overrides JSON	应用覆盖值 JSON
+theme-studio		a state's overrides	状态的覆盖值
+theme-studio		per property	按属性设置
+theme-studio		one number	单个数值
+theme-studio		four corners	四个角
+theme-studio		border width	边框宽度
+theme-studio		border colour	边框颜色
+theme-studio		raw JSON (this element)	原始 JSON（此元素）
+theme-studio		the element as JSON	元素的 JSON
+theme-studio		Home	主页
+theme-studio		Library	游戏库
+theme-studio		Launch	启动
+theme-studio		Every view	所有视图
+theme-studio		The screen you pick a system on	选择系统的画面
+theme-studio		A system's games	某个系统的游戏
+theme-studio		While a game starts	游戏启动期间
+theme-studio		Drawn over every view (a status bar, a clock...)	绘制在所有视图上方（状态栏、时钟等）
+theme-studio		Which part of the menu you are editing	正在编辑菜单的哪个部分
+theme-studio		Click to work on this screen: elements you add go here	点击编辑此屏幕：添加的元素会放在这里
+theme-studio		Top screen	上屏
+theme-studio		Bottom screen	下屏
+theme-studio		Add an element to the 	添加元素到
+theme-studio		Add	添加
+theme-studio		Reusable elements: change one here and every use of it follows	可复用元素：在此修改，所有使用处都会更新
+theme-studio		Components	组件
+theme-studio		Nothing is drawn over the views.	没有覆盖在视图上方的内容。
+theme-studio		Empty: the menu shows the 	空白：此处显示菜单的
+theme-studio		 screen here. Add an element to give this view its own.	屏幕。添加元素可为此视图创建独立内容。
+theme-studio		Empty: this screen is black. Add an element, or pick one from the Add tab.	空白：此屏幕为黑色。请添加元素，或从“添加”标签页选择。
+theme-studio		Move up (drawn earlier, further back)	上移（先绘制，位于后方）
+theme-studio		Move down (drawn later, in front)	下移（后绘制，位于前方）
+theme-studio		Add an element after this one	在此元素后添加元素
+theme-studio		Duplicate	复制
+theme-studio		Delete	删除
+theme-studio		drawn for each item	为每一项绘制
+theme-studio		Add an element inside this group	在此组内添加元素
+theme-studio		Add inside	添加子元素
+theme-studio		Rectangle	矩形
+theme-studio		Text	文本
+theme-studio		Picture	图片
+theme-studio		Group (holds others)	组（容纳其他元素）
+theme-studio		List (repeats for each system or game)	列表（为每个系统或游戏重复绘制）
+theme-studio		Nothing selected	未选择元素
+theme-studio		Pick an element in Layers on the left to change it here.	在左侧“图层”中选择元素，即可在此修改。
+theme-studio		Settings for the whole theme (name, colours, system icons, buttons) are on the Theme tab.	整个主题的设置（名称、颜色、系统图标、按钮）位于“主题”标签页。
+theme-studio		Component: 	组件：
+theme-studio		Where it sits in the file: 	在文件中的位置：
+theme-studio		Type	类型
+theme-studio		What this element is: a rectangle, some text, a picture, a box of children, or a list of repeats	此元素的类型：矩形、文本、图片、容纳子元素的组或重复列表
+theme-studio		Delete this element	删除此元素
+theme-studio		Name	名称
+theme-studio		A name of your own for it, shown in Layers (the menu ignores it)	自定义名称，显示在图层中（菜单会忽略它）
+theme-studio		Position, size and visibility	位置、尺寸与可见性
+theme-studio		Children	子元素
+theme-studio		 (edit in the tree)	 （在树中编辑）
+theme-studio		Item	列表项
+theme-studio		1 (edit in the tree)	1（在树中编辑）
+theme-studio		gradient angle	渐变角度
+theme-studio		gradient stops	渐变色标
+theme-studio		Changes when…	条件变化时…
+theme-studio		Other values while a condition holds, e.g. when =sel (the selected item of a list) it is bigger and brighter.	满足条件时使用其他值，例如 =sel（列表选中项）时变大、变亮。
+theme-studio		Ease smoothly	平滑过渡
+theme-studio		Reusable component	可复用组件
+theme-studio		parameter name	参数名称
+theme-studio		Add parameter	添加参数
+theme-studio		set with JSON	通过 JSON 设置
+theme-studio		the component's values	组件参数值
+theme-studio		The light or dark palette Settings and the keyboard start from	设置和键盘使用的基础浅色或深色调色板
+theme-studio		Settings look	设置界面外观
+theme-studio		The selection colour; also the accent hook in expressions	选中颜色；也是表达式中的 accent
+theme-studio		Accent	强调色
+theme-studio		My own colour	自定义颜色
+theme-studio		Five shades of my own	自定义五级色调
+theme-studio		Settings colours	设置界面颜色
+theme-studio		The colours of Banana's Settings screens and keyboard. In your own elements they are palette.<name>.	Banana 设置画面和键盘的颜色。在自定义元素中通过 palette.<name> 引用。
+theme-studio		Fonts and pictures	字体与图片
+theme-studio		A .ttf file beside the theme: the text of Settings	主题旁的 .ttf 文件：用于设置界面正文
+theme-studio		Regular font	常规字体
+theme-studio		A .ttf file beside the theme: titles in Settings	主题旁的 .ttf 文件：用于设置界面标题
+theme-studio		Medium font	中等字重字体
+theme-studio		Logo	标志
+theme-studio		Top picture	上屏图片
+theme-studio		Bottom picture	下屏图片
+theme-studio		The dot pattern over the background pictures	背景图片上的点阵图案
+theme-studio		Dot pattern	点阵图案
+theme-studio		Sounds (WAV files)	声音（WAV 文件）
+theme-studio		Favorites	收藏
+theme-studio		Recently played	最近游玩
+theme-studio		Search	搜索
+theme-studio		  (not a system Banana knows)	  （Banana 未知的系统）
+theme-studio		Give any system (Game Boy Advance, Nintendo DS…) a picture of your own. It replaces Banana's icon everywhere in the menu. PNG or JPEG, up to 4096 px; Banana's own are 32 × 32 pixel art.	为任意系统（Game Boy Advance、Nintendo DS 等）选择自定义图片，替换菜单中各处的 Banana 图标。支持 PNG 或 JPEG，最长边 4096 像素；Banana 原版图标为 32 × 32 像素画。
+theme-studio		Find a system…	搜索系统…
+theme-studio		the menu's own	菜单自带
+theme-studio		no picture of the theme's	主题未提供图片
+theme-studio		Yours: 	自定义：
+theme-studio		 — file missing, Banana's is shown	 — 文件缺失，显示 Banana 默认图标
+theme-studio		Banana's icon	Banana 默认图标
+theme-studio		Replace…	替换…
+theme-studio		Choose…	选择…
+theme-studio		Back to Banana's icon	恢复 Banana 默认图标
+theme-studio		Reset	重置
+theme-studio		Another system id	其他系统 ID
+theme-studio		The preview's library with a game for every system, so each icon is on the shelf	预览库中每个系统都放一个游戏，以便在架上显示所有图标
+theme-studio		Show every system in the preview	在预览中显示所有系统
+theme-studio		 isn't a PNG or JPEG picture, which is all the menu reads.	不是 PNG 或 JPEG 图片；菜单只支持这两种格式。
+theme-studio		. The menu reads pictures up to 4096 px a side and would show its own icon instead.	。菜单支持的图片最长边为 4096 像素，超出时会显示默认图标。
+theme-studio		Named values any expression can read (e.g. vars: { bg: "#10131c", hi: "=accent" }). Used in every colour and number field as =name.	任何表达式都可读取的命名值（例如 vars: { bg: "#10131c", hi: "=accent" }）。在颜色或数值字段中使用 =name。
+theme-studio		value  (#10131c or =accent)	值（#10131c 或 =accent）
+theme-studio		A component is an element you design once and use in many places. Change it here and every use follows. To use one, add an element and pick it under "Reusable component".	组件是设计一次、可在多处复用的元素。在此修改会同步到所有使用处。添加元素后，在“可复用组件”中选择即可使用。
+theme-studio		No components yet.	尚无组件。
+theme-studio		Edit 	编辑
+theme-studio		Rename	重命名
+theme-studio		Rename component	重命名组件
+theme-studio		There is already a component called 	已有同名组件：
+theme-studio		Delete 	删除
+theme-studio		 is used 	使用次数：
+theme-studio		. Delete it anyway? Those elements will draw nothing.	。仍要删除吗？使用它的元素将不再显示。
+theme-studio		New component name	新组件名称
+theme-studio		Create	创建
+theme-studio		What each button does. "home" is the screen you pick a system on; "library" is a system's games.	每个按钮的操作。“home”是选择系统的画面；“library”是某个系统的游戏库。
+theme-studio		Left	左
+theme-studio		Right	右
+theme-studio		Up	上
+theme-studio		Down	下
+theme-studio		Open	打开
+theme-studio		Game start lasts (ms)	游戏启动时长（毫秒）
+theme-studio		Scrolling speed (ms)	滚动速度（毫秒）
+theme-studio		Settle after a move (ms)	移动后稳定时间（毫秒）
+theme-studio		Redraws a second	每秒重绘次数
+theme-studio		Wrap the buttons around	按钮循环选择
+theme-studio		Add Banana's own hints	添加 Banana 自带提示
+theme-studio		How long the "Starting…" view stays up before the game runs	运行游戏前，“正在启动…”视图的持续时间
+theme-studio		How fast a list scrolls when you hold a direction	按住方向键时列表滚动的速度
+theme-studio		How long it keeps animating after the selection moves (the theme's own move animations)	选择移动后继续播放动画的时间（主题自身的移动动画）
+theme-studio		Only matters if the theme reads the time hook; it redraws this often	仅当主题读取 time 时有效；此值决定重绘频率
+theme-studio		Up from the first item goes round to the last	在第一项按上会跳到最后一项
+theme-studio		Banana's own hints (SELECT Search, and X Options on a DS game) sit beside the theme's	Banana 自带提示（SELECT 搜索、DS 游戏的 X 选项）显示在主题提示旁
+theme-studio		Sound cue times (ms)	音效触发时间（毫秒）
+theme-studio		other behavior members (raw)	其他 behavior 成员（原始值）
+theme-studio		apply behavior JSON	应用 behavior JSON
+theme-studio		the behaviour settings	行为设置
+theme-studio		Shown in Settings › Display & sound › Theme	显示在“设置 › 显示与声音 › 主题”中
+theme-studio		Author	作者
+theme-studio		Font	字体
+theme-studio		The font text uses unless it says otherwise	未另行指定时，文本使用的默认字体
+theme-studio		Show errors	显示错误
+theme-studio		Draw the theme's problems on the handheld's top screen (for testing)	在掌机上屏显示主题问题（用于测试）
+theme-studio		Your themes folder	你的主题文件夹
+theme-studio		Save here	保存到此处
+theme-studio		saved to 	已保存到
+theme-studio		save failed: 	保存失败：
+theme-studio		(nothing there yet — Save here puts one in)	（还没有文件 — 点击“保存到此处”即可创建）
+theme-studio		Open 	打开
+theme-studio		couldn't load 	无法加载
+theme-studio		Start from a template…	从模板开始…
+theme-studio		Start a theme	创建主题
+theme-studio		Close (Esc)	关闭（Esc）
+theme-studio		Close	关闭
+theme-studio		Pick one of the ready-made themes and make it yours, or start from scratch.	选择现成主题进行修改，或从空白开始。
+theme-studio		Continue where you left off	继续上次编辑
+theme-studio		Untitled	未命名
+theme-studio		Kept in this browser · 	保存在此浏览器中 ·\s
+theme-studio		 · not exported yet	 · 尚未导出
+theme-studio		Theme	主题
+theme-studio		Start from 	基于以下模板创建：
+theme-studio		started from 	已基于模板创建：
+theme-studio		: make it yours, then Export	：修改后即可导出
+theme-studio		Blank	空白
+theme-studio		Nothing on the screens: build it all yourself from the Add tab.	屏幕没有内容：从“添加”标签页自行构建。
+theme-studio		Start a new theme	创建新主题
+theme-studio		a blank theme: add elements from the Add tab	空白主题：请从“添加”标签页添加元素
+theme-studio		Simple	简洁
+theme-studio		A plain starting point: a carousel of systems and a list of games.	简洁的起点：系统轮播和游戏列表。
+theme-studio		a new theme: give it a name on the Theme tab	新主题：在“主题”标签页为它命名
+theme-studio		Ready-made themes	现成主题
+theme-studio		Made with this editor. Pick one to use as it is, or to change.	使用此编辑器制作。可以直接使用，也可以修改。
+theme-studio		BananaOS examples	BananaOS 示例
+theme-studio		The themes BananaOS ships.	BananaOS 随附的主题。
+theme-studio		an example BananaOS ships	BananaOS 随附示例
+theme-studio		Start from scratch	从空白开始
+theme-studio		” isn't a path beside the theme (no leading /, no ..), so the handheld couldn't find it.	”不是主题旁的相对路径（不能以 / 开头，也不能包含 ..），掌机无法找到它。
+theme-studio		 isn't a PNG or JPEG: the menu won't draw it	不是 PNG 或 JPEG：菜单不会绘制它
+theme-studio		: over 4096 px, the menu uses its default instead	：超过 4096 像素，菜单将使用默认图片
+theme-studio		The pictures, fonts and sounds your theme uses. Attach each file (or drop files on the page); they go into the preview and the exported .zip. A missing file shows Banana's default instead, as on the handheld.	主题使用的图片、字体和声音。附加文件或将文件拖到页面上，即可用于预览和导出的 .zip。文件缺失时显示 Banana 默认资源，与掌机一致。
+theme-studio		This theme uses no files of its own yet.	此主题尚未使用自定义文件。
+theme-studio		not attached — 	未附加 —\s
+theme-studio		Attach…	附加…
+theme-studio		detach the file (the theme still names it)	移除附加文件（主题仍会引用它）
+theme-studio		attached, not named by the theme	已附加，但主题未引用
+theme-studio		attach as…	附加为…
+theme-studio		Put it on the handheld	安装到掌机
+theme-studio		Export	导出
+theme-studio		 (top right) downloads 	（右上角）会下载
+theme-studio		.zip with these files. Unzip it into banana/themes/ on the card, then pick the theme in Settings › Display & sound › Theme.	.zip 及这些文件。解压到存储卡的 banana/themes/，然后在“设置 › 显示与声音 › 主题”中选择。
+theme-studio		Send to handheld writes into 	发送到掌机会写入
+theme-studio		Send	发送
+theme-studio		sent to 	已发送到
+theme-studio		send failed: 	发送失败：
+theme-studio		then pick it in Settings > Display & sound > Theme (it shows under its name)	然后在“设置 > 显示与声音 > 主题”中选择（按主题名称显示）
+theme-studio		Basics	基础
+theme-studio		A box with a colour, gradient or border	带有颜色、渐变或边框的方框
+theme-studio		Words, or a hook like {sys.name}	文字或 {sys.name} 等引用
+theme-studio		A file of yours, or {sys.icon}, {game.art}	自定义文件，或 {sys.icon}、{game.art}
+theme-studio		Group	组
+theme-studio		A box that holds other elements	容纳其他元素的方框
+theme-studio		Layout	布局
+theme-studio		Row	行
+theme-studio		Places its children side by side	将子元素并排放置
+theme-studio		Column	列
+theme-studio		Places its children one below another	将子元素上下排列
+theme-studio		Lists	列表
+theme-studio		Systems carousel	系统轮播
+theme-studio		The systems in a row, the selected one in the middle	系统横向排列，选中项居中
+theme-studio		Games list	游戏列表
+theme-studio		A system's games, down the screen	系统内的游戏，纵向排列
+theme-studio		Button hints	按钮提示
+theme-studio		What each button does, as chips	以标签显示各按钮的操作
+theme-studio		Page dots	页面圆点
+theme-studio		One dot per system	每个系统对应一个圆点
+theme-studio		Status	状态
+theme-studio		Clock	时钟
+theme-studio		The time	当前时间
+theme-studio		Battery	电量
+theme-studio		Its percent	电量百分比
+theme-studio		Add to	添加到
+theme-studio		of the 	所属视图：
+theme-studio		 view. Click an element to add it, then change it on the Element tab.	。点击添加元素，然后在“元素”标签页修改。
+theme-studio		Add to the 	添加到
+theme-studio		 screen of the 	屏幕，所属视图：
+theme-studio		Undo (Ctrl+Z)	撤销（Ctrl+Z）
+theme-studio		Redo (Ctrl+Shift+Z)	重做（Ctrl+Shift+Z）
+theme-studio		Starting the menu's engine…	正在启动菜单引擎…
+theme-studio		No preview: 	无法预览：
+theme-studio		engine.js isn't loaded	engine.js 未加载
+theme-studio		. Editing, the tree, expressions and colours all work without it.	。编辑、图层树、表达式和颜色功能仍可使用。
+theme-studio		Device	设备
+theme-studio		A few test games	少量测试游戏
+theme-studio		Every system (one game each)	每个系统各一个游戏
+theme-studio		The made-up games the preview shows	预览中显示的模拟游戏
+theme-studio		Games	游戏
+theme-studio		-1: no battery reading	-1：无电量读数
+theme-studio		Handheld	掌机
+theme-studio		Charging	充电中
+theme-studio		Wi-Fi on	Wi-Fi 已开启
+theme-studio		the online hook	online 引用
+theme-studio		12-hour clock	12 小时时钟
+theme-studio		Motion	动画
+theme-studio		Settings' motion (the motion hook)	设置中的动画开关（motion 引用）
+theme-studio		Battery as %	电量百分比
+theme-studio		batteryMode: text	batteryMode: text
+theme-studio		Run a script of button presses and keep the screens it draws	运行按钮操作脚本并保存其画面
+theme-studio		Take stills	截取画面
+theme-studio		The script: home N, lib S G, wait MS, press BUTTON, touch SCREEN X Y, shot NAME	脚本：home N, lib S G, wait MS, press BUTTON, touch SCREEN X Y, shot NAME
+theme-studio		Stills	截图
+theme-studio		Pictures of the screens after a script of button presses, shown under the preview.	按脚本操作后的屏幕截图，显示在预览下方。
+theme-studio		none yet	尚无截图
+theme-studio		The preview runs the handheld's own menu engine in this page	此页面使用掌机原生菜单引擎进行预览
+theme-studio		: what you see is what the handheld shows.	：所见即掌机上的效果。
+theme-studio		Drawn by serve.py with the real engine.	由 serve.py 使用原生引擎绘制。
+theme-studio		Apply	应用
+theme-studio		Not applied — 	未应用 —\s
+theme-studio		Not applied — a theme is one { ... } object.	未应用 — 主题必须是一个 { ... } 对象。
+theme-studio		applied the JSON	已应用 JSON
+theme-studio		Revert	还原
+theme-studio		comments and trailing commas are allowed; saving writes plain JSON	允许注释和末尾逗号；保存时写入标准 JSON
+theme-studio		: unknown type "	：未知类型“
+theme-studio		" names a component that isn't there	”引用了不存在的组件
+theme-studio		: a theme's files are named relative to its .json (no leading /, no ..)	：主题文件必须使用相对 .json 的路径（不能以 / 开头，也不能包含 ..）
+theme-studio		: not attached here, so the preview and Export leave it out (the handheld needs it beside the theme)	：未在此附加，预览和导出将不包含它（掌机需要将其放在主题旁）
+theme-studio		 isn't a PNG or JPEG	不是 PNG 或 JPEG
+theme-studio		 is over 4096 px a side (the menu uses its default)	的单边超过 4096 像素（菜单会使用默认图片）
+theme-studio		: no system has that id (systems.conf's ids, favorites, recently-played)	：没有此 ID 的系统（使用 systems.conf 中的 ID、favorites、recently-played）
+theme-studio		Check: 	检查：
+theme-studio		no problems	没有问题
+theme-studio		Click the screens, then use the keyboard: arrows, X or Enter = A, Z or Backspace = B, S = X, A = Y, Q and W = L and R. Tap the screens to touch them.	点击屏幕后使用键盘：方向键，X 或 Enter = A，Z 或 Backspace = B，S = X，A = Y，Q 和 W = L 和 R。点击屏幕可模拟触摸。
+theme-studio		top screen	上屏
+theme-studio		bottom screen	下屏
+theme-studio		Bottom screen · touch	下屏 · 触摸
+theme-studio		Go to the Home view, on the first system	前往主页，选择第一个系统
+theme-studio		Open the selected system's games	打开所选系统的游戏库
+theme-studio		Restart	重新开始
+theme-studio		Load the theme again from the start	从头重新加载主题
+theme-studio		Keyboard: arrows · X = A · Z = B · S = X · A = Y · Q / W = L / R	键盘：方向键 · X = A · Z = B · S = X · A = Y · Q / W = L / R
+theme-studio		Starting the preview…	正在启动预览…
+theme-studio		No preview here: 	此处无法预览：
+theme-studio		.<br><br>The preview is the menu's own engine, compiled to WebAssembly in <code>wasm/banana-engine.js</code> (build it with <code>sh tools/theme-studio/wasm/build.sh</code>), or drawn by <code>python3 tools/theme-studio/serve.py</code>. Everything else — the tree, the inspector, expressions, colours, Export — works without it.	。<br><br>预览使用编译为 WebAssembly 的原生菜单引擎 <code>wasm/banana-engine.js</code>（使用 <code>sh tools/theme-studio/wasm/build.sh</code> 构建），也可由 <code>python3 tools/theme-studio/serve.py</code> 绘制。其他功能（图层树、属性、表达式、颜色和导出）仍可使用。
+theme-studio		Press Take stills (Preview settings) to draw the theme with the real engine.	点击“预览设置”中的“截取画面”，以原生引擎绘制主题。
+theme-studio		Clear the stills	清除截图
+theme-studio		 problem(s) the engine reports:	 个引擎报告的问题：
+theme-studio		No problems: the engine is happy with the theme.	没有问题：引擎检查通过。
+theme-studio		Problems (	问题（
+theme-studio		No problems	没有问题
+theme-studio		? The changes you haven't saved or exported are lost (the last one is kept in this browser until you start another).	？未保存或导出的修改将丢失（在开始另一个主题前，浏览器会保留最近一次编辑）。
+theme-studio		 — it names 	 — 引用了
+theme-studio		 attached file(s): Export (.zip) takes them along	 个附加文件：导出 .zip 可将它们一起带走
+theme-studio		 — not in it, not attached: 	 — 未包含的未附加文件：
+theme-studio		. Unzip it into banana/themes/ on the card.	。解压到存储卡的 banana/themes/。
+theme-studio		 couldn't be opened: 	无法打开：
+theme-studio		the theme doesn't name 	主题未引用
+theme-studio		 (Assets > attach as…)	（文件 > 附加为…）
+theme-studio		This file is not a theme Banana can read, so it was not opened.\n\n	此文件不是 Banana 可读取的主题，因此未打开。\n\n
+theme-studio		\n\nThemes are JSON. The usual slips: a missing comma between two items, or a word that needs "quotes".	\n\n主题采用 JSON。常见问题：两项之间缺少逗号，或文本缺少“双引号”。
+theme-studio		There are 	此处有
+theme-studio		 themes here. Which one?\n\n	 个主题。要打开哪一个？\n\n
+theme-studio		 — not found beside it: 	 — 在旁边未找到：
+theme-studio		 (open the theme's folder or .zip to bring them)	（打开主题文件夹或 .zip 可一起载入）
+theme-studio		Optimize for the handheld	掌机性能优化
+theme-studio		Nothing to do: nothing in this theme makes the handheld work harder than it has to.	无需处理：此主题没有不必要的掌机性能开销。
+theme-studio		This is a colour theme (no screens): there is nothing to optimize.	这是颜色主题（没有 screens）：无需优化。
+theme-studio		The handheld only redraws the menu while something on it moves; every redraw costs battery and can slow a game running in the background. Safe fixes keep every pixel the same and are ticked. The others change the look a little: tick them one by one and watch the preview.	掌机只在画面有变化时重绘菜单；每次重绘都会耗电，也可能影响后台游戏。安全修复保持像素不变，已默认勾选。其他修复会稍微改变外观：请逐项勾选并查看预览。
+theme-studio		Click a finding to read what it means and see its element.	点击检查项，查看说明并定位对应元素。
+theme-studio		Apply 	应用
+theme-studio		tick all of these	全部勾选
+theme-studio		Gain: 	收益：
+theme-studio		heavy work while moving	移动时开销较大
+theme-studio		keeps a screen redrawing	导致屏幕持续重绘
+theme-studio		Make smaller copies of 	为以下数量的图片创建较小副本：
+theme-studio		\n\nThe theme will name the copies (they are attached and go into Export); the originals stay as they are.	\n\n主题将引用副本（自动附加并包含在导出中）；原始图片保持不变。
+theme-studio		Couldn't make 	无法创建
+theme-studio		. The theme keeps naming 	。主题仍引用
+theme-studio		 smaller picture(s)	 张缩小的图片
+theme-studio		 finding(s) left (Undo takes it all back)	 项待处理（撤销可恢复全部修改）
+theme-studio		Undo takes the fixes back in one step.	一次撤销即可恢复这些修复。
+theme-studio		the original isn't attached	未附加原始文件
+theme-studio		the browser couldn't encode it	浏览器无法编码此图片
+theme-studio		Guide	指南
+theme-studio		 is in the BananaLinux repository, not in this page	位于 BananaLinux 仓库中，不在此页面内
+theme-studio		opened your last theme	已打开上次的主题
+theme-studio		Light editor	浅色编辑器
+theme-studio		Dark editor	深色编辑器
+theme-studio		Dark	深色
+theme-studio		Light	浅色
+theme-studio		The theme's name: change it on the Theme tab	主题名称：在“主题”标签页修改
+theme-studio		opened from a file: everything works here, nothing is uploaded	已从本地文件打开：全部功能可用，不会上传内容
+theme-studio		the live preview is the menu's own engine	实时预览使用菜单原生引擎
+theme-studio		Safe: the screen looks exactly the same	安全：屏幕外观完全不变
+theme-studio		Changes the look a little, or trades animation for speed	稍微改变外观，或以减少动画换取速度
+theme-studio		Advice: worth changing by hand	建议：值得手动调整
+theme-studio		each item of 	列表项所属：
+theme-studio		game list	游戏列表
+theme-studio		its picture is read and resized again in the background for each new size (and stretched meanwhile)	图片每次改变尺寸时，都会在后台重新读取并缩放（完成前先拉伸显示）
+theme-studio		its rounded/gradient/shadow shape is painted again pixel by pixel for each new size or colour	圆角、渐变或阴影形状每次改变尺寸或颜色，都要逐像素重绘
+theme-studio		its text is rendered again	文本会重新渲染
+theme-studio		its fading is drawn by blending every one of its pixels (about 10 times the cost of moving it)	淡入淡出需要混合每个像素（开销约为移动的 10 倍）
+theme-studio		its old and new place are drawn again	原位置和新位置都会重绘
+theme-studio		 changes with the clock (it reads "time"), so the 	随时钟变化（读取了“time”），因此
+theme-studio		 times a second for as long as the menu is open, even when nobody touches anything.	次/秒，即使无人操作，只要菜单打开就会持续重绘。
+theme-studio		 Each of those frames, 	每一帧都会：
+theme-studio		 Holding it still draws it as it looks when the menu starts.	固定后将显示菜单刚启动时的样子。
+theme-studio		 other thing	个其他元素
+theme-studio		 with the clock there too; the screen only rests when all of them are still.	也随时钟变化；只有全部静止，屏幕才会停止重绘。
+theme-studio		Hold 	固定
+theme-studio		with everything still, the 	全部静止时，
+theme-studio		s stop redrawing	屏幕停止重绘
+theme-studio		 stops redrawing	屏幕停止重绘
+theme-studio		 at rest	（静止时）
+theme-studio		The var "	变量“
+theme-studio		" changes with the clock (it reads "time"). Vars are worked out for every frame on every screen, so it keeps all of them redrawing 	”随时钟变化（读取了“time”）。每个屏幕每帧都会计算变量，因此所有屏幕持续重绘，频率为
+theme-studio		 times a second, even where nothing uses it. Holding it still freezes everything that uses it (	次/秒，即使屏幕没有使用它。固定该变量会将所有使用处（
+theme-studio		) as it looks when the menu starts.	）保持在菜单刚启动时的样子。
+theme-studio		Hold the var "	固定变量“
+theme-studio		with everything still, every screen stops redrawing at rest	全部静止时，每个屏幕都会停止重绘
+theme-studio		Move the moving var "	将动态变量“
+theme-studio		" into the 	”移入
+theme-studio		 that use	使用处
+theme-studio		" reads "time", and vars are worked out on every screen for every frame, so it keeps every screen redrawing 	”读取了“time”；所有屏幕每帧都会计算变量，因此全部屏幕持续重绘，频率为
+theme-studio		 times a second. Writing its formula into the elements that use it instead keeps exactly the same picture, and the screens that don't use it (	次/秒。将公式直接写入使用它的元素，可保持画面完全相同，同时未使用它的屏幕（
+theme-studio		) no longer redraw because of it.	）将不再因此重绘。
+theme-studio		 screen can rest	个屏幕可以停止重绘
+theme-studio		nothing yet: the other screens also move for other reasons	暂时没有：其他屏幕因其他原因仍在变化
+theme-studio		Redraw moving things 20 times a second instead of 	将动态内容的每秒重绘次数改为 20，原值为
+theme-studio		Something on the 	以下屏幕上的内容：
+theme-studio		 screen moves all the time, so the menu draws 	持续运动，因此菜单每秒绘制
+theme-studio		 frames a second. At 20 the drifting and twinkling looks a little less smooth, and the menu does 	帧。改为 20 后，漂移和闪烁会稍欠流畅，但菜单开销降低
+theme-studio		% less work for it (button presses and scrolling still run at full speed).	%（按钮操作和滚动仍以全速运行）。
+theme-studio		% fewer frames while only the clock moves	% 的帧数减少（只有时钟变化时）
+theme-studio		not an expression	不是表达式
+theme-studio		a component parameter or list item name has the same name	组件参数或列表项使用了同一名称
+theme-studio		" means something else inside a component or list	”在组件或列表内有其他含义
+theme-studio		it reads a var written after it	读取了在它之后定义的变量
+theme-studio		Stop 	停止
+theme-studio		 easing its 	平滑过渡属性：
+theme-studio		 inside a row	（位于行内）
+theme-studio		 eases its 	平滑过渡属性：
+theme-studio		 ("smooth") while it sits in a row, column or "flow" list. The engine measures such elements under one shared name, so the eased values never settle: the menu redraws every refresh 	（“smooth”），且位于行、列或“flow”列表内。引擎以同一个共享名称测量这些元素，过渡值因此无法稳定：菜单会永久按刷新频率重绘
+theme-studio		(60 times a second) forever, and the items are also spaced as if they all had the first one's size. Without the easing the size changes at once instead of sliding.	（每秒 60 次），各项间距也会按第一项的尺寸计算。移除过渡后，尺寸将直接改变而非渐变。
+theme-studio		the screen can rest (now it redraws 60 times a second)	屏幕可以停止重绘（目前每秒重绘 60 次）
+theme-studio		Stop redrawing 	按键后停止重绘的时间改为
+theme-studio		 ms after a button press instead of 	毫秒，原值为
+theme-studio		After every press the menu keeps drawing for behavior.settleMs (	每次按键后，菜单会持续绘制 behavior.settleMs（
+theme-studio		 ms) so that animations of "moved" and "entered" can finish. The longest of this theme's ends after 	毫秒），以便“moved”和“entered”动画完成。此主题最长的动画结束于
+theme-studio		 ms; the frames after that draw the same picture again. Lowering it to 	毫秒；之后只是重复绘制相同画面。降低为
+theme-studio		 ms (with a 	毫秒（保留
+theme-studio		 ms margin) changes nothing on screen.	毫秒余量）不会改变画面。
+theme-studio		 fewer frames after every press	帧可在每次按键后省去
+theme-studio		Remove the unused var "	移除未使用的变量“
+theme-studio		Nothing reads the var "	没有内容读取变量“
+theme-studio		", but every var is worked out again for every frame.	”，但每帧仍会重新计算它。
+theme-studio		 It also reads "time", which keeps every screen redrawing 	它还读取“time”，导致所有屏幕持续重绘，频率为
+theme-studio		 times a second.	次/秒。
+theme-studio		every screen can rest	所有屏幕都可以停止重绘
+theme-studio		one expression less per frame	每帧少计算一个表达式
+theme-studio		Write 	写入
+theme-studio		 instead of "	，替换“
+theme-studio		 in every frame; writing the value instead saves working it out again for every frame (and for every list item). The formula is replaced by its value.	（每一帧）；直接写入数值可避免每帧和每个列表项重新计算。公式将替换为其计算结果。
+theme-studio		Remove a state of 	移除以下元素的状态：
+theme-studio		 that never applies	（永远不会生效）
+theme-studio		Its "when" (	其“when”（
+theme-studio		) is never true, but it is checked for every frame.	）永远不为真，但每帧仍会检查。
+theme-studio		one check less per frame	每帧少一次检查
+theme-studio		 (the value never changes)	（值永远不会改变）
+theme-studio		Remove properties of 	移除以下元素的属性：
+theme-studio		 that do nothing	（没有作用）
+theme-studio		These properties have their default value or no effect: 	以下属性使用默认值或没有效果：
+theme-studio		a little less to look up per frame	每帧少一些属性查找
+theme-studio		is never visible ("visible" is always false)	永远不可见（“visible”始终为 false）
+theme-studio		is never shown ("if" is always false)	永远不显示（“if”始终为 false）
+theme-studio		is fully transparent	完全透明
+theme-studio		Remove 	移除
+theme-studio		, which is never drawn	（永远不会绘制）
+theme-studio		, but the engine still looks at it	，但引擎仍会检查它
+theme-studio		 and everything in it	及其全部内容
+theme-studio		 for every frame.	（每一帧）。
+theme-studio		 less per frame	（每帧减少）
+theme-studio		Let 	让
+theme-studio		 work out 	计算选中项两侧各
+theme-studio		 items each side instead of 	项，原值为
+theme-studio		A "free" list works out every item within "range" (	“free”列表会计算选中项“range”（
+theme-studio		) of the selection, but its items are invisible from 	）范围内的所有项，但列表项在距离当前滚动位置
+theme-studio		 places away from where the list has scrolled to (found by trying the item's opacity and visible there), and one press or tap moves at most 	项以外不可见（通过检测 opacity 和 visible 确认），而一次按键或触摸最多移动
+theme-studio		 places. With "range" at 	项。将“range”设为
+theme-studio		 the list should look the same; check the scrolling.	后，外观应该相同；请检查滚动效果。
+theme-studio		 fewer items worked out per frame while it moves	项可在移动时的每帧计算中省去
+theme-studio		Shrink the picture 	缩小图片
+theme-studio		The picture file is 	图片文件尺寸为
+theme-studio		 but is never drawn bigger than 	，但绘制尺寸最大仅为
+theme-studio		 (on the RG DS Plus). The engine reads and shrinks the whole file each time it needs the picture at a new size, so a file 	（RG DS Plus 上）。每当需要新尺寸，引擎都会读取并缩小整个文件，因此文件大
+theme-studio		 times too big costs 	倍就会消耗
+theme-studio		 times the time and memory. A copy at 	倍时间和内存。使用以下尺寸的副本：
+theme-studio		 (still twice what the RG DS shows) looks the same apart from rare one-level colour differences.	（仍为 RG DS 显示尺寸的两倍），除极少数一级色差外，外观相同。
+theme-studio		% less to decode	% 的解码量可省去
+theme-studio		The picture 	图片
+theme-studio		It is bigger than either handheld's screen (1024x768 at most), and its drawn size can't be worked out from the theme (it depends on expressions), so it is left alone. 	比两种掌机的屏幕都大（最大为 1024x768），且绘制尺寸依赖表达式，无法从主题确定，因此保持不变。
+theme-studio		Saving it at the largest size it is shown at makes it load faster and take less memory.	按实际显示的最大尺寸保存，可缩短加载时间并减少内存占用。
+theme-studio		all the time	持续进行
+theme-studio		during the launch	启动期间
+theme-studio		while the selection moves	选择移动期间
+theme-studio		after every move	每次移动之后
+theme-studio		 changes size 	改变尺寸，发生时机：
+theme-studio		Pictures are made at the exact size they are drawn. Each new size makes the engine read and resize the whole picture file again in the background, and until that is 	图片按实际绘制尺寸生成。每个新尺寸都会让引擎在后台重新读取并缩放整个图片文件。在完成前，
+theme-studio		done it stretches the last size it made, so it also looks blurry or wrong. Moving or fading it is much cheaper; scaling a group around it costs the same.	会拉伸上一尺寸的图片，因此可能模糊或失真。移动或淡入淡出开销更小；缩放包住它的组仍有相同开销。
+theme-studio		 is repainted 	重新绘制，发生时机：
+theme-studio		Its 	其属性
+theme-studio		. Boxes with rounded corners, gradients, borders or shadows are 	。具有圆角、渐变、边框或阴影的方框由
+theme-studio		painted pixel by pixel on the processor and kept for reuse, but each new size, radius or colour is painted from scratch	处理器逐像素绘制并缓存复用，但尺寸、半径或颜色每次改变，都要从头绘制
+theme-studio		-unit shadow blur adds a 	单位阴影模糊会增加
+theme-studio		-unit margin to paint all round)	单位的四周绘制边距）
+theme-studio		. Moving it is free; keeping its size and colours fixed (or using a plain box) avoids the work.	。移动无需重新生成；固定尺寸和颜色（或使用普通方框）可避免这项开销。
+theme-studio		 changes text size 	改变文字尺寸，发生时机：
+theme-studio		Text is rendered once per size and reused; a size that changes every frame renders the text again every frame. Moving or fading it is cheaper.	文字按尺寸渲染一次后复用；若每帧改变尺寸，每帧就会重新渲染。移动或淡入淡出更省资源。
+theme-studio		s are	个需要
+theme-studio		 read and resized again	重新读取和缩放
+theme-studio		 rounded or shaded box	个圆角或阴影方框
+theme-studio		 rendered again	重新渲染
+theme-studio		 grows and shrinks 	缩放，发生时机：
+theme-studio		Its "scale" changes 	其“scale”变化时机：
+theme-studio		, and everything in it is drawn at its new size: for each new size 	，其中所有内容都会按新尺寸绘制；每个新尺寸都会导致
+theme-studio		. A scale that only switches between two values (selected or not) costs this once per value; one that slides through many sizes costs it for every frame of the slide.	。仅在两个值间切换（选中与未选中）时，每个值只需计算一次；连续变化则每帧都需要计算。
+theme-studio		Nothing is called "	没有名为“
+theme-studio		" (first at 	”（首次出现在
+theme-studio		) is not a var, a hook or a component parameter, so it is always empty. A typing mistake?	）既不是变量、引用，也不是组件参数，因此始终为空。请检查拼写。
+theme-studio		Turn "debug" off before sharing the theme	分享主题前关闭“debug”
+theme-studio		With "debug": true the theme's errors are drawn in red on the top screen.	设置“debug”: true 时，主题错误会以红色显示在上屏。
+theme-studio		Redraw moving things 30 times a second instead of 	将动态内容的每秒重绘次数改为 30，原值为
+theme-studio		behavior.fps sets how often things that read "time" are redrawn. Above 30 the handheld spends twice the work on slow drifting motion for little visible gain.	behavior.fps 决定读取“time”的内容多久重绘一次。超过 30 时，缓慢漂移动画会消耗约双倍资源，而视觉提升很小。
+theme-studio		half the frames while only the clock moves	只有时钟变化时，帧数减半
+theme-studio		The screen	屏幕
+theme-studio		Panels	面板
+theme-studio		The shelf	游戏架
+theme-studio		Box art	封面图
+theme-studio		Favourites	收藏
+theme-studio		Other	其他
+theme-studio		Settings	设置
+theme-studio		the previous item	上一项
+theme-studio		the next item	下一项
+theme-studio		back 3 items (a grid's row)	后退 3 项（网格的一行）
+theme-studio		the first item	第一项
+theme-studio		the last item	最后一项
+theme-studio		open the system / play the game	打开系统 / 运行游戏
+theme-studio		leave the library	离开游戏库
+theme-studio		star the selection	收藏选中项
+theme-studio		the system's last game	系统中上次游玩的游戏
+theme-studio		the previous system	上一个系统
+theme-studio		the next system	下一个系统
+theme-studio		List	列表
+theme-studio		Width	宽度
+theme-studio		Height	高度
+theme-studio		Bottom	底部
+theme-studio		Anchor	锚点
+theme-studio		Anchor X	锚点 X
+theme-studio		Anchor Y	锚点 Y
+theme-studio		Scale	缩放
+theme-studio		Opacity	不透明度
+theme-studio		Visible	可见
+theme-studio		If	条件
+theme-studio		Clip children	裁切子元素
+theme-studio		Tap acts as	触摸对应按钮
+theme-studio		Fill	填充
+theme-studio		Colour	颜色
+theme-studio		Gradient	渐变
+theme-studio		Corner radius	圆角半径
+theme-studio		Border	边框
+theme-studio		Border colour	边框颜色
+theme-studio		Shadow	阴影
+theme-studio		Size	大小
+theme-studio		Align	对齐
+theme-studio		Vertical align	垂直对齐
+theme-studio		Capitals	大写字母
+theme-studio		Letter spacing	字间距
+theme-studio		Wrap	自动换行
+theme-studio		Max lines	最大行数
+theme-studio		Line height	行高
+theme-studio		Ellipsis	省略号
+theme-studio		Outline	描边
+theme-studio		Blur	模糊
+theme-studio		Spread	扩展
+theme-studio		Source	来源
+theme-studio		Fallback	备用来源
+theme-studio		Fit	适配方式
+theme-studio		Tint	染色
+theme-studio		Crop	裁切
+theme-studio		Placeholder	占位颜色
+theme-studio		Gap	间距
+theme-studio		Padding	内边距
+theme-studio		Justify	主轴对齐
+theme-studio		Shows	显示内容
+theme-studio		Direction	方向
+theme-studio		Columns	列数
+theme-studio		Item width	列表项宽度
+theme-studio		Item height	列表项高度
+theme-studio		Step X	X 步长
+theme-studio		Step Y	Y 步长
+theme-studio		Scroll	滚动
+theme-studio		Loop	循环
+theme-studio		Flow	流式排列
+theme-studio		Range	范围
+theme-studio		Count	数量
+theme-studio		Selected on top	选中项置顶
+theme-studio		Show problems on screen	在屏幕上显示问题
+theme-studio		Use a component	使用组件
+theme-studio		Values to pass in	传入的值
+theme-studio		Distance from the left of the box it sits in. The screen is 640 wide, 480 tall.	距容器左边的距离。屏幕宽 640、高 480。
+theme-studio		Distance from the top.	距顶部的距离。
+theme-studio		The width. Leave it empty to fill the box it sits in.	宽度。留空时填满所在容器。
+theme-studio		The height. Leave it empty to fill the box it sits in.	高度。留空时填满所在容器。
+theme-studio		Distance from the right edge, instead of X.	距右边的距离，替代 X。
+theme-studio		Distance from the bottom edge, instead of Y.	距底边的距离，替代 Y。
+theme-studio		Which point of the element X and Y place.	X、Y 定位到元素的哪个点。
+theme-studio		0 = its left edge, 1 = its right edge.	0 = 左边，1 = 右边。
+theme-studio		0 = its top edge, 1 = its bottom edge.	0 = 顶部，1 = 底部。
+theme-studio		Grows or shrinks it around its anchor.	围绕锚点放大或缩小。
+theme-studio		0 to 1. Multiplied into everything it holds.	取值 0 到 1，与内部所有内容的不透明度相乘。
+theme-studio		Off hides it. Usually an expression, e.g. "=sel" or "=battery >= 0".	关闭即隐藏。通常使用表达式，例如“=sel”或“=battery >= 0”。
+theme-studio		Same as Visible: a plain yes or no.	与“可见”相同：一个是或否的值。
+theme-studio		Cut off whatever sticks out of its box.	裁掉超出自身方框的内容。
+theme-studio		The button this element acts as when it is touched.	触摸此元素时模拟的按钮。
+theme-studio		Properties that take over while a condition holds — a selected shoe, a favourite star.	满足条件时覆盖的属性，例如选中效果或收藏星标。
+theme-studio		Ease towards new values instead of jumping to them (time constants in ms).	逐渐过渡到新值，而非直接跳变（时间常数，单位毫秒）。
+theme-studio		A colour, or an expression like "=sel ? navy : face".	颜色，或“=sel ? navy : face”等表达式。
+theme-studio		A colour ramp. Replaces the fill.	颜色渐变，替代填充色。
+theme-studio		A number, "50%" for a pill or a circle, or four corners [top-left, top-right, bottom-right, bottom-left].	一个数值、“50%”（胶囊或圆形），或四角数组 [top-left, top-right, bottom-right, bottom-left]。
+theme-studio		How thick the outline is, drawn inside the box.	边框厚度，向方框内侧绘制。
+theme-studio		The outline's colour.	边框颜色。
+theme-studio		A soft dark copy behind it. Drawn when a colour is set.	后方的柔和暗色副本。设置颜色后才绘制。
+theme-studio		The words. {curly braces} drop a value in: "{game.title}".	文字内容。使用 {curly braces} 插入值，例如“{game.title}”。
+theme-studio		One of the built-in fonts, or a name from the theme's fonts.	内置字体，或主题 fonts 中的名称。
+theme-studio		In screen units — the screen is 480 tall.	使用屏幕逻辑单位；屏幕高度为 480。
+theme-studio		For text: within its width. For a row or column: across it.	文本：在宽度内对齐。行或列：在交叉轴对齐。
+theme-studio		Within its height.	在高度范围内对齐。
+theme-studio		Draw the text in CAPITALS.	以大写字母绘制文字。
+theme-studio		Space between the letters.	字母之间的距离。
+theme-studio		Break long lines instead of letting them run off.	长行自动换行，避免溢出。
+theme-studio		Stop after this many lines.	最多显示这些行。
+theme-studio		Space between the lines.	行与行之间的距离。
+theme-studio		End a line that is too long with … (on by default).	过长的行以 … 结尾（默认开启）。
+theme-studio		A picture beside the theme ("my-theme/cover.png"), or a hook: {sys.icon}, {game.art}.	主题旁的图片（“my-theme/cover.png”），或引用：{sys.icon}、{game.art}。
+theme-studio		Used when the source is empty or will not load.	来源为空或加载失败时使用。
+theme-studio		How the picture fills its box: cover, contain, fill, pixel…	图片填充方框的方式：cover、contain、fill、pixel 等。
+theme-studio		Multiplied into the picture's colours.	与图片颜色相乘。
+theme-studio		Trim a real DS card scan's white strip.	裁去真实 DS 卡带扫描图的白边。
+theme-studio		Shown while the picture loads, or when there is nothing to show.	图片加载中或没有内容时显示。
+theme-studio		The elements inside it. Add and reorder them in the Layers tree.	内部的元素。在“图层”树中添加和排序。
+theme-studio		Place the children one after another, in a row or a column.	将子元素逐个排成一行或一列。
+theme-studio		Space between them.	元素之间的距离。
+theme-studio		Space inside the edge.	边缘以内的留白。
+theme-studio		Where they sit along the row or column.	元素在行或列主轴上的位置。
+theme-studio		What the list repeats: your systems, the games in a library, the on-screen button hints, or simply N items.	列表重复的内容：系统、游戏库中的游戏、屏幕按钮提示，或简单的 N 项。
+theme-studio		How the repeats are laid out. "free" lets each one place itself from pos/rel (a wheel, a fan).	重复项的排列方式。“free”允许每项通过 pos/rel 定位（如轮盘、扇形）。
+theme-studio		How many columns a grid has.	网格的列数。
+theme-studio		The size of one repeat.	单个重复项的尺寸。
+theme-studio		Space between repeats (default: the item width + gap).	重复项之间的距离（默认：项宽度 + gap）。
+theme-studio		Space between repeats (default: the item height + gap).	重复项之间的距离（默认：项高度 + gap）。
+theme-studio		"center" keeps the selection in the middle, "edge" scrolls only when it would leave, "none" never scrolls.	“center”让选中项居中，“edge”仅在即将越界时滚动，“none”不滚动。
+theme-studio		Start again at the other end instead of stopping.	到达末端后回到另一端，而非停止。
+theme-studio		Each item as big as its own content (the hint chips).	每一项按自身内容确定尺寸（如按钮提示标签）。
+theme-studio		A free list draws this many items either side of the selection.	自由列表在选中项两侧各绘制多少项。
+theme-studio		How many items a "range" list makes.	“range”列表生成的项数。
+theme-studio		Draw the selected one last, over its neighbours.	最后绘制选中项，使其位于其他项上方。
+theme-studio		The element that is repeated: write it once and the menu repeats it for every system or game.	重复绘制的元素：只需编写一次，菜单就会为每个系统或游戏重复它。
+theme-studio		What Settings shows in the theme list.	显示在设置界面的主题列表中。
+theme-studio		Your name. Kept in the file so people know who made it.	你的名字。保存在文件中，让别人知道作者是谁。
+theme-studio		Paints each problem in red on the top screen while you work. Turn it off when you are done.	编辑时在上屏以红色显示问题。完成后请关闭。
+theme-studio		Drop in one of the reusable components instead of writing the element again.	使用可复用组件，无需重新编写元素。
+theme-studio		The view	视图
+theme-studio		Time	时间
+theme-studio		The list	列表
+theme-studio		The launch view	启动视图
+theme-studio		An empty library	空游戏库
+theme-studio		The selected system (sys.*)	选中的系统（sys.*）
+theme-studio		The selected game (game.*)	选中的游戏（game.*）
+theme-studio		Inside a list item	列表项内部
+theme-studio		wasm/banana-engine.js didn't define the engine	wasm/banana-engine.js 未定义引擎
+theme-studio		the engine didn't start: 	引擎未启动：
+theme-studio		no document to load the engine into	没有可加载引擎的 document
+theme-studio		wasm/banana-engine.js isn't there (build it with tools/theme-studio/wasm/build.sh)	找不到 wasm/banana-engine.js（使用 tools/theme-studio/wasm/build.sh 构建）
+theme-studio		no preview server (open the page with tools/theme-studio/serve.py for exact previews)	没有预览服务器（通过 tools/theme-studio/serve.py 打开页面可使用精确预览）
+theme-studio		render failed (HTTP 	渲染失败（HTTP\s
+theme-studio		save failed (HTTP 	保存失败（HTTP\s
+theme-studio		send failed (HTTP 	发送失败（HTTP\s
+theme-studio		this browser can't unpack compressed zip files	此浏览器无法解压压缩的 zip 文件
+theme-studio		not a zip file	不是 zip 文件
+theme-studio		a damaged zip file	zip 文件损坏
+theme-studio		 is encrypted	已加密
+theme-studio		 is packed in a way this can't unpack (method 	采用了不支持的压缩方式（方法\s
+theme-studio		Theme Studio	主题工作室
+theme-studio		Changes not saved yet	修改尚未保存
+theme-studio		File	文件
+theme-studio		Start a new theme from a template	从模板创建新主题
+theme-studio		New theme…	新建主题…
+theme-studio		Open file…	打开文件…
+theme-studio		Open folder…	打开文件夹…
+theme-studio		Templates…	模板…
+theme-studio		Save .json	保存 .json
+theme-studio		Export for the handheld (.zip)	导出到掌机（.zip）
+theme-studio		Copy JSON	复制 JSON
+theme-studio		Undo	撤销
+theme-studio		Redo	重做
+theme-studio		Check	检查
+theme-studio		Optimize	优化
+theme-studio		Light or dark editor	切换浅色或深色编辑器
+theme-studio		Layers	图层
+theme-studio		Files	文件
+theme-studio		Design	设计
+theme-studio		Code	代码
+theme-studio		Preview settings	预览设置
+theme-studio		Element	元素
+theme-studio		General	常规
+theme-studio		Colours, fonts and sounds	颜色、字体与声音
+theme-studio		System icons	系统图标
+theme-studio		Variables	变量
+theme-studio		Buttons and hints	按钮与提示
+theme-studio		Timing	时间参数
+theme-studio		Problems	问题
+theme-studio		Check the theme for mistakes	检查主题中的错误
+theme-studio		Find what makes the theme slow or battery-hungry on the handheld, and fix it	查找并修复使主题变慢或耗电的问题
+theme-studio		How to make a theme, and the full reference	主题制作指南与完整参考
+theme-studio		Download a .zip ready to unzip into banana/themes/ on the card	下载 .zip，可直接解压到存储卡的 banana/themes/
+theme-studio		The device, battery, Wi-Fi and the test games the preview shows	预览中的设备、电量、Wi-Fi 和测试游戏
+theme-studio		What the engine and the checks found	引擎与检查发现的问题
+theme-studio		Open a theme's .json, a .zip with its files, or the .json and its pictures together. You can also drop them on the page	打开主题 .json、包含资源的 .zip，或同时选择 .json 与图片。也可拖放到页面上
+theme-studio		Open a folder: the theme's .json and the pictures, fonts and sounds beside it	打开文件夹：主题 .json 及旁边的图片、字体和声音
+theme-studio		Start from one of the example themes	从示例主题开始
+theme-studio		Download the theme's .json	下载主题的 .json 文件
+theme-studio		Download a .zip with the theme and every file it uses, ready to unzip into banana/themes/ on the card	下载包含主题及全部资源的 .zip，解压到存储卡的 banana/themes/ 即可
+theme-studio		Copy the theme's JSON to the clipboard	将主题 JSON 复制到剪贴板
+theme-studio		Language	语言
+theme-studio		Make a theme	制作主题
+theme-studio		Reference	参考
+theme-studio		Colour keys	颜色键
+theme-studio		forward 3 items	前进 3 项
+theme-studio		back 5 items	后退 5 项
+theme-studio		forward 5 items	前进 5 项
+theme-studio		back 10 items	后退 10 项
+theme-studio		forward 10 items	前进 10 项
+theme-studio		nothing	无操作
+theme-studio		A comic book page: halftone dots, speech bubbles and a POW! on the selection.	漫画书页：网点、对话气泡和选中时的 POW!。
+theme-studio		Underwater: light shafts, rising bubbles, aquarium tags and shell-shaped rows.	水下世界：光柱、上升的气泡、水族标签和贝壳形列表行。
+theme-studio		A card table: green baize, the systems as a fanned hand of cards, a dealer's ledger.	牌桌：绿色绒布、扇形展开的系统卡牌和庄家的账本。
+theme-studio		Synthwave: a neon sun and grid, arcade cabinets and a high-score table.	合成器浪潮：霓虹太阳与网格、街机柜和排行榜。
+theme-studio		A warm study: books on an oak shelf, a card-catalogue drawer and brass plates.	温暖的书房：橡木书架、索引卡抽屉与黄铜铭牌。
+theme-studio		A sci-fi cockpit: rings and brackets closing in on the selection, a mission log.	科幻驾驶舱：环形与括号包围选中项，还有任务日志。
+theme-studio		Lined paper: sticky notes, a to-do list of games and a highlighter swipe.	横线纸：便签、游戏待办清单与荧光笔划痕。
+theme-studio		A green CRT shell: ls -l listings, a blinking cursor and a boot log on launch.	绿色 CRT 终端：ls -l 列表、闪烁光标与启动日志。
+theme-studio		Swiss typography: white, black and red, huge numbers and a red wipe.	瑞士排版风格：黑白红配色、巨大数字与红色转场。
+theme-studio		A night-time record shop: records sliding out of sleeves, a tracklist, the needle drop.	深夜唱片店：唱片滑出封套、曲目列表与落针。
+theme-studio		BananaOS's clean default: cards, a soft gradient and a games list.	BananaOS 默认风格：卡片、柔和渐变和游戏列表。
+theme-studio		The classic BananaOS look: a framed picture over a row of cartridges.	经典 BananaOS 外观：带框图片与一排卡带。
+theme-studio		A desktop from the early 2000s: windows, icons and a start bar.	2000 年代初的桌面：窗口、图标和开始栏。
+theme-studio		Tiles and a turning record of systems, an example BananaOS ships.	用方块与旋转唱片展示系统，BananaOS 自带示例。
+theme-studio		{0} · system {1} of {2}	{0} · 系统 {1}/{2}
+theme-studio		 · game {0}	 · 游戏 {0}
+theme-studio		Apply {0} fix	应用 {0} 项修复
+theme-studio		Apply {0} fixes	应用 {0} 项修复
+theme-studio		saved {0}.json	已保存 {0}.json
+theme-studio		exported {0}.zip ({1} files)	已导出 {0}.zip（{1} 个文件）
+theme-studio		undone	已撤销
+theme-studio		redone	已重做
+theme-studio		copied	已复制
+theme-studio		ready	就绪
+theme-studio		none	无
+theme-studio		clear	清除
+theme-studio		remove	移除
+theme-studio		apply JSON	应用 JSON
+theme-studio		optimized: {0} fixes	优化完成：{0} 项修复
+theme-studio		opened {0}	已打开 {0}
+theme-studio		attached {0} as {1}	已将 {0} 附加为 {1}
+theme-studio		attached {0}	已附加 {0}
+theme-studio		 with {0} file(s)	（含 {0} 个文件）
+theme-studio		JSON error: {0}	JSON 错误：{0}
+theme-studio		edited	已编辑
+theme-studio		{0} still(s) drawn	已生成 {0} 张截图
+theme-studio		stills: {0}	截图：{0}
+theme-studio		{0} problem(s)	{0} 个问题
+theme-studio		, {0} note(s)	，{0} 条提示
+theme-studio		engine: {0}	引擎：{0}
+theme-studio		optimized: {0} fix	优化完成：{0} 项修复
+theme-studio		by {0}	作者：{0}
+theme-studio		':' expected	需要冒号 ':'
+theme-studio		a value expected	此处需要一个值
+theme-studio		')' expected	需要右括号 ')'
+theme-studio		a string that doesn't end	字符串未闭合
+theme-studio		',' or ')' expected	需要逗号 ',' 或右括号 ')'
+theme-studio		more after the end	表达式结束后仍有内容
+theme-studio		unexpected '{0}'	意外的字符 '{0}'
+theme-studio		{0} at {1}	{0}（字节位置 {1}）
+theme-studio		{0} in "{1}"	{0}，表达式为“{1}”
+theme-studio		default	默认
+theme-studio		the {0} button	{0} 键
+theme-studio		 — Banana Theme Studio	 — Banana 主题工作室
+theme-studio		single	单个值
+theme-studio		name	名称
+theme-studio		add	添加
+theme-studio		hints	按钮提示
+theme-studio		{0} changes with the clock (it reads "time"), so the {1} screen redraws {2} times a second for as long as the menu is open, even when nobody touches anything.	{0} 读取了 time，随时钟变化；只要菜单打开，即使无人操作，{1}画面也会每秒重绘 {2} 次。
+theme-studio		{0} changes with the clock (it reads "time"), so the {1} screens redraw {2} times a second for as long as the menu is open, even when nobody touches anything.	{0} 读取了 time，随时钟变化；只要菜单打开，即使无人操作，{1}画面也会每秒重绘 {2} 次。
+theme-studio		 {0} other thing moves with the clock there too; the screen only rests when all of them are still.	此外还有 {0} 个元素随时钟变化，所有元素静止后画面才会停止重绘。
+theme-studio		 {0} other things move with the clock there too; the screen only rests when all of them are still.	此外还有 {0} 个元素随时钟变化，所有元素静止后画面才会停止重绘。
+theme-studio		Hold {0} still	固定 {0}
+theme-studio		with everything still, the {0} screens stop redrawing at rest	内容全部静止时，{0}画面停止重绘
+theme-studio		with everything still, the {0} screen stops redrawing at rest	内容全部静止时，{0}画面停止重绘
+theme-studio		property (x, y, scale…)	属性（x、y、scale…）
+theme-studio		“{0}” is used {1} time(s). Delete it anyway? Those elements will draw nothing.	“{0}”被引用了 {1} 次。仍要删除吗？引用它的元素将不再显示。
+theme-studio		Make smaller copies of {0} picture(s)?\n\n	为 {0} 张图片创建较小的副本？\n\n
+theme-studio		The engine reported {0} problem(s):	引擎报告了 {0} 个问题：
+theme-studio		Problems ({0})	问题（{0}）
+theme-studio		{0} is {1} × {2}: over 4096 px, the menu uses its default instead	{0} 的尺寸为 {1} × {2}，超过 4096 像素限制，菜单将使用默认图片。
+theme-studio		the {0}{1} at {2}	{2} 处的{0}{1}
+theme-studio		{0} fewer element(s) per frame	每帧少处理 {0} 个元素
+theme-studio		Shrink the picture {0} from {1}x{2} to {3}x{4}	将图片 {0} 从 {1}×{2} 缩小至 {3}×{4}
+theme-studio		The picture {0} is {1}x{2}	图片 {0} 的尺寸为 {1}×{2}
+theme-studio		{0} picture(s) reloaded and resized	重新读取并缩放 {0} 张图片
+theme-studio		{0} rounded or shaded box(es) repainted	重新绘制 {0} 个带圆角或阴影的方框
+theme-studio		{0} text element(s) rendered again	重新渲染 {0} 个文字元素
+theme-studio		text	文字
+theme-studio		picture	图片
+theme-studio		box	方框
+theme-studio		group	组
+theme-studio		list	列表
+theme-studio		top	上屏
+theme-studio		bottom	下屏
+theme-studio		Add an element to the {0} screen	向{0}添加元素
+theme-studio		{0} still(s)	{0} 张截图
+theme-studio		{0} top	{0}（上屏）
+theme-studio		{0} bottom	{0}（下屏）
+theme-studio		{0} is {1} × {2}. The menu reads pictures up to 4096 px a side and would show its own icon instead.	{0} 的尺寸为 {1} × {2}。单边超过 4096 像素时，菜单会显示内置图标。
+theme-studio		 and 	和
+theme-studio		{0} element(s)	{0} 个元素
+theme-studio		Move the moving var "{0}" into the {1} place(s) that use it	将动态变量“{0}”内联到引用它的 {1} 处
