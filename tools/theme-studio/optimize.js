@@ -188,7 +188,7 @@
       if (this.kind === "text" && isStr(e.text)) hint = ' "' + (Array.from(e.text).slice(0, 24).join("") + (Array.from(e.text).length > 24 ? "..." : "")) + '"';
       else if (this.kind === "image" && isStr(e.src)) hint = " " + Array.from(e.src).slice(0, 32).join("");
       else if (isStr(e.use)) hint = " (" + e.use + ")";
-      return "the " + what + hint + " at " + pathStr(this.path);
+      return T("the {0}{1} at {2}", [T(what), hint, pathStr(this.path)]);
     }
     ancestors() { const out = []; for (let n = this.parent; n; n = n.parent) out.push(n); return out; }
   }
@@ -385,7 +385,7 @@
   function viewsText(views) {
     const names = { home: "home", library: T("game list"), launch: "launch" };
     const vs = ["home", "library", "launch"].filter((v) => views.has(v)).map((v) => names[v]);
-    return vs.length <= 2 ? vs.join(" and ") : vs.slice(0, -1).join(", ") + " and " + vs[vs.length - 1];
+    return vs.length <= 2 ? vs.join(T(" and ")) : vs.slice(0, -1).join(", ") + T(" and ") + vs[vs.length - 1];
   }
   const nodeViews = (theme, n) => (n.screen ? viewsOf(theme, n.screen) : new Set());
   function hiddenNodes(theme, nodes) {
@@ -459,7 +459,7 @@
       const users = live.filter((n) => nodeLeaves(n).some((l) => namesOr(l[1]).has(name)));
       let uviews = new Set(); users.forEach((u) => { uviews = union(uviews, nodeViews(theme, u)); });
       const detail = T('The var "') + name + T('" changes with the clock (it reads "time"). Vars are worked out for every frame on every screen, so it keeps all of them redrawing ') +
-        trunc(fps) + T(" times a second, even where nothing uses it. Holding it still freezes everything that uses it (") + users.length + " element" + (users.length === 1 ? "" : "s") + T(") as it looks when the menu starts.");
+        trunc(fps) + T(" times a second, even where nothing uses it. Holding it still freezes everything that uses it (") + T("{0} element(s)", [users.length]) + T(") as it looks when the menu starts.");
       if (direct) out.push(F("hold-still:" + pathStr(vpath), "hold-still", LOOK, T('Hold the var "') + name + '" still', detail, vpath,
         { saving: T("with everything still, every screen stops redrawing at rest"), weight: 3, data: { paths: [vpath] } }));
       if (canInline(theme, name)[0]) {
@@ -468,7 +468,7 @@
         const gain = new Set([...idle].filter((v) => !busy.has(v)));
         const nref = varRefs(theme, name).length;
         out.push(F("inline-time-var:" + pathStr(vpath), "inline-time-var", SAFE,
-          T('Move the moving var "') + name + T('" into the ') + (nref === 1 ? "place" : nref + " places") + T(" that use") + (nref === 1 ? "s" : "") + " it",
+          T("Move the moving var \"{0}\" into the {1} place(s) that use it", [name, nref]),
           T('The var "') + name + T('" reads "time", and vars are worked out on every screen for every frame, so it keeps every screen redrawing ') + trunc(fps) +
           T(" times a second. Writing its formula into the elements that use it instead keeps exactly the same picture, and the screens that don't use it (") +
           (viewsText(new Set(["home", "library"].filter((v) => !uviews.has(v)))) || "none") + T(") no longer redraw because of it."),
@@ -670,7 +670,7 @@
       const what = { visible: T('is never visible ("visible" is always false)'), if: T('is never shown ("if" is always false)'), opacity: T("is fully transparent") }[why];
       out.push(F("hidden:" + pathStr(n.path), "hidden", SAFE, T("Remove ") + n.label() + T(", which is never drawn"),
         cap(n.label()) + " " + what + T(", but the engine still looks at it") + (n.children.length ? T(" and everything in it") : "") + T(" for every frame."),
-        n.path, { saving: (1 + count(n)) + " element" + (count(n) === 0 ? "" : "s") + T(" less per frame"), weight: n.children.length ? 1 : 0 }));
+        n.path, { saving: T("{0} fewer element(s) per frame", [1 + count(n)]), weight: n.children.length ? 1 : 0 }));
     });
     return out;
   }
@@ -865,7 +865,7 @@
         const [nw, nh] = capSize(need, sw, sh);
         if (nw * nh <= 0.75 * sw * sh) {
           const times = pyRound(sw * sh / (nw * nh));
-          out.push(F("image-cap:" + rel, "image-cap", LOOK, T("Shrink the picture ") + rel + " from " + sw + "x" + sh + " to " + nw + "x" + nh,
+          out.push(F("image-cap:" + rel, "image-cap", LOOK, T("Shrink the picture {0} from {1}x{2} to {3}x{4}", [rel, sw, sh, nw, nh]),
             T("The picture file is ") + sw + "x" + sh + T(" but is never drawn bigger than ") + Math.ceil(tw / CAP_SCALE * PLUS_SCALE) + "x" + Math.ceil(th / CAP_SCALE * PLUS_SCALE) +
             T(" (on the RG DS Plus). The engine reads and shrinks the whole file each time it needs the picture at a new size, so a file ") + times + T(" times too big costs ") + times +
             T(" times the time and memory. A copy at ") + nw + "x" + nh + T(" (still twice what the RG DS shows) looks the same apart from rare one-level colour differences."),
@@ -873,7 +873,7 @@
               data: { file: f, ref: refs[f], old: [sw, sh], new: [nw, nh] } }));
         }
       } else if (sw * sh > 1024 * 768 * 1.5) {
-        out.push(F("image-big:" + rel, "image-big", ADVICE, T("The picture ") + rel + " is " + sw + "x" + sh,
+        out.push(F("image-big:" + rel, "image-big", ADVICE, T("The picture {0} is {1}x{2}", [rel, sw, sh]),
           T("It is bigger than either handheld's screen (1024x768 at most), and its drawn size can't be worked out from the theme (it depends on expressions), so it is left alone. ") +
           T("Saving it at the largest size it is shown at makes it load faster and take less memory."), us[0][0].keyPath(us[0][1]), { weight: 1, fixable: false }));
       }
@@ -940,9 +940,9 @@
       }
       if (!inside.image && !inside.shape && !inside.text) continue;
       const hw = how(d.scale);
-      const parts = [inside.image ? inside.image + " picture" + (inside.image > 1 ? T("s are") : " is") + T(" read and resized again") : "",
-        inside.shape ? inside.shape + T(" rounded or shaded box") + (inside.shape > 1 ? "es" : "") + " repainted" : "",
-        inside.text ? inside.text + " text" + (inside.text > 1 ? "s" : "") + T(" rendered again") : ""];
+      const parts = [inside.image ? T("{0} picture(s) reloaded and resized", [inside.image]) : "",
+        inside.shape ? T("{0} rounded or shaded box(es) repainted", [inside.shape]) : "",
+        inside.text ? T("{0} text element(s) rendered again", [inside.text]) : ""];
       out.push(F("scaled-group:" + pathStr(n.path), "scaled-group", ADVICE, cap(n.label()) + T(" grows and shrinks ") + hw,
         T('Its "scale" changes ') + hw + T(", and everything in it is drawn at its new size: for each new size ") + parts.filter(Boolean).join(", ") +
         T(". A scale that only switches between two values (selected or not) costs this once per value; one that slides through many sizes costs it for every frame of the slide."),

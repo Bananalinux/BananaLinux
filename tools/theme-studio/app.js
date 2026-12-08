@@ -447,7 +447,7 @@
       } else {
         const keys = Object.keys(cur);
         keys.forEach(function (k) { const f = h("div"); box.appendChild(f); field(f, k, () => cur[k], (nv) => { const o = Object.assign({}, get()); o[k] = nv; set(o); markDirty(); }, "number"); });
-        const addKey = h("input", { type: "text", placeholder: "property (x, y, scale…)" });
+        const addKey = h("input", { type: "text", placeholder: T("property (x, y, scale…)") });
         const add = h("button", { class: "ghost", type: "button" }, "+"); add.onclick = () => { if (!addKey.value) return; const o = Object.assign({}, get()); o[addKey.value] = 100; set(o); markDirty(); build(); };
         const back = h("button", { class: "ghost", type: "button" }, T("one number")); back.onclick = () => { set(100); markDirty(); build(); };
         box.appendChild(h("div", { class: "ctl" }, addKey, add, back));
@@ -527,7 +527,7 @@
       const nm = h("span", { class: "name" + (state.screen === scr ? " on" : ""), title: T("Click to work on this screen: elements you add go here") }, scr === "top" ? T("Top screen") : T("Bottom screen"));
       nm.onclick = () => { state.screen = scr; state.addScreen = scr; renderTree(); renderPalette(); };
       head.appendChild(nm);
-      const add = h("button", { class: "ghost small", type: "button", title: T("Add an element to the ") + scr + " screen" }, icon("plus"), T("Add"));
+      const add = h("button", { class: "ghost small", type: "button", title: T("Add an element to the {0} screen", [T(scr)]) }, icon("plus"), T("Add"));
       add.onclick = (e) => { e.stopPropagation(); addTo(screenArr(scr), ["screens", state.view, scr], undefined, add); }; head.appendChild(add);
       pane.appendChild(head);
       const arr = screenArr(scr);
@@ -859,7 +859,7 @@
     const bytes = new Uint8Array(await file.arrayBuffer());
     const info = pictureInfo(bytes);
     if (!info) { alert(file.name + T(" isn't a PNG or JPEG picture, which is all the menu reads.")); return; }
-    if (info.w > 4096 || info.h > 4096) { alert(file.name + " is " + info.w + " × " + info.h + T(". The menu reads pictures up to 4096 px a side and would show its own icon instead.")); return; }
+    if (info.w > 4096 || info.h > 4096) { alert(T("{0} is {1} \u00d7 {2}. The menu reads pictures up to 4096 px a side and would show its own icon instead.", [file.name, info.w, info.h])); return; }
     const th = state.theme; th.icons = th.icons || {};
     const old = th.icons[id], ext = info.type === "jpeg" ? (/\.jpe?g$/i.test(file.name) ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : ".jpg") : ".png";
     // its own file under the theme's folder; a path the theme already gave it is kept when it has the right kind
@@ -913,7 +913,7 @@
       };
       const del = h("button", { class: "ghost danger icon-btn", type: "button", title: T("Delete ") + n, "aria-label": T("Delete ") + n }, icon("trash")); del.onclick = () => {
         let used = 0; eachElement((el) => { if (el.use === n) used++; });
-        if (used && !confirm(n + T(" is used ") + used + (used === 1 ? " time" : " times") + T(". Delete it anyway? Those elements will draw nothing."))) return;
+        if (used && !confirm(T("“{0}” is used {1} time(s). Delete it anyway? Those elements will draw nothing.", [n, used]))) return;
         delete comps[n]; if (state.sel && state.sel[0] === "components" && state.sel[1] === n) state.sel = null; markDirty(); renderAll(); rerender();
       };
       row.appendChild(edit); row.appendChild(ren); row.appendChild(del); pane.appendChild(row);
@@ -1135,7 +1135,7 @@
     putAsset(rel, file.name, new Uint8Array(await file.arrayBuffer()));
     const a = state.assets[rel];
     if (/^(png|jpe?g)$/.test(assetExt(rel)) && !a.info) setStatus(file.name + T(" isn't a PNG or JPEG: the menu won't draw it"), "bad");
-    else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) setStatus(file.name + " is " + a.info.w + " × " + a.info.h + T(": over 4096 px, the menu uses its default instead"), "bad");
+    else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) setStatus(T("{0} is {1} × {2}: over 4096 px, the menu uses its default instead", [file.name, a.info.w, a.info.h]), "bad");
     else setStatus(T("attached {0} as {1}", [file.name, rel]), "ok");
     markDirty(); renderAssets(); renderIcons();
   }
@@ -1372,7 +1372,7 @@
     const scr = h("input", { type: "text", spellcheck: "false", value: state.script || DEFAULT_SCRIPT, title: T("The script: home N, lib S G, wait MS, press BUTTON, touch SCREEN X Y, shot NAME") });
     scr.onchange = () => { state.script = scr.value; };
     pane.appendChild(h("div", { class: "stills" }, h("b", null, T("Stills")), h("div", { class: "muted", style: "font-size:12px" }, T("Pictures of the screens after a script of button presses, shown under the preview.")),
-      h("div", { class: "ctl" }, scr, go, h("span", { class: "pill" }, state.shots ? state.shots.length + " still(s)" : T("none yet")))));
+      h("div", { class: "ctl" }, scr, go, h("span", { class: "pill" }, state.shots ? T("{0} still(s)", [state.shots.length]) : T("none yet")))));
     const b = ENGINE && ENGINE.build;
     pane.appendChild(h("div", { class: "about" }, liveOk()
       ? T("The preview runs the handheld's own menu engine in this page") + (b ? " (built " + b.built + ")" : "") + T(": what you see is what the handheld shows.")
@@ -1580,8 +1580,8 @@
         const card = h("div", { class: "shot" });
         card.appendChild(h("div", { class: "cap" }, s.name + "  (top / bottom)"));
         const pair = h("div", { class: "pair" });
-        if (s.top) pair.appendChild(h("img", { src: s.top, alt: s.name + " top" }));
-        if (s.bot) pair.appendChild(h("img", { src: s.bot, alt: s.name + " bottom" }));
+        if (s.top) pair.appendChild(h("img", { src: s.top, alt: T("{0} top", [s.name]) }));
+        if (s.bot) pair.appendChild(h("img", { src: s.bot, alt: T("{0} bottom", [s.name]) }));
         card.appendChild(pair); shots.appendChild(card);
       });
       if (liveOk()) { const clr = h("button", { class: "ghost small", type: "button" }, icon("x"), T("Clear the stills")); clr.onclick = () => { state.shots = null; renderPreview(); renderPreviewControls(); }; shots.appendChild(clr); }
@@ -1627,11 +1627,11 @@
   }
   function showLog(text, errors) {
     const log = $("#log"); log.innerHTML = "";
-    if (errors && errors.length) { log.appendChild(h("div", { class: "i" }, errors.length + T(" problem(s) the engine reports:"))); errors.forEach((e) => log.appendChild(h("div", { class: "e" }, e))); }
+    if (errors && errors.length) { log.appendChild(h("div", { class: "i" }, T("The engine reported {0} problem(s):", [errors.length]))); errors.forEach((e) => log.appendChild(h("div", { class: "e" }, e))); }
     else log.appendChild(h("div", { class: "i" }, T("No problems: the engine is happy with the theme.")));
     if (text) log.appendChild(h("div", { class: "i" }, text.slice(0, 4000)));
     const tab = document.querySelector('.tabs[data-group="bottom"] button[data-tab="problems"]');
-    if (tab) { tab.textContent = errors && errors.length ? T("Problems (") + errors.length + ")" : T("No problems"); tab.classList.toggle("bad", !!(errors && errors.length)); }
+    if (tab) { tab.textContent = errors && errors.length ? T("Problems ({0})", [errors.length]) : T("No problems"); tab.classList.toggle("bad", !!(errors && errors.length)); }
   }
 
   // ---- open / save / export --------------------------------------------------------------------------
@@ -1829,7 +1829,7 @@
     apply.onclick = async () => {
       const chosen = found.filter((f) => ticked[f.id]);
       const pics = chosen.filter((f) => f.rule === "image-cap");
-      if (pics.length && !confirm(T("Make smaller copies of ") + pics.length + " picture" + (pics.length === 1 ? "" : "s") + "?\n\n" +
+      if (pics.length && !confirm(T("Make smaller copies of {0} picture(s)?\n\n", [pics.length]) +
         pics.map((f) => f.data.ref + ": " + f.data.old.join("x") + " -> " + f.data.new.join("x")).join("\n") +
         T("\n\nThe theme will name the copies (they are attached and go into Export); the originals stay as they are."))) return;
       const r = OPT.apply(doc, chosen, files);
