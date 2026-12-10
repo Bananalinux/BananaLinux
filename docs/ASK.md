@@ -47,6 +47,11 @@ subscription; it comes from the provider's own console.
   on the start page shows it, and an answer that comes in lights a dimmed panel.
 - The game keeps running on the other screen all the while: its buttons stay the game's.
 
+**DS games (BananaDS)**: the in-game menu (F) has a **Y Ask** pill beside Hotkeys and Select, and Y opens it. The
+same questions and the Screenshot switch, a keyboard for the d-pad or touch (Y deletes, X is a space, L is Shift,
+START asks), and the answer in pages (up and down) with **More** (X) and **Reply** (A). The game stays paused while the
+menu waits; the picture is both of the DS's screens, top over bottom, at the DS's own 256x384.
+
 A conversation is 8 questions at most; the next one starts a new one (every question sends the whole conversation
 again, so a long one costs more with each).
 
@@ -71,6 +76,11 @@ again, so a long one costs more with each).
 - **The log**: `game panel: Ask <provider>, <model>` (or why it is off) at every game, `ask: ...` for each question
   and answer, in banana-ui's log. The key is never written there.
 
+- **banana-ask** (`ui/src/ask.cpp`): the same requests for an emulator that draws its own menu over both screens,
+  one question a run. `banana-ask check` says whether hints.conf can be used; `banana-ask ask --dir <folder> [--new]
+  [--png <file>] --game <name> --system <name> --rom <file> <question>` prints the answer (and `Sites: ...` last when
+  a search was cited) and keeps the conversation in the folder for the next question (BananaDS: `/run/banana/ask-ds`).
+
 ## Tests
 
 `ui/tests/hint-test.cpp` (in `ui/tests/run.sh`): hints.conf, the requests for both kinds of server, the answers read
@@ -78,7 +88,9 @@ again, so a long one costs more with each).
 stand-in server on the PC (a search that pauses, a follow-up that carries the first answer, a server's error).
 `run.sh` also runs the panel headless against `ui/tests/ask-server.py`: no tile without hints.conf, the start page, a
 question with the screenshot (`askshot` plays the emulator's), the answer, a typed reply, Done and the back button,
-with the pictures of each page in `ui/tests/out`.
+with the pictures of each page in `ui/tests/out`. And `banana-ask` against the same stand-in: `check` with and without
+hints.conf, a question with a picture, a follow-up that carries the conversation, and `--new`. BananaDS's side is its
+`tests/menu_ask_test.c`, the menu's pages with a stand-in banana-ask.
 
 ## Not yet
 
@@ -89,7 +101,7 @@ Ask today:
   Ask there needs banana-ui to keep the bottom panel by a DRM lease, as it does for RetroArch (the ports' SDL is
   Banana's and already draws on display 0 only), and the port's screenshot from the top panel's plane, since a port has
   no SCREENSHOT command.
-- **DS games** (DraStic, BananaDS) use both screens. Ask there would be a page of the emulator's in-game menu (F), with
-  the game paused, the picture from the frame the menu already shows.
+- **DS games on DraStic** (SuperDrastic's menu): BananaDS's Ask pages would carry over, with DraStic's frame for the
+  picture.
 - **A hotkey from anywhere** (bananad, which sees every button): the same back button, handed to whichever of the two
   above is running.

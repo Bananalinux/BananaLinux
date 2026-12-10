@@ -55,6 +55,10 @@ banana-scrape: src/scrape.cpp src/boxart_pick.h src/pbp.h src/json.cpp src/json.
 banana-sync: src/sync.cpp src/sync_core.cpp src/sync_romm.cpp src/save_adapt.cpp src/save_adapt.h src/save_paths.cpp src/save_paths.h src/save_vault.cpp src/save_vault.h src/sync_core.h src/sync_romm.h src/sync_util.h src/get_list.cpp src/get_list.h src/json.cpp src/json.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/sync.cpp src/sync_core.cpp src/sync_romm.cpp src/save_adapt.cpp src/save_paths.cpp src/save_vault.cpp src/get_list.cpp src/json.cpp -ldl
 
+# Ask for the emulators with menus of their own (BananaDS's): hint.h's questions, one a run (src/ask.cpp)
+banana-ask: src/ask.cpp src/hint.cpp src/hint.h src/json.cpp src/json.h
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/ask.cpp src/hint.cpp src/json.cpp -lpthread -ldl
+
 # Bshare (the shelf's tile): files to and from phones and computers with LocalSend, run by banana-ui while Receive
 # is on or its page is open (settings_bshare.cpp)
 banana-bshare: src/bshare.cpp src/json.cpp src/json.h
@@ -198,6 +202,7 @@ install:
 	install -D -m 755 banana-sync $(DESTDIR)/usr/bin/banana-sync
 	install -D -m 755 banana-bshare $(DESTDIR)/usr/bin/banana-bshare
 	install -D -m 755 banana-fetch $(DESTDIR)/usr/bin/banana-fetch
+	install -D -m 755 banana-ask $(DESTDIR)/usr/bin/banana-ask
 	# (Bshare's tile on the shelf: its one entry, systems.conf's [bshare])
 	mkdir -p $(DESTDIR)/usr/share/banana/apps/bshare
 	touch $(DESTDIR)/usr/share/banana/apps/bshare/Bshare.app
@@ -217,7 +222,7 @@ install:
 clean:
 	rm -rf rc-obj
 	rm -f tests/kms-retry-test tests/sd2-race-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test tests/hint-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-ask banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test tests/hint-test
 	rm -f tests/pbp-test
 
 .PHONY: host install clean

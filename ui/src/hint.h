@@ -59,8 +59,9 @@ namespace banana
 		// a question as it is sent: the first one of a conversation names the game, its system and its file
 		Msg questionMsg(const std::string& question, const std::string& png, bool first, const std::string& game,
 			const std::string& system, const std::string& rom);
-		// the request, here and now (on the Conversation's thread): msgs the conversation so far, the question last; a
-		// reply that pauses (a long web search) is sent back until it ends
+		// the request, here and now (the Conversation's thread, and banana-ask for the emulators with menus of their
+		// own): msgs the conversation so far, the question last; a reply that pauses (a long web search) is sent back
+		// until it ends
 		struct Answer
 		{
 			bool ok = false;

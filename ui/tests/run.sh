@@ -108,6 +108,49 @@ make -s -C "$HERE" tests/playtime-test >/dev/null && "$HERE/tests/playtime-test"
 make -s -C "$HERE" tests/away-test >/dev/null && "$HERE/tests/away-test" 2> "$OUT/away-test.log" || { echo "FAIL play time while away: $(grep FAIL "$OUT/away-test.log" | head -3)"; fail=1; }
 # Ask on the game panel: its requests and answers, a conversation against a stand-in server (hint.h)
 make -s -C "$HERE" tests/hint-test >/dev/null && "$HERE/tests/hint-test" "$OUT" 2> "$OUT/hint-test.log" || { echo "FAIL Ask's requests and answers: $(grep FAIL "$OUT/hint-test.log" | head -3)"; fail=1; }
+# banana-ask (BananaDS's menu asks through it): "off" without hints.conf; with one, a question with the game's screen
+# against the stand-in server, a follow-up that carries the conversation kept in its folder, and --new starting over
+if make -s -C "$HERE" banana-ask >/dev/null; then
+    BA=$OUT/banana-ask; rm -rf "$BA"; mkdir -p "$BA/req" "$BA/conv"
+    BANANA_HINTS="$BA/none.conf" "$HERE/banana-ask" check > "$BA/check-none.txt" && { echo "FAIL banana-ask: check said yes without hints.conf"; fail=1; }
+    grep -q '^off not set up' "$BA/check-none.txt" || { echo "FAIL banana-ask: check without hints.conf: $(cat "$BA/check-none.txt")"; fail=1; }
+    python3 -I "$HERE/tests/ask-server.py" "$BA/port" "$BA/req" & BAPID=$!
+    for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$BA/port" ] && break; sleep 0.2; done
+    printf 'key = test-key\nurl = http://127.0.0.1:%s\n' "$(cat "$BA/port")" > "$BA/hints.conf"
+    export BANANA_HINTS="$BA/hints.conf"
+    "$HERE/banana-ask" check > "$BA/check.txt" && grep -q '^ok anthropic claude-opus-5-5 screenshot=on' "$BA/check.txt" ||
+        { echo "FAIL banana-ask: check with hints.conf: $(cat "$BA/check.txt")"; fail=1; }
+    "$HERE/banana-ask" ask --dir "$BA/conv" --new --png "$HERE/assets/overrides/logo@1x.png" --game "Test Quest" --system "Nintendo DS" \
+        --rom /roms/nds/test.nds "Where should I go next?" > "$BA/a1.txt" 2> "$BA/a1.log" || { echo "FAIL banana-ask: the first question exited $?"; fail=1; }
+    grep -q '^Head north out of the village' "$BA/a1.txt" || { echo "FAIL banana-ask: the first answer: $(head -c 200 "$BA/a1.txt")"; fail=1; }
+    "$HERE/banana-ask" ask --dir "$BA/conv" --game "Test Quest" "And then?" > "$BA/a2.txt" 2> "$BA/a2.log" || { echo "FAIL banana-ask: the follow-up exited $?"; fail=1; }
+    grep -q '^Talk to the old man' "$BA/a2.txt" || { echo "FAIL banana-ask: the follow-up's answer: $(head -c 200 "$BA/a2.txt")"; fail=1; }
+    "$HERE/banana-ask" ask --dir "$BA/conv" --new "Start over" > /dev/null 2>&1
+    unset BANANA_HINTS
+    kill $BAPID 2>/dev/null; wait $BAPID 2>/dev/null || true
+    python3 -I - "$BA/req" <<'PYEOF' || fail=1
+import json, sys
+d = sys.argv[1]
+def fail(m):
+    print("FAIL banana-ask's requests: " + m)
+    sys.exit(1)
+try:
+    r = [json.load(open("%s/request-%d.json" % (d, i))) for i in range(3)]
+except OSError as e:
+    fail("three requests weren't made: %s" % e)
+first = r[0]["messages"][0]["content"]
+if not (isinstance(first, list) and first[0]["type"] == "image"):
+    fail("the first question has no screenshot")
+if "Game: Test Quest\nSystem: Nintendo DS\nFile: test.nds" not in first[1]["text"]:
+    fail("the first question doesn't name the game: " + first[1]["text"][:120])
+if [m["role"] for m in r[1]["messages"]] != ["user", "assistant", "user"]:
+    fail("the follow-up doesn't carry the conversation: %s" % [m["role"] for m in r[1]["messages"]])
+if len(r[2]["messages"]) != 1:
+    fail("--new didn't start a new conversation: %d messages" % len(r[2]["messages"]))
+PYEOF
+else
+    echo "FAIL banana-ask didn't build"; fail=1
+fi
 make -s -C "$HERE" tests/lang-test >/dev/null && "$HERE/tests/lang-test" "$HERE/assets/lang" 2> "$OUT/lang-test.log" || { echo "FAIL the menu's languages: $(grep FAIL "$OUT/lang-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/sd2-race-test >/dev/null && "$HERE/tests/sd2-race-test" "$OUT" 2> "$OUT/sd2-race-test.log" || { echo "FAIL the second card boot race: $(grep FAIL "$OUT/sd2-race-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/pico8-art-test >/dev/null && "$HERE/tests/pico8-art-test" "$OUT" 2> "$OUT/pico8-art-test.log" || { echo "FAIL PICO-8 cart artwork: $(grep FAIL "$OUT/pico8-art-test.log" | head -3)"; fail=1; }
