@@ -1,0 +1,95 @@
+# Ask
+
+Ask is a page of the game panel (the other screen while a RetroArch or BananaFront game plays on one): questions about
+the game, as "where do I go next?", "how do I beat this boss?" or "what are this character's moves?", answered by a
+language model in a few short sentences, with a picture of the game's screen so the model can see where the player is.
+It is meant for the moment a player is stuck, without a phone, a browser or a guide full of ads.
+
+BananaOS comes with no account and no key: Ask is there only when `banana/hints.conf` on the card names one. Nothing
+is sent anywhere before that.
+
+## Setting it up
+
+`banana/hints.conf.example` is on every card (`data-layout` copies it from `/etc/banana`, as it does the README).
+Copy it as `banana/hints.conf` (over file sharing, or with the card in a computer) and put a key in:
+
+```
+provider = anthropic
+key = sk-ant-...
+```
+
+The game panel has an **Ask** tile from the next game on. The file's lines:
+
+| key | values | meaning |
+|---|---|---|
+| `provider` | `anthropic` (no line), `openai` | Anthropic's Messages API, or any server that speaks OpenAI's chat completions: OpenAI, OpenRouter, Ollama or llama.cpp on a computer at home |
+| `key` | | the account's API key; a server at home may need none (then `url` is enough) |
+| `model` | | `claude-opus-5-5` when there is no line and the provider is Anthropic; `claude-haiku-5-5` is cheaper and quicker. For `openai`, the server's name for the model (one that reads pictures, for the screenshot) |
+| `url` | | the server's base, when it isn't the provider's own: `http://<address>:11434/v1` for Ollama |
+| `screenshot` | `on` (no line), `off` | the game's screen with every question; the start page has a switch for the game being played |
+| `search` | `on` (no line), `off` | Anthropic: the model may search the web (a guide, a wiki) before it answers; it costs a little more and takes longer |
+| `effort` | `low` (no line), `medium`, `high`, `off` | Anthropic: how long the model thinks; `off` sends none (a model that doesn't take it) |
+| `fallbacks` | `on` (no line), `off` | Anthropic: a question the model declines is answered by another model, on the server |
+
+The account is the player's: what each question costs is between them and their provider. A key is not a claude.ai
+subscription; it comes from the provider's own console.
+
+## Using it
+
+- **Ask** (the tile between Fast and Quit: Quit keeps its place at the row's end), or the **back button** beside F while the game plays (it is no RetroPad button: the game never
+  has it). Back opens and closes Ask, unless it is the Game Boy Advance companion's button (Settings > Other systems >
+  Buttons > Game Boy Advance > Back).
+- The start page: five questions asked the most, **Type a question...** (the panel's keyboard, by touch), the
+  **Screenshot** switch, **The last answer**, and **Back to the game panel**.
+- The answer: a page at a time (**Prev**, **Next**), **More** (the full answer, spoilers and all), **Reply** (a
+  question that follows on: the model has the whole conversation), **New** (the start page: a new conversation) and
+  **Done** (the tiles). A question still on its way when Done is tapped is answered all the same: **The last answer**
+  on the start page shows it, and an answer that comes in lights a dimmed panel.
+- The game keeps running on the other screen all the while: its buttons stay the game's.
+
+A conversation is 8 questions at most; the next one starts a new one (every question sends the whole conversation
+again, so a long one costs more with each).
+
+## How it works (ui/src/hint.{h,cpp}, the pages in ui/src/settings_gamepanel.cpp `gameAsk*` / `ask*`)
+
+- **The screenshot**: the panel writes `SCREENSHOT` down the emulator's command pipe (RetroArch and BananaFront both
+  take it) and watches `/data/screenshots` for the picture that wasn't there before; once its size is the same at two
+  looks 100 ms apart it is read, deleted (it was taken for the question, not by the player) and sent with the question
+  as a PNG. No picture in 5 s: the question goes without. A picture over 3.5 MB goes without (Anthropic takes 5 MB, and
+  base64 adds a third).
+- **The request** runs on a thread of its own (`hint::Conversation`), with libcurl `dlopen()`ed as the rest of
+  banana-ui does. Anthropic: `POST /v1/messages`, `anthropic-version: 2026-10-21`, the model's thinking left to the
+  model, `output_config.effort`, the web search tool (`web_search_20260209` for the models that have it, else
+  `web_search_20250305`, 3 searches at most) and `fallbacks: "default"` for the models that take it. A reply that
+  stops at `pause_turn` (a long search) is sent back as it is, and the server carries on (4 rounds at most). OpenAI's
+  kind: `POST <url>/chat/completions`, the system prompt as the first message, the picture as a `data:` URL.
+- **The conversation**: each answer's `content` goes back with the next question exactly as the server wrote it (its
+  search results and thinking blocks included, which the server checks); a question that failed is not kept, so Retry
+  asks it again as it was.
+- **The answer** is drawn as plain text: the model is asked for no markdown, and the `**`, `__` and `# ` it writes
+  anyway are taken out. The sites a web search's answer cites are listed under it.
+- **The log**: `game panel: Ask <provider>, <model>` (or why it is off) at every game, `ask: ...` for each question
+  and answer, in banana-ui's log. The key is never written there.
+
+## Tests
+
+`ui/tests/hint-test.cpp` (in `ui/tests/run.sh`): hints.conf, the requests for both kinds of server, the answers read
+(markdown, the cited sites, a refusal, a key refused, an answer cut off), and a conversation through libcurl against a
+stand-in server on the PC (a search that pauses, a follow-up that carries the first answer, a server's error).
+`run.sh` also runs the panel headless against `ui/tests/ask-server.py`: no tile without hints.conf, the start page, a
+question with the screenshot (`askshot` plays the emulator's), the answer, a typed reply, Done and the back button,
+with the pictures of each page in `ui/tests/out`.
+
+## Not yet
+
+The game panel is there for RetroArch and BananaFront games on one screen. The other games have no second screen for
+Ask today:
+
+- **Ports** (PortMaster): `run-port` keeps the bottom panel dark and banana-ui lets go of the display while one runs.
+  Ask there needs banana-ui to keep the bottom panel by a DRM lease, as it does for RetroArch (the ports' SDL is
+  Banana's and already draws on display 0 only), and the port's screenshot from the top panel's plane, since a port has
+  no SCREENSHOT command.
+- **DS games** (DraStic, BananaDS) use both screens. Ask there would be a page of the emulator's in-game menu (F), with
+  the game paused, the picture from the frame the menu already shows.
+- **A hotkey from anywhere** (bananad, which sees every button): the same back button, handed to whichever of the two
+  above is running.

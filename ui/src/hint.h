@@ -1,0 +1,105 @@
+#pragma once
+// banana-ui: Ask, the game panel's questions about the game being played ("where do I go next?", "how do I beat this
+// boss?"), answered by a language model on the internet with the player's own account: banana/hints.conf on the card
+// names the service, the key and the model. Nothing is sent anywhere until that file has a key (or a server's address).
+//
+// Two kinds of server: Anthropic's Messages API (Claude: the screenshot, and a web search the model may make to read a
+// guide for a game it doesn't know well), and anything that speaks OpenAI's chat completions (OpenAI, OpenRouter, and
+// Ollama or llama.cpp on a computer at home, with no key at all). The request runs on a thread of its own; the panel
+// looks at the answer as it draws.
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace banana
+{
+	namespace hint
+	{
+		struct Config
+		{
+			std::string provider = "anthropic";	// anthropic | openai
+			std::string key, model, url;		// url: the server's base ("" = the provider's own)
+			std::string effort = "low";		// anthropic: output_config.effort ("" = not sent)
+			bool search = true;				// anthropic: the web search tool
+			bool shot = true;				// the game's screen with each question
+			bool fallbacks = true;			// anthropic: a declined answer retried by the server on another model
+			std::string why;				// readConfig: why it can't be used ("" when it can)
+			bool usable() const { return why.empty(); }
+			bool anthropic() const { return provider != "openai"; }
+			std::string endpoint() const;	// the URL the question is posted to
+		};
+		// banana/hints.conf: "key = value" lines, # comments; a missing file is "not set up"
+		Config readConfig(const std::string& path);
+
+		// the system prompt: short answers for a small screen, the smallest hint first, no markdown
+		extern const char* const SYSTEM;
+
+		// the pieces, outside the thread (tests)
+		std::string jsonQuote(const std::string& s);
+		std::string base64(const std::string& bytes);
+		// a member of the top-level object, as its JSON text exactly as the server wrote it ("" when it isn't there):
+		// an answer's content goes back to the server unchanged with the next question
+		std::string rawMember(const std::string& json, const std::string& key);
+		// one message of the conversation, as each kind of server wants it
+		struct Msg { std::string role, anthropic, openai; };
+		Msg userMsg(const std::string& text, const std::string& png);
+		std::string requestBody(const Config& c, const std::vector<Msg>& msgs);
+		struct Reply
+		{
+			bool ok = false;
+			std::string text;		// the answer, for the panel (markdown's ** and #'s taken out)
+			std::string content;	// anthropic: the answer's content array as sent (the conversation's next turn)
+			std::string stop;		// stop_reason / finish_reason
+			std::string error;		// why there is no answer, for the panel
+			std::vector<std::string> sources;	// the web pages the answer cites (their sites)
+		};
+		Reply parseReply(const Config& c, long http, const std::string& body);
+
+		// a question as it is sent: the first one of a conversation names the game, its system and its file
+		Msg questionMsg(const std::string& question, const std::string& png, bool first, const std::string& game,
+			const std::string& system, const std::string& rom);
+		// the request, here and now (on the Conversation's thread): msgs the conversation so far, the question last; a
+		// reply that pauses (a long web search) is sent back until it ends
+		struct Answer
+		{
+			bool ok = false;
+			std::string text, error, stop;
+			std::vector<std::string> sources;
+			Msg reply;	// the answer as the conversation's next message
+		};
+		Answer askNow(const Config& c, const std::vector<Msg>& msgs);
+
+		// what the panel shows of the question in flight
+		struct Status
+		{
+			int state = 0;			// 0 nothing asked, 1 asking, 2 answered, 3 failed
+			int gen = 0;			// changes with every state or answer
+			std::string question, text, error;
+			std::vector<std::string> sources;
+			double started = 0;		// (ms, the panel's clock: the seconds shown while it waits)
+			int turns = 0;			// questions answered in this conversation
+		};
+
+		// the questions about one game: each follows on from the last (the server has the whole conversation) until
+		// reset (a new question from the start page)
+		class Conversation
+		{
+		public:
+			Conversation();
+			void reset(const std::string& game, const std::string& system, const std::string& rom);
+			// a question, on a thread: png the game's screen as a PNG file's bytes ("" none); the first question
+			// names the game
+			void ask(const Config& c, const std::string& question, const std::string& png, double nowMs);
+			Status status() const;
+			bool busy() const;
+			// the most questions one conversation takes (each sends the whole conversation again: a long one costs
+			// more with every question)
+			static constexpr int MAX_TURNS = 8;
+		private:
+			struct Shared;
+			std::shared_ptr<Shared> sh;
+			std::string game, system, rom;
+		};
+	}
+}

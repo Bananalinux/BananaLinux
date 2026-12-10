@@ -1,0 +1,222 @@
+// Ask on the game panel (hint.h): banana/hints.conf, the requests for both kinds of server, their answers read, and a
+// conversation through libcurl against a stand-in server on this computer (a web search that pauses, an error)
+#include "hint.h"
+#include "json.h"
+#include <arpa/inet.h>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+using namespace banana;
+static int fails;
+static void expect(bool ok, const char* what)
+{
+	if (!ok) { fprintf(stderr, "FAIL %s\n", what); fails++; }
+}
+static bool has(const std::string& s, const std::string& p) { return s.find(p) != std::string::npos; }
+
+static hint::Config conf(const std::string& dir, const std::string& text)
+{
+	std::string p = dir + "/hints.conf";
+	std::ofstream(p) << text;
+	return hint::readConfig(p);
+}
+
+// the stand-in server: answers each POST with the next of `replies` (status, body) and keeps the bodies it was sent
+struct Server
+{
+	int fd = -1, port = 0;
+	std::vector<std::pair<int, std::string>> replies;
+	std::vector<std::string> got;
+	std::thread th;
+	bool start()
+	{
+		fd = socket(AF_INET, SOCK_STREAM, 0);
+		int one = 1;
+		setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+		sockaddr_in a{};
+		a.sin_family = AF_INET;
+		a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		if (bind(fd, (sockaddr*)&a, sizeof a) || listen(fd, 4)) return false;
+		socklen_t l = sizeof a;
+		getsockname(fd, (sockaddr*)&a, &l);
+		port = ntohs(a.sin_port);
+		th = std::thread([this]
+		{
+			for (auto& r : replies)
+			{
+				int c = accept(fd, nullptr, nullptr);
+				if (c < 0) return;
+				std::string req;
+				char buf[65536];
+				size_t need = std::string::npos;
+				while (need == std::string::npos || req.size() < need)
+				{
+					ssize_t n = read(c, buf, sizeof buf);
+					if (n <= 0) break;
+					req.append(buf, (size_t)n);
+					size_t he = req.find("\r\n\r\n");
+					if (he != std::string::npos && need == std::string::npos)
+					{
+						size_t cl = req.find("Content-Length: ");
+						need = he + 4 + (cl == std::string::npos ? 0 : (size_t)atol(req.c_str() + cl + 16));
+					}
+				}
+				got.push_back(req);
+				std::string resp = "HTTP/1.1 " + std::to_string(r.first) + " X\r\nContent-Type: application/json\r\nContent-Length: " +
+					std::to_string(r.second.size()) + "\r\nConnection: close\r\n\r\n" + r.second;
+				(void)!write(c, resp.data(), resp.size());
+				close(c);
+			}
+		});
+		return true;
+	}
+	void stop() { if (th.joinable()) th.join(); if (fd >= 0) close(fd); }
+};
+
+static hint::Status waitDone(hint::Conversation& cv)
+{
+	for (int i = 0; i < 300 && cv.busy(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	return cv.status();
+}
+
+int main(int argc, char** argv)
+{
+	std::string dir = argc > 1 ? argv[1] : "/tmp";
+
+	// ---- banana/hints.conf
+	hint::Config c = hint::readConfig(dir + "/no-such-hints.conf");
+	expect(!c.usable(), "no file: not set up");
+	c = conf(dir, "# Ask\nprovider = anthropic\nkey =\n");
+	expect(!c.usable() && c.why == "no key", "Anthropic with no key: not usable");
+	c = conf(dir, "key = sk-ant-abc#def   # my key\nsearch = off\n");
+	expect(c.usable() && c.key == "sk-ant-abc#def", "a # inside the key stays; one after a space is a comment");
+	expect(c.model == "claude-opus-5-5" && !c.search && c.shot && c.effort == "low", "Anthropic's defaults: the model, screenshots on, effort low");
+	expect(c.endpoint() == "https://api.anthropic.com/v1/messages", "Anthropic's endpoint");
+	c = conf(dir, "provider = openai\nurl = http://192.168.0.10:11434/v1/\nmodel = llava\n");
+	expect(c.usable() && !c.anthropic(), "a server at home with no key (Ollama): usable");
+	expect(c.endpoint() == "http://192.168.0.10:11434/v1/chat/completions", "OpenAI's kind: /chat/completions after the address, its / dropped");
+	c = conf(dir, "provider = openai\nkey = sk-x\n");
+	expect(!c.usable() && c.why == "no model", "OpenAI's kind needs a model named");
+
+	// ---- the pieces
+	expect(hint::base64("") == "" && hint::base64("f") == "Zg==" && hint::base64("fo") == "Zm8=" && hint::base64("foo") == "Zm9v" &&
+		hint::base64("foobar") == "Zm9vYmFy", "base64 (RFC 4648's examples)");
+	expect(hint::jsonQuote("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\\u0001\"", "a JSON string");
+	const std::string body = "{\"id\":\"m\",\"content\":[{\"type\":\"text\",\"text\":\"a ] } \\\" x\"}],\"stop_reason\":\"end_turn\"}";
+	expect(hint::rawMember(body, "content") == "[{\"type\":\"text\",\"text\":\"a ] } \\\" x\"}]", "a member's JSON text, brackets in strings kept");
+	expect(hint::rawMember(body, "stop_reason") == "\"end_turn\"" && hint::rawMember(body, "nope").empty(), "another member; none");
+
+	// ---- the request: Anthropic's
+	c = conf(dir, "key = k\n");
+	std::vector<hint::Msg> msgs = { hint::userMsg("Where next?", "\x89PNG") };
+	std::string req = hint::requestBody(c, msgs);
+	std::string why;
+	JPtr j = parseJson(req, &why);
+	expect(j && j->isObj(), "Anthropic's request is JSON");
+	if (j)
+	{
+		expect(j->str("model") == "claude-opus-5-5" && j->num("max_tokens") > 1000, "the model, room for the answer");
+		expect(!j->get("thinking") && !j->get("temperature"), "no thinking setting, no temperature (the model's own)");
+		const JVal* oc = j->get("output_config");
+		expect(oc && oc->str("effort") == "low", "effort low");
+		const JVal* tools = j->get("tools");
+		expect(tools && tools->isArr() && tools->arr.size() == 1 && tools->arr[0]->str("type") == "web_search_20260209", "the web search tool, newest kind");
+		expect(j->str("fallbacks") == "default", "fallbacks for a model that has them");
+		const JVal* m = j->get("messages");
+		const JVal* ct = m && m->isArr() && !m->arr.empty() ? m->arr[0]->get("content") : nullptr;
+		expect(ct && ct->isArr() && ct->arr.size() == 2 && ct->arr[0]->str("type") == "image" && ct->arr[1]->str("text") == "Where next?",
+			"the screenshot, then the question");
+		if (ct && ct->isArr() && !ct->arr.empty())
+		{
+			const JVal* src = ct->arr[0]->get("source");
+			expect(src && src->str("media_type") == "image/png" && src->str("data") == hint::base64("\x89PNG"), "the picture in base64");
+		}
+	}
+	c = conf(dir, "key = k\nmodel = claude-haiku-5-5\neffort = off\n");
+	j = parseJson(hint::requestBody(c, { hint::userMsg("q", "") }));
+	expect(j && !j->get("output_config") && !j->get("fallbacks"), "effort off: none sent; no fallbacks for Haiku");
+	expect(j && j->get("tools") && j->get("tools")->arr[0]->str("type") == "web_search_20250305", "Haiku: the first web search tool");
+
+	// ---- the request: OpenAI's kind
+	c = conf(dir, "provider = openai\nkey = k\nmodel = gpt-x\n");
+	j = parseJson(hint::requestBody(c, msgs));
+	expect(j && j->get("messages") && j->get("messages")->arr.size() == 2, "OpenAI's kind: the system prompt as a message, then the question");
+	if (j && j->get("messages") && j->get("messages")->arr.size() == 2)
+	{
+		const JVal* ct = j->get("messages")->arr[1]->get("content");
+		expect(ct && ct->isArr() && ct->arr.size() == 2 && ct->arr[1]->str("type") == "image_url" &&
+			has(ct->arr[1]->get("image_url")->str("url"), "data:image/png;base64,"), "the screenshot as a data URL");
+		expect(!j->get("tools") && !j->get("max_tokens"), "no tools, no token limit");
+	}
+
+	// ---- the answers
+	c = conf(dir, "key = k\n");
+	hint::Reply r = hint::parseReply(c, 200,
+		"{\"content\":[{\"type\":\"server_tool_use\",\"id\":\"s1\",\"name\":\"web_search\",\"input\":{\"query\":\"x\"}},"
+		"{\"type\":\"web_search_tool_result\",\"tool_use_id\":\"s1\",\"content\":[]},"
+		"{\"type\":\"text\",\"text\":\"## Next\\n**Go north** to the castle.\",\"citations\":[{\"type\":\"web_search_result_location\",\"url\":\"https://www.gamefaqs.com/x\"},"
+		"{\"url\":\"https://gamefaqs.com/y\"},{\"url\":\"https://wiki.example.org/z\"}]},{\"type\":\"text\",\"text\":\"\\n* Bring the key.\"}],"
+		"\"stop_reason\":\"end_turn\"}");
+	expect(r.ok && r.text == "Next\nGo north to the castle.\n- Bring the key.", "the text blocks joined, markdown taken out");
+	expect(r.sources.size() == 2 && r.sources[0] == "gamefaqs.com" && r.sources[1] == "wiki.example.org", "the sites cited, once each");
+	expect(has(r.content, "server_tool_use") && r.content[0] == '[', "the content kept as sent (the conversation's next turn)");
+	r = hint::parseReply(c, 200, "{\"content\":[],\"stop_reason\":\"refusal\"}");
+	expect(!r.ok && has(r.error, "declined"), "a refusal");
+	r = hint::parseReply(c, 401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}");
+	expect(!r.ok && has(r.error, "refused the key") && has(r.error, "invalid x-api-key"), "a key refused, with the server's words");
+	r = hint::parseReply(c, 0, "");
+	expect(!r.ok && has(r.error, "Wi-Fi"), "no connection");
+	r = hint::parseReply(c, 200, "{\"content\":[{\"type\":\"text\",\"text\":\"Half\"}],\"stop_reason\":\"max_tokens\"}");
+	expect(r.ok && has(r.text, "cut off"), "an answer cut off says so");
+	c = conf(dir, "provider = openai\nkey = k\nmodel = m\n");
+	r = hint::parseReply(c, 200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Use **fire**.\"},\"finish_reason\":\"stop\"}]}");
+	expect(r.ok && r.text == "Use fire.", "OpenAI's kind's answer");
+
+	// ---- a conversation through libcurl, against the stand-in server
+	Server sv;
+	sv.replies = {
+		// the first question: a web search that pauses, then the rest of the answer
+		{ 200, "{\"content\":[{\"type\":\"server_tool_use\",\"id\":\"s1\",\"name\":\"web_search\",\"input\":{\"query\":\"x\"}}],\"stop_reason\":\"pause_turn\"}" },
+		{ 200, "{\"content\":[{\"type\":\"text\",\"text\":\"Go west.\"}],\"stop_reason\":\"end_turn\"}" },
+		// the follow-up
+		{ 200, "{\"content\":[{\"type\":\"text\",\"text\":\"Then up the stairs.\"}],\"stop_reason\":\"end_turn\"}" },
+		// a third: the server's error
+		{ 529, "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}" },
+	};
+	if (!sv.start()) { fprintf(stderr, "FAIL the stand-in server didn't start\n"); return 1; }
+	c = conf(dir, "key = test-key\nurl = http://127.0.0.1:" + std::to_string(sv.port) + "\n");
+	hint::Conversation cv;
+	cv.reset("Peel Quest", "Super Nintendo", "/data/roms/snes/Peel Quest (USA).sfc");
+	cv.ask(c, "Where do I go next?", "", 0);
+	hint::Status st = waitDone(cv);
+	expect(st.state == 2 && st.text == "Go west." && st.turns == 1, "the first answer, after the paused search");
+	cv.ask(c, "And then?", "", 0);
+	st = waitDone(cv);
+	expect(st.state == 2 && st.text == "Then up the stairs." && st.turns == 2, "the follow-up's answer");
+	cv.ask(c, "And after that?", "", 0);
+	st = waitDone(cv);
+	expect(st.state == 3 && has(st.error, "busy") && st.turns == 2, "the server's error: no answer, the conversation as it was");
+	sv.stop();
+	expect(sv.got.size() == 4, "four requests");
+	if (sv.got.size() == 4)
+	{
+		expect(has(sv.got[0], "x-api-key: test-key") && has(sv.got[0], "anthropic-version: 2026-10-21"), "the key and the API's version");
+		expect(has(sv.got[0], "Game: Peel Quest\\nSystem: Super Nintendo\\nFile: Peel Quest (USA).sfc"), "the first question names the game");
+		// the paused reply's content goes back as the assistant's, and the server carries on
+		expect(has(sv.got[1], "{\"role\":\"assistant\",\"content\":[{\"type\":\"server_tool_use\""), "a paused search: its content sent back");
+		// the follow-up carries the whole conversation: the search and the answer joined into one assistant turn
+		expect(has(sv.got[2], "\"server_tool_use\",\"id\":\"s1\",\"name\":\"web_search\",\"input\":{\"query\":\"x\"}},{\"type\":\"text\",\"text\":\"Go west.\"}]"),
+			"the follow-up: the first answer's whole content, joined");
+		expect(has(sv.got[2], "\"And then?\"") && !has(sv.got[2], "Game: Peel Quest\\n\\nAnd then"), "the follow-up's question, the game not named again");
+		expect(!has(sv.got[3], "And then?\"}]}") || has(sv.got[3], "Then up the stairs."), "the third request has the second answer");
+	}
+
+	if (!fails) fprintf(stderr, "hint-test: all passed\n");
+	return fails ? 1 : 0;
+}

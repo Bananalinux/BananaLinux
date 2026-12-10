@@ -1908,7 +1908,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			cs >> b;
 			const int code = b == "f" ? BTN_MODE : b == "back" ? BTN_Z : b == "l2" ? BTN_TL2 : b == "r2" ? BTN_TR2 : b == "l3" ? BTN_THUMBL : b == "r3" ? BTN_THUMBR : 0;
 			const bool changed = settings.gameButton(code, now);
-			logf("gbutton %s: %s view %s", b.c_str(), changed ? "switched" : "nothing", settings.gamePanelView().c_str());
+			logf("gbutton %s: %s view %s%s%s", b.c_str(), changed ? "switched" : "nothing", settings.gamePanelView().c_str(),
+				settings.gameAskView().empty() ? "" : " ask ", settings.gameAskView().c_str());
 		}
 		else if (op == "gtouch")
 		{
@@ -1919,7 +1920,27 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			settings.gameTouch(x * k, y * k, true);
 			const Settings::GameAction act = settings.gameTouch(x * k, y * k, false);
 			settings.gameUpdate(now);
-			logf("gtouch %.0f %.0f: action %d keys %d view %s", x, y, (int)act, settings.gameKeysOpen() ? 1 : 0, settings.gamePanelView().c_str());
+			logf("gtouch %.0f %.0f: action %d keys %d view %s%s%s", x, y, (int)act, settings.gameKeysOpen() ? 1 : 0, settings.gamePanelView().c_str(),
+				settings.gameAskView().empty() ? "" : " ask ", settings.gameAskView().c_str());
+		}
+		else if (op == "askshot")
+		{
+			// askshot <png>: the emulator's SCREENSHOT, as Ask asked for it: the picture copied into the screenshots folder
+			// (BANANA_ASK_SHOTS), then the panel's looks until it has sent it with the question
+			std::string png;
+			std::getline(cs >> std::ws, png);
+			const char* dir = getenv("BANANA_ASK_SHOTS");
+			std::string to = std::string(dir ? dir : "/data/screenshots") + "/Test-261210-120000.png";
+			{ std::ifstream in(png, std::ios::binary); std::ofstream out(to, std::ios::binary); out << in.rdbuf(); }
+			for (int i = 0; i < 5; i++) { now += 100; settings.gameUpdate(now); }
+			logf("askshot: view %s, the picture %s", settings.gameAskView().c_str(), access(to.c_str(), F_OK) ? "taken" : "still there");
+		}
+		else if (op == "askwait")
+		{
+			// askwait: real time until Ask's answer (or its failure) is in, 20 s at most
+			for (int i = 0; i < 400 && settings.gameAskView() == "asking"; i++) { usleep(50000); now += 50; settings.gameUpdate(now); }
+			settings.gameUpdate(now);
+			logf("askwait: view %s", settings.gameAskView().c_str());
 		}
 		else if (op == "gbahost")
 		{
@@ -3402,7 +3423,8 @@ int main(int argc, char** argv)
 					char slotCmd[32];
 					snprintf(slotCmd, sizeof slotCmd, "LOAD_STATE_SLOT %d\n", settingsView.gameSlot());
 					const char* c = a == Settings::G_LOADSLOT ? slotCmd : a == Settings::G_SAVE ? "SAVE_STATE\n" : a == Settings::G_LOAD ? "LOAD_STATE\n" :
-						a == Settings::G_MENU ? "MENU_TOGGLE\n" : a == Settings::G_FFWD ? "FAST_FORWARD\n" : a == Settings::G_QUIT ? "QUIT\n" : nullptr;
+						a == Settings::G_MENU ? "MENU_TOGGLE\n" : a == Settings::G_FFWD ? "FAST_FORWARD\n" : a == Settings::G_QUIT ? "QUIT\n" :
+						a == Settings::G_SHOT ? "SCREENSHOT\n" : nullptr;
 					if (c) { logf("game panel: %.*s (panel-tap)", (int)strlen(c) - 1, c); if (!pipeWrite(cmdFd, c, strlen(c))) logf("game panel: the command pipe is full or closed: %.*s", (int)strlen(c) - 1, c); }
 				}
 				want = true;
@@ -3469,7 +3491,7 @@ int main(int argc, char** argv)
 						snprintf(slotCmd, sizeof slotCmd, "LOAD_STATE_SLOT %d\n", settingsView.gameSlot());
 						const char* c = a == Settings::G_LOADSLOT ? slotCmd : a == Settings::G_SAVE ? "SAVE_STATE\n" : a == Settings::G_LOAD ? "LOAD_STATE\n" :
 							a == Settings::G_MENU ? "MENU_TOGGLE\n" : a == Settings::G_FFWD ? "FAST_FORWARD\n" :
-							a == Settings::G_QUIT ? "QUIT\n" : nullptr;
+							a == Settings::G_QUIT ? "QUIT\n" : a == Settings::G_SHOT ? "SCREENSHOT\n" : nullptr;	// (Ask: the game's screen)
 						if (c)
 						{
 							logf("game panel: %.*s", (int)strlen(c) - 1, c);
