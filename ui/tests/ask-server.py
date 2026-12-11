@@ -17,6 +17,8 @@ REPLIES = [
                   "Ice Clone: 214+[LP]\nTeleport Freeze, a long name for one row: 2 (hold), 8+[BK]\nDash: 66\n"
                   "Freeze: 632+[BP]\nIce Puddle: 21+[FK]\nCold Shoulder: 6+[FP]\nSkating: 22+[FK]\nDeep Freeze: 412+[BK]\n"
                   "Polar Axe: 63+[FP]\nRising Frost: 8+[BP]\nGround Ice: 28+[LP]\nIce Klone Dash: 66+[BK]\n"
+                  "- Kuuha Dan might use 2146 instead of 214.\n"
+                  "- Genei Shiranui is an air move, about 214+[B] or [D] while jumping, a long line that has to wrap.\n"
                   "Most fatalities need you to be close."}],
      "stop_reason": "end_turn"},
 ]

@@ -246,6 +246,24 @@ int main(int argc, char** argv)
 		expect(hint::parseMove("Taunt: Start+Select", m) ? parts(m).find("b<Start>") == std::string::npos : true, "a word in lower case beside a plus stays a word");
 	}
 
+	// inputs inside a sentence (an Andy Bogard answer's notes under its move rows)
+	{
+		auto parts = [](const std::vector<hint::MovePart>& v)
+		{
+			std::string o;
+			for (auto& p : v) o += std::string(1, p.kind) + "<" + p.text + ">";
+			return o;
+		};
+		expect(parts(hint::inlineMoves("- Kuuha Dan might use 2146 instead of 214.", true)) ==
+			"t<- Kuuha Dan might use >d<2>d<1>d<4>d<6>t< instead of >d<2>d<1>d<4>t<.>", "motions inside a sentence");
+		expect(parts(hint::inlineMoves("- Genei Shiranui is an air move, about 214+[B] or [D] while jumping.", true)) ==
+			"t<- Genei Shiranui is an air move, about >d<2>d<1>d<4>t<+>b<B>t< or >b<D>t< while jumping.>", "a motion and buttons inside a sentence");
+		expect(parts(hint::inlineMoves("Then 214+P again.", true)) == "t<Then >d<2>d<1>d<4>t<+>b<P>t< again.>", "a button without brackets after an input's plus");
+		expect(hint::inlineMoves("Kuuha Dan might use 2146 instead of 214.", false).empty(), "an answer with no move rows: numbers stay numbers");
+		expect(hint::inlineMoves("Beat 12 enemies in the 3rd stage, 360 times over.", true).empty(), "two digits alone, 3rd, 360: no input");
+		expect(hint::inlineMoves("Head north out of the village.", true).empty(), "a sentence with no input: nothing");
+	}
+
 	// pinned answers: saved, read back (the newest first), taken away
 	{
 		const std::string pd = hint::pinDir(dir + "/pins-data", "Game Boy Advance", "/roms/gba/Peel Quest (USA).gba");

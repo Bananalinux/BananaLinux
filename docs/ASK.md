@@ -88,6 +88,9 @@ again, so a long one costs more with each).
   directions, buttons and bits of text; a line it can't read (a sentence with a number in it, a bracket that doesn't
   close) is an ordinary one, so a model that writes moves some other way still reads, as text. A number after a letter
   (`x3`) or with a 0 in it (`360`) stays a number.
+  In an answer with move rows, an input inside an ordinary sentence is drawn too (`hint::inlineMoves`: "might use 2146
+  instead of 214", "about 214+[B] while jumping"): a button in brackets, three digits or more, or two before a plus or
+  a bracket; the line wraps a word at a time with them in it. In other answers a number stays a number.
 - **Pins** (`hint::Pin`): one text file each,
   `banana/ask/<system>/<the game's file without its extension>/<time>-<n>.txt` on the card, the title on the first
   line, a blank line, then the answer. BananaDS's menu reads and writes the same files (its system "Nintendo DS"), so

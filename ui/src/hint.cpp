@@ -618,6 +618,70 @@ namespace banana
 			return ok;
 		}
 
+		std::vector<MovePart> inlineMoves(const std::string& in, bool moves)
+		{
+			std::vector<MovePart> out;
+			std::string text;
+			int inputs = 0;
+			auto flush = [&]() { if (!text.empty()) { out.push_back({ 't', text }); text.clear(); } };
+			for (size_t i = 0; i < in.size();)
+			{
+				const char c = in[i];
+				// a button in brackets ("[B]")
+				if (c == '[')
+				{
+					const size_t e = in.find(']', i);
+					if (e != std::string::npos && e > i + 1 && e - i <= 17 && in.find('[', i + 1) > e)
+					{
+						flush();
+						out.push_back({ 'b', in.substr(i + 1, e - i - 1) });
+						inputs++;
+						i = e + 1;
+						continue;
+					}
+				}
+				// a motion: three digits or more (1-9), or two right before a plus or a button ("46+[A]"); not one in a
+				// word ("3rd", "x3"), nor one with a 0 ("360", a count)
+				if (moves && c >= '1' && c <= '9' && (i == 0 || !isalnum((unsigned char)in[i - 1])))
+				{
+					size_t e = i;
+					while (e < in.size() && isdigit((unsigned char)in[e])) e++;
+					const std::string run = in.substr(i, e - i);
+					const bool input = e < in.size() && (in[e] == '+' || in[e] == '[');
+					if ((e == in.size() || !isalpha((unsigned char)in[e])) && run.find('0') == std::string::npos &&
+						(run.size() >= 3 || (run.size() == 2 && input)))
+					{
+						flush();
+						for (char d : run) out.push_back({ 'd', std::string(1, d) });
+						inputs++;
+						i = e;
+						continue;
+					}
+					text += run;
+					i = e;
+					continue;
+				}
+				// right after an input, a plus and a short name in capitals: a button without its brackets ("214+P")
+				if (c == '+' && text.empty() && !out.empty() && out.back().kind != 't')
+				{
+					size_t e = i + 1;
+					while (e < in.size() && isupper((unsigned char)in[e])) e++;
+					if (e > i + 1 && e - i - 1 <= 3 && (e == in.size() || strchr(" ,+)/.", in[e])))
+					{
+						out.push_back({ 't', "+" });
+						out.push_back({ 'b', in.substr(i + 1, e - i - 1) });
+						i = e;
+						continue;
+					}
+				}
+				text += c;
+				i++;
+			}
+			flush();
+			if (!inputs) out.clear();
+			return out;
+		}
+
 		// ---- pinned answers ----------------------------------------------------------------------------------------
 		std::string pinDir(const std::string& data, const std::string& system, const std::string& rom)
 		{

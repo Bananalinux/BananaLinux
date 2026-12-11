@@ -2149,10 +2149,67 @@ namespace banana
 		};
 		// an answer's rows at the panel's width: its lines wrapped, a move list's line as a row of its own (the name, its
 		// input at the right; a name too long for both: the input on the row under it)
-		struct Row { std::string text; int move = -1, part = 0; };	// part: 1 name and input, 2 the name, 3 the input
+		// part: 1 name and input, 2 the name, 3 the input, 4 a line with inputs inside its words (inl)
+		struct Row { std::string text; int move = -1, part = 0; std::vector<hint::MovePart> inl; };
+		// a part's width as drawn in a line of text: words at the answer's size, arrows, buttons in their boxes
+		auto partW = [&](const hint::MovePart& pt)
+		{
+			if (pt.kind == 'd') return 16.f;
+			if (pt.kind == 'b') return text(pt.text, true, 15, 0, 0, p.ink, false, 0, true) + 15;
+			return text(pt.text, false, ASK_SIZE, 0, 0, p.ink, false, 0, true);
+		};
+		// a line with inputs inside it, wrapped at the panel's width a word at a time (an input and what is joined to it,
+		// "214+[B]", stays whole)
+		auto inlineRows = [&](const std::vector<hint::MovePart>& parts)
+		{
+			struct Unit { std::vector<hint::MovePart> parts; float w = 0; bool space = false; };
+			std::vector<Unit> units(1);
+			for (auto& pt : parts)
+			{
+				if (pt.kind != 't') { units.back().parts.push_back(pt); units.back().w += partW(pt); continue; }
+				size_t a = 0;
+				while (a < pt.text.size())
+				{
+					const bool sp = pt.text[a] == ' ';
+					size_t e = a;
+					while (e < pt.text.size() && (pt.text[e] == ' ') == sp) e++;
+					if (sp) units.push_back({ { { 't', pt.text.substr(a, e - a) } }, 0, true });
+					else
+					{
+						if (units.back().space) units.push_back({});
+						units.back().parts.push_back({ 't', pt.text.substr(a, e - a) });
+					}
+					if (sp) { units.back().w = partW(units.back().parts[0]); units.push_back({}); }
+					else units.back().w += partW(units.back().parts.back());
+					a = e;
+				}
+			}
+			std::vector<Row> rows(1);
+			float x = 0;
+			for (auto& u : units)
+			{
+				if (u.parts.empty()) continue;
+				if (u.space && x == 0) continue;	// (no space at a line's start)
+				if (!u.space && x > 0 && x + u.w > 580) { rows.push_back({}); x = 0; }
+				for (auto& pt : u.parts) rows.back().inl.push_back(pt);
+				x += u.w;
+			}
+			for (auto& r : rows) r.part = 4;
+			return rows;
+		};
 		auto answerRows = [&](const std::string& t, std::vector<hint::MoveLine>& moves)
 		{
 			std::vector<Row> rows;
+			// (an answer with move rows: only there is a run of digits in a sentence an input)
+			bool hasMoves = false;
+			for (size_t a = 0; a <= t.size() && !hasMoves;)
+			{
+				const size_t e = t.find('\n', a);
+				hint::MoveLine m;
+				hasMoves = hint::parseMove(t.substr(a, e == std::string::npos ? std::string::npos : e - a), m);
+				if (e == std::string::npos) break;
+				a = e + 1;
+			}
 			size_t a = 0;
 			while (a <= t.size())
 			{
@@ -2167,7 +2224,12 @@ namespace banana
 					if (nw + 16 + iw <= 580) rows.push_back({ "", i, 1 });
 					else { rows.push_back({ "", i, 2 }); rows.push_back({ "", i, 3 }); }
 				}
-				else for (auto& l : askLines(R, line, 580)) rows.push_back({ l });
+				else
+				{
+					const std::vector<hint::MovePart> inl = hint::inlineMoves(line, hasMoves);
+					if (!inl.empty()) for (auto& r : inlineRows(inl)) rows.push_back(r);
+					else for (auto& l : askLines(R, line, 580)) rows.push_back({ l });
+				}
 				if (e == std::string::npos) break;
 				a = e + 1;
 			}
@@ -2186,6 +2248,23 @@ namespace banana
 				if (at >= rows.size()) break;
 				const Row& r = rows[at];
 				const float top = ASK_TOP + i * ASK_LH;
+				if (r.part == 4)
+				{
+					float x = 30;
+					for (auto& pt : r.inl)
+					{
+						if (pt.kind == 'd') arrow(pt.text[0], x, top + 6, p.ink);
+						else if (pt.kind == 'b')
+						{
+							const float bw = text(pt.text, true, 15, 0, 0, p.ink, false, 0, true) + 12;
+							buttonBox(x, top + 1, bw, 23);
+							text(pt.text, true, 15, x + 6, top + 3, p.ink);
+						}
+						else text(pt.text, false, ASK_SIZE, x, top, p.ink);
+						x += partW(pt);
+					}
+					continue;
+				}
 				if (r.move < 0)
 				{
 					const bool from = r.text.compare(0, 6, "From: ") == 0;

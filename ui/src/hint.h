@@ -78,6 +78,10 @@ namespace banana
 		struct MovePart { char kind; std::string text; };	// 'd' a direction (text: its digit), 'b' a button, 't' text
 		struct MoveLine { std::string name; std::vector<MovePart> input; };
 		bool parseMove(const std::string& line, MoveLine& out);
+		// an ordinary line of an answer with inputs inside its words ("Kuuha Dan might use 2146 instead of 214", "about
+		// 214+[B] or [D] while jumping"): its parts, in order. moves: the answer has move rows (only then is a run of
+		// digits an input; elsewhere a number is a number). Empty when nothing in it is an input
+		std::vector<MovePart> inlineMoves(const std::string& line, bool moves);
 
 		// answers the player keeps for a game ("pinned"), to read again later without asking, with no Wi-Fi too: one
 		// file each in <data>/ask/<system>/<the game's file without its extension>/, the title on the first line, then
