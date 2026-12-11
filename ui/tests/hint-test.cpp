@@ -237,6 +237,13 @@ int main(int argc, char** argv)
 		expect(!hint::parseMove("Head north out of the village.", m), "a line with no colon is not a move");
 		expect(!hint::parseMove("Note: 22 levels in all", m) || m.input.size() > 0, "(a motion with a word or two still reads as one)");
 		expect(!hint::parseMove("Combo: [LP, ...", m) && m.name.empty(), "a bracket that doesn't close: an ordinary line");
+		// (a KOF '98 answer that wrote its own shorthand without the brackets, "P means [A] or [C]")
+		expect(hint::parseMove("- Aoi Hana (3-hit rush): 214+P, three times in a row", m) && m.name == "Aoi Hana (3-hit rush)" &&
+			parts(m) == "d<2>d<1>d<4>t<+>b<P>t<, three times in a row>", "a button without brackets after a plus, words after it");
+		expect(hint::parseMove("Yami Barai (ground fireball): 236+P", m) && parts(m) == "d<2>d<3>d<6>t<+>b<P>", "236+P: the P a button");
+		expect(hint::parseMove("Dodge: A+B", m) && parts(m) == "b<A>t<+>b<B>", "A+B: both buttons");
+		expect(hint::parseMove("Throw: close, 4 or 6+[C] or [D]", m) && parts(m) == "t<close, >d<4>t< or >d<6>t<+>b<C>t< or >b<D>", "a throw's words and buttons");
+		expect(hint::parseMove("Taunt: Start+Select", m) ? parts(m).find("b<Start>") == std::string::npos : true, "a word in lower case beside a plus stays a word");
 	}
 
 	// pinned answers: saved, read back (the newest first), taken away

@@ -31,7 +31,8 @@ namespace banana
 			"When you list moves or controls, put each one on a line of its own as 'Name: input'. Write directions as "
 			"numpad digits, for the character facing right: 2 down, 6 forward, 4 back, 8 up, 3 down-forward, 1 down-back, "
 			"9 up-forward, 7 up-back (236 is a quarter circle forward). Write each button in square brackets with the "
-			"game's own name for it, and use square brackets for nothing else. For example 'Hadoken: 236+[P]', "
+			"game's own name for it, a shorthand for a group of buttons too ([P] for any punch), and use square brackets "
+			"for nothing else. For example 'Hadoken: 236+[P]', "
 			"'Charge shot: 4 (hold), 6+[P]', 'Jump: [A]'.\n"
 			"Name buttons as the game's own system labels them. If you are not sure about this particular game, say so "
 			"plainly instead of guessing; when you can search the web, look the game up in a guide or wiki before you "
@@ -581,6 +582,31 @@ namespace banana
 						for (char d : run) { out.input.push_back({ 'd', std::string(1, d) }); dirs++; }
 					}
 					i = e;
+				}
+				else if (c == '+')
+				{
+					// a button written without its brackets beside a plus ("236+P", "A+B"): a short name in capitals, as a
+					// model writes its own shorthand for a group of buttons ("P" for either punch) once it has said so
+					size_t tb = text.size();
+					while (tb > 0 && isupper((unsigned char)text[tb - 1])) tb--;
+					if (text.size() - tb >= 1 && text.size() - tb <= 3 && (tb == 0 || strchr(" ,(/", text[tb - 1])))
+					{
+						const std::string w = text.substr(tb);
+						text.erase(tb);
+						flush();
+						out.input.push_back({ 'b', w });
+						buttons++;
+					}
+					text += '+';
+					size_t e = ++i;
+					while (e < in.size() && isupper((unsigned char)in[e])) e++;
+					if (e > i && e - i <= 3 && (e == in.size() || strchr(" ,+)/", in[e])))
+					{
+						flush();
+						out.input.push_back({ 'b', in.substr(i, e - i) });
+						buttons++;
+						i = e;
+					}
 				}
 				else { text += c; i++; }
 			}
