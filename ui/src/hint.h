@@ -71,6 +71,14 @@ namespace banana
 		};
 		Answer askNow(const Config& c, const std::vector<Msg>& msgs);
 
+		// a move list's line, as the model is asked to write one ("Hadoken: 236+[P]", "Jump: [A]"): the move's name,
+		// then its input in parts: a direction (numpad digits: 2 down, 6 forward, 3 down-forward... as the character
+		// faces right), a button (its name as the game has it, drawn in a box), or a bit of text ("+", "(hold)", "x3").
+		// Anything else is an ordinary line of the answer
+		struct MovePart { char kind; std::string text; };	// 'd' a direction (text: its digit), 'b' a button, 't' text
+		struct MoveLine { std::string name; std::vector<MovePart> input; };
+		bool parseMove(const std::string& line, MoveLine& out);
+
 		// what the panel shows of the question in flight
 		struct Status
 		{

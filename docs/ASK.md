@@ -40,17 +40,21 @@ subscription; it comes from the provider's own console.
   has it). Back opens and closes Ask, unless it is the Game Boy Advance companion's button (Settings > Other systems >
   Buttons > Game Boy Advance > Back).
 - The start page: five questions asked the most, **Type a question...** (the panel's keyboard, by touch), the
-  **Screenshot** switch, **The last answer**, and **Back to the game panel**.
-- The answer: a page at a time (**Prev**, **Next**), **More** (the full answer, spoilers and all), **Reply** (a
-  question that follows on: the model has the whole conversation), **New** (the start page: a new conversation) and
-  **Done** (the tiles). A question still on its way when Done is tapped is answered all the same: **The last answer**
+  **Screenshot** switch, **The last answer** and **Back to the game panel**.
+- The answer: a screen at a time (**Prev**, **Next**), **More** (the full answer, spoilers and all), **Reply** (a
+  question that follows on: the model has the whole conversation), **New** (the start
+  page: a new conversation) and **Done** (the tiles). A question still on its way when Done is tapped is answered all the same: **The last answer**
   on the start page shows it, and an answer that comes in lights a dimmed panel.
 - The game keeps running on the other screen all the while: its buttons stay the game's.
+- **Move lists**: a move or a control the model lists is a row of its own, its name at the left and its input at the
+  right: directions as arrows, the game's buttons in boxes with the game's own names for them ("Ice Ball", then
+  down, down-forward, forward, a plus and a box with FP).
 
 **DS games (BananaDS)**: the in-game menu (F) has a **Y Ask** pill beside Hotkeys and Select, and Y opens it. The
 same questions and the Screenshot switch, a keyboard for the d-pad or touch (Y deletes, X is a space, L is Shift,
-START asks), and the answer in pages (up and down) with **More** (X) and **Reply** (A). The game stays paused while the
-menu waits; the picture is both of the DS's screens, top over bottom, at the DS's own 256x384.
+START asks), and the answer a screen at a time (up and down, or a tap on its upper or lower half) with **More** (X)
+and **Reply** (A). The game stays paused while the menu waits; the picture is both of the DS's screens, top over
+bottom, at the DS's own 256x384.
 
 A conversation is 8 questions at most; the next one starts a new one (every question sends the whole conversation
 again, so a long one costs more with each).
@@ -73,6 +77,12 @@ again, so a long one costs more with each).
   asks it again as it was.
 - **The answer** is drawn as plain text: the model is asked for no markdown, and the `**`, `__` and `# ` it writes
   anyway are taken out. The sites a web search's answer cites are listed under it.
+- **A move list**: the model is asked to write each move as `Name: input`, directions as numpad digits for the
+  character facing right (`236` is a quarter circle forward; `4 (hold), 6` a charge) and each button in square
+  brackets with the game's own name (`Ice Ball: 236+[FP]`, `Jump: [A]`). `hint::parseMove` reads such a line into
+  directions, buttons and bits of text; a line it can't read (a sentence with a number in it, a bracket that doesn't
+  close) is an ordinary one, so a model that writes moves some other way still reads, as text. A number after a letter
+  (`x3`) or with a 0 in it (`360`) stays a number.
 - **The log**: `game panel: Ask <provider>, <model>` (or why it is off) at every game, `ask: ...` for each question
   and answer, in banana-ui's log. The key is never written there.
 
@@ -87,8 +97,9 @@ again, so a long one costs more with each).
 (markdown, the cited sites, a refusal, a key refused, an answer cut off), and a conversation through libcurl against a
 stand-in server on the PC (a search that pauses, a follow-up that carries the first answer, a server's error).
 `run.sh` also runs the panel headless against `ui/tests/ask-server.py`: no tile without hints.conf, the start page, a
-question with the screenshot (`askshot` plays the emulator's), the answer, a typed reply, Done and the back button,
-with the pictures of each page in `ui/tests/out`. And `banana-ask` against the same stand-in: `check` with and without
+question with the screenshot (`askshot` plays the emulator's), the answer, a typed reply, More (a move list),
+Done and the back button, with the pictures of each page in `ui/tests/out`. `hint-test` also reads move lines (a
+special, a charge, a count, a full circle, sentences that aren't moves). And `banana-ask` against the same stand-in: `check` with and without
 hints.conf, a question with a picture, a follow-up that carries the conversation, and `--new`. BananaDS's side is its
 `tests/menu_ask_test.c`, the menu's pages with a stand-in banana-ask.
 

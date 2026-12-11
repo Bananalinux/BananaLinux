@@ -371,7 +371,7 @@ namespace banana
 		// Ask: banana/hints.conf read once a game (a key put on the card shows the tile from the next game on)
 		gAskCfg = hint::readConfig(data + "/hints.conf");
 		gAskConv.reset(title, system, gRomPath);
-		gAsk = 0; gAskShot = gAskCfg.shot; gAskFollow = false; gAskText.clear(); gAskKeyPage = gAskShift = gAskPage = 0;
+		gAsk = 0; gAskShot = gAskCfg.shot; gAskFollow = false; gAskText.clear(); gAskKeyPage = gAskShift = gAskTop = 0;
 		gAskSeen = gAskTick = gAskDown = -1; gAskPending.clear(); gAskShotWait = false; gAskShotBefore.clear();
 		if (gAskShotDir.empty()) { const char* d = getenv("BANANA_ASK_SHOTS"); gAskShotDir = d && *d ? d : "/data/screenshots"; }
 		fprintf(stderr, "game panel: Ask %s\n", gAskCfg.usable() ? (gAskCfg.provider + ", " + gAskCfg.model).c_str() : gAskCfg.why.c_str());
@@ -1773,7 +1773,7 @@ namespace banana
 		if (q.empty() || gAskConv.busy() || gAskShotWait) return G_NONE;
 		// a conversation as long as it may be: the next question starts a new one
 		if (fresh || gAskConv.status().turns >= hint::Conversation::MAX_TURNS) gAskConv.reset(gTitle, gSystem, gRomPath);
-		gAsk = 3; gAskPage = 0;
+		gAsk = 3; gAskTop = 0;
 		gAskPending = q;
 		gAskShown = shown.empty() ? q : shown;
 		if (!gAskShot)
@@ -1842,7 +1842,7 @@ namespace banana
 		{
 			if (gAskSeen >= 0 && (st.state == 2 || st.state == 3)) wake = true;	// (an answer lights a dimmed panel)
 			gAskSeen = st.gen;
-			gAskPage = 0;
+			gAskTop = 0;
 			changed = true;
 		}
 		if (gAsk && (st.state == 1 || gAskShotWait))
@@ -1855,21 +1855,31 @@ namespace banana
 
 	namespace
 	{
-		std::vector<AskBtn> askBtns(int page, bool hasLast, bool busy, bool failed, int pg, int pages, bool shot)
+		const int ASK_PER = 12;	// the answer's rows on the panel at once: (ASK_BOTTOM - ASK_TOP) / ASK_LH
+		// where the answer is, for its header: "2/3" as pages of a screen each (the last when its end shows); "" when it
+		// fits on one
+		std::string askPos(int top, int rows)
+		{
+			if (rows <= ASK_PER) return "";
+			const int pages = (rows + ASK_PER - 1) / ASK_PER, at = top + ASK_PER >= rows ? pages : top / ASK_PER + 1;
+			return std::to_string(at) + "/" + std::to_string(pages);
+		}
+		struct AskBtnState { bool hasLast, busy, failed, shot; int top, rows; };
+		std::vector<AskBtn> askBtns(int page, const AskBtnState& s)
 		{
 			std::vector<AskBtn> b;
 			if (page == 1)
 			{
 				for (int i = 0; i < 6; i++)
-					b.push_back({ i, i % 2 ? 326.f : 18.f, 80.f + (i / 2) * 68, 296, 60, i < 5 ? ASK_PRESETS[i].label : "Type a question...", busy });
-				b.push_back({ 6, 18, 292, 296, 52, shot ? "Screenshot: on" : "Screenshot: off", false });
-				if (hasLast) b.push_back({ 7, 326, 292, 296, 52, "The last answer", false });
+					b.push_back({ i, i % 2 ? 326.f : 18.f, 80.f + (i / 2) * 68, 296, 60, i < 5 ? ASK_PRESETS[i].label : "Type a question...", s.busy });
+				b.push_back({ 6, 18, 292, 296, 52, s.shot ? "Screenshot: on" : "Screenshot: off", false });
+				if (s.hasLast) b.push_back({ 7, 326, 292, 296, 52, "The last answer", false });
 				b.push_back({ 8, 18, 414, 604, 54, "Back to the game panel", false });
 			}
 			else if (page == 3)
 			{
-				const char* lb[6] = { "Prev", "Next", failed ? "Retry" : "More", "Reply", "New", "Done" };
-				const bool dim[6] = { pg <= 0, pg >= pages - 1, busy, busy || failed, false, false };
+				const char* lb[6] = { "Prev", "Next", s.failed ? "Retry" : "More", "Reply", "New", "Done" };
+				const bool dim[6] = { s.top <= 0, s.top + ASK_PER >= s.rows, s.busy, s.busy || s.failed, false, false };
 				for (int i = 0; i < 6; i++) b.push_back({ 20 + i, 18 + i * 102.f, 414, 96, 54, lb[i], dim[i] });
 			}
 			return b;
@@ -1945,7 +1955,8 @@ namespace banana
 			}
 			return G_NONE;
 		}
-		const std::vector<AskBtn> btns = askBtns(gAsk, st.state >= 2 || busy, busy, st.state == 3, gAskPage, gAskPages, gAskShot);
+		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, gAskTop, gAskRows };
+		const std::vector<AskBtn> btns = askBtns(gAsk, bs);
 		int hit = -1;
 		for (auto& b : btns)
 			if (lx >= b.x && lx < b.x + b.w && ly >= b.y && ly < b.y + b.h && !b.dim) hit = b.id;
@@ -1960,8 +1971,8 @@ namespace banana
 		case 6: gAskShot = !gAskShot; return G_NONE;
 		case 7: gAsk = 3; return G_NONE;
 		case 8: gAsk = 0; return G_NONE;
-		case 20: gAskPage = std::max(0, gAskPage - 1); return G_NONE;
-		case 21: gAskPage = std::min(gAskPages - 1, gAskPage + 1); return G_NONE;
+		case 20: gAskTop = std::max(0, gAskTop - ASK_PER); return G_NONE;	// (Prev, Next: a screen's worth)
+		case 21: gAskTop = std::max(0, std::min(gAskRows - ASK_PER, gAskTop + ASK_PER)); return G_NONE;
 		case 22:
 			if (st.state == 3)	// Retry: the same question again, as it was asked (its conversation kept)
 				return askQuestion(st.question, false, gAskShown);
@@ -1969,8 +1980,20 @@ namespace banana
 		case 23: gAsk = 2; gAskFollow = true; gAskText.clear(); gAskKeyPage = 0; gAskShift = 0; return G_NONE;
 		case 24: gAsk = 1; return G_NONE;
 		case 25: gAsk = 0; return G_NONE;
+
 		}
 		return G_NONE;
+	}
+
+	std::string Settings::askAnswerText(const hint::Status& st) const
+	{
+		std::string t = st.text;
+		if (!st.sources.empty())
+		{
+			t += "\n\nFrom: ";
+			for (size_t i = 0; i < st.sources.size() && i < 4; i++) t += (i ? ", " : "") + st.sources[i];
+		}
+		return t;
 	}
 
 	void Settings::gameAskFrame(const SPal& p)
@@ -1985,6 +2008,104 @@ namespace banana
 			std::string lb = fit(b.label, true, 19, b.w - 16);
 			const float tw = text(lb, true, 19, 0, 0, fg, false, 0, true);
 			text(lb, true, 19, b.x + (b.w - tw) / 2, b.y + b.h / 2 - 12, fg);
+		};
+		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, gAskTop, gAskRows };
+		// a move list's input (hint.h's MoveLine): directions as arrows, buttons in a box with the game's own name for
+		// them, the rest as text; its width, and drawn from x when draw is set
+		auto arrow = [&](char d, float x, float y, const Color& c)
+		{
+			static const char* const RIGHT[7] = { "...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..." };
+			static const char* const DOWNRIGHT[7] = { "#......", ".#.....", "..#...#", "...#..#", "....#.#", ".....##", "..#####" };
+			static const char* const NEUTRAL[7] = { ".......", "..###..", ".#...#.", ".#...#.", ".#...#.", "..###..", "......." };
+			// (numpad: 6 and 3 as drawn, the others turned a quarter at a time; 5 is no direction)
+			const char* const* base = d == '5' ? NEUTRAL : (d == '6' || d == '2' || d == '4' || d == '8') ? RIGHT : DOWNRIGHT;
+			const int turns = d == '2' || d == '1' ? 1 : d == '4' || d == '7' ? 2 : d == '8' || d == '9' ? 3 : 0;
+			const int k = std::max(1, (int)std::lround(2 * s));
+			const float x0 = std::round(X(x)), y0 = std::round(X(y));
+			for (int r = 0; r < 7; r++)
+				for (int q = 0; q < 7; q++)
+				{
+					int sr = r, sc = q;	// (where the picture's pixel comes from, turned a quarter clockwise each time)
+					for (int t = 0; t < turns; t++) { const int nr = 6 - sc, nc = sr; sr = nr; sc = nc; }
+					if (base[sr][sc] == '#') be->fill(x0 + q * k, y0 + r * k, (float)k, (float)k, c);
+				}
+		};
+		auto buttonBox = [&](float x, float y, float w, float h)
+		{
+			const float t = std::max(1.0f, std::round(1.5f * s)), X0 = std::round(X(x)), Y0 = std::round(X(y)), W = std::round(X(w)), H = std::round(X(h));
+			be->fill(X0 + t, Y0, W - 2 * t, t, p.accent);
+			be->fill(X0 + t, Y0 + H - t, W - 2 * t, t, p.accent);
+			be->fill(X0, Y0 + t, t, H - 2 * t, p.accent);
+			be->fill(X0 + W - t, Y0 + t, t, H - 2 * t, p.accent);
+		};
+		auto moveInput = [&](const hint::MoveLine& m, float x, float top, bool draw)
+		{
+			float w = 0;
+			for (auto& part : m.input)
+				if (part.kind == 'd') { if (draw) arrow(part.text[0], x + w, top + 6, p.ink); w += 16; }
+				else if (part.kind == 'b')
+				{
+					const float tw = text(part.text, true, 15, 0, 0, p.ink, false, 0, true), bw = tw + 12;
+					if (draw) { buttonBox(x + w, top + 1, bw, 23); text(part.text, true, 15, x + w + 6, top + 3, p.ink); }
+					w += bw + 3;
+				}
+				else
+				{
+					const float tw = text(part.text, false, 16, 0, 0, p.muted, false, 0, true);
+					if (draw) text(part.text, false, 16, x + w, top + 2, p.muted);
+					w += tw;
+				}
+			return w;
+		};
+		// an answer's rows at the panel's width: its lines wrapped, a move list's line as a row of its own (the name, its
+		// input at the right; a name too long for both: the input on the row under it)
+		struct Row { std::string text; int move = -1, part = 0; };	// part: 1 name and input, 2 the name, 3 the input
+		auto answerRows = [&](const std::string& t, std::vector<hint::MoveLine>& moves)
+		{
+			std::vector<Row> rows;
+			size_t a = 0;
+			while (a <= t.size())
+			{
+				const size_t e = t.find('\n', a);
+				const std::string line = t.substr(a, e == std::string::npos ? std::string::npos : e - a);
+				hint::MoveLine m;
+				if (hint::parseMove(line, m))
+				{
+					const float nw = text(m.name, true, 18, 0, 0, p.ink, false, 0, true), iw = moveInput(m, 0, 0, false);
+					moves.push_back(m);
+					const int i = (int)moves.size() - 1;
+					if (nw + 16 + iw <= 580) rows.push_back({ "", i, 1 });
+					else { rows.push_back({ "", i, 2 }); rows.push_back({ "", i, 3 }); }
+				}
+				else for (auto& l : askLines(R, line, 580)) rows.push_back({ l });
+				if (e == std::string::npos) break;
+				a = e + 1;
+			}
+			return rows;
+		};
+		auto drawAnswer = [&](const std::string& t)
+		{
+			std::vector<hint::MoveLine> moves;
+			const std::vector<Row> rows = answerRows(t, moves);
+			const int per = ASK_PER;
+			gAskRows = (int)rows.size();
+			gAskTop = std::max(0, std::min(gAskTop, gAskRows - per));
+			for (int i = 0; i < per; i++)
+			{
+				const size_t at = (size_t)(gAskTop + i);
+				if (at >= rows.size()) break;
+				const Row& r = rows[at];
+				const float top = ASK_TOP + i * ASK_LH;
+				if (r.move < 0)
+				{
+					const bool from = r.text.compare(0, 6, "From: ") == 0;
+					text(r.text, false, ASK_SIZE, 30, top, from ? p.muted : p.ink);
+					continue;
+				}
+				const hint::MoveLine& m = moves[r.move];
+				if (r.part != 3) text(fit(m.name, true, 18, 580), true, 18, 30, top, p.ink);
+				if (r.part != 2) moveInput(m, 610 - moveInput(m, 0, 0, false), top, true);
+			}
 		};
 		if (gAsk == 2)
 		{
@@ -2029,7 +2150,7 @@ namespace banana
 			std::string g = fit(gTitle, true, 17, 300);
 			const float gw = text(g, true, 17, 0, 0, p.muted, false, 0, true);
 			text(g, true, 17, 602 - gw, 31, p.muted);
-			for (auto& b : askBtns(1, st.state >= 2 || busy, busy, st.state == 3, 0, 1, gAskShot)) button(b);
+			for (auto& b : askBtns(1, bs)) button(b);
 			const std::string who = gAskCfg.anthropic() ? gAskCfg.model : gAskCfg.model + " at " + gAskCfg.endpoint();
 			wrapped("Answers come from " + who + " with your key in banana/hints.conf" +
 				(gAskCfg.anthropic() && gAskCfg.search ? ", and may use a web search." : ".") + " The game keeps running.", 15, 24, 356, 592, 2, p.muted);
@@ -2039,7 +2160,7 @@ namespace banana
 		box("bubble", false, 18, 14, 604, 54);
 		std::string right;
 		if (busy) right = std::to_string(std::max(0, gAskTick)) + " s";
-		else if (st.state == 2 && gAskPages > 1) right = std::to_string(gAskPage + 1) + "/" + std::to_string(gAskPages);
+		else if (st.state == 2) right = askPos(gAskTop, gAskRows);
 		const float rw = right.empty() ? 0 : text(right, true, 17, 0, 0, p.muted, false, 0, true);
 		if (!right.empty()) text(right, true, 17, 602 - rw, 31, p.muted);
 		const std::string q = gAskShown.empty() ? st.question : gAskShown;
@@ -2056,26 +2177,7 @@ namespace banana
 			wrapped(st.error, ASK_SIZE, 30, ASK_TOP + 10, 580, 6, p.accent);
 			wrapped("Retry asks again; banana/hints.conf on the card has the key and the model.", 15, 30, ASK_TOP + 190, 580, 3, p.muted);
 		}
-		else if (st.state == 2)
-		{
-			std::string t = st.text;
-			if (!st.sources.empty())
-			{
-				t += "\n\nFrom: ";
-				for (size_t i = 0; i < st.sources.size() && i < 4; i++) t += (i ? ", " : "") + st.sources[i];
-			}
-			const std::vector<std::string> lines = askLines(R, t, 580);
-			const int per = (int)((ASK_BOTTOM - ASK_TOP) / ASK_LH);
-			gAskPages = std::max(1, ((int)lines.size() + per - 1) / per);
-			gAskPage = std::min(gAskPage, gAskPages - 1);
-			for (int i = 0; i < per; i++)
-			{
-				const size_t at = (size_t)(gAskPage * per + i);
-				if (at >= lines.size()) break;
-				const bool from = !st.sources.empty() && lines[at].compare(0, 6, "From: ") == 0;
-				text(lines[at], false, ASK_SIZE, 30, ASK_TOP + i * ASK_LH, from ? p.muted : p.ink);
-			}
-		}
-		for (auto& b : askBtns(3, true, busy, st.state == 3, gAskPage, gAskPages, gAskShot)) button(b);
+		else if (st.state == 2) drawAnswer(askAnswerText(st));
+		for (auto& b : askBtns(3, bs)) button(b);
 	}
 }

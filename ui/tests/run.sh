@@ -855,7 +855,7 @@ EOF
     grep -q "gtouch 590 350: action 0 keys 0" "$KK" || { echo "FAIL $size: Done didn't close the keyboard"; fail=1; }
     # Ask (hint.h): no tile without banana/hints.conf; with one, its start page, a question asked with the game's screen
     # (the emulator's SCREENSHOT played by askshot), the answer from a stand-in server, a question typed as a reply that
-    # carries the conversation, Done back to the tiles
+    # carries the conversation, More (a move list: its rows), Done back to the tiles, the back button
     AL=$OUT/$size-ask.log
     "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$FX/data" --script "home 0; gamepanel 1 /nonexistent.gba; gtouch 474 360" 2> "$AL.none" ||
@@ -873,9 +873,9 @@ EOF
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$AD" \
         --script "home 0; gamepanel 1 /nonexistent.gba; gshot ask-tiles; gtouch 474 360; gshot ask-start; gtouch 160 110; gshot ask-shot; \
             askshot $HERE/assets/overrides/logo@1x.png; askwait; gshot ask-answer; gtouch 372 440; gtouch 350 216; gtouch 494 350; askwait; \
-            gshot ask-reply; gtouch 576 440; gbutton back; gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
+            gshot ask-reply; gtouch 270 440; askwait; gshot ask-moves; gtouch 576 440; gbutton back; gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
     kill $ASKPID 2>/dev/null; wait $ASKPID 2>/dev/null || true   # (its status is the TERM: set -e would end the suite)
-    for s in ask-tiles ask-start ask-shot ask-answer ask-reply; do
+    for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves; do
         [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s picture"; fail=1; }
     done
     acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: Ask: $2: $(grep -m1 "${3:-gtouch}" "$AL")"; fail=1; }; }
@@ -884,11 +884,12 @@ EOF
     acheck "askshot: view asking, the picture taken" "the screenshot wasn't taken off the card" askshot
     acheck "askwait: view answer" "no answer" askwait
     acheck "gtouch 350 216: .* ask typing" "Reply's keyboard didn't open"
+    acheck "gtouch 270 440: .* ask asking" "More didn't ask"
     acheck "gtouch 576 440: action 0 keys 0 view *$" "Done didn't bring the tiles back" "gtouch 576 440"
     acheck "gbutton back: switched view .*ask start" "the back button didn't open Ask" "gbutton back"
     acheck "gbutton back: switched view *$" "the back button didn't close Ask" "gbutton back"
     acheck "gtouch 576 360: action 5 " "Quit isn't the last tile beside Ask (action 5, G_QUIT)" "gtouch 576 360"
-    [ "$(grep -c 'askwait: view answer' "$AL")" = 2 ] || { echo "FAIL $size: Ask: the reply wasn't answered"; fail=1; }
+    [ "$(grep -c 'askwait: view answer' "$AL")" = 3 ] || { echo "FAIL $size: Ask: the reply or More wasn't answered"; fail=1; }
     python3 -I - "$AR" <<'PYEOF' || fail=1
 import json, sys, os
 d = sys.argv[1]

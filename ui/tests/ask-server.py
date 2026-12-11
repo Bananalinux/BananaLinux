@@ -12,6 +12,13 @@ REPLIES = [
      "stop_reason": "end_turn"},
     {"content": [{"type": "text", "text": "Talk to the old man by the well first: he gives you the lamp."}],
      "stop_reason": "end_turn"},
+    # (a move list, as the system prompt asks for one: a row each, arrows and buttons)
+    {"content": [{"type": "text", "text": "Sub-Zero's specials:\nIce Ball: 236+[FP]\nSlide: 4+[LP]+[BP]+[BK]\n"
+                  "Ice Clone: 214+[LP]\nTeleport Freeze, a long name for one row: 2 (hold), 8+[BK]\nDash: 66\n"
+                  "Freeze: 632+[BP]\nIce Puddle: 21+[FK]\nCold Shoulder: 6+[FP]\nSkating: 22+[FK]\nDeep Freeze: 412+[BK]\n"
+                  "Polar Axe: 63+[FP]\nRising Frost: 8+[BP]\nGround Ice: 28+[LP]\nIce Klone Dash: 66+[BK]\n"
+                  "Most fatalities need you to be close."}],
+     "stop_reason": "end_turn"},
 ]
 seen = 0
 

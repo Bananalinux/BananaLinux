@@ -955,7 +955,8 @@ namespace banana
 		bool gAskFollow = false;		// the keyboard's question follows on from the answer (Reply), else a new one
 		std::string gAskText;			// typed so far
 		std::string gAskShown;			// the question as the answer's page shows it (a preset's label, not its words)
-		int gAskKeyPage = 0, gAskShift = 0, gAskPage = 0, gAskPages = 1, gAskSeen = -1;
+		int gAskKeyPage = 0, gAskShift = 0, gAskSeen = -1;
+		int gAskTop = 0, gAskRows = 0;	// the answer's first row shown, and its rows (as last drawn)
 		std::string gAskPending;		// a question waiting for the game's screen
 		bool gAskPendingNew = false;	// (and whether it starts a new conversation)
 		double gAskShotAt = 0;			// when the screen was asked for (ms)
@@ -965,6 +966,7 @@ namespace banana
 		std::string gAskShotFile, gAskShotDir;
 		std::set<std::string> gAskShotBefore;	// the pictures there before it was asked for (the new one is the game's)
 		int gAskTick = -1, gAskDown = -1;	// the seconds shown while it waits; the button under the finger
+		std::string askAnswerText(const hint::Status& st) const;	// the answer and the sites it cites, as shown
 		bool askTile() const { return gTouch && gAskCfg.usable(); }
 		int gameTiles(int* ids) const;	// the tiles shown, in order: 0-4 RetroArch's, 5 Keys, 6 Ask
 		GameAction askQuestion(const std::string& q, bool fresh, const std::string& shown = "");

@@ -24,6 +24,11 @@ namespace banana
 			"tables, no bold. Keep it short: the smallest hint that gets them moving again, in two to five short "
 			"sentences, or a short list with a '-' at the start of each line. Don't give away story events or later "
 			"parts of the game they didn't ask about. When they ask for more detail, give the full answer.\n"
+			"When you list moves or controls, put each one on a line of its own as 'Name: input'. Write directions as "
+			"numpad digits, for the character facing right: 2 down, 6 forward, 4 back, 8 up, 3 down-forward, 1 down-back, "
+			"9 up-forward, 7 up-back (236 is a quarter circle forward). Write each button in square brackets with the "
+			"game's own name for it, and use square brackets for nothing else. For example 'Hadoken: 236+[P]', "
+			"'Charge shot: 4 (hold), 6+[P]', 'Jump: [A]'.\n"
 			"Name buttons as the game's own system labels them. If you are not sure about this particular game, say so "
 			"plainly instead of guessing; when you can search the web, look the game up in a guide or wiki before you "
 			"answer a question about an obscure game.";
@@ -522,6 +527,65 @@ namespace banana
 				}
 				s->st.gen++;
 			}).detach();
+		}
+
+		// ---- a move list's lines ---------------------------------------------------------------------------------
+		bool parseMove(const std::string& line, MoveLine& out)
+		{
+			out = MoveLine();
+			std::string l = line;
+			while (!l.empty() && (l[0] == ' ' || l[0] == '\t')) l.erase(0, 1);
+			if (l.compare(0, 2, "- ") == 0 || l.compare(0, 2, "* ") == 0) l.erase(0, 2);
+			else if (l.compare(0, 4, "\xe2\x80\xa2 ") == 0) l.erase(0, 4);	// (a bullet, U+2022)
+			const size_t colon = l.find(": ");
+			if (colon == std::string::npos || colon == 0 || colon > 60) return false;
+			const std::string name = l.substr(0, colon), in = l.substr(colon + 2);
+			if (name.find('[') != std::string::npos || in.empty() || in.size() > 80) return false;
+			int buttons = 0, dirs = 0, words = 0;
+			std::string text;
+			auto flush = [&]()
+			{
+				if (text.empty()) return;
+				out.input.push_back({ 't', text });
+				for (size_t i = 0; i < text.size(); i++)
+					if (isalpha((unsigned char)text[i]) && (i == 0 || !isalpha((unsigned char)text[i - 1]))) words++;
+				text.clear();
+			};
+			for (size_t i = 0; i < in.size();)
+			{
+				const char c = in[i];
+				if (c == '[')
+				{
+					const size_t e = in.find(']', i);
+					if (e == std::string::npos || e == i + 1 || e - i > 17) { out = MoveLine(); return false; }
+					flush();
+					out.input.push_back({ 'b', in.substr(i + 1, e - i - 1) });
+					buttons++;
+					i = e + 1;
+				}
+				else if (c >= '0' && c <= '9')
+				{
+					size_t e = i;
+					while (e < in.size() && isdigit((unsigned char)in[e])) e++;
+					const std::string run = in.substr(i, e - i);
+					// a number that isn't a motion: right after a letter ("x3"), a full circle ("360"), or one with a 0
+					const bool after = i > 0 && isalpha((unsigned char)in[i - 1]);
+					if (after || run == "360" || run == "720" || run.find('0') != std::string::npos) text += run;
+					else
+					{
+						flush();
+						for (char d : run) { out.input.push_back({ 'd', std::string(1, d) }); dirs++; }
+					}
+					i = e;
+				}
+				else { text += c; i++; }
+			}
+			flush();
+			// a move has a button, or is a motion alone ("Dash: 66"); a sentence with a number in it is not one
+			const bool ok = buttons > 0 ? words <= 6 : dirs >= 2 && words <= 2;
+			if (!ok) out = MoveLine();
+			else out.name = name;
+			return ok;
 		}
 	}
 }

@@ -217,6 +217,28 @@ int main(int argc, char** argv)
 		expect(!has(sv.got[3], "And then?\"}]}") || has(sv.got[3], "Then up the stairs."), "the third request has the second answer");
 	}
 
+	// a move list's lines: the name, then directions, buttons and text; anything else is an ordinary line
+	{
+		auto parts = [](const hint::MoveLine& m)
+		{
+			std::string o;
+			for (auto& p : m.input) o += std::string(1, p.kind) + "<" + p.text + ">";
+			return o;
+		};
+		hint::MoveLine m;
+		expect(hint::parseMove("Hadoken: 236+[P]", m) && m.name == "Hadoken" && parts(m) == "d<2>d<3>d<6>t<+>b<P>", "a special: three directions, a plus, a button");
+		expect(hint::parseMove("- Ice Ball: 236+[FP]", m) && m.name == "Ice Ball", "a list's '- ' is taken off");
+		expect(hint::parseMove("Charge shot: 4 (hold), 6+[P]", m) && parts(m) == "d<4>t< (hold), >d<6>t<+>b<P>", "a held direction: words between the parts");
+		expect(hint::parseMove("Jump: [A]", m) && parts(m) == "b<A>", "a button alone (a game's controls)");
+		expect(hint::parseMove("Dash: 66", m) && parts(m) == "d<6>d<6>", "a motion alone");
+		expect(hint::parseMove("Rapid punch: [LP] x3", m) && parts(m) == "b<LP>t< x3>", "x3 after a letter is a count, not a direction");
+		expect(hint::parseMove("Spinning pile driver: 360+[P]", m) && parts(m) == "t<360+>b<P>", "360 is a full circle, written as it is");
+		expect(!hint::parseMove("Tip: you need 2 keys to open the gate in the castle", m), "a sentence with a number is not a move");
+		expect(!hint::parseMove("Head north out of the village.", m), "a line with no colon is not a move");
+		expect(!hint::parseMove("Note: 22 levels in all", m) || m.input.size() > 0, "(a motion with a word or two still reads as one)");
+		expect(!hint::parseMove("Combo: [LP, ...", m) && m.name.empty(), "a bracket that doesn't close: an ordinary line");
+	}
+
 	if (!fails) fprintf(stderr, "hint-test: all passed\n");
 	return fails ? 1 : 0;
 }
