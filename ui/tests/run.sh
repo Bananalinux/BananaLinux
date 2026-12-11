@@ -874,11 +874,12 @@ EOF
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$AD" \
         --script "home 0; gamepanel 1 /nonexistent.gba; gshot ask-tiles; gtouch 474 360; gshot ask-start; gtouch 160 110; gshot ask-shot; \
             askshot $HERE/assets/overrides/logo@1x.png; askwait; gshot ask-answer; gtouch 320 440; gtouch 350 216; gtouch 494 350; askwait; \
-            gshot ask-reply; gtouch 233 440; askwait; gshot ask-moves; gtouch 407 440; gshot ask-pinned; gtouch 576 440; \
+            gshot ask-reply; gtouch 233 440; askwait; gshot ask-moves; gdrag 320 380 320 120; gshot ask-dragged; \
+            gdrag 320 120 320 380; gdrag 320 200 324 205; gtouch 407 440; gshot ask-pinned; gtouch 576 440; \
             gbutton back; gshot ask-start-pins; gtouch 524 318; gshot ask-pins; gtouch 318 108; gshot ask-pin; gtouch 320 440; \
             gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
     kill $ASKPID 2>/dev/null; wait $ASKPID 2>/dev/null || true   # (its status is the TERM: set -e would end the suite)
-    for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves ask-pinned ask-start-pins ask-pins ask-pin; do
+    for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves ask-dragged ask-pinned ask-start-pins ask-pins ask-pin; do
         [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s picture"; fail=1; }
     done
     acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: Ask: $2: $(grep -m1 "${3:-gtouch}" "$AL")"; fail=1; }; }
@@ -888,6 +889,9 @@ EOF
     acheck "askwait: view answer" "no answer" askwait
     acheck "gtouch 350 216: .* ask typing" "Reply's keyboard didn't open"
     acheck "gtouch 233 440: .* ask asking" "More didn't ask"
+    acheck "gdrag 320 380 320 120: action 0 .* ask answer top [1-9]" "a drag up on the answer didn't scroll it" "gdrag 320 380"
+    acheck "gdrag 320 120 320 380: action 0 .* ask answer top 0" "a drag down didn't bring it back to the top" "gdrag 320 120"
+    acheck "gdrag 320 200 324 205: action 0 .* ask answer top 0" "a few pixels' wobble scrolled the answer" "gdrag 320 200"
     acheck 'ask: pinned "Where do I go next? (more)" (1 for this game)' "Pin didn't keep the answer, named after the conversation" "ask: pinned"
     acheck "gtouch 576 440: action 0 keys 0 view *$" "Done didn't bring the tiles back" "gtouch 576 440"
     acheck "gtouch 524 318: .* ask pins" "the start page's Pinned didn't list the pins" "gtouch 524 318"

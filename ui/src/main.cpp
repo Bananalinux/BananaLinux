@@ -1923,6 +1923,20 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			logf("gtouch %.0f %.0f: action %d keys %d view %s%s%s", x, y, (int)act, settings.gameKeysOpen() ? 1 : 0, settings.gamePanelView().c_str(),
 				settings.gameAskView().empty() ? "" : " ask ", settings.gameAskView().c_str());
 		}
+		else if (op == "gdrag")
+		{
+			// gdrag <x0> <y0> <x1> <y1>: a finger down on the game panel, moved to the end in steps, then lifted (px of a
+			// 640x480 panel)
+			float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+			cs >> x0 >> y0 >> x1 >> y1;
+			float k = o.h / 480.0f;
+			settings.gameTouch(x0 * k, y0 * k, true);
+			for (int i = 1; i <= 8; i++) settings.gameTouchMove((x0 + (x1 - x0) * i / 8) * k, (y0 + (y1 - y0) * i / 8) * k);
+			const Settings::GameAction act = settings.gameTouch(x1 * k, y1 * k, false);
+			settings.gameUpdate(now);
+			logf("gdrag %.0f %.0f %.0f %.0f: action %d view %s%s%s top %d", x0, y0, x1, y1, (int)act, settings.gamePanelView().c_str(),
+				settings.gameAskView().empty() ? "" : " ask ", settings.gameAskView().c_str(), settings.gameAskTop());
+		}
 		else if (op == "askshot")
 		{
 			// askshot <png>: the emulator's SCREENSHOT, as Ask asked for it: the picture copied into the screenshots folder

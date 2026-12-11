@@ -371,7 +371,7 @@ namespace banana
 		// Ask: banana/hints.conf read once a game (a key put on the card shows the tile from the next game on)
 		gAskCfg = hint::readConfig(data + "/hints.conf");
 		gAskConv.reset(title, system, gRomPath);
-		gAsk = 0; gAskShot = gAskCfg.shot; gAskFollow = false; gAskText.clear(); gAskKeyPage = gAskShift = gAskTop = 0;
+		gAsk = 0; gAskShot = gAskCfg.shot; gAskFollow = false; gAskText.clear(); gAskKeyPage = gAskShift = gAskTop = 0; gAskDragY = -1; gAskDragging = false;
 		gAskSeen = gAskTick = gAskDown = -1; gAskPending.clear(); gAskShotWait = false; gAskShotBefore.clear();
 		if (gAskShotDir.empty()) { const char* d = getenv("BANANA_ASK_SHOTS"); gAskShotDir = d && *d ? d : "/data/screenshots"; }
 		// (this game's pinned answers: on the card, read with no Wi-Fi)
@@ -715,7 +715,11 @@ namespace banana
 		if (gIconTex) be->draw(gIconTex, std::round(X(638)) - gIconTex->w, std::round(X(2)), (float)gIconTex->w, (float)gIconTex->h, Color(1, 1, 1, 1));
 	}
 
-	void Settings::gameTouchMove(float x, float y) { gbaPanel.touchMove((int)x, (int)y, now); }
+	void Settings::gameTouchMove(float x, float y)
+	{
+		if (gAsk == 3 || gAsk == 4) { askDrag(y / s); return; }
+		gbaPanel.touchMove((int)x, (int)y, now);
+	}
 
 	bool Settings::gameUpdate(double t)
 	{
@@ -1992,6 +1996,10 @@ namespace banana
 		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, st.state == 2 && gAskPinnedGen == st.gen, gAskTop, gAskRows,
 			(int)gAskPins.size(), gAskPinPage };
 		const std::vector<AskBtn> btns = askBtns(gAsk, bs);
+		// an answer's text (a live one or a pin): a press there may become a drag that scrolls it; one that did is no tap
+		if ((gAsk == 3 || gAsk == 4) && down) { gAskDragY = ly >= ASK_TOP - 8 && ly < ASK_BOTTOM ? ly : -1; gAskDragTop = gAskTop; gAskDragging = false; }
+		if (!down && gAskDragging) { gAskDragging = false; gAskDragY = -1; gAskDown = -1; return G_NONE; }
+		if (!down) gAskDragY = -1;
 		int hit = -1;
 		for (auto& b : btns)
 			if (lx >= b.x && lx < b.x + b.w && ly >= b.y && ly < b.y + b.h && !b.dim) hit = b.id;
@@ -2034,6 +2042,18 @@ namespace banana
 		}
 		if (hit >= 30 && hit - 30 < (int)gAskPins.size()) { gAsk = 4; gAskPin = hit - 30; gAskTop = 0; }
 		return G_NONE;
+	}
+
+	// a finger moving on the answer's text: the text follows it, a row for every row's height it went (past a little
+	// way, so a shaky tap stays a tap)
+	void Settings::askDrag(float ly)
+	{
+		if (gAskDragY < 0) return;
+		const float dy = gAskDragY - ly;
+		if (!gAskDragging && std::fabs(dy) < 12) return;
+		gAskDragging = true;
+		gAskDown = -1;
+		gAskTop = std::max(0, std::min(gAskRows - ASK_PER, gAskDragTop + (int)std::lround(dy / ASK_LH)));
 	}
 
 	std::string Settings::askAnswerText(const hint::Status& st) const

@@ -152,7 +152,8 @@ namespace banana
 		// F's combos are printed), a button whose job is Companion (Settings > Other systems > Buttons > Game Boy
 		// Advance: Back's, by default) switches between the menu and the companion. True: the panel changed
 		bool gameButton(int code, double nowMs);
-		void gameTouchMove(float x, float y);				// a press moving (the GBA companion's pages scroll by drag)
+		void gameTouchMove(float x, float y);				// a press moving (the GBA companion's pages and Ask's answers scroll by drag)
+		int gameAskTop() const { return gAskTop; }			// (tests: the answer's first row shown)
 		// the GBA Pokémon companion's pages (gba/panel.h) for the game the host runs one for: host, null none (after
 		// gameOpen, with companion set); gbaRelease before the host goes
 		void gbaAttach(gba::Host* host);
@@ -958,6 +959,11 @@ namespace banana
 		std::string gAskShown;			// the question as the answer's page shows it (a preset's label, not its words)
 		int gAskKeyPage = 0, gAskShift = 0, gAskSeen = -1;
 		int gAskTop = 0, gAskRows = 0;	// the answer's first row shown, and its rows (as last drawn)
+		// a drag on the answer's text: it moves as far as the finger goes (the reader's way, settings_text.cpp)
+		float gAskDragY = -1;			// where the finger went down on the text (layout px; -1: not on it)
+		int gAskDragTop = 0;			// the first row then
+		bool gAskDragging = false;		// it has moved far enough to be a drag, not a tap
+		void askDrag(float ly);
 		std::string gAskPending;		// a question waiting for the game's screen
 		bool gAskPendingNew = false;	// (and whether it starts a new conversation)
 		double gAskShotAt = 0;			// when the screen was asked for (ms)

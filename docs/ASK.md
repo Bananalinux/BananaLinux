@@ -36,15 +36,16 @@ subscription; it comes from the provider's own console.
 
 ## Using it
 
-- **Ask** (the tile between Fast and Quit: Quit keeps its place at the row's end), or the **back button** beside F while the game plays (it is no RetroPad button: the game never
-  has it). Back opens and closes Ask, unless it is the Game Boy Advance companion's button (Settings > Other systems >
-  Buttons > Game Boy Advance > Back).
+- **Ask** (the tile between Fast and Quit: Quit keeps its place at the row's end), or the **back button** beside F
+  while the game plays (it is no RetroPad button: the game never has it). Back opens and closes Ask, unless it is the
+  Game Boy Advance companion's button (Settings > Other systems > Buttons > Game Boy Advance > Back).
 - The start page: five questions asked the most, **Type a question...** (the panel's keyboard, by touch), the
   **Screenshot** switch, **The last answer**, **Pinned** (this game's pinned answers) and **Back to the game panel**.
-- The answer: a screen at a time (**Prev**, **Next**), **More** (the full answer, spoilers and all), **Reply** (a
-  question that follows on: the model has the whole conversation), **Pin** (keep it for this game), **New** (the start
-  page: a new conversation) and **Done** (the tiles). A question still on its way when Done is tapped is answered all the same: **The last answer**
-  on the start page shows it, and an answer that comes in lights a dimmed panel.
+- The answer: a drag on its text moves it as far as the finger goes (as the reader's does), and **Prev** and **Next**
+  move it a screen; **More** (the full answer, spoilers and all), **Reply** (a question that follows on: the model has
+  the whole conversation), **Pin** (keep it for this game), **New** (the start page: a new conversation) and **Done**
+  (the tiles). A question still on its way when Done is tapped is answered all the same: **The last answer** on the
+  start page shows it, and an answer that comes in lights a dimmed panel.
 - The game keeps running on the other screen all the while: its buttons stay the game's.
 - **Move lists**: a move or a control the model lists is a row of its own, its name at the left and its input at the
   right: directions as arrows, the game's buttons in boxes with the game's own names for them ("Ice Ball", then
@@ -55,10 +56,10 @@ subscription; it comes from the provider's own console.
 
 **DS games (BananaDS)**: the in-game menu (F) has a **Y Ask** pill beside Hotkeys and Select, and Y opens it. The
 same questions and the Screenshot switch, a keyboard for the d-pad or touch (Y deletes, X is a space, L is Shift,
-START asks), and the answer a screen at a time (up and down, or a tap on its upper or lower half) with **More** (X),
-**Pin** (Y) and **Reply** (A); **Pinned answers** on the start page, the same pins the game panel keeps, each with
-**Unpin** (Y). The game stays paused while the menu waits; the picture is both of the DS's screens, top over bottom,
-at the DS's own 256x384.
+START asks), and the answer, dragged by a finger or a screen at a time (up and down, or a tap on its upper or lower
+half) with **More** (X), **Pin** (Y) and **Reply** (A); **Pinned answers** on the start page, the same pins the game
+panel keeps, each with **Unpin** (Y). The game stays paused while the menu waits; the picture is both of the DS's
+screens, top over bottom, at the DS's own 256x384.
 
 A conversation is 8 questions at most; the next one starts a new one (every question sends the whole conversation
 again, so a long one costs more with each).
@@ -87,9 +88,10 @@ again, so a long one costs more with each).
   directions, buttons and bits of text; a line it can't read (a sentence with a number in it, a bracket that doesn't
   close) is an ordinary one, so a model that writes moves some other way still reads, as text. A number after a letter
   (`x3`) or with a 0 in it (`360`) stays a number.
-- **Pins** (`hint::Pin`): one text file each, `banana/ask/<system>/<the game's file without its extension>/<time>-<n>.txt`
-  on the card, the title on the first line, a blank line, then the answer. BananaDS's menu reads and writes the same
-  files (its system "Nintendo DS"), so a DS game's pins are one set whichever menu pinned them.
+- **Pins** (`hint::Pin`): one text file each,
+  `banana/ask/<system>/<the game's file without its extension>/<time>-<n>.txt` on the card, the title on the first
+  line, a blank line, then the answer. BananaDS's menu reads and writes the same files (its system "Nintendo DS"), so
+  a DS game's pins are one set whichever menu pinned them.
 - **The log**: `game panel: Ask <provider>, <model>` (or why it is off) at every game, `ask: ...` for each question
   and answer, in banana-ui's log. The key is never written there.
 
