@@ -950,7 +950,8 @@ namespace banana
 		// its tile shows only when that file has one, and when the panel's screen has a touchscreen
 		hint::Config gAskCfg;
 		hint::Conversation gAskConv;
-		int gAsk = 0;					// 0 closed, 1 the start page (the questions), 2 the keyboard, 3 the answer
+		int gAsk = 0;					// 0 closed, 1 the start page (the questions), 2 the keyboard, 3 the answer, 4 a pinned
+										// answer, 5 the game's pinned answers
 		bool gAskShot = true;			// the game's screen goes with the question (the start page's switch)
 		bool gAskFollow = false;		// the keyboard's question follows on from the answer (Reply), else a new one
 		std::string gAskText;			// typed so far
@@ -966,7 +967,14 @@ namespace banana
 		std::string gAskShotFile, gAskShotDir;
 		std::set<std::string> gAskShotBefore;	// the pictures there before it was asked for (the new one is the game's)
 		int gAskTick = -1, gAskDown = -1;	// the seconds shown while it waits; the button under the finger
-		std::string askAnswerText(const hint::Status& st) const;	// the answer and the sites it cites, as shown
+		// pinned answers (hint.h's Pin): this game's, kept on the card to read again without asking (no Wi-Fi either)
+		std::string gAskPinDir;
+		std::vector<hint::Pin> gAskPins;
+		int gAskPin = -1, gAskPinPage = 0;	// the pin shown (gAsk 4); the list's page (gAsk 5)
+		int gAskPinnedGen = -1;			// the answer (its Status gen) pinned already
+		std::string gAskTopic;			// the conversation's first question as shown (a follow-up's pin is named after it)
+		void askPinAnswer();
+		std::string askAnswerText(const hint::Status& st) const;	// the answer and the sites it cites, as shown and pinned
 		bool askTile() const { return gTouch && gAskCfg.usable(); }
 		int gameTiles(int* ids) const;	// the tiles shown, in order: 0-4 RetroArch's, 5 Keys, 6 Ask
 		GameAction askQuestion(const std::string& q, bool fresh, const std::string& shown = "");

@@ -79,6 +79,15 @@ namespace banana
 		struct MoveLine { std::string name; std::vector<MovePart> input; };
 		bool parseMove(const std::string& line, MoveLine& out);
 
+		// answers the player keeps for a game ("pinned"), to read again later without asking, with no Wi-Fi too: one
+		// file each in <data>/ask/<system>/<the game's file without its extension>/, the title on the first line, then
+		// a blank line and the answer. BananaDS's in-game menu reads and writes the same files
+		struct Pin { std::string id, title, text; long long when = 0; };	// id: the file's name; when: its time
+		std::string pinDir(const std::string& data, const std::string& system, const std::string& rom);
+		std::vector<Pin> loadPins(const std::string& dir);	// the newest first
+		bool savePin(const std::string& dir, const std::string& title, const std::string& text, std::string* id = nullptr);
+		bool removePin(const std::string& dir, const std::string& id);
+
 		// what the panel shows of the question in flight
 		struct Status
 		{

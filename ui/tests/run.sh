@@ -855,7 +855,8 @@ EOF
     grep -q "gtouch 590 350: action 0 keys 0" "$KK" || { echo "FAIL $size: Done didn't close the keyboard"; fail=1; }
     # Ask (hint.h): no tile without banana/hints.conf; with one, its start page, a question asked with the game's screen
     # (the emulator's SCREENSHOT played by askshot), the answer from a stand-in server, a question typed as a reply that
-    # carries the conversation, More (a move list: its rows), Done back to the tiles, the back button
+    # carries the conversation, More (a move list: its rows), Pin, Done back to the tiles, the back button, the game's
+    # pinned answers, one read again from the card and unpinned
     AL=$OUT/$size-ask.log
     "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$FX/data" --script "home 0; gamepanel 1 /nonexistent.gba; gtouch 474 360" 2> "$AL.none" ||
@@ -872,10 +873,12 @@ EOF
     BANANA_ASK_SHOTS="$AD/shots" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$AD" \
         --script "home 0; gamepanel 1 /nonexistent.gba; gshot ask-tiles; gtouch 474 360; gshot ask-start; gtouch 160 110; gshot ask-shot; \
-            askshot $HERE/assets/overrides/logo@1x.png; askwait; gshot ask-answer; gtouch 372 440; gtouch 350 216; gtouch 494 350; askwait; \
-            gshot ask-reply; gtouch 270 440; askwait; gshot ask-moves; gtouch 576 440; gbutton back; gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
+            askshot $HERE/assets/overrides/logo@1x.png; askwait; gshot ask-answer; gtouch 320 440; gtouch 350 216; gtouch 494 350; askwait; \
+            gshot ask-reply; gtouch 233 440; askwait; gshot ask-moves; gtouch 407 440; gshot ask-pinned; gtouch 576 440; \
+            gbutton back; gshot ask-start-pins; gtouch 524 318; gshot ask-pins; gtouch 318 108; gshot ask-pin; gtouch 320 440; \
+            gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
     kill $ASKPID 2>/dev/null; wait $ASKPID 2>/dev/null || true   # (its status is the TERM: set -e would end the suite)
-    for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves; do
+    for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves ask-pinned ask-start-pins ask-pins ask-pin; do
         [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s picture"; fail=1; }
     done
     acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: Ask: $2: $(grep -m1 "${3:-gtouch}" "$AL")"; fail=1; }; }
@@ -884,8 +887,14 @@ EOF
     acheck "askshot: view asking, the picture taken" "the screenshot wasn't taken off the card" askshot
     acheck "askwait: view answer" "no answer" askwait
     acheck "gtouch 350 216: .* ask typing" "Reply's keyboard didn't open"
-    acheck "gtouch 270 440: .* ask asking" "More didn't ask"
+    acheck "gtouch 233 440: .* ask asking" "More didn't ask"
+    acheck 'ask: pinned "Where do I go next? (more)" (1 for this game)' "Pin didn't keep the answer, named after the conversation" "ask: pinned"
     acheck "gtouch 576 440: action 0 keys 0 view *$" "Done didn't bring the tiles back" "gtouch 576 440"
+    acheck "gtouch 524 318: .* ask pins" "the start page's Pinned didn't list the pins" "gtouch 524 318"
+    acheck "gtouch 318 108: .* ask pin *$" "a pin in the list didn't open" "gtouch 318 108"
+    acheck 'ask: unpinned "Where do I go next? (more)"' "Unpin didn't take it away" "unpinned"
+    acheck "gtouch 320 440: .* ask start" "the last pin unpinned: not back on the start page" "gtouch 320 440"
+    ls "$AD/ask/Game Boy Advance/nonexistent/"*.txt >/dev/null 2>&1 && { echo "FAIL $size: Ask: the unpinned answer's file is still there"; fail=1; }
     acheck "gbutton back: switched view .*ask start" "the back button didn't open Ask" "gbutton back"
     acheck "gbutton back: switched view *$" "the back button didn't close Ask" "gbutton back"
     acheck "gtouch 576 360: action 5 " "Quit isn't the last tile beside Ask (action 5, G_QUIT)" "gtouch 576 360"

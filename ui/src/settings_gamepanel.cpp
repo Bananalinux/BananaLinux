@@ -374,7 +374,12 @@ namespace banana
 		gAsk = 0; gAskShot = gAskCfg.shot; gAskFollow = false; gAskText.clear(); gAskKeyPage = gAskShift = gAskTop = 0;
 		gAskSeen = gAskTick = gAskDown = -1; gAskPending.clear(); gAskShotWait = false; gAskShotBefore.clear();
 		if (gAskShotDir.empty()) { const char* d = getenv("BANANA_ASK_SHOTS"); gAskShotDir = d && *d ? d : "/data/screenshots"; }
-		fprintf(stderr, "game panel: Ask %s\n", gAskCfg.usable() ? (gAskCfg.provider + ", " + gAskCfg.model).c_str() : gAskCfg.why.c_str());
+		// (this game's pinned answers: on the card, read with no Wi-Fi)
+		gAskPinDir = hint::pinDir(data, system, gRomPath);
+		gAskPins = hint::loadPins(gAskPinDir);
+		gAskPin = -1; gAskPinPage = 0; gAskPinnedGen = -1; gAskTopic.clear();
+		fprintf(stderr, "game panel: Ask %s, %zu pinned\n", gAskCfg.usable() ? (gAskCfg.provider + ", " + gAskCfg.model).c_str() : gAskCfg.why.c_str(),
+			gAskPins.size());
 		gcView = gcLast = gcomp::P_STATUS; gcScreen = 0; gcScreens = 1; gcList = gcRow = -1; gcBattle = false; gcHits.clear();
 		if (gameComp) gameComp->want(gcView);
 		// the buttons that switch between the menu and the companion: a job of Companion (Settings > Other systems >
@@ -1763,6 +1768,8 @@ namespace banana
 		if (!gAsk) return "";
 		if (gAsk == 1) return "start";
 		if (gAsk == 2) return "typing";
+		if (gAsk == 4) return "pin";
+		if (gAsk == 5) return "pins";
 		if (gAskShotWait) return "asking";
 		const hint::Status st = gAskConv.status();
 		return st.state == 2 ? "answer" : st.state == 3 ? "failed" : "asking";
@@ -1772,10 +1779,14 @@ namespace banana
 	{
 		if (q.empty() || gAskConv.busy() || gAskShotWait) return G_NONE;
 		// a conversation as long as it may be: the next question starts a new one
-		if (fresh || gAskConv.status().turns >= hint::Conversation::MAX_TURNS) gAskConv.reset(gTitle, gSystem, gRomPath);
+		gAskShown = shown.empty() ? q : shown;
+		if (fresh || gAskConv.status().turns >= hint::Conversation::MAX_TURNS || gAskTopic.empty())
+		{
+			if (fresh || gAskConv.status().turns >= hint::Conversation::MAX_TURNS) gAskConv.reset(gTitle, gSystem, gRomPath);
+			gAskTopic = gAskShown;
+		}
 		gAsk = 3; gAskTop = 0;
 		gAskPending = q;
-		gAskShown = shown.empty() ? q : shown;
 		if (!gAskShot)
 		{
 			askSend("");
@@ -1855,6 +1866,10 @@ namespace banana
 
 	namespace
 	{
+		// a page's buttons. Ids: 0-4 the presets, 5 Type, 6 Screenshot, 7 The last answer, 8 back to the tiles, 9 the pins;
+		// the answer's 20 Prev, 21 Next, 22 More (Retry), 23 Reply, 26 Pin, 24 New, 25 Done; a pin's 27 Unpin, 28 back
+		// to the pins; the pins' 30+ each one, 40 Prev, 41 Next, 42 back to the start page
+		const int PINS_PER_PAGE = 5;
 		const int ASK_PER = 12;	// the answer's rows on the panel at once: (ASK_BOTTOM - ASK_TOP) / ASK_LH
 		// where the answer is, for its header: "2/3" as pages of a screen each (the last when its end shows); "" when it
 		// fits on one
@@ -1864,7 +1879,7 @@ namespace banana
 			const int pages = (rows + ASK_PER - 1) / ASK_PER, at = top + ASK_PER >= rows ? pages : top / ASK_PER + 1;
 			return std::to_string(at) + "/" + std::to_string(pages);
 		}
-		struct AskBtnState { bool hasLast, busy, failed, shot; int top, rows; };
+		struct AskBtnState { bool hasLast, busy, failed, shot, pinned; int top, rows, npins, pinPage; };
 		std::vector<AskBtn> askBtns(int page, const AskBtnState& s)
 		{
 			std::vector<AskBtn> b;
@@ -1872,15 +1887,34 @@ namespace banana
 			{
 				for (int i = 0; i < 6; i++)
 					b.push_back({ i, i % 2 ? 326.f : 18.f, 80.f + (i / 2) * 68, 296, 60, i < 5 ? ASK_PRESETS[i].label : "Type a question...", s.busy });
-				b.push_back({ 6, 18, 292, 296, 52, s.shot ? "Screenshot: on" : "Screenshot: off", false });
-				if (s.hasLast) b.push_back({ 7, 326, 292, 296, 52, "The last answer", false });
+				// (Screenshot, the last answer and the pins in a row: a pinned answer reads with no Wi-Fi)
+				b.push_back({ 6, 18, 292, 196, 52, s.shot ? "Screenshot: on" : "Screenshot: off", false });
+				b.push_back({ 7, 222, 292, 196, 52, "The last answer", !s.hasLast });
+				b.push_back({ 9, 426, 292, 196, 52, s.npins ? "Pinned (" + std::to_string(s.npins) + ")" : "Pinned", s.npins == 0 });
 				b.push_back({ 8, 18, 414, 604, 54, "Back to the game panel", false });
 			}
 			else if (page == 3)
 			{
-				const char* lb[6] = { "Prev", "Next", s.failed ? "Retry" : "More", "Reply", "New", "Done" };
-				const bool dim[6] = { s.top <= 0, s.top + ASK_PER >= s.rows, s.busy, s.busy || s.failed, false, false };
-				for (int i = 0; i < 6; i++) b.push_back({ 20 + i, 18 + i * 102.f, 414, 96, 54, lb[i], dim[i] });
+				const int id[7] = { 20, 21, 22, 23, 26, 24, 25 };
+				const char* lb[7] = { "Prev", "Next", s.failed ? "Retry" : "More", "Reply", s.pinned ? "Pinned" : "Pin", "New", "Done" };
+				const bool dim[7] = { s.top <= 0, s.top + ASK_PER >= s.rows, s.busy, s.busy || s.failed, s.busy || s.failed || s.pinned, false, false };
+				for (int i = 0; i < 7; i++) b.push_back({ id[i], 18 + i * 87.f, 414, 82, 54, lb[i], dim[i] });
+			}
+			else if (page == 4)
+			{
+				const int id[5] = { 20, 21, 27, 28, 25 };
+				const char* lb[5] = { "Prev", "Next", "Unpin", "Back", "Done" };
+				const bool dim[5] = { s.top <= 0, s.top + ASK_PER >= s.rows, false, false, false };
+				for (int i = 0; i < 5; i++) b.push_back({ id[i], 18 + i * 122.f, 414, 116, 54, lb[i], dim[i] });
+			}
+			else if (page == 5)
+			{
+				const int from = s.pinPage * PINS_PER_PAGE;
+				for (int i = 0; i < PINS_PER_PAGE && from + i < s.npins; i++) b.push_back({ 30 + from + i, 18, 80.f + i * 64, 604, 56, "", false });
+				const int pages = std::max(1, (s.npins + PINS_PER_PAGE - 1) / PINS_PER_PAGE);
+				b.push_back({ 40, 18, 414, 196, 54, "Prev", s.pinPage <= 0 });
+				b.push_back({ 41, 222, 414, 196, 54, "Next", s.pinPage >= pages - 1 });
+				b.push_back({ 42, 426, 414, 196, 54, "Back", false });
 			}
 			return b;
 		}
@@ -1955,7 +1989,8 @@ namespace banana
 			}
 			return G_NONE;
 		}
-		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, gAskTop, gAskRows };
+		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, st.state == 2 && gAskPinnedGen == st.gen, gAskTop, gAskRows,
+			(int)gAskPins.size(), gAskPinPage };
 		const std::vector<AskBtn> btns = askBtns(gAsk, bs);
 		int hit = -1;
 		for (auto& b : btns)
@@ -1980,8 +2015,24 @@ namespace banana
 		case 23: gAsk = 2; gAskFollow = true; gAskText.clear(); gAskKeyPage = 0; gAskShift = 0; return G_NONE;
 		case 24: gAsk = 1; return G_NONE;
 		case 25: gAsk = 0; return G_NONE;
-
+		case 26: askPinAnswer(); return G_NONE;
+		case 9: if (!gAskPins.empty()) { gAsk = 5; gAskPinPage = 0; } return G_NONE;
+		case 27:	// Unpin: the file goes, the list again (the start page when it was the last)
+			if (gAskPin >= 0 && gAskPin < (int)gAskPins.size())
+			{
+				fprintf(stderr, "ask: unpinned \"%s\"\n", gAskPins[gAskPin].title.c_str());
+				hint::removePin(gAskPinDir, gAskPins[gAskPin].id);
+				gAskPins = hint::loadPins(gAskPinDir);
+			}
+			gAsk = gAskPins.empty() ? 1 : 5; gAskPin = -1;
+			gAskPinPage = std::min(gAskPinPage, std::max(0, ((int)gAskPins.size() - 1) / PINS_PER_PAGE));
+			return G_NONE;
+		case 28: gAsk = 5; gAskPin = -1; return G_NONE;
+		case 40: gAskPinPage = std::max(0, gAskPinPage - 1); return G_NONE;
+		case 41: gAskPinPage++; return G_NONE;
+		case 42: gAsk = 1; return G_NONE;
 		}
+		if (hit >= 30 && hit - 30 < (int)gAskPins.size()) { gAsk = 4; gAskPin = hit - 30; gAskTop = 0; }
 		return G_NONE;
 	}
 
@@ -1994,6 +2045,24 @@ namespace banana
 			for (size_t i = 0; i < st.sources.size() && i < 4; i++) t += (i ? ", " : "") + st.sources[i];
 		}
 		return t;
+	}
+
+	// Pin: the answer on the card for this game, named after the conversation's first question (a follow-up's after
+	// that and its own: "Sub-Zero's moves: fatalities")
+	void Settings::askPinAnswer()
+	{
+		const hint::Status st = gAskConv.status();
+		if (st.state != 2 || gAskPinnedGen == st.gen) return;
+		std::string title = gAskTopic.empty() ? gAskShown : gAskTopic;
+		if (!gAskTopic.empty() && gAskShown != gAskTopic)
+			title += gAskShown == "More detail" ? std::string(" (more)") : (strchr("?!.", gAskTopic.back()) ? " " : ": ") + gAskShown;
+		if (hint::savePin(gAskPinDir, title, askAnswerText(st)))
+		{
+			gAskPinnedGen = st.gen;
+			gAskPins = hint::loadPins(gAskPinDir);
+			fprintf(stderr, "ask: pinned \"%s\" (%zu for this game)\n", title.c_str(), gAskPins.size());
+		}
+		else fprintf(stderr, "ask: couldn't pin in %s\n", gAskPinDir.c_str());
 	}
 
 	void Settings::gameAskFrame(const SPal& p)
@@ -2009,7 +2078,8 @@ namespace banana
 			const float tw = text(lb, true, 19, 0, 0, fg, false, 0, true);
 			text(lb, true, 19, b.x + (b.w - tw) / 2, b.y + b.h / 2 - 12, fg);
 		};
-		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, gAskTop, gAskRows };
+		const AskBtnState bs{ st.state >= 2 || busy, busy, st.state == 3, gAskShot, st.state == 2 && gAskPinnedGen == st.gen, gAskTop, gAskRows,
+			(int)gAskPins.size(), gAskPinPage };
 		// a move list's input (hint.h's MoveLine): directions as arrows, buttons in a box with the game's own name for
 		// them, the rest as text; its width, and drawn from x when draw is set
 		auto arrow = [&](char d, float x, float y, const Color& c)
@@ -2107,6 +2177,43 @@ namespace banana
 				if (r.part != 2) moveInput(m, 610 - moveInput(m, 0, 0, false), top, true);
 			}
 		};
+		if (gAsk == 5)
+		{
+			// the game's pinned answers: each one's name and when it was pinned, the newest first
+			box("bubble", false, 18, 14, 604, 54);
+			text("Pinned answers", true, 22, 38, 28, p.ink);
+			std::string g = fit(gTitle, true, 17, 300);
+			const float gw = text(g, true, 17, 0, 0, p.muted, false, 0, true);
+			text(g, true, 17, 602 - gw, 31, p.muted);
+			for (auto& b : askBtns(5, bs))
+			{
+				if (b.id < 30 || b.id >= 40) { button(b); continue; }
+				const hint::Pin& pin = gAskPins[b.id - 30];
+				const bool on = gAskDown == b.id;
+				box(on ? "pick" : "slot", on, b.x, b.y, b.w, b.h);
+				char when[32] = "";
+				const time_t tt = (time_t)pin.when;
+				struct tm lt;
+				if (pin.when && localtime_r(&tt, &lt)) strftime(when, sizeof when, "%Y-%m-%d", &lt);
+				const float ww = text(when, false, 15, 0, 0, p.muted, false, 0, true);
+				text(fit(pin.title, true, 19, b.w - ww - 44), true, 19, b.x + 16, b.y + b.h / 2 - 12, on ? p.onPick : p.ink);
+				text(when, false, 15, b.x + b.w - 14 - ww, b.y + b.h / 2 - 9, on ? p.onPick : p.muted);
+			}
+			return;
+		}
+		if (gAsk == 4 && gAskPin >= 0 && gAskPin < (int)gAskPins.size())
+		{
+			// a pinned answer: read from the card, as it was when it was pinned
+			const hint::Pin& pin = gAskPins[gAskPin];
+			box("bubble", false, 18, 14, 604, 54);
+			drawAnswer(pin.text);
+			const std::string right = askPos(gAskTop, gAskRows);
+			const float rw = right.empty() ? 0 : text(right, true, 17, 0, 0, p.muted, false, 0, true);
+			if (!right.empty()) text(right, true, 17, 602 - rw, 31, p.muted);
+			text(fit(pin.title, true, 19, 560 - rw), true, 19, 38, 29, p.ink);
+			for (auto& b : askBtns(4, bs)) button(b);
+			return;
+		}
 		if (gAsk == 2)
 		{
 			// the keyboard: what is typed at the top (its end, when it is longer than two lines), the keys, the bar

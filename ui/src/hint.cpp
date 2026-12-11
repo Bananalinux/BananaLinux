@@ -9,6 +9,10 @@
 #include <fstream>
 #include <sstream>
 #include <thread>
+#include <ctime>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace banana
 {
@@ -586,6 +590,87 @@ namespace banana
 			if (!ok) out = MoveLine();
 			else out.name = name;
 			return ok;
+		}
+
+		// ---- pinned answers ----------------------------------------------------------------------------------------
+		std::string pinDir(const std::string& data, const std::string& system, const std::string& rom)
+		{
+			auto safe = [](std::string v)
+			{
+				for (char& c : v) if (c == '/' || c == '\\' || (unsigned char)c < 32) c = '_';
+				while (!v.empty() && (v[0] == '.' || v[0] == ' ')) v.erase(0, 1);
+				return v.empty() ? std::string("game") : v;
+			};
+			std::string f = rom.substr(rom.find_last_of('/') + 1);
+			const size_t dot = f.find_last_of('.');
+			if (dot != std::string::npos && dot > 0) f.erase(dot);
+			return data + "/ask/" + safe(system) + "/" + safe(f);
+		}
+
+		std::vector<Pin> loadPins(const std::string& dir)
+		{
+			std::vector<Pin> out;
+			DIR* d = opendir(dir.c_str());
+			if (!d) return out;
+			while (dirent* e = readdir(d))
+			{
+				std::string n = e->d_name;
+				if (n.size() < 5 || n[0] == '.' || n.compare(n.size() - 4, 4, ".txt") != 0) continue;
+				std::ifstream f(dir + "/" + n, std::ios::binary);
+				std::stringstream ss; ss << f.rdbuf();
+				std::string t = ss.str(), title;
+				const size_t nl = t.find('\n');
+				title = t.substr(0, nl);
+				t = nl == std::string::npos ? "" : t.substr(nl + 1);
+				while (!t.empty() && t[0] == '\n') t.erase(0, 1);
+				struct stat st;
+				Pin p{ n, trim(title), t, stat((dir + "/" + n).c_str(), &st) == 0 ? (long long)st.st_mtime : 0 };
+				if (!p.text.empty()) out.push_back(p);
+			}
+			closedir(d);
+			std::sort(out.begin(), out.end(), [](const Pin& a, const Pin& b) { return a.id > b.id; });
+			return out;
+		}
+
+		bool savePin(const std::string& dir, const std::string& title, const std::string& text, std::string* id)
+		{
+			// (the folders one by one: <data>/ask, its system, the game)
+			for (size_t at = dir.find('/', 1); ; at = dir.find('/', at + 1))
+			{
+				mkdir(dir.substr(0, at).c_str(), 0755);
+				if (at == std::string::npos) break;
+			}
+			char stamp[32];
+			const time_t t = time(nullptr);
+			struct tm lt;
+			localtime_r(&t, &lt);
+			strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &lt);
+			// (a counter after the time: two in the same second sort in the order they were pinned)
+			std::string name;
+			struct stat st;
+			for (int n = 1; n < 100; n++)
+			{
+				char c[8]; snprintf(c, sizeof c, "-%02d", n);
+				name = std::string(stamp) + c + ".txt";
+				if (stat((dir + "/" + name).c_str(), &st) != 0) break;
+			}
+			std::string one = title;
+			for (char& c : one) if (c == '\n' || c == '\r') c = ' ';
+			const std::string path = dir + "/" + name, tmp = path + ".tmp";
+			{
+				std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+				f << trim(one) << "\n\n" << text << "\n";
+				if (!f) return false;
+			}
+			if (rename(tmp.c_str(), path.c_str()) != 0) return false;
+			if (id) *id = name;
+			return true;
+		}
+
+		bool removePin(const std::string& dir, const std::string& id)
+		{
+			if (id.empty() || id.find('/') != std::string::npos) return false;
+			return unlink((dir + "/" + id).c_str()) == 0;
 		}
 	}
 }

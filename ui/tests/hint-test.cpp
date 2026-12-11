@@ -239,6 +239,25 @@ int main(int argc, char** argv)
 		expect(!hint::parseMove("Combo: [LP, ...", m) && m.name.empty(), "a bracket that doesn't close: an ordinary line");
 	}
 
+	// pinned answers: saved, read back (the newest first), taken away
+	{
+		const std::string pd = hint::pinDir(dir + "/pins-data", "Game Boy Advance", "/roms/gba/Peel Quest (USA).gba");
+		expect(pd == dir + "/pins-data/ask/Game Boy Advance/Peel Quest (USA)", "a game's pins in ask/<system>/<the file without its extension>");
+		std::string rm = "rm -rf '" + dir + "/pins-data'";
+		if (system(rm.c_str())) {}
+		expect(hint::loadPins(pd).empty(), "no pins yet: none");
+		std::string a, b;
+		expect(hint::savePin(pd, "Sub-Zero's moves", "Ice Ball: 236+[FP]\nSlide: 4+[LP]+[BP]", &a), "a pin saved");
+		expect(hint::savePin(pd, "Where next\nafter the bridge", "Go north.", &b) && b != a, "a second one in the same second gets a name of its own");
+		std::vector<hint::Pin> ps = hint::loadPins(pd);
+		expect(ps.size() == 2 && ps[0].id == b && ps[1].id == a, "both read back, the newest first");
+		expect(ps.size() == 2 && ps[1].title == "Sub-Zero's moves" && ps[1].text == "Ice Ball: 236+[FP]\nSlide: 4+[LP]+[BP]\n", "the title and the answer as they were");
+		expect(ps.size() == 2 && ps[0].title == "Where next after the bridge", "a title is one line");
+		expect(hint::removePin(pd, a) && hint::loadPins(pd).size() == 1, "a pin taken away");
+		expect(!hint::removePin(pd, "../x.txt"), "a name with a folder in it is refused");
+		if (system(rm.c_str())) {}
+	}
+
 	if (!fails) fprintf(stderr, "hint-test: all passed\n");
 	return fails ? 1 : 0;
 }
