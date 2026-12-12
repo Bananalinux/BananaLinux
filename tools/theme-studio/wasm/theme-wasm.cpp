@@ -94,6 +94,8 @@ namespace
 	{
 		freshData();
 		lib.reset(new Host(SYSTEMS, ROMS, DATA, ASSETS));
+		// the every-system library's apps each as a system of their own, as the icon panel needs them (#290)
+		if (FX == "/fxall") lib->appsTile = false;
 		lib->testPower.percent = 76;
 		lib->onCue = [](const std::string& n) { cues += n + "\n"; };
 		lib->scan();
