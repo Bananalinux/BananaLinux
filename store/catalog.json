@@ -933,6 +933,58 @@
           "image": "images/icon-256.png"
         }
       }
+    },
+    {
+      "id": "easyrpg",
+      "name": "EasyRPG",
+      "tile": "EasyRPG",
+      "kind": "app",
+      "developer": "xboo1985",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261213T000000",
+      "accent": "#a07ad4",
+      "summary": "RPG Maker 2000/2003 on both screens, with a Chinese-friendly picker and settings.",
+      "description": "Play RPG Maker 2000/2003 games (EasyRPG Player core) on the RG DS Plus. The picker scans both cards with case-insensitive paths (the installer creates the lowercase roms/easyrpg folder), recognizing game folders, ZIP/LZH packs and .squashfs/.sqsh images; titles from RPG_RT.ini, including GBK titles, display correctly. D-pad selects, A launches, and Y opens the Chinese settings panel (language, screen scale, shader, volume and debug mode). Start+Select, or holding Home for 0.8 seconds, exits the picker. The first launch asks for Chinese or English once and remembers the choice. During play, holding Select for about one second starts a three-second countdown; keep holding to exit to the main menu, or release it to cancel and continue playing. Put your own games—folders containing RPG_RT.ldb, ZIP/LZH packs or squashfs images—in roms/easyrpg on either card; no games are bundled. Free software (GPL-3.0); the Store follows its releases.",
+      "icon": "apps/easyrpg/icon.png",
+      "screenshots": [
+        "apps/easyrpg/screen.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "xboo1985/easyrpg-banana",
+        "tag_prefix": "v",
+        "asset": "EasyRPG-v{version}-BananaOS-aarch64.zip"
+      },
+      "package": {
+        "root": "store/apps/easyrpg",
+        "dest": "/storage/.config/rocknixds/easyrpg",
+        "check": "launch.sh",
+        "keep": [
+          "ui-lang.conf",
+          "menu-settings.conf"
+        ],
+        "executable": [
+          "launch.sh",
+          "easyrpg-picker.py",
+          "easyrpg-menu.py",
+          "langpick.py"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "easyrpg",
+        "folder": "/storage/.config/rocknixds/apps/easyrpg",
+        "entry": "EasyRPG.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "images/icon.png"
+        }
+      }
     }
   ]
 }
