@@ -1023,6 +1023,12 @@ namespace banana
 		add(S, "gear", "Apps in play time", "Whether the time spent in apps (the Store, Activity, Banana Player, PortMaster and the other Store apps) counts as play time, in the menu and in Activity. Games and ports always count.",
 			menu, "playtime_apps", { "Counted", "Not counted" }, { "on", "off" });
 		items.back().hints = { "Apps count as play time, as games do.", "Only games count. Time already counted stays." };
+		// the game switcher (switcher.h): bananad's (it hears F held in a game), and the menu's number of games
+		add(S, "gear", "Game switcher", "Hold F for a second in a game: it saves its spot and closes, and your last games show. Pick one and it starts where you left it; B goes back to the game you were playing. F in the menu opens it too.",
+			power, "game_switcher", { "Hold F", "Off" }, { "on", "off" });
+		items.back().hints = { "F held alone for a second in a game opens the switcher.", "F does only what the emulator does with it." };
+		add(S, "gear", "Games in the switcher", "How many of your last games the switcher shows.",
+			menu, "switcher_games", { "5", "10", "20" }, { "5", "10", "20" });
 		add(S, "gear", "Updates", "New versions of Banana: checking, installing, and going back.", "", "sys_updates", {}, {}, Item::PAGE);
 		add(D, "picture", "Scrape artworks", "Covers, logos and title screens: fetch them, for the systems you pick.", "", "sys_boxart", {}, {}, Item::PAGE);
 		// the account the first-time setup asks for, here too (#56: skipped there, logging in meant the whole setup again):
@@ -1123,6 +1129,7 @@ namespace banana
 				{ "Menu: START", "Settings", "In the menu: Settings. Y there: Sleep, Restart and Shut down." },
 				{ "Menu: SELECT", "Search", "In the menu: search every system's games by name." },
 				{ "Menu: X", "Resume, options", "On the home row: the system's last game. On a game: its page (name, box art, emulator, delete)." },
+				{ "Hold F", "Game switcher", "In a game: F held alone for a second saves the game and closes it, and your last games show (Settings > System > Game switcher). In the menu, F opens them." },
 				{ "Menu: L / R", "A page", "In a game list or a settings list: five at a time. Up and down too." },
 			});
 			const char* dsHelp = "In a DS game, in both emulators, as Nintendo DS > Buttons has it now; that page gives it another job.";
@@ -1284,7 +1291,7 @@ namespace banana
 			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server", "Network" } },
 			{ "Sleep & power", { "Sleep when idle", "Closing the lid", "Dim when idle", "Power off after sleeping", "Waking up", "LEDs" } },
 			// (the two rows main gained since: the RetroAchievements account and Apps in play time)
-			{ "System", { "Language", "Time zone", "Updates", "Second SD card", "Hotkeys", "First-time setup", "Reset options", "Parental controls", "RetroAchievements account", "Apps in play time", "About", "Credits", "Developer options" } },
+			{ "System", { "Language", "Time zone", "Updates", "Second SD card", "Hotkeys", "Game switcher", "Games in the switcher", "First-time setup", "Reset options", "Parental controls", "RetroAchievements account", "Apps in play time", "About", "Credits", "Developer options" } },
 			{ "SuperDrastic", { "Shader", "3D resolution", "CPU clock", "Frame pacing", "Threaded 3D", "Microphone", "Low latency (experimental)", "Hotkeys", "Reset buttons", "Reset DraStic" } },
 			{ "BananaDS", { "Shader", "3D resolution", "CPU clock", "Frame pacing", "Timing", "DS CPU speed", "Microphone", "Mic sensitivity", "Edge marking", "Fog", "Low latency (experimental)", "Hotkeys", "Reset BananaDS" } },
 			{ "Picture & sound", { "Shader", "Screen border", "Picture size", "VSync", "Audio latency", "Integer scaling", "Game Boy colours", "GBC colour correction" } },
@@ -1991,7 +1998,7 @@ namespace banana
 			// show when the card has no line), the backlights and the mixer's level
 			static const struct { const char* key; const char* def; } BANANAD[] = {
 				{ "autosleep_minutes", "10" }, { "dim_minutes", "2" }, { "lid_sleep", "yes" },
-				{ "poweroff_after_sleep_minutes", "0" }, { "fast_resume", "yes" }, { "led_brightness", "128" } };
+				{ "poweroff_after_sleep_minutes", "0" }, { "fast_resume", "yes" }, { "led_brightness", "128" }, { "game_switcher", "on" } };
 			for (const auto& b : BANANAD)
 				setConfValue(data + "/bananad.conf", b.key, getConfValue("/etc/banana/bananad.conf", b.key, b.def));
 			if (DIR* d = opendir("/sys/class/backlight"))
@@ -2058,6 +2065,7 @@ namespace banana
 		if (page == SETUP) return pressSetup(k);
 		if (page == THEMES) return pressThemes(k);
 		if (page == CREDITS) return pressCredits(k);
+		if (page == SWITCHER) return pressSwitcher(k);
 		if (page == PICKGAMES) return pressPickGames(k);
 		if (page == PIN) return pressPin(k);
 		if (page == KIDGAMES) return pressKidGames(k);
@@ -2321,6 +2329,7 @@ namespace banana
 		if (page == PIN) return touchPin(cx, cy);
 		if (page == KIDGAMES) return touchKidGames(cx, cy);
 		if (page == FILES) return touchFiles(cx, cy);
+		if (page == SWITCHER) return touchSwitcher(cx, cy);
 		if (page == SAVES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressSaves(Key::B); return NONE; }
 		if (page == HOMESRV) return touchHome(cx, cy);
 		if (page == TEXT) return touchText(cx, cy);
@@ -3342,6 +3351,7 @@ namespace banana
 		if (page == SETUP) { renderSetup(); return; }
 		if (page == THEMES) { renderThemes(); return; }
 		if (page == CREDITS) { renderCredits(); return; }
+		if (page == SWITCHER) { renderSwitcher(); return; }
 		if (page == PICKGAMES) { renderPickGames(); return; }
 		if (page == PIN) { renderPin(); return; }
 		if (page == KIDGAMES) { renderKidGames(); return; }
