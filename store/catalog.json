@@ -420,6 +420,59 @@
       }
     },
     {
+      "id": "peel3ds",
+      "name": "Peel 3DS",
+      "tile": "Peel 3DS",
+      "kind": "app",
+      "developer": "Noctil Patchworks (ievy3)",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261213T000000",
+      "accent": "#ff9f2e",
+      "summary": "3DS games on both screens: Azahar with a core and a graphics driver tuned for the RG DS Plus.",
+      "description": "A Nintendo 3DS emulator made for BananaOS: Azahar with a core and a Mesa graphics driver of its own, tuned for the RG DS Plus's Mali-G52 (only Peel loads that driver), and a game library on both screens: browse on the top screen, start a game or mark a favorite with a touch, and set the resolution, the top screen's fit and the upscaling for each game. Put your own decrypted games or homebrew in roms/3ds on either card (the banana share's roms\\3ds folder); it comes with no games and no console keys. In a game, F pauses and opens its menu and F + Start goes back to the library. It is a pre-release: tested on the RG DS Plus, experimental on the RG DS. It can also update itself (X, R twice, Start in its library), and the Store then shows that version. Its saves, settings and shader cache are in peel on the card and stay there when it is removed.",
+      "icon": "apps/peel3ds/icon.png",
+      "screenshots": [
+        "apps/peel3ds/screen-top.png",
+        "apps/peel3ds/screen-bottom.png",
+        "apps/peel3ds/screen-settings.png"
+      ],
+      "devices": [
+        "rgds-plus",
+        "rgds"
+      ],
+      "requires": {
+        "bananaos": "0.7.0"
+      },
+      "release": {
+        "github": "ievy3/Peel-3DS",
+        "tag_prefix": "v",
+        "asset": "Peel-3DS-v{version}-BananaOS-aarch64.zip"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/.config/rocknixds/peel3ds",
+        "check": "library",
+        "setup": [
+          "/bin/sh",
+          "-c",
+          "set -e; p=\"$1/store\"; d=\"$2\"; t=\"${d%/apps/*}/tiles\"; test -x \"$p/apps/peel3ds/library\"; test -f \"$p/tiles/Peel 3DS.sh\"; test -f \"$p/tiles/media/box/Peel 3DS.png\"; rm -rf \"$d.new\" \"$d.old\"; mv \"$p/apps/peel3ds\" \"$d.new\"; chmod 755 \"$d.new/library\" \"$d.new/run-peel\" \"$d.new/play.sh\" \"$d.new/runtime/peel\" \"$d.new/runtime/menutrim\"; cp \"$p/tiles/media/box/Peel 3DS.png\" \"$d.new/box.png\"; cp \"$p/tiles/Peel 3DS.sh\" \"$t/Peel 3DS.sh.new\"; chmod 755 \"$t/Peel 3DS.sh.new\"; if [ -e \"$d\" ]; then mv \"$d\" \"$d.old\"; fi; mv \"$d.new\" \"$d\"; mv \"$t/Peel 3DS.sh.new\" \"$t/Peel 3DS.sh\"; rm -f \"${d%/store/apps/*}/peel/updates/pending\"; rm -rf \"$d.old\"; sync",
+          "peel3ds",
+          "{package}",
+          "{dest}"
+        ]
+      },
+      "menu": {
+        "system": "peel3ds",
+        "folder": "/storage/.config/rocknixds/apps/peel3ds",
+        "entry": "Peel 3DS.sh",
+        "media": {
+          "image": "box.png"
+        },
+        "ports": false
+      }
+    },
+    {
       "id": "dodakvarter",
       "name": "Döda Kvarter",
       "tile": "Döda Kvarter",
