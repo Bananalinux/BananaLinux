@@ -156,7 +156,7 @@ theme-studio		Sound cue times (ms)	音效觸發時間（毫秒）
 theme-studio		other behavior members (raw)	其他 behavior 成員（原始值）
 theme-studio		apply behavior JSON	應用 behavior JSON
 theme-studio		the behaviour settings	行為設定
-theme-studio		Shown in Settings › Display & sound › Theme	顯示在“設定 › 顯示與聲音 › 主題”中
+theme-studio		Shown in Settings › Look & sound › Theme	顯示在“設定 › 外觀與聲音 › 主題”中
 theme-studio		Author	作者
 theme-studio		Font	字型
 theme-studio		The font text uses unless it says otherwise	未另行指定時，文字使用的預設字型
@@ -208,12 +208,12 @@ theme-studio		attach as…	附加為…
 theme-studio		Put it on the handheld	安裝到掌機
 theme-studio		Export	匯出
 theme-studio		 (top right) downloads 	（右上角）會下載
-theme-studio		.zip with these files. Unzip it into banana/themes/ on the card, then pick the theme in Settings › Display & sound › Theme.	.zip 及這些檔案。解壓到儲存卡的 banana/themes/，然後在“設定 › 顯示與聲音 › 主題”中選擇。
+theme-studio		.zip with these files. Unzip it into banana/themes/ on the card, then pick the theme in Settings › Look & sound › Theme.	.zip 及這些檔案。解壓到儲存卡的 banana/themes/，然後在“設定 › 外觀與聲音 › 主題”中選擇。
 theme-studio		Send to handheld writes into 	傳送到掌機會寫入
 theme-studio		Send	傳送
 theme-studio		sent to 	已傳送到
 theme-studio		send failed: 	傳送失敗：
-theme-studio		then pick it in Settings > Display & sound > Theme (it shows under its name)	然後在“設定 > 顯示與聲音 > 主題”中選擇（按主題名稱顯示）
+theme-studio		then pick it in Settings > Look & sound > Theme (it shows under its name)	然後在“設定 > 外觀與聲音 › 主題”中選擇（按主題名稱顯示）
 theme-studio		Basics	基礎
 theme-studio		A box with a colour, gradient or border	帶有顏色、漸變或邊框的方框
 theme-studio		Words, or a hook like {sys.name}	文字或 {sys.name} 等引用
