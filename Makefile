@@ -20,6 +20,8 @@ BUILDROOT_DIR ?= $(CURDIR)/.buildroot
 ROCKNIXDS_STORE ?=	# (the Store's test: a rocknixds-store checkout with BananaOS's patches)
 OUT ?= $(CURDIR)/output
 BOARDS = rgds rgds-plus universal
+JOBS ?= $(shell nproc 2>/dev/null || echo 1)
+UI_MAKE_JOBS = $(if $(filter -j%,$(MAKEFLAGS)),,-j$(JOBS))
 
 # the comment this file starts with (a bare `make` used to take the first rule below: a Buildroot clone and no more)
 .DEFAULT_GOAL := help
@@ -42,11 +44,11 @@ endef
 $(foreach b,$(BOARDS),$(eval $(call board,$(b))))
 
 ui:
-	$(MAKE) -C ui host
-	@if pkg-config --exists libcurl libcrypto; then $(MAKE) -C ui banana-bshare; \
+	$(MAKE) $(UI_MAKE_JOBS) -C ui host
+	@if pkg-config --exists libcurl libcrypto; then $(MAKE) $(UI_MAKE_JOBS) -C ui banana-bshare; \
 	else echo "banana-bshare not built (libcurl's and OpenSSL's dev packages): Bshare's tests are skipped"; fi
 	@if pkg-config --exists libcurl libssh2 libssl libcrypto zlib; then \
-		$(MAKE) -C ui banana-fetch SMB=$$(pkg-config --exists libsmb2 && echo 1 || echo 0); \
+		$(MAKE) $(UI_MAKE_JOBS) -C ui banana-fetch SMB=$$(pkg-config --exists libsmb2 && echo 1 || echo 0); \
 	else echo "banana-fetch not built (libcurl's, libssh2's and OpenSSL's dev packages): Files' servers' tests are skipped"; fi
 
 test: ui
