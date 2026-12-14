@@ -1245,7 +1245,7 @@ BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps"
 check "$?:$([ -s "$UD/.banana_swapfile" ] && echo present || echo gone)" \
     "0:present" "swap-enabled kernel: no interference with swapfile creation"
 rm -f "$UD/.banana_swapfile"
-echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the top one alone for one without (#370)"
+echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the bottom one alone for one without (#370)"
 # run-pokedaisy itself on a made-up card (its /data/ there, a one-panel that says what it was asked), with a stand-in
 # pokedaisy-linux that writes down what SDL and PokeDaisy would get
 PD=$T/pd; mkdir -p "$PD/data" "$PD/app"
@@ -1261,25 +1261,27 @@ check "$(grep -c "$PD" "$PD/run-pokedaisy")" "$(grep -c '/data/\|one-panel$\|/us
 stand() { mkdir -p "$1"
     { echo '#!/bin/sh'; echo "# $2"
       echo 'S=$(env | sed -n "s/^POCKET_SEC[A-Z_]*=//p")'
-      echo "echo \"\${SDL_VIDEODRIVER:-kmsdrm} \${SDL_BANANA_PANELS:--} \${S:--} \${0%/*}\" >> '$PD/log'"; } > "$1/pokedaisy-linux"
+      echo "echo \"\${SDL_VIDEODRIVER:-kmsdrm} \${SDL_BANANA_PANELS:--} \${SDL_KMSDRM_FIRST:--} \${S:--} \${0%/*}\" >> '$PD/log'"; } > "$1/pokedaisy-linux"
     chmod +x "$1/pokedaisy-linux"; }
 # pd <a line in the release's pokedaisy-linux> [what the launcher is given]: what the stand-in in $PD/app got and what
 # the panels were asked, the launcher's exit first, the folders as app and lib
 pd() { rm -f "$PD/log"; stand "$PD/app" "$1"
-    (unset SDL_VIDEODRIVER SDL_BANANA_PANELS POCKET_SECOND_SCREEN; sh "$PD/run-pokedaisy" "${2-$PD/app}")
+    (unset SDL_VIDEODRIVER SDL_BANANA_PANELS SDL_KMSDRM_FIRST POCKET_SECOND_SCREEN; sh "$PD/run-pokedaisy" "${2-$PD/app}")
     echo "$?:$(tr '\n' ',' < "$PD/log" | sed "s|$PD/||g")"; }
-check "$(pd 'PokeDaisy 1.7.0')" "0:dark top,kmsdrm - - app,restore," \
-    "a release without a second screen (the Store's 1.7.0): the top panel, the bottom dark, as before"
-check "$(pd 'POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack below app,restore," \
+check "$(pd 'PokeDaisy 1.7.0')" "0:dark bottom,kmsdrm - DSI-1 - app,restore," \
+    "a release without a second screen (the Store's 1.7.0): the bottom panel (touch), the top dark"
+check "$(BANANA_TOP=DSI-1 pd 'PokeDaisy 1.7.0')" "0:dark bottom,kmsdrm - DSI-2 - app,restore," \
+    "a release without a second screen with BANANA_TOP=DSI-1: picks the other panel (DSI-2)"
+check "$(pd 'POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack - below app,restore," \
     "a release with it: one window over both panels, stacked, the companion below, no panel dark"
 # the image's own build (buildroot/package/pokedaisy), with the second screen
 stand "$PD/lib" 'PokeDaisy 1.7.0, POCKET_SECOND_SCREEN=below|right'
-check "$(pd 'PokeDaisy 1.7.0')" "0:offscreen stack below lib,restore," \
+check "$(pd 'PokeDaisy 1.7.0')" "0:offscreen stack - below lib,restore," \
     "the image has its own: the Store's 1.7.0 entry runs the image's, on both panels"
-check "$(pd 'PokeDaisy 1.7.0' "$PD/share/PokeDaisy.app")" "0:offscreen stack below lib,restore," \
+check "$(pd 'PokeDaisy 1.7.0' "$PD/share/PokeDaisy.app")" "0:offscreen stack - below lib,restore," \
     "... and so does its tile (its PokeDaisy.app, not a folder)"
-check "$(pd 'PokeDaisy 1.7.0' '')" "0:offscreen stack below lib,restore," "... and nothing given"
-check "$(pd 'PokeDaisy 1.8.0, POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack below app,restore," \
+check "$(pd 'PokeDaisy 1.7.0' '')" "0:offscreen stack - below lib,restore," "... and nothing given"
+check "$(pd 'PokeDaisy 1.8.0, POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack - below app,restore," \
     "a release from the Store that has the second screen itself (a newer one): the Store's"
 rm -r "$PD/lib"
 eval "$(grep '^two_screens() {' "$L/run-pokedaisy")"
