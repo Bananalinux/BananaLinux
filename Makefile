@@ -17,9 +17,19 @@
 #
 # The first image build downloads Buildroot (below) and everything it builds: expect an hour or more.
 BUILDROOT_VERSION = 2026.02.3
+# Optional shared root for Buildroot checkout, outputs, downloads and ccache
+# (e.g. BANANA_BUILD_ROOT=/mnt/storage/banana-build to keep large build trees off /).
+ifdef BANANA_BUILD_ROOT
+BUILDROOT_DIR ?= $(BANANA_BUILD_ROOT)/buildroot-$(BUILDROOT_VERSION)
+OUT ?= $(BANANA_BUILD_ROOT)/out
+BR2_DL_DIR ?= $(BANANA_BUILD_ROOT)/dl
+BR2_CCACHE_DIR ?= $(BANANA_BUILD_ROOT)/ccache
+export BR2_DL_DIR BR2_CCACHE_DIR
+else
 BUILDROOT_DIR ?= $(CURDIR)/.buildroot
-ROCKNIXDS_STORE ?=	# (the Store's test: a rocknixds-store checkout with BananaOS's patches)
 OUT ?= $(CURDIR)/output
+endif
+ROCKNIXDS_STORE ?=	# (the Store's test: a rocknixds-store checkout with BananaOS's patches)
 BOARDS = rgds rgds-plus universal
 JOBS ?= $(shell nproc 2>/dev/null || echo 1)
 UI_MAKE_JOBS = $(if $(filter -j%,$(MAKEFLAGS)),,-j$(JOBS))
