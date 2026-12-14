@@ -2,6 +2,7 @@
 #
 #   make rgds          the RG DS's SD card image        -> output/rgds/images/banana-rgds.img.gz
 #   make rgds-plus     the RG DS Plus's SD card image   -> output/rgds-plus/images/banana-rgds-plus.img.gz
+#   make both          build rgds-plus once, then assemble both rgds-plus and rgds images from it
 #   make universal     one card for both                -> output/universal/images/banana-universal.img.gz
 #   make ui            banana-ui for this computer (headless renders, no panels needed), and its helpers when their
 #                      libraries are there (banana-fetch: libcurl, libssh2, OpenSSL; libsmb2 too, or it has no SMB)
@@ -76,4 +77,7 @@ clean:
 	rm -rf $(OUT)
 	$(MAKE) -C ui clean
 
-.PHONY: $(BOARDS) help ui test fuzz theme-studio theme-studio-desktop clean
+both: rgds-plus
+	sh tools/assemble-board.sh $(OUT)/rgds-plus $(OUT)/rgds rgds
+
+.PHONY: $(BOARDS) both help ui test fuzz theme-studio theme-studio-desktop clean
