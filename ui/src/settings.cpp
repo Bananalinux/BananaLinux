@@ -1,3 +1,4 @@
+#include "board.h"
 #include "settings_storage.h"
 #include <ctime>
 #include "settings.h"
@@ -165,11 +166,10 @@ namespace banana
 	static std::vector<std::string> readListFile(const std::string& path) { return bsync::readListLines(path); }
 	static bool writeListFile(const std::string& path, const std::string& header, const std::vector<std::string>& lines) { return bsync::writeListLines(path, header, lines); }
 
-	// the handheld (/etc/banana/board: rgds, rgds-plus); BANANA_BOARD stands in for it in the host tests
+	// the handheld (rgds, rgds-plus); BANANA_BOARD stands in for it in the host tests, universal resolves via DT/cmdline
 	static std::string board_()
 	{
-		if (const char* b = getenv("BANANA_BOARD")) return b;
-		return readLine("/etc/banana/board");
+		return banana::detectBoard();
 	}
 
 	// a program in the background, not waited for (Wi-Fi coming up takes seconds)
@@ -5535,7 +5535,8 @@ namespace banana
 		if (installView) { renderInstall(); return; }
 		SPal p = pal(light);
 		const std::string& bd = board.empty() ? online.board : board;	// (/etc/banana/board, or the check's)
-		const std::string handheld = bd == "rgds-plus" ? "RG DS Plus" : bd == "rgds" ? "RG DS" : "handheld";
+		const std::string hw = bd == "universal" ? board_() : bd;
+		const std::string handheld = hw == "rgds-plus" ? "RG DS Plus" : hw == "rgds" ? "RG DS" : "handheld";
 		auto mb = [](long long b) { return std::to_string((b + 524288) / 1048576); };
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
@@ -6554,7 +6555,7 @@ namespace banana
 			std::string id = bot.substr(dir.size() + 1, bot.size() - dir.size() - 1 - 17);	// (less "-<8 hex>-bot.png")
 			cmd += "mkdir -p \"$D/x\" && printf 'theme = %s\\n' " + q(v) + " > \"$D/x/settings.conf\" && timeout 40 " + q(exe) +
 				" --headless \"$D/x/\" --size 640x480 " + thumbArgs + " --data \"$D/x\" --script 'home 0; wait 1500; shot s' >/dev/null 2>&1 && " +
-				"mkdir -p " + q(dir) + " && rm -f " + q(dir + "/" + id) + "-????????-???.png; " +
+				"mkdir -p " + q(dir) + " && rm -f " + q(dir + "/" + id) + "-???????\?-???.png; " +
 				(ownTop ? std::string() : "mv \"$D/x/s-top.png\" " + q(top) + "; ") + "mv \"$D/x/s-bot.png\" " + q(bot) + "; rm -rf \"$D/x\"; ";
 		}
 		if (cmd.empty()) return;

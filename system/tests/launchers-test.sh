@@ -1410,6 +1410,10 @@ check "$(EZBOARD= easy easypsp /g.iso) [$(ezlog)]" "1 []" "a handheld U-Boot did
 printf '#!/bin/sh\necho "psp $*" >> "%s/log"\n' "$EZ" > "$EZ/psp"; chmod +x "$EZ/psp"
 check "$(RUN_EASY_PSP=$EZ/psp EZBOARD=rgds easy easypsp /g.iso) [$(ezlog)]" "0 [psp /g.iso|]" "on the RG DS: a PSP game in the image's PPSSPP (run-psp)"
 check "$(RUN_EASY_PSP=/nonexistent EZBOARD=rgds easy easypsp /g.iso) [$(ezlog)]" "1 []" "on the RG DS with no PPSSPP: not started"
+# universal image / unset RUN_EASY_BOARD: delegates to /usr/libexec/banana/board (which honors BANANA_BOARD)
+check "$(PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_RUN="$EZ/run" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
+    RUN_EASY_PSP="$EZ/psp" BANANA_BOARD=rgds sh "$L/run-easy" easypsp /g.iso 2>"$EZ/err"; echo $?) [$(ezlog)]" \
+    "0 [psp /g.iso|]" "unset RUN_EASY_BOARD delegates to board helper (rgds -> run-psp)"
 # installed: current's version, else previous'
 mkdir -p "$EZ/data/easycast/runtime/0.2.8" "$EZ/data/easycast/runtime/0.2.7"
 : > "$EZ/data/easycast/runtime/0.2.8/run.py"; : > "$EZ/data/easycast/runtime/0.2.7/run.py"
