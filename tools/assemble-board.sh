@@ -87,6 +87,7 @@ STAGE=$(mktemp -d "$DST_OUT/.assemble-tmp.XXXXXX")
 mkdir -p "$STAGE/build" "$DST_OUT/images"
 
 cp -a --reflink=auto "$SRC_OUT/target" "$STAGE/target"
+rm -f "$STAGE/target/THIS_IS_NOT_YOUR_ROOT_FILESYSTEM"
 
 if [ "$BOARD" = rgds ]; then
     rm -f "$STAGE/target/lib/firmware/aw88166_acf.bin"
