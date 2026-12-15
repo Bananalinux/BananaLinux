@@ -128,6 +128,10 @@ jobs:
           for f in store/catalog.json docs/theme.schema.json; do
             python3 -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f" || { echo "$f isn't valid JSON"; exit 1; }
           done
+      # a version_match that reads a fixed number of segments cuts a version short, and the Store then refuses the
+      # package ("Wrong version inside", #531): the catalog's patterns must read a whole version
+      - name: The Store's catalogue (every version_match reads a whole version)
+        run: python3 -I store/check-catalog.py
       # docs/COMPANIONS.md asks for this of every new definition; the image's own are held to it here
       - name: Game companions (every definition the image ships, against its schema)
         run: python3 -I tools/companions/validate.py -q
