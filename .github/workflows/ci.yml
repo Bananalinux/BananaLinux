@@ -102,6 +102,8 @@ jobs:
         run: sh system/tests/pstore-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)
         run: sh system/tests/post-build-test.sh
+      - name: Artifacts (the executable bits of what a build made, against made-up images and a 7-Zip stand-in)
+        run: sh system/tests/artifact-exec-test.sh
       - name: The universal card (every package both handhelds' defconfigs turn on is in banana_universal_defconfig)
         run: sh system/tests/universal-defconfig-test.sh
       - name: Shell scripts parse
@@ -176,6 +178,19 @@ jobs:
             ccache-
       - name: Build
         run: make ${{ matrix.board }}
+      # the menu runs a system's run line as it is (sh -c): a launcher that reaches an image without its
+      # executable bit ends every game of that system at once, with nothing on screen (0.8.0 Beta: run-easy, so
+      # every PSP and Dreamcast game came straight back to the menu). Nothing is uploaded that cannot start them.
+      - name: 7-Zip (reads the SquashFS of the image and the update package)
+        run: |
+          if [ ! -x /usr/local/bin/7zz ]; then
+            cd "$RUNNER_TEMP"
+            curl -fsSLO https://www.7-zip.org/a/7z2603-linux-x64.tar.xz
+            echo "dc99eff5008f1ab79bd7084c68513701547a808a89502bf4133683535ab3c695  7z2603-linux-x64.tar.xz" | sha256sum -c -
+            tar -xJf 7z2603-linux-x64.tar.xz 7zz && sudo install -m 755 7zz /usr/local/bin/7zz
+          fi
+      - name: Executable bits in the image and the update package
+        run: sh tools/check-artifact-exec.sh output/${{ matrix.board }}/images
       - name: Save downloads
         if: always()
         uses: actions/cache/save@v4
