@@ -1501,16 +1501,11 @@ done < "$T/lines"
 check "$notrun" "" "every program a run or pick line starts has its executable bit"
 # run-easy started the way the menu starts it, as a program: a name that is neither emulator is refused
 check "$("$L/run-easy" nothing /g.chd 2>/dev/null; echo $?)" "2" "run-easy started as the menu starts it (not through sh)"
-# The helpers the launchers start as programs (not sourced with ".") need their bit too: board is run by
-# run-retroarch (the joypad folder by board), by run-easy (which handheld this is) and by PortMaster's mod_BananaOS.
-sourced=$(sed 's/#.*//' "$L"/* 2>/dev/null | grep -ho '\.[[:space:]][[:space:]]*/usr/libexec/banana/[a-z0-9][a-z0-9.-]*' | sed 's#.*/usr/libexec/banana/##' | sort -u)
-notrun=
-for h in $(sed 's/#.*//' "$L"/* 2>/dev/null | grep -ho '/usr/libexec/banana/[a-z0-9][a-z0-9.-]*' | sed 's#.*/usr/libexec/banana/##' | sort -u); do
-    case " $sourced " in *" $h "*) continue ;; esac
-    [ -f "$L/$h" ] || continue
-    [ -x "$L/$h" ] || notrun="$notrun $h"
-done
-check "$notrun" "" "the helpers the launchers start as programs have their executable bit"
+# Every program the image ships can be started, with the same check the build makes on the finished
+# filesystem (tools/check-launcher-exec.sh): the launchers and the helpers run as programs (board is run by
+# run-retroarch, by run-easy and by PortMaster's mod_BananaOS), not only the ones a run line names.
+out=$(sh "$R/tools/check-launcher-exec.sh" "$R/system/rootfs" 2>&1); rc=$?
+check "$rc" "0" "every program the image ships can be started: ${out:-all executable}"
 check "$(BANANA_BOARD=rgds-plus "$L/board" 2>/dev/null)" "rgds-plus" "the board helper started as a program"
 
 echo "launchers-test: $passed passed, $failed failed"
