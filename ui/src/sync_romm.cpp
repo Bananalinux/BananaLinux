@@ -28,8 +28,10 @@ namespace bsync
 		{ "c64", "c64" }, { "commodore-64", "c64" }, { "commodore64", "c64" },
 		{ "zxs", "zxspectrum" }, { "zx-spectrum", "zxspectrum" }, { "zxspectrum", "zxspectrum" },
 		{ "g-and-w", "gameandwatch" },
+		{ "wonderswan", "wonderswan" }, { "ws", "wonderswan" },
+		{ "wonderswan-color", "wonderswancolor" }, { "wonderswancolor", "wonderswancolor" }, { "wsc", "wonderswancolor" },
 	};
-	const std::set<std::string> BANANA_FOLDERS = { "nds", "gba", "gbc", "gb", "nes", "snes", "megadrive", "c64", "zxspectrum", "psx", "n64", "gameandwatch" };
+	const std::set<std::string> BANANA_FOLDERS = { "nds", "gba", "gbc", "gb", "nes", "snes", "megadrive", "c64", "zxspectrum", "psx", "n64", "gameandwatch", "wonderswan", "wonderswancolor" };
 	// one more thing for the sync's note (its last line, and the menu's status when nothing failed)
 	void addNote(std::string& note, const std::string& s) { note += (note.empty() ? "" : "; ") + s; }
 	// a server ROM: its system (our folder), its stem and file name as RomM has them, the file the ROM sync writes for
