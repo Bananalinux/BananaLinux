@@ -1472,6 +1472,32 @@ check "$(cat "$EZ/rc") $([ $(( $(date +%s) - t0 )) -lt 10 ] && echo soon) [$(ezl
 SC=$R/system/rootfs/etc/banana/systems.conf
 sysrun() { sed -n "/^\[$1\]/,/^\[/{s/^run = //p}" "$SC"; }
 check "$(sysrun psp) / $(sysrun dreamcast)" "/usr/libexec/banana/run-easy easypsp %ROM% / /usr/libexec/banana/run-easy easycast %ROM%" "systems.conf: the PSP's games to EasyPSP, the Dreamcast's to EasyCast"
+# Every program a run or pick line starts can be started. The menu runs the line as it is (sh -c), so a launcher that
+# lost its executable bit ends the game at once with status 126 and the menu simply comes back, with nothing to say
+# why: 0.8.0 Beta shipped run-easy without its bit (the merge that brought it in), so every PSP and Dreamcast game
+# came straight back to the menu. The tests above start it with sh, which needs no bit, so this is the check for it.
+sed -n -e 's/^[[:space:]]*run[[:space:]]*=[[:space:]]*//p' -e 's/^[[:space:]]*pick[[:space:]]*=[[:space:]]*//p' "$SC" > "$T/lines"
+notrun=
+while IFS= read -r line; do
+    prog=${line%% *}
+    case $prog in
+    /*) [ -x "$R/system/rootfs$prog" ] || notrun="$notrun $prog" ;;
+    esac
+done < "$T/lines"
+check "$notrun" "" "every program a run or pick line starts has its executable bit"
+# run-easy started the way the menu starts it, as a program: a name that is neither emulator is refused
+check "$("$L/run-easy" nothing /g.chd 2>/dev/null; echo $?)" "2" "run-easy started as the menu starts it (not through sh)"
+# The helpers the launchers start as programs (not sourced with ".") need their bit too: board is run by
+# run-retroarch (the joypad folder by board), by run-easy (which handheld this is) and by PortMaster's mod_BananaOS.
+sourced=$(sed 's/#.*//' "$L"/* 2>/dev/null | grep -ho '\.[[:space:]][[:space:]]*/usr/libexec/banana/[a-z0-9][a-z0-9.-]*' | sed 's#.*/usr/libexec/banana/##' | sort -u)
+notrun=
+for h in $(sed 's/#.*//' "$L"/* 2>/dev/null | grep -ho '/usr/libexec/banana/[a-z0-9][a-z0-9.-]*' | sed 's#.*/usr/libexec/banana/##' | sort -u); do
+    case " $sourced " in *" $h "*) continue ;; esac
+    [ -f "$L/$h" ] || continue
+    [ -x "$L/$h" ] || notrun="$notrun $h"
+done
+check "$notrun" "" "the helpers the launchers start as programs have their executable bit"
+check "$(BANANA_BOARD=rgds-plus "$L/board" 2>/dev/null)" "rgds-plus" "the board helper started as a program"
 
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]
