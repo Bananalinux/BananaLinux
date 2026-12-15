@@ -8,6 +8,20 @@ cd "$(dirname "$0")/../.." || exit 1
 R=$PWD L=$PWD/system/rootfs/usr/libexec/banana NSB=$PWD/system/rootfs/usr/libexec/banana-noswap
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+# A plain rm first on PATH, for everything the launchers run. A host whose rm is a wrapper (a trash bin that follows
+# HOME and XDG_DATA_HOME) cannot delete what a launcher removes once the launcher exports HOME=/data/home: the wrapper
+# fails to write its trash there and the file stays, and it also takes a symlink a launcher left alone. That reads as a
+# launcher that left its installer or a stale swapfile behind, which no launcher does; what is tested is the
+# launcher's own rm call, not the host's rm. (The handheld's rm is BusyBox's; CI's is coreutils'.)
+for d in /bin /usr/bin /usr/local/bin; do
+    [ -x "$d/rm" ] && { PLAIN_RM=$d/rm; break; }
+done
+if [ -n "${PLAIN_RM:-}" ]; then
+    mkdir -p "$T/plainbin"
+    printf '#!/bin/sh\nexec %s "$@"\n' "$PLAIN_RM" > "$T/plainbin/rm"
+    chmod +x "$T/plainbin/rm"
+    PATH="$T/plainbin:$PATH"; export PATH
+fi
 passed=0 failed=0
 check() { if [ "$1" = "$2" ]; then passed=$((passed + 1)); echo "  ok: $3"; else failed=$((failed + 1)); echo "  FAIL: $3 (got '$1', want '$2')"; fi; }
 # a sleep program for the stand-ins: this bash has a sleep builtin, which command -v names instead of a file
