@@ -84,7 +84,16 @@ DISK=$(root_disk /proc/self/mountinfo /sys)
 done
 [ -n "$DISK" ] || DISK=/dev/mmcblk0
 echo "$DISK" > /run/banana/disk
-SLOT=a; grep -q 'root=PARTLABEL=banana-root-b' /proc/cmdline && SLOT=b
+# Old images use the label. New images identify slot b by this disk's GPT UUID.
+root_slot() {   # root_slot <cmdline> <slot-b uevent>
+    _uuid=$(sed -n 's/^PARTUUID=//p' "$2" 2>/dev/null)
+    case " $(cat "$1") " in
+        *" root=PARTLABEL=banana-root-b "*) echo b; return ;;
+        *" root=PARTUUID=$_uuid "*) [ -z "$_uuid" ] || { echo b; return; } ;;
+    esac
+    echo a
+}
+SLOT=$(root_slot /proc/cmdline "/sys/class/block/${DISK##*/}p3/uevent")
 echo "$SLOT" > /run/banana/slot
 mark "rcS: slot $SLOT booted"
 if [ ! -b ${DISK}p4 ]; then
