@@ -1508,5 +1508,95 @@ out=$(sh "$R/tools/check-launcher-exec.sh" "$R/system/rootfs" 2>&1); rc=$?
 check "$rc" "0" "every program the image ships can be started: ${out:-all executable}"
 check "$(BANANA_BOARD=rgds-plus "$L/board" 2>/dev/null)" "rgds-plus" "the board helper started as a program"
 
+echo "run-retroarch: ColecoVision / core failure reason surfaced from retroarch.log (non-lease and lease)"
+RCV=$T/rcv; mkdir -p "$RCV/data/banana" "$RCV/data/roms/coleco" "$RCV/data/roms/gameandwatch" "$RCV/run/banana" "$RCV/lx" "$RCV/lr" "$RCV/etc" "$RCV/bin"
+cp "$R/system/rootfs/etc/banana/settings.conf" "$R/system/rootfs/etc/banana/retroarch.cfg" "$RCV/etc/"
+: > "$RCV/lr/gearcoleco_libretro.so"; : > "$RCV/lr/gw_libretro.so"
+: > "$RCV/data/roms/coleco/Test.col"; : > "$RCV/data/roms/gameandwatch/Ball.mgw"
+echo 'ra_frontend = retroarch' > "$RCV/data/banana/settings.conf"
+for s in ra-secrets saves-flat gba-seed ra-coreopts board; do printf '#!/bin/sh\nexit 0\n' > "$RCV/lx/$s"; done
+printf '#!/bin/sh\necho "bananafront $*" > "%s/bf_ran"\nexit 0\n' "$RCV" > "$RCV/lx/run-bananafront"
+printf '#!/bin/sh\nexit 0\n' > "$RCV/lx/bananafront"
+printf '#!/bin/sh\necho "${2:-off}"\n' > "$RCV/lx/shader-look"
+printf 'one_panel_dark() { :; }\none_panel_restore() { :; }\n' > "$RCV/lx/one-panel"
+cat > "$RCV/bin/retroarch" <<'EOF'
+#!/bin/sh
+LOGF=
+VERB=0
+while [ $# -gt 0 ]; do
+    case $1 in
+    --verbose) VERB=1 ;;
+    --log-file) LOGF=$2; shift ;;
+    esac
+    shift
+done
+echo "verb=$VERB log=$LOGF" > "$RCV_SEEN"
+if [ -n "$RCV_LOG_LINE" ] && [ -n "$LOGF" ]; then
+    printf '%s\n' "$RCV_LOG_LINE" > "$LOGF"
+fi
+exit "${RCV_EXIT:-0}"
+EOF
+chmod +x "$RCV/lx/"* "$RCV/bin/retroarch"
+sed -e "s|/data/|$RCV/data/|g" -e "s|/run/banana|$RCV/run/banana|g" -e "s|/usr/libexec/banana|$RCV/lx|g" \
+    -e "s|/usr/lib/libretro|$RCV/lr|g" -e "s|/etc/banana|$RCV/etc|g" -e "s|/usr/bin/bananafront|$RCV/lx/bananafront|g" \
+    "$L/run-retroarch" > "$RCV/run-retroarch"
+BIOS_ERR='[libretro ERROR] OS-7 BIOS missing. Accepted names: colecovision.rom, coleco.rom, os7.u2; size 8192; known CRC32 3aa93ef3.'
+BANANA_SYSTEM=colecovision BANANA_ROM="$RCV/data/roms/coleco/Test.col" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="$BIOS_ERR" RCV_EXIT=1 \
+    PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gearcoleco "$RCV/data/roms/coleco/Test.col" 2>"$RCV/err"; rc=$?
+check "$rc" "1" "run-retroarch gearcoleco: failing retroarch exits 1"
+check "$(cat "$RCV/seen")" "verb=1 log=$RCV/run/banana/retroarch.log" "run-retroarch non-lease passes --verbose --log-file"
+check "$(grep '^run-retroarch: error: ' "$RCV/err")" "run-retroarch: error: OS-7 BIOS missing. Accepted names: colecovision.rom, coleco.rom, os7.u2; size 8192; known CRC32 3aa93ef3." "run-retroarch surfaces missing BIOS error on stderr"
+BANANA_SYSTEM=colecovision BANANA_ROM="$RCV/data/roms/coleco/Test.col" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="$BIOS_ERR" RCV_EXIT=0 \
+    PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gearcoleco "$RCV/data/roms/coleco/Test.col" 2>"$RCV/err_ok"; rc=$?
+check "$rc $(grep -c '^run-retroarch: error: ' "$RCV/err_ok")" "0 0" "run-retroarch exit 0 emits no error line"
+# lease mode (Game panel on, the default): RetroArch logs to retroarch.log and run-retroarch still surfaces the error
+sed -e "s|/usr/lib/banana/banana-leaseshim.so||g" "$RCV/run-retroarch" > "$RCV/run-retroarch-lease"
+BANANA_DRM_LEASE_FD=9 BANANA_SYSTEM=colecovision BANANA_ROM="$RCV/data/roms/coleco/Test.col" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="$BIOS_ERR" RCV_EXIT=1 \
+    PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch-lease" gearcoleco "$RCV/data/roms/coleco/Test.col" 2>"$RCV/err_lease"; rc=$?
+check "$rc $(grep -c '^run-retroarch: error: OS-7 BIOS missing\.' "$RCV/err_lease")" "1 1" "run-retroarch lease mode surfaces missing BIOS error on stderr"
+echo 'ra_frontend = bananafront' > "$RCV/data/banana/settings.conf"
+rm -f "$RCV/bf_ran"
+BANANA_SYSTEM=gameandwatch BANANA_ROM="$RCV/data/roms/gameandwatch/Ball.mgw" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="" RCV_EXIT=0 \
+    PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gw "$RCV/data/roms/gameandwatch/Ball.mgw" 2>"$RCV/err_gw"; rc=$?
+check "$rc $([ -e "$RCV/bf_ran" ] && echo bf || echo ra)" "0 ra" "run-retroarch keeps gameandwatch on RetroArch even when ra_frontend=bananafront"
+
+echo "run-gw: Game & Watch routes .mgw and zipped/7z .mgw to gw core, keeps MAME for MAME sets"
+sysext() { sed -n "/^\[$1\]/,/^\[/{s/^ext = //p}" "$SC"; }
+check "$(sysext gameandwatch)" "zip mgw 7z" "systems.conf: gameandwatch recognizes zip, mgw, and 7z"
+GWL=$T/gwl; mkdir -p "$GWL/data/banana/logs/mame-gnw" "$GWL/data/saves/gameandwatch" "$GWL/data/states/gameandwatch" "$GWL/data/mame-gnw" "$GWL/roms" "$GWL/lx" "$GWL/lr" "$GWL/bin"
+: > "$GWL/lr/gw_libretro.so"
+printf '#!/bin/sh\necho "ra $*" > "%s/ran"\nexit 0\n' "$GWL" > "$GWL/lx/run-retroarch"
+printf '#!/bin/sh\nexit 0\n' > "$GWL/lx/gw-hotkeys"
+cat > "$GWL/bin/mame-gnw" <<'EOF'
+#!/bin/sh
+case "$*" in
+*-listxml*)
+    case "$1" in
+    gnw_ball) echo '<display tag="screen" type="svg"/>' ;;
+    esac
+    exit 0 ;;
+*)
+    echo "mame $1" > "$GWL_RAN"
+    exit 0 ;;
+esac
+EOF
+chmod +x "$GWL/lx/"* "$GWL/bin/mame-gnw"
+sed -e "s|/data/|$GWL/data/|g" -e "s|/usr/libexec/banana|$GWL/lx|g" -e "s|/usr/lib/libretro|$GWL/lr|g" \
+    -e "s|/usr/bin/mame-gnw|$GWL/bin/mame-gnw|g" "$L/run-gw" > "$GWL/run-gw"
+chmod +x "$GWL/run-gw"
+: > "$GWL/roms/Ball.mgw"; : > "$GWL/roms/BALL.MGW"; : > "$GWL/roms/gnw_ball.zip"; : > "$GWL/roms/GNW_BALL.ZIP"; : > "$GWL/roms/Ball.7z"
+python3 -c 'import zipfile, sys
+with zipfile.ZipFile(sys.argv[1], "w") as z: z.writestr("Ball.mgw", b"x")
+with zipfile.ZipFile(sys.argv[2], "w") as z: z.writestr("readme.txt", b"x")' "$GWL/roms/Ball_mgw.zip" "$GWL/roms/Unknown.zip"
+gwr() { rm -f "$GWL/ran" "$GWL/err"; GWL_RAN="$GWL/ran" "$GWL/run-gw" "$1" 2>"$GWL/err"; echo "$? $(cat "$GWL/ran" 2>/dev/null)"; }
+check "$(gwr "$GWL/roms/Ball.mgw")" "0 ra gw $GWL/roms/Ball.mgw" "run-gw: .mgw routes to run-retroarch gw"
+check "$(gwr "$GWL/roms/BALL.MGW")" "0 ra gw $GWL/roms/BALL.MGW" "run-gw: uppercase .MGW routes to run-retroarch gw"
+check "$(gwr "$GWL/roms/Ball_mgw.zip")" "0 ra gw $GWL/roms/Ball_mgw.zip" "run-gw: .zip containing .mgw routes to run-retroarch gw"
+check "$(gwr "$GWL/roms/Ball.7z")" "0 ra gw $GWL/roms/Ball.7z" "run-gw: non-MAME .7z routes to run-retroarch gw"
+check "$(gwr "$GWL/roms/gnw_ball.zip")" "0 mame gnw_ball" "run-gw: MAME .zip still launches mame-gnw"
+check "$(gwr "$GWL/roms/GNW_BALL.ZIP")" "0 mame gnw_ball" "run-gw: uppercase MAME .ZIP launches mame-gnw with lowercase set name"
+check "$(gwr "$GWL/roms/Unknown.zip")" "1 " "run-gw: unknown .zip (neither MAME nor .mgw) fails with exit 1"
+check "$(grep -c "MAME doesn't know Unknown" "$GWL/err")" "1" "run-gw: unknown .zip writes error to stderr for banana-ui"
+
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]
