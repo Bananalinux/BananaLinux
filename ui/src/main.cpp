@@ -4094,6 +4094,17 @@ int main(int argc, char** argv)
 		if (pid > 0 && secs < 3 && (WIFSIGNALED(status) || (WIFEXITED(status) && WEXITSTATUS(status) != 0)))
 		{
 			std::string why = "It ended at once (status " + std::to_string(WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)) + ").";
+			std::string firstLine, diagLine, errLine;
+			auto isLauncherInfo = [](const std::string& s) {
+				static const char* const prefixes[] = {
+					"run-retroarch: core ", "run-retroarch: buttons: ", "run-retroarch: screen border ",
+					"run-retroarch: picture size ", "run-retroarch: resuming ", "run-retroarch: state slot ",
+					"run-retroarch: the ", "ra-coreopts: "
+				};
+				for (const char* p : prefixes)
+					if (s.rfind(p, 0) == 0) return true;
+				return false;
+			};
 			for (size_t at = 0; at < said.size(); )
 			{
 				const size_t nl = said.find('\n', at);
@@ -4101,9 +4112,18 @@ int main(int argc, char** argv)
 				at = nl == std::string::npos ? said.size() : nl + 1;
 				const size_t b = ln.find_first_not_of(" \t\r");
 				if (b == std::string::npos) continue;
-				why = ln.substr(b, ln.find_last_not_of(" \t\r") - b + 1);
-				break;
+				std::string t = ln.substr(b, ln.find_last_not_of(" \t\r") - b + 1);
+				if (firstLine.empty()) firstLine = t;
+				if (t.rfind("run-retroarch: error: ", 0) == 0 && t.size() > 22)
+				{
+					errLine = t.substr(22);
+					break;
+				}
+				if (diagLine.empty() && !isLauncherInfo(t)) diagLine = t;
 			}
+			if (!errLine.empty()) why = errLine;
+			else if (!diagLine.empty()) why = diagLine;
+			else if (!firstLine.empty()) why = firstLine;
 			if (why.size() > 120) why = why.substr(0, 117) + "...";
 			logf("the game didn't start: %s", why.c_str());
 			recordEvent("game", "didn't start: %s", why.c_str());
