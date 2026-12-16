@@ -86,11 +86,19 @@ int main()
 
 	// Reset options: System scope keeps emulator keys, Emulator scope restores the shipped emulator defaults and
 	// clears per-system emulator overrides without losing system settings or installed Store emulators' files
+	// (the companion and challenge keys are emulator settings too: Reset restores them to off)
+	card(d, "nds_companion = test\nnds_challenge = bogus\ngba_challenge = on\n");
+	normalizeSettings(d);
+	expect(value(d, "nds_companion"), "test", "normalize keeps the companion's test value");
+	expect(value(d, "nds_challenge"), "off", "normalize puts a bad challenge value back to off");
+	expect(settingIsEmulator("nds_companion") ? "emu" : "system", "emu", "DS companion is an emulator setting");
+	expect(settingIsEmulator("nds_challenge") ? "emu" : "system", "emu", "DS challenge mode is an emulator setting");
+	expect(settingIsEmulator("gba_challenge") ? "emu" : "system", "emu", "GBA challenge mode is an emulator setting");
 	card(d, "theme = light\nsounds = off\ncore.gba = mgba\nra_shader = crt\nra_btn_l2.snes = load\n"
 		"ra_btn_r2.snes = load\nra_screen.psp = bottom\nretroarch_panel.psp = off\nretroarch_panel = off\n"
 		"retroarch_panel_theme = dark\nbottom_idle_mode = off\nbottom_idle_seconds = 5\nbottom_dim_percent = 90\n"
 		"boxart_top.psp = igdb\nboxart_bottom.psp = igdb\ncore.psp = ppsspp\ncore.dreamcast = flycast\n"
-		"ra_shader.psp = crt\n");
+		"ra_shader.psp = crt\nnds_companion = on\nnds_challenge = on\ngba_challenge = on\n");
 	expect(settingIsEmulator("retroarch_panel") ? "emu" : "system", "emu", "Second screen is an emulator setting");
 	expect(settingIsEmulator("retroarch_panel_theme") ? "emu" : "system", "emu", "Second screen theme is an emulator setting");
 	expect(settingIsEmulator("bottom_idle_mode") ? "emu" : "system", "emu", "Game panel idle is an emulator setting");
@@ -112,6 +120,9 @@ int main()
 	expect(value(d, "core.dreamcast"), "(none)", "emulator reset clears an unknown Dreamcast core override");
 	expect(value(d, "boxart_top.psp"), "igdb", "emulator reset keeps per-system box art");
 	expect(value(d, "boxart_bottom.psp"), "igdb", "emulator reset keeps per-system Bottom box art");
+	expect(value(d, "nds_companion"), "off", "emulator reset turns off the DS companion");
+	expect(value(d, "nds_challenge"), "off", "emulator reset turns off the DS challenge mode");
+	expect(value(d, "gba_challenge"), "off", "emulator reset turns off the GBA challenge mode");
 	expect(value(d, "theme"), "light", "emulator reset keeps the menu theme");
 	expect(value(d, "sounds"), "off", "emulator reset keeps menu sounds");
 	card(d, "theme = light\nsounds = off\ncore.gba = mgba\nra_shader = crt\nra_btn_l2.snes = load\n"

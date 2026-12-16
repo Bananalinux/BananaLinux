@@ -28,6 +28,8 @@ namespace banana
 
 		// each list ends in nullptr: valid() walks it to the end
 		const char* const ON_OFF[] = { "on", "off", nullptr };
+		// nds_companion also takes test: the DS Pokémon companion's test page for any game (developer use)
+		const char* const NDS_COMPANION[] = { "off", "on", "test", nullptr };
 		const char* const SOUNDS[] = { "on", "quiet", "off", nullptr };
 		const char* const DS_CART_ART[] = { "box", "icon", nullptr };
 		const char* const ALL_CHOSEN[] = { "all", "chosen", nullptr };
@@ -132,6 +134,9 @@ namespace banana
 			{ "retroarch_panel_theme", "theme", ENUM, PANEL_THEME, 0, 0, true },
 			{ "pokemon_companion", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "game_companion", "off", ENUM, ON_OFF, 0, 0, true },
+			{ "nds_companion", "off", ENUM, NDS_COMPANION, 0, 0, true },
+			{ "nds_challenge", "off", ENUM, ON_OFF, 0, 0, true },
+			{ "gba_challenge", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "boxart_source", "libretro", ENUM, BOXART, 0, 0 },
 			{ "boxart_top", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },
 			{ "boxart_bottom", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },
