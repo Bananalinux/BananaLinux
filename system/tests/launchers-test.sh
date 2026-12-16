@@ -1221,6 +1221,30 @@ check "$(r3 "$K3/Other.sh")" "0:launcher " "a launcher run-3ds doesn't read: run
 printf '#!/bin/sh\necho launcher >> "%s/ran"\nexec "$(dirname "$0")/pocket-native/run.sh" 0004000000099900\n' "$P3" > "$K3/Gone.sh"
 check "$(r3 "$K3/Gone.sh" | cut -d: -f2)" "launcher " "a game not in the kit's games folder: its launcher as it is too"
 
+echo "run-3ds: Pocket Native 0.7.0's folders, and a build made with Build games only (no program on the card)"
+N3="$P3/roms7/Pocket Native"; ID7=0004000000030800; DP7=0004000100030800
+mkdir -p "$P3/store" "$N3/engine" "$N3/games/$ID7" "$N3/roms" "$N3/games/download-play/$DP7"
+: > "$N3/games/$ID7/title.so"; : > "$N3/roms/$ID7.3ds"; : > "$N3/games/download-play/$DP7/title.so"; : > "$N3/roms/$DP7.3ds"
+# the Store's program as a stand-in that says what it was given; with DLP_CHILD, Download Play takes in that game once
+printf '#!/bin/sh\necho "$1|$ZAKURO_ROOT|$ZAKURO_DATA|$ZAKURO_RECOMPILED" >> "%s/ran"\n[ -n "$DLP_CHILD" ] && [ ! -f "%s/took" ] && { : > "%s/took"; echo "$DLP_CHILD" > next; exit 4; }\nexit 0\n' "$P3" "$P3" "$P3" > "$P3/store/pocket-native"
+printf '#!/bin/sh\necho "engine $1" >> "%s/ran"\n' "$P3" > "$N3/engine/run"
+chmod +x "$P3/store/pocket-native" "$N3/engine/run"
+l7() { printf '#!/bin/bash\nd="$(dirname "$0")"; [ -f "$d/engine/run" ] || d="$d/Pocket Native"\nexec "$d/engine/run" %s\n' "$1"; }
+l7 "$ID7" > "$N3/Game.sh"; l7 download-play > "$N3/Download Play.sh"; l7 "$ID7" > "$P3/roms7/Up.sh"
+check "$(r3 "$N3/Game.sh")" "0:engine $ID7 " "a 0.7.0 launcher with engine/run on the card: that, as the kit wrote it"
+rm -rf "$N3/engine"
+# the build copied over a card from before 0.7.0: the game's save, mod and cheats still in its old folder
+O7="$N3/pocket-native/games/$ID7"; mkdir -p "$O7/data/user" "$O7/mods/m" "$O7/cheats"
+echo old > "$O7/data/user/save"; : > "$O7/mods/m/x"; : > "$O7/cheats/$ID7.txt"
+check "$(r3 "$N3/Game.sh")" "0:$N3/roms/$ID7.3ds|$N3|$N3/saves/$ID7|$N3/games/$ID7/title.so " "no engine/ (Build games only): BananaOS's program plays it from games/, roms/ and saves/"
+check "$(cat "$N3/saves/$ID7/user/save") $(ls "$N3/mods/$ID7") $(ls "$N3/cheats")" "old m $ID7.txt" "... the save, mod and cheats from the card's old folder moved to where 0.7.0 reads them"
+mkdir -p "$O7/data/user"; echo other > "$O7/data/user/save"; r3 "$N3/Game.sh" >/dev/null
+check "$(cat "$N3/saves/$ID7/user/save") $(cat "$O7/data/user/save")" "old other" "... a save already in saves/ is never written over: the old one stays where it was"
+check "$(r3 "$P3/roms7/Up.sh" | cut -d'|' -f2)" "$N3" "launchers moved up beside the Pocket Native folder: the folder found from them"
+check "$(DLP_CHILD=$DP7 r3 "$N3/Download Play.sh")" "0:$N3/games/download-play|$N3|$N3/saves/download-play|$N3/games/download-play/title.so $N3/roms/$DP7.3ds|$N3|$N3/saves/$DP7|$N3/games/download-play/$DP7/title.so " "Download Play with no engine/: the game it takes in plays from its own folders"
+check "$(r3 "$K3/Game.sh" | cut -d'|' -f1)" "0:$K3/pocket-native/games/$ID3/game.3ds" "a launcher from before 0.7.0: as before, its game.3ds and data/ in pocket-native/games/"
+rm -rf "$P3/store" "$P3/roms7" "$P3/took"
+
 echo "run-store-app: an app that ends with Mali's driver loaded gets Panfrost back for the menu (EasyPSP, 0.6.0)"
 SA=$T/sapp; mkdir -p "$SA/bin" "$SA/mod" "$SA/app"
 printf '#!/bin/sh\necho "rmmod $*" >> "%s/log"; rmdir "%s/mod/$1"\n' "$SA" "$SA" > "$SA/bin/rmmod"
