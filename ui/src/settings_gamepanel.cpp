@@ -1804,7 +1804,8 @@ namespace banana
 		}
 		gAsk = 3; gAskTop = 0;
 		gAskPending = q;
-		if (!gAskShot)
+		// (a PSP game: PPSSPP has no SCREENSHOT command, and the question went without the picture after 5 s of waiting)
+		if (!gAskShot || gPsp)
 		{
 			askSend("");
 			return G_NONE;

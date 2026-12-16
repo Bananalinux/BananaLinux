@@ -69,7 +69,8 @@ again, so a long one costs more with each).
 - **The screenshot**: the panel writes `SCREENSHOT` down the emulator's command pipe (RetroArch and BananaFront both
   take it) and watches `/data/screenshots` for the picture that wasn't there before; once its size is the same at two
   looks 100 ms apart it is read, deleted (it was taken for the question, not by the player) and sent with the question
-  as a PNG. No picture in 5 s: the question goes without. A picture over 3.5 MB goes without (Anthropic takes 5 MB, and
+  as a PNG. No picture in 5 s: the question goes without. A PSP game's (PPSSPP, #291) goes without at once: PPSSPP has
+  no such command. A picture over 3.5 MB goes without (Anthropic takes 5 MB, and
   base64 adds a third).
 - **The request** runs on a thread of its own (`hint::Conversation`), with libcurl `dlopen()`ed as the rest of
   banana-ui does. Anthropic: `POST /v1/messages`, `anthropic-version: 2026-10-21`, the model's thinking left to the
@@ -118,7 +119,7 @@ hints.conf, a question with a picture, a follow-up that carries the conversation
 
 ## Not yet
 
-The game panel is there for RetroArch and BananaFront games on one screen. The other games have no second screen for
+The game panel is there for RetroArch, BananaFront and PPSSPP games on one screen. The other games have no second screen for
 Ask today:
 
 - **Ports** (PortMaster): `run-port` keeps the bottom panel dark and banana-ui lets go of the display while one runs.

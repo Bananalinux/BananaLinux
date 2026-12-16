@@ -902,6 +902,14 @@ EOF
             gdrag 320 120 320 380; gdrag 320 200 324 205; gtouch 407 440; gshot ask-pinned; gtouch 576 440; \
             gbutton back; gshot ask-start-pins; gtouch 524 318; gshot ask-pins; gtouch 318 108; gshot ask-pin; gtouch 320 440; \
             gbutton back; gtouch 576 360" 2> "$AL" || { echo "FAIL $size: banana-ui (Ask) exited $?"; fail=1; }
+    # (a PSP game's panel, #291: PPSSPP has no SCREENSHOT, so the question goes at once without the picture, not after
+    # the 5 s wait for one)
+    BANANA_TEST_PSP=1 BANANA_ASK_SHOTS="$AD/shots" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
+        --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$AD" \
+        --script "home 0; gamepanel 1 /nonexistent.gba; gtouch 474 360; gtouch 160 110; askwait" 2> "$AL.psp" ||
+        { echo "FAIL $size: banana-ui (Ask, PSP) exited $?"; fail=1; }
+    grep -q 'ask: ".*" to .* (no screenshot)' "$AL.psp" && ! grep -q "ask: the game's screen asked for" "$AL.psp" ||
+        { echo "FAIL $size: Ask on a PSP game waited for a screenshot PPSSPP can't take: $(grep -m1 '^ask:' "$AL.psp")"; fail=1; }
     kill $ASKPID 2>/dev/null; wait $ASKPID 2>/dev/null || true   # (its status is the TERM: set -e would end the suite)
     for s in ask-tiles ask-start ask-shot ask-answer ask-reply ask-moves ask-dragged ask-pinned ask-start-pins ask-pins ask-pin; do
         [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s picture"; fail=1; }
