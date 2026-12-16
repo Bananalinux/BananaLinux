@@ -669,6 +669,14 @@ PY
     for s in reset-system reset-emulator; do
         [ -s "$OUT/$size-$s-top.png" ] && [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s shot"; fail=1; }
     done
+    # Reset options keeps its rows off the scroll edge through arming, cancelling and applying, and B puts back the
+    # parent list's row and scroll position
+    run_reset "home nds; press start; row System sys_reset; shot reset-parent; press a; press down; shot reset-before; press a; shot reset-armed; press left; shot reset-disarmed; press a; press a; wait 300; shot reset-applied; press b; shot reset-returned"
+    for pair in "reset-before reset-applied" "reset-parent reset-returned"; do
+        set -- $pair
+        d=$(compare -metric AE "$OUT/$size-$1-bot.png" "$OUT/$size-$2-bot.png" null: 2>&1) || true; d=${d%% *}
+        [ "$d" = 0 ] || { echo "FAIL $size: Reset options moved its rows or lost the parent scroll ($1 to $2: $d pixels)"; fail=1; }
+    done
     # an action is A's alone: on Shut down (Power, Y on the groups: up from Sleep, its first row), RIGHT twice (as a held
     # RIGHT repeats) isn't the second press; A twice then is (result 6: POWEROFF)
     alog=$OUT/$size-action.log

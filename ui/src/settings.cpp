@@ -1592,6 +1592,7 @@ namespace banana
 	}
 	void Settings::open()
 	{
+		returnTo.clear();
 		// a core downloaded (or deleted) in RetroArch since the rows were made: a system's emulator row comes or goes
 		if (coreSignature() != coreSig) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
 		if (groups.empty())
@@ -1790,7 +1791,13 @@ namespace banana
 			if (it.key == "ds_name") { startEntry(ENTRY_DS_NAME, "The DS's name", "10 characters at most", LIST, dsName()); return MOVED; }
 			if (it.key == "ra_account") { startEntry(ENTRY_RA_USER, "RetroAchievements", "Account name", LIST, account("ra_user")); return MOVED; }
 			if (it.key == "bt_devices") { openBluetooth(); return MOVED; }
-			if (const Subpage* s = subpageFrom(it.key)) { message.clear(); openSection(s->section); return MOVED; }
+			if (const Subpage* s = subpageFrom(it.key))
+			{
+				message.clear();
+				returnTo[it.key] = { sel, top };
+				openSection(s->section);
+				return MOVED;
+			}
 			if (it.key == "hs_server")
 			{
 				// (a pairing under way: its screen. Paired with RomM: its form on the paired address, for Check certificate
@@ -1972,6 +1979,8 @@ namespace banana
 		const std::string menu = data + "/settings.conf";
 		std::string beforeTheme = getConfValue(menu, "theme", "dark");
 		std::string beforeAccent = getConfValue(menu, "accent", "yellow");
+		const int oldStart = groupStart(groupOf(sel));
+		const int oldOffset = std::max(0, top - oldStart);
 
 		resetSettings(data, emulator ? ResetScope::Emulator : ResetScope::System);
 		if (!emulator) speakereq::applySaved(data, eqShare());	// (its keys are back to theirs)
@@ -2015,7 +2024,10 @@ namespace banana
 		const std::string action = emulator ? "reset_emulator" : "reset_system";
 		sel = 0;
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == action) { sel = (int)i; break; }
-		top = std::max(0, std::min(sel, std::max(0, groupEnd(groupOf(sel)) - ROWS)));
+		int b = groupStart(groupOf(sel)), e = groupEnd(groupOf(sel));
+		top = std::max(b, std::min(b + oldOffset, std::max(b, e - ROWS)));
+		if (sel < top) top = sel;
+		if (sel >= top + ROWS) top = sel - ROWS + 1;
 		armed = -1;
 
 		toast(emulator ? "Emulator settings reset" : "System settings reset",
@@ -2093,8 +2105,14 @@ namespace banana
 			if (const Subpage* s = subpageOf(groups[g]))	// a subpage: back to the row that opened it
 			{
 				message.clear();
+				sel = groupStart(g);
 				for (size_t i = 0; i < items.size(); i++) if (items[i].key == s->key) sel = (int)i;
-				top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
+				int b = groupStart(groupOf(sel)), e = groupEnd(groupOf(sel));
+				auto back = returnTo.find(s->key);
+				if (back != returnTo.end())
+					top = std::max(b, std::min(back->second.second, std::max(b, e - ROWS)));
+				else
+					top = std::max(b, sel - ROWS + 1);
 				armed = -1;
 				return MOVED;
 			}
