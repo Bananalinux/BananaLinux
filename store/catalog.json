@@ -903,6 +903,7 @@
         "apps/bananafilemanager/screen-upload.png"
       ],
       "devices": [
+        "rgds",
         "rgds-plus"
       ],
       "release": {
