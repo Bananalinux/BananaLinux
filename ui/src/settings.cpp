@@ -968,6 +968,7 @@ namespace banana
 		add(W, "phone", "Network", "Networks nearby. A on one joins it.", "", "network", {}, {}, Item::PAGE);
 		add(W, "phone", "Bluetooth", "Controllers, headphones and speakers.", "", "net_bt", {}, {}, Item::PAGE);
 		add(W, "phone", "File sharing", "Share the card on your network: on or off, login, password and SSH.", "", "net_share", {}, {}, Item::PAGE);
+		add(W, "phone", "Tailscale", "Join your private network. Scan a QR code with your phone to sign in.", "", "net_ts", {}, {}, Item::PAGE);
 		// the Bluetooth page (Network > Bluetooth)
 		{
 			const char* BT = "Bluetooth";
@@ -1281,7 +1282,7 @@ namespace banana
 			{ "Theme options", { "Accent colour", "Text on accent", "Game pictures", "Motion", "Reset theme options" } },
 			{ "Screens", { "Top brightness", "Bottom brightness", "Screen colours" } },
 			{ "Sound", { "Volume", "Menu sounds", "Speaker EQ" } },
-			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server", "Network" } },
+			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Tailscale", "Home server", "Network" } },
 			{ "Sleep & power", { "Sleep when idle", "Closing the lid", "Dim when idle", "Power off after sleeping", "Waking up", "LEDs" } },
 			// (the two rows main gained since: the RetroAchievements account and Apps in play time)
 			{ "System", { "Language", "Time zone", "Updates", "Second SD card", "Hotkeys", "First-time setup", "Reset options", "Parental controls", "RetroAchievements account", "Apps in play time", "About", "Credits", "Developer options" } },
@@ -1789,6 +1790,13 @@ namespace banana
 			if (it.key == "igdb_account") { startEntry(ENTRY_IGDB_ID, "IGDB login", "Twitch app's Client ID", LIST, account("igdb_client_id")); return MOVED; }
 			if (it.key == "ds_name") { startEntry(ENTRY_DS_NAME, "The DS's name", "10 characters at most", LIST, dsName()); return MOVED; }
 			if (it.key == "ra_account") { startEntry(ENTRY_RA_USER, "RetroAchievements", "Account name", LIST, account("ra_user")); return MOVED; }
+			if (it.key == "net_ts")
+			{
+				page = TAILSCALE;
+				tsConfirm = false;
+				tsRun("status");
+				return MOVED;
+			}
 			if (it.key == "bt_devices") { openBluetooth(); return MOVED; }
 			if (const Subpage* s = subpageFrom(it.key)) { message.clear(); openSection(s->section); return MOVED; }
 			if (it.key == "hs_server")
@@ -2055,6 +2063,7 @@ namespace banana
 		if (langAsk >= 0) return pressLangAsk(k);
 		if (page == BSHARE) return pressBshare(k);
 		if (page == SERVERS) return pressServers(k);
+		if (page == TAILSCALE) return pressTailscale(k);
 		if (page == HOMESRV) return pressHome(k);
 		if (inGroups) return pressGroups(k);
 		int g = groupOf(sel), b = groupStart(g), e = groupEnd(g);
@@ -2304,6 +2313,7 @@ namespace banana
 		if (page == KIDGAMES) return touchKidGames(cx, cy);
 		if (page == FILES) return touchFiles(cx, cy);
 		if (page == SAVES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressSaves(Key::B); return NONE; }
+		if (page == TAILSCALE) return downY >= 418 && downY <= 466 ? pressTailscale(chipAt(tsChips(), downX)) : NONE;
 		if (page == HOMESRV) return touchHome(cx, cy);
 		if (page == TEXT) return touchText(cx, cy);
 		if (langAsk >= 0 && page == LIST)
@@ -3083,7 +3093,7 @@ namespace banana
 			{ "Sleep & power", "When the handheld dims, sleeps and turns off, the lid and the LEDs." },
 			{ "Nintendo DS", "The DS emulator, and how DS games look, sound and run." },
 			{ "Other systems", "RetroArch's games: the game panel, achievements, shaders and sound." },
-			{ "Network", "Wi-Fi, Bluetooth, file sharing and your home server." },
+			{ "Network", "Wi-Fi, Bluetooth, file sharing, Tailscale and your home server." },
 			{ "System", "Language, time zone, updates, the second card, hotkeys and resets." },
 		};
 		std::string about;
@@ -3333,6 +3343,7 @@ namespace banana
 		if (langAsk >= 0) { renderLangAsk(); return; }
 		if (page == BSHARE) { renderBshare(); return; }
 		if (page == SERVERS) { renderServers(); return; }
+		if (page == TAILSCALE) { renderTailscale(); return; }
 		if (page == HOMESRV) { renderHome(); return; }
 		if (inGroups) { renderGroups(); return; }
 		SPal p = pal(light);
@@ -3453,6 +3464,7 @@ namespace banana
 				bool bds = e && e->at < (int)e->values.size() && e->values[e->at] == "bananads";
 				if (bds == (it.key == "nds_emu_bds")) v = "In use";
 			}
+			else if (it.kind == Item::PAGE && it.key == "net_ts") v = access((data + "/tailscale/enabled").c_str(), F_OK) == 0 ? "On" : "Off";
 			else if (it.kind == Item::PAGE && it.key == "network") { AsNamed named(*this, wstat.connected); v = wstat.connected ? fit(wstat.ssid, true, 19, 300) : (wifiOn() ? "Choose" : ""); nameValue = wstat.connected; }
 			else if (it.kind == Item::PAGE && it.key == "bt_devices") v = btRow();
 			else if (it.kind == Item::PAGE && (it.key == "update" || it.key == "sys_updates")) v = updatesWaiting(updatesDir, runDir, version);	// (and on its page's row)
@@ -3707,6 +3719,7 @@ namespace banana
 		}
 		bool changed = scrapeChanged || changed0 || levels;
 		changed |= btUpdate();
+		if (page == TAILSCALE) changed |= updateTailscale(t);
 		if (fm && updateFiles(t)) changed = true;	// (a job's progress, its end)
 		if (bs && page == BSHARE && updateBshare(t)) changed = true;
 		if (page == ACHIEVEMENTS && achLoader && achLoader->gen() != achSeen) changed = true;	// (the list, a badge)
@@ -3820,6 +3833,7 @@ namespace banana
 
 	int Settings::pageWake(double t) const
 	{
+		if (page == TAILSCALE) return tsJob.running() ? 100 : tsNext < 0 ? -1 : std::max(0, (int)(tsNext - t));
 		// (Home server: a probe's or a pairing's answer, and the pairing screen's countdown)
 		if (hsBusy() || (hsStep && hsJob.running())) return 100;
 		if (hsStep == 3) return page == HOMESRV ? 250 : 500;

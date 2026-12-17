@@ -238,6 +238,21 @@ for size in 640x480 1024x768; do
             [ "$(convert "$f" -format '%[fx:standard_deviation>0.01]' info:)" = 1 ] || { echo "FAIL $size: $f is blank"; fail=1; }
         done
     done
+    # Settings > Network > Tailscale: connect, scan the link, disconnect, reconnect and confirm sign-out.
+    TS="$OUT/ts-$size"; mkdir -p "$TS"; : > "$TS/log"; echo off > "$TS/state"
+    BANANA_TAILSCALE="$HERE/tests/fake-tailscale.sh" FAKE_TS="$TS" "$HERE/banana-ui" --headless "$OUT/$size-" --size "$size" \
+        --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$FX/data" \
+        --script "home nds; press start; row Network net_ts; shot ts-row; press a; wait 300; shot ts-off; press a; wait 200; wait 1100; wait 200; shot ts-qr; wait 1100; wait 200; shot ts-on; \
+            press a; wait 300; press a; wait 200; wait 1100; wait 200; wait 1100; wait 200; press x; press b; press x; press x; wait 300; press b" 2> "$TS/ui.log" ||
+        { echo "FAIL $size: Tailscale menu"; fail=1; }
+    [ "$(grep -v '^status$' "$TS/log" | tr '\n' '|')" = 'up|down|up|logout|' ] &&
+        grep -q 'tailscale: QR code' "$TS/ui.log" && ! grep -q 'banana-test' "$TS/ui.log" ||
+        { echo "FAIL $size: Tailscale actions or login link: $(cat "$TS/log")"; fail=1; }
+    if command -v zbarimg >/dev/null; then
+        [ "$(zbarimg -q --raw "$OUT/$size-ts-qr-bot.png" 2>/dev/null)" = 'https://login.tailscale.com/a/banana-test' ] ||
+            { echo "FAIL $size: Tailscale QR code"; fail=1; }
+    fi
+
     # Wi-Fi: Settings > Network, the networks from a stand-in wifi script, a password typed by touch, joining,
     # forgetting, an open network and a WPA3-only one (Settings > Network > Network, by its row)
     wlog=$OUT/$size-wifi.log
