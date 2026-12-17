@@ -959,7 +959,7 @@
         "asset": "EasyRPG-v{version}-BananaOS-aarch64.zip"
       },
       "package": {
-        "root": "store/apps/easyrpg",
+        "root": "apps/easyrpg",
         "dest": "/storage/.config/rocknixds/easyrpg",
         "check": "launch.sh",
         "keep": [
