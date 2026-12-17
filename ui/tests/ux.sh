@@ -714,6 +714,17 @@ sed "s|^folder = /data/store/tiles|folder = $SAFX/tiles|" "$HERE/../system/rootf
 ux_run raopen "home nds; press start; row Other systems ra_open; press a"
 grep -q "launch: /usr/share/banana/apps/retroarch/RetroArch.app" "$OUT/$size-raopen.log" ||
     { echo "FAIL $size: Open RetroArch didn't start RetroArch's entry"; fail=1; }
+# SSH in Developer options: SSH left on by a build that had it with File sharing unlocks them (its switch stays in
+# reach), and hiding them turns it off
+SSHFX=$OUT/ux-ssh-$size; rm -rf "$SSHFX"; cp -R "$UXFX" "$SSHFX"; UXFX_SAVE=$UXFX; UXFX=$SSHFX
+sed -i '/^developer *=/d; /^ssh *=/d' "$UXFX/data/settings.conf"; echo "ssh = on" >> "$UXFX/data/settings.conf"
+ux_run ssh-unlock "home nds; press start; row Developer options ssh"
+grep -q '^developer = on$' "$UXFX/data/settings.conf" || { echo "FAIL $size: SSH left on didn't unlock the developer options"; fail=1; }
+ux_check ssh-unlock 'row Developer options ssh'
+ux_run ssh-hide "home nds; press start; row Developer options dev_hide; press a; press a"
+grep -q '^ssh = off$' "$UXFX/data/settings.conf" || { echo "FAIL $size: hiding the developer options left SSH on: $(grep '^ssh' "$UXFX/data/settings.conf")"; fail=1; }
+grep -q '^developer = off$' "$UXFX/data/settings.conf" || { echo "FAIL $size: the developer options weren't hidden"; fail=1; }
+UXFX=$UXFX_SAVE
 # the Apps shelf's RetroArch tile: RetroArch's own icon (its dark square), not the gamepad glyph
 RAFX=$OUT/ux-ra-$size; rm -rf "$RAFX"; mkdir -p "$RAFX/ra"; : > "$RAFX/ra/RetroArch.app"
 sed "s#/usr/share/banana/apps/retroarch#$RAFX/ra#" "$HERE/../system/rootfs/etc/banana/systems.conf" > "$RAFX/systems.conf"
