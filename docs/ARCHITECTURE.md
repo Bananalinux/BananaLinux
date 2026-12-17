@@ -707,23 +707,36 @@ down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/
 
 ### The game switcher
 
-F held alone for a second in a game (no other button pressed with it, so F + volume and the emulators' own F
-combinations are left alone) closes the game the way Power off after sleeping does (`game_save_quit`: a resume state
-written, then the emulator quits), and the menu opens on the last games played instead of where it was. bananad
-writes `/run/banana/switching` as it asks, and `/run/banana/switch-request` once the game is gone (its ROM, the
-emulator, `saved=1` when the resume state is newer than the ask); a game still there after 60 s (10 for one that
-only had `SIGTERM`) gets `SIGTERM` again, and 5 s after that the request is written anyway. No sleep starts while it waits. banana-ui, at the game's end, waits up
-to 3 s for the request while `switching` is there, and takes it only when its ROM is the game that just ended.
-`game_switcher = off` in `bananad.conf` (Settings › System › Game switcher) leaves F to the emulator.
+Home (`BTN_Z`: HOME on the RG DS, BACK on the RG DS Plus) held alone for half a second in a game (`game_switcher = on`;
+`long` holds a second; no other button pressed with it) closes the game the way Power off after sleeping does
+(`game_save_quit`: a resume state written, then the emulator quits), and the menu opens on the last games played
+instead of where it was. F was the first button; F is to be the back button everywhere, so the switcher left it.
+Home's other jobs stay a tap's: Back twice quits a port or PICO-8, and PICO-8's Back once (to Splore) isn't done for
+a press still held; the GBA game panel's Companion toggle comes on a short press's release while the switcher is on.
 
-banana-ui keeps the games in `banana/switcher` (`when<TAB>saved<TAB>rom`, newest first, 20 at most; `switcher.h`):
-every game that ends goes first, apps never (`playtime.h`). The switcher (`settings_switcher.cpp`, a Settings page)
-shows those the library still has, as many as `switcher_games` says, each with its box art. A on one starts it with
-its ROM in `/run/banana/resume-once`, so its resume state loads once, Quick resume on or off; Start fresh sets
-`BANANA_FRESH=1` for that one start instead, and the launchers neither load the resume state nor keep it (run-drastic
-and run-bananads drop it, RetroArch and BananaFront skip the automatic load). B goes back into the game just left.
-F in the menu opens the same switcher. Ports, the 3DS, Game & Watch and PICO-8's own player start from their title
-screen: nothing of theirs keeps a resume state bananad can ask for.
+As the hold reaches its time bananad takes the game's picture (`switch_shot`): the framebuffer on each panel's CRTC,
+read as root can (GETFB2's handle, mapped as a dumb buffer or through its dma-buf when the GPU made it), every 2nd or
+3rd pixel up to 320 wide, the right way up as its plane is turned, as a PPM in `/run/banana/switch-shot.ppm`. Only
+the game's own panels are in it, top over bottom: not the one banana-ui draws the game panel on (it names the game's in
+`/run/banana/game-screen` for that game), nor one left dark (`one_panel_dark`); a DS game's both. A frame it can't read (compressed AFBC or tiled, a format other than 32-bit RGB or
+RGB565, a plane turned sideways) leaves none, and the switcher shows the box art. Then it writes `/run/banana/switching`
+and asks for the save; once the game is gone, `/run/banana/switch-request` (its ROM, the emulator, `saved=1` when the
+resume state is newer than the ask, `shot=` with the picture). A game still there after 60 s (10 for one that only had
+`SIGTERM`) gets `SIGTERM` again, and 5 s after that the request is written anyway. No sleep starts while it waits.
+
+banana-ui, at the game's end, waits up to 3 s for the request while `switching` is there, and takes it only when its
+ROM is the game that just ended; the switcher is then drawn straight on the blanked panels, without the menu's iris
+(which showed the home row for a moment first). It keeps the games in `banana/switcher` (`when<TAB>saved<TAB>rom`,
+newest first, 20 at most; `switcher.h`): every game that ends goes first, apps never (`playtime.h`). The picture is
+copied to `banana/switcher-shots/<FNV-1a of the ROM path>.ppm`; a game that ends any other way loses its picture (it
+was played on), and so does one that leaves the list. The switcher (`settings_switcher.cpp`, a Settings page) shows the
+games the library still has, as many as `switcher_games` says, each with its picture or else its box art. A on one
+starts it with its ROM in `/run/banana/resume-once`, so its resume state loads once, Quick resume on or off; Start
+fresh sets `BANANA_FRESH=1` for that one start instead, and the launchers neither load the resume state nor keep it
+(run-drastic and run-bananads drop it, RetroArch and BananaFront skip the automatic load). B goes back into the game
+just left. Home held in the menu opens the same switcher (banana-ui times the hold itself; a tap there is B, on its
+release). Ports, the 3DS, Game & Watch and PICO-8's own player start from their title screen: nothing of theirs keeps a resume state
+bananad can ask for.
 
 ## What it costs
 
