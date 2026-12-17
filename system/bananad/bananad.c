@@ -789,9 +789,12 @@ static int panel_shot(int fd, const char *name, struct shot *out)
 {
 	uint32_t crtc;
 	const uint32_t fb_id = panel_fb(fd, name, &crtc);
-	if (!fb_id) return 0;
+	if (!fb_id) { sleep_log("game switcher: %s shows no picture", name); return 0; }
 	struct drm_mode_fb_cmd2 f = { .fb_id = fb_id };
-	if (ioctl(fd, DRM_IOCTL_MODE_GETFB2, &f) != 0 || !f.handles[0] || !f.width || !f.height) return 0;
+	if (ioctl(fd, DRM_IOCTL_MODE_GETFB2, &f) != 0 || !f.handles[0] || !f.width || !f.height) {
+		sleep_log("game switcher: %s's picture not given (%s)", name, strerror(errno));
+		return 0;
+	}
 	int ok = 0, bpp = 0;
 	uint8_t *map = MAP_FAILED;
 	size_t len = (size_t)f.offsets[0] + (size_t)f.pitches[0] * f.height;
@@ -848,6 +851,15 @@ static int panel_shot(int fd, const char *name, struct shot *out)
 		ioctl(dmabuf, DMA_BUF_IOCTL_SYNC, &sy);
 	}
 done:
+	/* (why, for a device check: a picture that never shows is one of these) */
+	if (!ok) {
+		const char fcc[5] = { (char)f.pixel_format, (char)(f.pixel_format >> 8), (char)(f.pixel_format >> 16), (char)(f.pixel_format >> 24), 0 };
+		const int tiled = (f.flags & DRM_MODE_FB_MODIFIERS) && f.modifier[0] != DRM_FORMAT_MOD_LINEAR;
+		sleep_log("game switcher: %s not pictured (%ux%u %s, modifier %#llx, rotation %#llx): %s", name, f.width, f.height, fcc,
+			(f.flags & DRM_MODE_FB_MODIFIERS) ? (unsigned long long)f.modifier[0] : 0ULL, (unsigned long long)rot,
+			!bpp ? "a format it doesn't read" : tiled ? "compressed or tiled" : (rot & (DRM_MODE_ROTATE_90 | DRM_MODE_ROTATE_270)) ?
+			"turned sideways" : map == MAP_FAILED ? "its memory not mapped" : "no memory to read it into");
+	}
 	if (map != MAP_FAILED) munmap(map, len);
 	if (dmabuf >= 0) close(dmabuf);
 	/* (the handles GETFB2 made are this file's: closed, each once) */
