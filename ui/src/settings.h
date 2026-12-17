@@ -73,11 +73,12 @@ namespace banana
 		// the game switcher (settings_switcher.cpp, switcher.h): the last games played, newest first, each with its box art.
 		// The host gives the games, the list's that the library has; A on one is LAUNCH with launchPath, and switchResume
 		// (its resume state loaded this once: the host writes resume-once) or switchFresh (from its title screen: the host
-		// sets BANANA_FRESH=1 for that start). fromGame: opened as a game was left (F held in it): that game is first,
+		// sets BANANA_FRESH=1 for that start). fromGame: opened as a game was left (Home held in it): that game is first,
 		// marked Now, the one before it picked, and B goes back into it
 		struct SwitchGame
 		{
 			std::string rom, title, system, art;	// art: its box art's file ("" none)
+			std::string shot;	// its picture as it was left through the switcher (bananad's), shown before the box art ("" none)
 			long long when = 0;		// its last play (unix time)
 			long seconds = 0;		// its play time
 			bool saved = false;		// left through the switcher with a resume state written

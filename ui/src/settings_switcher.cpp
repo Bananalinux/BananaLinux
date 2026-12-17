@@ -1,6 +1,7 @@
 // banana-ui: the game switcher (Settings > System > Game switcher; switcher.h has the list and bananad's part). The last
-// games played, newest first: on the bottom panel a row of their covers, the one picked large on the start plate, its
-// name under it; on the top panel its cover, its system, when it was left and its play time.
+// games played, newest first: on the bottom panel a row of their pictures (where each was left, else its cover), the one
+// picked large on the start plate, its name under it; on the top panel its picture, its system, when it was left and its
+// play time.
 //   games     LEFT and RIGHT (UP and DOWN too) pick, L and R the first and last; A starts it where it was left (its
 //             resume state loaded once), X its options, Y takes it out of the switcher, B back into the game left
 //             (opened from a game) or back to the menu
@@ -49,7 +50,7 @@ namespace banana
 		swGames = games;
 		swFromGame = fromGame && !games.empty();
 		swNow = swFromGame ? games[0].rom : "";
-		// (from a game: the one before it, so F held then A goes back and forth between two games)
+		// (from a game: the one before it, so Home held then A goes back and forth between two games)
 		swSel = swFromGame && games.size() > 1 ? 1 : 0;
 		swOpt = -1;
 		swArmed = false;
@@ -207,11 +208,14 @@ namespace banana
 		return t;
 	}
 
-	// a game's cover fitted into the box, its shape kept; without one, the box with the system's name
+	// a game's picture as it was left (bananad's, through the switcher), else its cover, fitted into the box, its shape
+	// kept; without either, the box with the game's name
 	void Settings::swPicture(const SwitchGame& g, float x, float y, float w, float h, float alpha)
 	{
 		SPal p = pal(light);
-		if (rnds::TexPtr t = swArt(g.art))
+		rnds::TexPtr t = swArt(g.shot);
+		if (!t) t = swArt(g.art);
+		if (t)
 		{
 			float k = std::min(w / t->w, h / t->h);
 			float dw = t->w * k, dh = t->h * k;

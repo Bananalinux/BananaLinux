@@ -1,11 +1,13 @@
 #pragma once
 // The game switcher (Settings > System > Game switcher): the last games played, newest first, each to go back to where it
-// was left. F held alone for a second in a game (bananad) saves the game's resume state and closes it, and the menu opens
-// the switcher instead of the game's list; F in the menu opens it too. Its list is /data/banana/switcher, a game a line:
+// was left. Home held alone for half a second in a game (bananad) saves the game's resume state and closes it, and the
+// menu opens the switcher instead of the game's list; Home held in the menu opens it too. Its list is /data/banana/switcher, a game a line:
 // "<unix time>\t<saved>\t<ROM path>", saved 1 when the game was left through the switcher with a resume state written
 // (its row says "Saved ... ago"), 0 for a game quit some other way ("Played ... ago"). A game played again moves to the
-// top. bananad's word on a switch is /run/banana/switch-request ("rom=", "emulator=", "saved=" lines), and
-// /run/banana/switching is there while the game it closes is still saving.
+// top. bananad's word on a switch is /run/banana/switch-request ("rom=", "emulator=", "saved=" lines, and "shot=" when it
+// could take the game's picture as it was held), and /run/banana/switching is there while the game it closes is still
+// saving. The pictures are kept in /data/banana/switcher-shots, one a game (shotName), until it is played on.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -15,7 +17,7 @@
 namespace banana::switcher
 {
 	struct Entry { std::string rom; long long when = 0; bool saved = false; };
-	struct Request { std::string rom, emulator; bool saved = false; };
+	struct Request { std::string rom, emulator, shot; bool saved = false; };
 
 	constexpr size_t KEPT = 20;	// the most the file keeps (the setting shows 5, 10 or 20 of them)
 
@@ -72,6 +74,17 @@ namespace banana::switcher
 		return false;
 	}
 
+	// a game's picture's file name in the shots' folder: its ROM path's FNV-1a, so any path (spaces, brackets, a second
+	// card's) makes a plain name, the same one every time
+	inline std::string shotName(const std::string& rom)
+	{
+		uint64_t h = 1469598103934665603ull;
+		for (unsigned char c : rom) { h ^= c; h *= 1099511628211ull; }
+		char b[32];
+		snprintf(b, sizeof b, "%016llx.ppm", (unsigned long long)h);
+		return b;
+	}
+
 	inline bool readRequest(const std::string& path, Request& r)
 	{
 		r = Request();
@@ -85,6 +98,7 @@ namespace banana::switcher
 			if (l.compare(0, 4, "rom=") == 0) r.rom = l.substr(4);
 			else if (l.compare(0, 9, "emulator=") == 0) r.emulator = l.substr(9);
 			else if (l.compare(0, 6, "saved=") == 0) r.saved = l.substr(6) == "1";
+			else if (l.compare(0, 5, "shot=") == 0) r.shot = l.substr(5);
 		}
 		fclose(f);
 		return !r.rom.empty();

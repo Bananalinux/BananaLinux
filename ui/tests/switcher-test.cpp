@@ -50,6 +50,13 @@ int main()
 	Request q;
 	put(d + "/req", "rom=/data/roms/nds/Peel Quest.nds\nemulator=bananads\nsaved=1\n");
 	expect(readRequest(d + "/req", q) && q.rom == "/data/roms/nds/Peel Quest.nds" && q.emulator == "bananads" && q.saved, "a switch-request is read");
+	expect(q.shot.empty(), "...with no picture");
+	put(d + "/req", "rom=/data/roms/gba/Orchard.gba\nemulator=retroarch\nsaved=1\nshot=/run/banana/switch-shot.ppm\n");
+	expect(readRequest(d + "/req", q) && q.shot == "/run/banana/switch-shot.ppm", "...one with the game's picture");
+	// a game's picture's name: plain, the same every time, another for another game
+	const std::string n1 = shotName("/data/roms/nds/Peel Quest [!] (USA).nds");
+	expect(n1.size() == 20 && n1.find_first_not_of("0123456789abcdef") == 16 && n1.substr(16) == ".ppm", ("a picture's name is 16 hex digits and .ppm: " + n1).c_str());
+	expect(n1 == shotName("/data/roms/nds/Peel Quest [!] (USA).nds") && n1 != shotName("/data/roms/nds/Peel Quest.nds"), "...the same for a game, another for another");
 	put(d + "/req", "rom=/data/roms/ports/Celeste.sh\nemulator=\nsaved=0\n");
 	expect(readRequest(d + "/req", q) && q.emulator.empty() && !q.saved, "...one for a game with no resume state");
 	put(d + "/req", "emulator=retroarch\n");
