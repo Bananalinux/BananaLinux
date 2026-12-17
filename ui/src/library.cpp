@@ -1056,7 +1056,7 @@ namespace banana
 	void Library::groupRows()
 	{
 		const int n = (int)shelves.size();
-		rows = n;
+		rows = n - (n > 0 && shelves.back().offRow ? 1 : 0);	// (launchOffRow's shelf: never on the row)
 		std::map<std::string, int> count;
 		for (auto& s : shelves)
 			if (!s.favorites && !s.def.group.empty() && !loose.count(s.def.group)) count[s.def.group]++;
@@ -1070,6 +1070,7 @@ namespace banana
 		for (int i = 0; i < n; i++)
 		{
 			const Shelf& s = shelves[i];
+			if (s.offRow) { rest.push_back(i); continue; }	// (last of all, as it was)
 			if (!inGroup.empty()) { (tiled(s) && s.def.group == inGroup ? row : rest).push_back(i); continue; }
 			if (!tiled(s)) { row.push_back(i); continue; }
 			if (std::find(tiles.begin(), tiles.end(), s.def.group) == tiles.end())
@@ -1439,6 +1440,46 @@ namespace banana
 	{
 		Power p = power();
 		return p.percent < 0 ? -1 : p.percent / 100.0f;
+	}
+
+	bool Library::launchOffRow(const std::string& path)
+	{
+		dropOffRow();
+		if (kids) return false;	// (Parental controls: no apps)
+		size_t sl = path.rfind('/');
+		if (sl == std::string::npos) return false;
+		const std::string dir = path.substr(0, sl);
+		std::map<std::string, std::string> modes = shelfModes();
+		for (const SystemDef& def : defs)
+		{
+			if (hidden.count(def.id)) continue;	// (the Store took it off: not there at all)
+			auto m = modes.find(def.id);
+			if (m == modes.end() || m->second != "hide" || folderPath(romRoot, def.folder) != dir) continue;
+			if (access(path.c_str(), F_OK) != 0) return false;
+			Shelf sh;
+			sh.def = def;
+			sh.order = 1 << 23;
+			sh.offRow = true;
+			Game g;
+			g.rel = path.substr(sl + 1);
+			g.path = path;
+			g.title = def.name.empty() ? def.id : def.name;
+			sh.games.push_back(g);
+			offRowFrom = lib;
+			shelves.push_back(sh);
+			lib = (int)shelves.size() - 1;
+			launchGame = 0;
+			return true;
+		}
+		return false;
+	}
+
+	bool Library::dropOffRow()
+	{
+		if (shelves.empty() || !shelves.back().offRow) return false;
+		shelves.pop_back();
+		lib = offRowFrom < (int)shelves.size() ? offRowFrom : 0;
+		return true;
 	}
 
 	bool Library::online()
