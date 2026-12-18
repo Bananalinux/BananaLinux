@@ -933,6 +933,58 @@
           "image": "images/icon-256.png"
         }
       }
+    },
+    {
+      "id": "rgdsssh",
+      "name": "RG DS SSH",
+      "tile": "RG DS SSH",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Tool",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#5CE6BD",
+      "summary": "An SSH terminal on the top screen with a touch keyboard below.",
+      "description": "Connect to a computer or server over SSH. Enter user@host or user@host:port, check the server fingerprint and sign in. The top screen shows an 80-column terminal with 500 lines of history. The lower screen has a touch keyboard with Ctrl, Alt, Esc, Tab and arrow keys. Quick connect remembers the last ten destinations on the card. Passwords are never saved. Trusted host keys last until the handheld restarts. The handheld’s SSH server can stay off.",
+      "icon": "apps/rgdsssh/icon.png",
+      "screenshots": [
+        "apps/rgdsssh/screen-top.png",
+        "apps/rgdsssh/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/rgdsssh",
+        "tag_prefix": "v",
+        "asset": "rgdsssh-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "rgdsssh",
+        "dest": "/storage/.config/rocknixds/rgdsssh",
+        "check": "bin/rgdsssh",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/rgdsssh",
+          "bin/dbclient"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "rgdsssh",
+        "folder": "/storage/.config/rocknixds/apps/rgdsssh",
+        "entry": "RG DS SSH.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
     }
   ]
 }
