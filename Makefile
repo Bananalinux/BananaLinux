@@ -3,6 +3,7 @@
 #   make rgds          the RG DS's SD card image        -> output/rgds/images/banana-rgds.img.gz
 #   make rgds-plus     the RG DS Plus's SD card image   -> output/rgds-plus/images/banana-rgds-plus.img.gz
 #   make universal     one card for both                -> output/universal/images/banana-universal.img.gz
+#   make rgdds         the RG DDS (SM7675) dev image    -> output/rgdds/images/banana-rgdds.img.gz
 #   make ui            banana-ui for this computer (headless renders, no panels needed), and its helpers when their
 #                      libraries are there (banana-fetch: libcurl, libssh2, OpenSSL; libsmb2 too, or it has no SMB)
 #   make test          renders the menu headless from a test library and checks it (needs ImageMagick), then the
@@ -19,7 +20,7 @@ BUILDROOT_VERSION = 2026.02.3
 BUILDROOT_DIR ?= $(CURDIR)/.buildroot
 ROCKNIXDS_STORE ?=	# (the Store's test: a rocknixds-store checkout with BananaOS's patches)
 OUT ?= $(CURDIR)/output
-BOARDS = rgds rgds-plus universal
+BOARDS = rgds rgds-plus universal rgdds
 
 # the comment this file starts with (a bare `make` used to take the first rule below: a Buildroot clone and no more)
 .DEFAULT_GOAL := help

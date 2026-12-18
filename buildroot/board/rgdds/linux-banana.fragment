@@ -1,0 +1,62 @@
+# Banana's changes over ROCKNIX's SM7675 config (linux-rocknix.config): a kernel that boots straight to a read-only
+# squashfs root with no initramfs, and the drivers the two-panel handheld needs on the boot path. ROCKNIX's SM7675
+# config already enables the SoC platform, MDSS/DSI, NV3051F panel, FT5x06 touch, singleadc joypad, aw88166, WCD939x,
+# Q6V5 remoteprocs, ath11k, battmgr and the QCOM clocks/interconnects; this fragment only overrides Banana's choices.
+CONFIG_LOCALVERSION="-banana-rgdds"
+# no initramfs: root=PARTLABEL=banana-root-a is mounted by the kernel itself
+CONFIG_INITRAMFS_SOURCE=""
+# root on squashfs, zstd (and LZ4 for older slots)
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_ZSTD=y
+CONFIG_SQUASHFS_LZ4=y
+CONFIG_SQUASHFS_FILE_DIRECT=y
+CONFIG_SQUASHFS_COMPILE_DECOMP_MULTI_PERCPU=y
+# CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE is not set
+# the menu draws on KMS directly: no fbdev, no console on the panels, no VTs to switch
+# EXPERT turns the VT and framebuffer console prompts back on; ROCKNIX's shared config leaves EXPERT off, which
+# made olddefconfig force CONFIG_VT=y again despite the line below
+CONFIG_EXPERT=y
+# CONFIG_DRM_FBDEV_EMULATION is not set
+# CONFIG_FB_EFI is not set
+# CONFIG_VT is not set
+# CONFIG_FRAMEBUFFER_CONSOLE is not set
+# CONFIG_LOGO is not set
+# DRM_MSM is a module so the GPU/display driver's firmware (gen71100_zap.mbn, gen71100_sqe.fw, gen71100_gmu.bin,
+# installed by rocknix-extra-firmware-rgdds) is available from the mounted root before msm probes; rcS modprobes msm
+# before banana-ui --panels-on. The panel/touch/joypad drivers stay built in.
+CONFIG_DRM_MSM=m
+CONFIG_DRM_MSM_GPU_STATE=y
+CONFIG_DRM_MSM_KMS=y
+CONFIG_DRM_MSM_MDSS=y
+CONFIG_DRM_MSM_DP=y
+CONFIG_DRM_MSM_DSI=y
+CONFIG_DRM_MSM_DSI_7NM_PHY=y
+# no Mali: the RG DDS has Adreno 735 (Mesa freedreno/Turnip, added in the GPU milestone)
+# CONFIG_DRM_PANFROST is not set
+# the hardware on the boot path, built in (the drivers come from the ROCKNIX patch series)
+CONFIG_DRM_PANEL_NEWVISION_NV3051F=y
+CONFIG_JOYSTICK_SINGLEADC_JOYPAD=y
+CONFIG_TOUCHSCREEN_EDT_FT5X06=y
+CONFIG_SND_SOC_AW88166=y
+CONFIG_BACKLIGHT_PWM=y
+CONFIG_PWM_GPIO=y
+CONFIG_LEDS_GPIO=y
+CONFIG_LEDS_QCOM_LPG=y
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+# no swap on a read-only handheld image
+# CONFIG_SWAP is not set
+# CONFIG_ZRAM is not set
+# start on schedutil; banana-perf picks per profile
+# CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE is not set
+CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
+CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y
+# hostname before init sets it
+CONFIG_DEFAULT_HOSTNAME="banana"
+# USB-C dual-role: keep ROCKNIX's DWC3 controllers; enable the gadget stack for the UDC role
+CONFIG_USB_GADGET=y
+CONFIG_USB_DWC3_DUAL_ROLE=y
+CONFIG_USB_ROLE_SWITCH=y
+CONFIG_EXTCON=y
+# CONFIG_USB_CONFIGFS is not set

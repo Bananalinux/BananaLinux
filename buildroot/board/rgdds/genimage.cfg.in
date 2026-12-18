@@ -1,0 +1,38 @@
+# Banana's RG DDS microSD card: no raw bootloader sector; the device's OpenABL (already in abl_a) finds the FAT
+# partition and starts the Boot Loader Specification entry in /loader/entries, loading the EFI-stub kernel and the
+# device tree it names. Partitions 2 and 3 are the two root slots (squashfs in a; b empty until an update); partition 4
+# with the games and settings is made by firstboot from the rest of the card.
+#
+# The partition starts match buildroot/board/rgds/genimage.cfg.in and firstboot's hard-coded GPT checks
+# (p1 at sector 32768 = 16M, 64M boot; p2 at 163840; p3 at 688128; each root slot 256M).
+image boot.vfat {
+	vfat {
+		label = "BANANA-BOOT"
+		file a/Image.gz { image = "Image.gz" }
+		file a/sm7675-anbernic-rg-dds.dtb { image = "sm7675-anbernic-rg-dds.dtb" }
+		file a/boot-confirm { image = "boot-confirm" }
+		file loader/entries/banana.conf { image = "banana.conf" }
+	}
+	size = 64M
+}
+
+image banana-rgdds.img {
+	hdimage {
+		partition-table-type = "gpt"
+	}
+	partition boot {
+		partition-type-uuid = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+		bootable = true
+		image = "boot.vfat"
+		offset = 16M
+	}
+	partition banana-root-a {
+		partition-type-uuid = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+		image = "rootfs.squashfs"
+		size = 256M
+	}
+	partition banana-root-b {
+		partition-type-uuid = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+		size = 256M
+	}
+}

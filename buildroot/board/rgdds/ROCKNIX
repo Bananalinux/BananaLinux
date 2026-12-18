@@ -1,0 +1,7 @@
+# The ROCKNIX source of Banana's RG DDS hardware support (tools/sync-rocknix-hw-rgdds.sh)
+# The fork's sm7675-rg-dds branch carries ROCKNIX's SM7675 support before it is merged.
+repo=https://github.com/beebono/distribution
+branch=sm7675-rg-dds
+commit=5ffe6d8c6b6a915157e5ea33364ef6058b56f889
+linux=66fca582bc040f959280a73546b35dc264697185
+firmware=c7345cf08a5761988a280c1151ed418c496cf891

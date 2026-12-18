@@ -17,6 +17,8 @@ GESFTPSERVER_CONF_OPTS += --enable-daemon
 # handhelds' device trees, from ROCKNIX (tools/sync-rocknix-hw.sh), with Banana's changes to them (dts-patches: the
 # RG DS's panels at 60 Hz). And the RG DS's ICM-42607P IMU (3-axis gyroscope and accelerometer, i2c2 at 0x68), whose
 # driver mainline merged in v7.3 and v7.2.7 doesn't have (imu/inv_icm42607): copied in and wired into the IIO tree.
+# The RK3568 kernels use the rgds board's patches; the SM7675 RG DDS board uses board/rgdds instead.
+ifeq ($(filter rgdds,$(call qstrip,$(BR2_ROOTFS_POST_SCRIPT_ARGS))),)
 BANANA_RGDS = $(BR2_EXTERNAL_BANANA_PATH)/board/rgds
 # ROCKNIX's kernel patches, applied as ROCKNIX applies them (patch -p1, fuzz allowed): a few of them were written
 # against a slightly different kernel and only fit with fuzz, which Buildroot's own patch step (-F0) refuses
@@ -50,6 +52,19 @@ define BANANA_LINUX_RGDS_DRIVERS
 	done
 endef
 LINUX_POST_PATCH_HOOKS += BANANA_LINUX_RGDS_DRIVERS
+else
+BANANA_RGDDS = $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds
+# ROCKNIX's SM7675 RG DDS series (0001..0106) followed by the Campaign 4/5 upstream backports (9001..9007), applied
+# in order with patch -p1. The board DTS is copied in after the patches, as ROCKNIX does.
+define BANANA_LINUX_RGDDS_PATCHES
+	for p in $(sort $(wildcard $(BANANA_RGDDS)/linux-patches/*.patch)); do \
+		echo "Applying $$(basename $$p)"; \
+		patch -p1 -N --no-backup-if-mismatch -d $(LINUX_DIR) < $$p || exit 1; \
+	done
+	cp $(BANANA_RGDDS)/dts/qcom/sm7675-anbernic-rg-dds.dts $(LINUX_DIR)/arch/arm64/boot/dts/qcom/
+endef
+LINUX_POST_PATCH_HOOKS += BANANA_LINUX_RGDDS_PATCHES
+endif
 
 # The RTL8821CS's Bluetooth firmware (btrtl, through hci_uart's H5): rtl_bt/rtl8821cs_fw.bin and the config it needs
 # for the UART (1.5 Mbaud, flow control), which linux-firmware ships as a link to rtl8761b_config.bin (WHENCE: Link

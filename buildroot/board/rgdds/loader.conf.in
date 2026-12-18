@@ -1,0 +1,6 @@
+title      BananaOS @VERSION@ (Anbernic RG DDS)
+sort-key   banana
+version    @VERSION@
+linux      /Image.gz
+devicetree /dtbs/qcom/sm7675-anbernic-rg-dds.dtb
+options    root=PARTLABEL=banana-root-a rootfstype=squashfs ro rootwait quiet console=ttyMSM0,115200n8 init=/sbin/init rcupdate.rcu_expedited=1 cpufreq.default_governor=performance

@@ -8,6 +8,9 @@ mount -t sysfs sysfs /sys
 # with no pstore or no ramoops node (QEMU) has nothing to fill it, and the empty mount is harmless
 mount -t pstore pstore /sys/fs/pstore 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
+# On the RG DDS the DRM/GPU driver (msm) is a module so its firmware, installed on the root filesystem, is available
+# when it probes; load it before the panels light up. On the RK3568 boards msm is built in (modprobe is a no-op).
+[ "$(cat /etc/banana/board 2>/dev/null)" = rgdds ] && modprobe msm 2>/dev/null
 # both panels powered up now, beside the rest of the boot: the menu waited for that at its start (the RG DS Plus's
 # panels ~1.2 s, the RG DS's ~0.3 s); its own start then finds them lit. Only the display, nothing on the card
 # Its lines go to the kernel log, kept by boot-log as logs/dmesg.txt (banana.console=1 puts them on the console too):
