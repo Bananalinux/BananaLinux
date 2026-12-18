@@ -19,6 +19,7 @@
 #include "bluetooth.h"
 #include "colors.h"
 #include "speaker_eq.h"
+#include "gamepad_calibration.h"
 #include "pokemon.h"
 #include "gamecomp.h"
 #include "gba/panel.h"
@@ -291,7 +292,7 @@ namespace banana
 		std::vector<std::pair<std::string, std::string>> aboutFacts;
 
 		// the Wi-Fi pages: the networks around, and the keyboard for a password (settings-wifi.cpp)
-		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES } page = LIST;
+		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL } page = LIST;
 		// Home server > Choose games: the server's games (banana-sync games), a system at a time, ticked to sync
 		struct PickGame { std::string sys, key, title, failed; long long bytes = 0; bool on = false, there = false; };	// failed: why its download didn't come (Get games)
 		std::vector<PickGame> pickGames;
@@ -555,6 +556,27 @@ namespace banana
 		// profile's own there (the tick on its track)
 		double eqBand[speakereq::BANDS] = {}, eqBandProfile[speakereq::BANDS] = {};
 		std::string eqShare() const { return speakereq::shareDir(assets); }	// (/usr/share/banana/speaker-eq)
+		// System > Stick calibration. All captures are drafts until confirmed.
+		enum StickPage { SC_OPTIONS, SC_CENTER, SC_RANGE, SC_PICK_DIRECTION, SC_DIRECTION,
+		                 SC_CONFIRM_SAVE, SC_CONFIRM_RESET, SC_WRITING } stickPage = SC_OPTIONS;
+		gamepad::Profile stickProfile;
+		gamepad::Axes stickRaw{}, stickCenter{};
+		gamepad::Capture stickCapture;
+		gamepad::DirectionCapture stickDirection;
+		gamepad::Reach stickReach{};
+		int stickCount = 0, stickRow = 0, stickPick = 0, stickStep = 0;
+		double stickNext = 0;
+		bool stickSaved = false, stickReady = false, stickDirty = false, stickHasRaw = false, stickApplyReset = false;
+		std::string stickNotice;
+		wifi::Job stickJob;
+		void openStickCalibration();
+		void startStickDirections();
+		void applyStickCalibration(bool reset);
+		bool updateStickCalibration(double t);
+		Result pressStickCalibration(Key k);
+		Result touchStickCalibration(float cx, float cy);
+		void renderStickCalibration();
+
 		void openEq();
 		void eqLive(const speakereq::State& s);
 		Result pressEq(Key k);
