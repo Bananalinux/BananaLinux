@@ -28,11 +28,15 @@ onb() {    # onb <case>: the trial slot b is the one running now, as after an up
     echo b > "$OUT/$1/run/banana/slot"
     sed -i 's/^DEFAULT .*/DEFAULT b/' "$OUT/$1/boot/extlinux/extlinux.conf"
 }
-run() {    # run <case> early|progress: the guard in that tree, its restart recorded in <case>/rebooted
+run_exec() {    # run_exec <case> early|progress: the guard in that tree, in place of the shell that runs this
     F=$OUT/$1; shift
-    env PATH="$F/bin:$PATH" BOOTGUARD_ROOT="$F" BOOTGUARD_WAIT="${WAIT:-2}" BOOTGUARD_REBOOT="$F/reboot" \
+    exec env PATH="$F/bin:$PATH" BOOTGUARD_ROOT="$F" BOOTGUARD_WAIT="${WAIT:-2}" BOOTGUARD_REBOOT="$F/reboot" \
         BOOTGUARD_CHARGE_MAX="${CHARGE_MAX:-21600}" \
         sh "$GUARD" "$@" >/dev/null 2>&1
+}
+run() {    # run <case> early|progress: the guard in that tree, its restart recorded in <case>/rebooted
+    F=$OUT/$1
+    ( run_exec "$@" )
 }
 trial() { cat "$OUT/$1/boot/trial" 2>/dev/null; }
 dflt() { sed -n 's/^DEFAULT *//p' "$OUT/$1/boot/extlinux/extlinux.conf" | head -n 1; }
@@ -230,6 +234,19 @@ grep -q "rcS: started 0.42 s" "$OUT/progress/data/banana/logs/boot-progress.txt"
 [ "$(cat "$OUT/progress/data/banana/logs/boot-progress.1.txt" 2>/dev/null)" = "the boot before" ] ||
     bad "progress: the boot before wasn't kept in boot-progress.1.txt"
 
+# 13b. a boot that hangs before the menu (no boot-ok yet): the breadcrumbs are on the card while it hangs, and say the
+# menu is up once it is
+card hang
+echo "rcS: started 0.42 s" > "$OUT/hang/run/banana/boot-times"
+run_exec hang progress & HANG=$!    # (the guard itself is $!, so the kill below ends it)
+wait_line "$OUT/hang/data/banana/logs/boot-progress.txt" "rcS: started 0.42 s" ||
+    bad "hang: no breadcrumbs on the card while the boot hangs"
+grep -q "boot complete" "$OUT/hang/data/banana/logs/boot-progress.txt" 2>/dev/null &&
+    bad "hang: the breadcrumbs say the menu is up before it is"
+touch "$OUT/hang/run/banana/boot-ok"
+wait_line "$OUT/hang/data/banana/logs/boot-progress.txt" "boot complete: the menu is up" ||
+    bad "hang: the breadcrumbs don't say the menu is up once it is"
+kill "$HANG" 2>/dev/null; wait "$HANG" 2>/dev/null
 # 14. charging while off (#295's bananad --charge, rcS holds run/banana/charging): a system on trial isn't timed while
 # it charges, and the wait goes on once the charge mode is over
 card charging; onb charging; printf 'b a 0\n' > "$OUT/charging/boot/trial"
