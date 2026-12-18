@@ -933,6 +933,60 @@
           "image": "images/icon-256.png"
         }
       }
+    },
+  {
+   "id": "bananadeck",
+   "name": "BananaDeck",
+   "tile": "BananaDeck",
+   "kind": "app",
+   "developer": "acggxx",
+   "genre": "Tool",
+   "players": "1",
+   "releasedate": "20261215T213000",
+   "accent": "#F3CEC9",
+   "summary": "A dual-screen PC dashboard: a pixel clock and QQ / WeChat / Discord messages on top, live PC stats below.",
+   "description": "BananaDeck turns an RG DS Plus or RG DS into a second screen for a Windows PC over the same Wi-Fi LAN. The top screen shows a large pixel clock and date with mirrored QQ, WeChat and Discord notifications (app badge, unread counts, newest first, Y clears); the bottom screen is a live dashboard with CPU total and per-core load, temperature, memory, GPU usage and temperature/VRAM, network throughput and system information. The PC agent is a single Windows executable (BananaDeck-PC.exe) included in the release, with no Python or pip needed; it announces itself on the LAN so the handheld connects automatically, with no account, router port forwarding or internet connection required. Connection and settings include a QR code to download the PC agent from the releases page. Three themes cycle from SELECT or the on-screen Theme button and are saved across restarts: Coral Pink, Metallic Blue and an EVA-inspired black theme with amber text. The UI follows the system language (Chinese or English). While BananaDeck runs the volume keys adjust both screens' brightness and save it to BananaOS, returning to volume control on exit. Without a PC the top screen keeps working as an offline clock.",
+   "icon": "apps/bananadeck/icon.png",
+   "screenshots": [
+    "apps/bananadeck/screen-top.png",
+    "apps/bananadeck/screen-bottom.png",
+    "apps/bananadeck/screen-connect.png"
+   ],
+   "devices": [
+    "rgds-plus",
+    "rgds"
+   ],
+   "release": {
+    "github": "acggxx/BananaDeck",
+    "tag_prefix": "v",
+    "asset": "BananaDeck-{version}-aarch64.zip"
+   },
+   "package": {
+    "root": "BananaDeck",
+    "dest": "/storage/.config/rocknixds/bananadeck",
+    "check": "bin/bananadeck",
+    "keep": [
+     "theme.txt",
+     "token.txt",
+     "host.txt"
+    ],
+    "executable": [
+     "launch.sh",
+     "bin/bananadeck"
+    ],
+    "version_file": "VERSION",
+    "version_match": "^([0-9]+(?:\\.[0-9]+)*)"
+   },
+   "menu": {
+    "system": "bananadeck",
+    "folder": "/storage/.config/rocknixds/apps/bananadeck",
+    "entry": "BananaDeck.sh",
+    "launch": "launch.sh",
+    "ports": false,
+    "media": {
+     "image": "assets/icon.png"
     }
+   }
+  }
   ]
 }
