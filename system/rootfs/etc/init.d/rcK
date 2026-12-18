@@ -47,6 +47,7 @@ killall bananad 2>/dev/null
 for i in 1 2 3 4 5 6 7 8 9 10; do pidof bananad >/dev/null || break; sleep 0.1; done
 /usr/libexec/banana/share down 2>/dev/null     # a computer's open files on the card
 /usr/libexec/banana/ssh down 2>/dev/null
+[ ! -f /run/banana/tailscale/pid ] || /usr/libexec/banana/tailscale shutdown >/dev/null 2>&1
 /usr/libexec/banana/wifi down 2>/dev/null
 /usr/libexec/banana/bluetooth down 2>/dev/null   # (its pairings saved on the card)
 hwclock -w 2>/dev/null

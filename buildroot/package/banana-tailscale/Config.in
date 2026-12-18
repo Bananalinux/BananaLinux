@@ -1,0 +1,8 @@
+config BR2_PACKAGE_BANANA_TAILSCALE
+	bool "banana-tailscale"
+	depends on BR2_aarch64
+	depends on !BR2_PACKAGE_TAILSCALE
+	select BR2_PACKAGE_CA_CERTIFICATES
+	help
+	  Tailscale's static ARM64 client and daemon for Settings > Network.
+	  https://pkgs.tailscale.com/stable/

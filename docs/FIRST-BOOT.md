@@ -34,6 +34,10 @@ found to write the card incorrectly, and the handheld then fails to boot.
 - **Sleep**: close the lid in a game, wait, open it. The game should carry on where it was within a moment.
   Close it in the menu; leave it closed overnight and see what the battery says in the morning.
 - **Wi-Fi**: Settings > Network, choose your network, type the password.
+- **Tailscale** (optional, off at first). In Settings > Network > Tailscale press A, then scan the QR code on the
+  lower screen with your phone and approve the handheld. Use the Tailscale IP addresses of your servers. The card
+  keeps its usual DNS settings. A disconnects and stops automatic connection at boot. X twice signs out while
+  connected. The card holds the device keys in `banana/tailscale`, so sign out before giving it away.
 - **A DS game**, and a game for another system (GBA, SNES...).
 
 ## Updating later
