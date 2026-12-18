@@ -698,6 +698,12 @@ What a wake costs is then the kernel's device resume: on the RG DS mostly the tw
 card; on the RG DS Plus the panels take about a fifth of that. `system/bananad/tests/sleep-test.sh` runs all of the
 above against a made-up `/sys` in its own namespaces (a FIFO for `/sys/power/state`, real input events for the lid).
 
+The RG DS Plus's deep sleep (BL31's `sleep-mode-config` 0x5ec, `vdd_logic` off) powers off the PWM block the green
+and amber LEDs (and the RG DS's red) are driven by. So asleep, bananad holds those pins as plain GPIO0 outputs (the PMU
+domain stays powered): lit at full where the LED should be (LED while asleep, the charging light), dark where not; charging while off holds them the same way from its first sleep. On
+waking it lets them go and binds `rockchip-pwm` and `pwm-leds` again, because the block's registers were lost while the
+kernel still thought it was on (`leds_hold`, `leds_unhold`).
+
 Two idle minutes, in the menu or in a game, dim both panels to 30% (`dim_minutes`, `dim_percent`); the first press
 brings them back. Settings > Sleep & power > Battery shows the gauge's facts and the charge cycles bananad adds up
 (`banana/battery-cycles`: the percent used on the battery, 100 a cycle). bananad itself sleeps in `poll()` until something is due (the battery look once a

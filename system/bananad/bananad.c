@@ -43,6 +43,8 @@
 #include <fcntl.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
+#include <linux/dma-buf.h>
+#include <linux/gpio.h>
 #include <linux/input.h>
 #include <poll.h>
 #include <signal.h>
@@ -90,6 +92,9 @@ static struct {
 
 static int devfd[MAXDEV], ndev;
 static void leds_update(void);
+#define NPWM_LEDS_MAX 3	/* (PWM_LEDS below: power, charging, status) */
+static void leds_hold(const int on[]);
+static void leds_unhold(void);
 extern int leds_last;
 static int amber_last, leds_asleep;	/* (leds_update's, below: suspend_now sets the LEDs asleep) */
 static void audio_route(void);
@@ -1336,7 +1341,9 @@ static void suspend_now(const char *why)
 	/* a sleep the menu asked for half a second before this one began (Power > Sleep, then the lid shut at once) is
 	 * this sleep: left pending, it put the handheld back to sleep the moment the lid opened */
 	menu_sleep_at = 0;
-	leds_asleep = 0; leds_last = -2; amber_last = -2; leds_update();	/* (both back at the user's level) */
+	leds_asleep = 0; leds_last = -2; amber_last = -2;
+	leds_unhold();	/* (the PWM LEDs given back their pins, and their PWMs set up again: a deep sleep lost them) */
+	leds_update();	/* (both back at the user's level) */
 	if (headphones_in() != headphones) { headphones = !headphones; if (!sound_child) audio_route(); }	/* (else sound_poll routes) */
 	ignore_power_until = mono() + 1.0;
 	power_down = 0;
@@ -2144,6 +2151,9 @@ static int charge_mode(void)
 	/* the LEDs are all it shows, and at full: asleep, a PWM LED stays lit only at 100% (retain-state-suspended) */
 	int level = 255;
 	led_set(red, "off", level);
+	/* asleep, the deep sleep powers the PWMs off: their pins held as GPIOs from the first sleep on (leds_hold), the
+	 * lights then set there too, and given back to the PWMs once charging while off is over */
+	int pins = 0;
 	/* the power button: every input device that has it */
 	struct pollfd pf[16];
 	int n = 0;
@@ -2225,6 +2235,7 @@ static int charge_mode(void)
 				unplugged = now;
 				led_set(amber, "off", level);
 				led_set(green, "off", level);
+				if (pins) { const int off[NPWM_LEDS_MAX] = { 0 }; leds_hold(off); }
 				full = -1;	/* (back: the lights set again) */
 				charge_log("the charger pulled out: off in 10 s unless it comes back");
 			} else if (now - unplugged >= 10) { r = 3; break; }
@@ -2240,6 +2251,7 @@ static int charge_mode(void)
 			full = f;
 			led_set(amber, f ? "off" : "on", level);
 			led_set(green, f ? "on" : "off", level);
+			if (pins) { const int on[NPWM_LEDS_MAX] = { f, !f, 0 }; leds_hold(on); }
 			if (f) charge_log("full after %.0f min", (now - t0) / 60);
 		}
 		/* nothing to wait for awake: asleep, as a phone charging while off, until the power button, the cable
@@ -2261,6 +2273,7 @@ static int charge_mode(void)
 		/* the next look in 20 s: the cable's going wakes it at once (the RK817's interrupt), but should that ever be
 		 * missed, the lights still go out within 20 s. On the charger the looks cost the battery nothing */
 		rtc_alarm(20);
+		if (!pins) { const int on[NPWM_LEDS_MAX] = { full == 1, full == 0, 0 }; leds_hold(on); pins = 1; }
 		wake_sources_snapshot();
 		int sr = write_file("/sys/power/state", "mem");
 		int err = errno;
@@ -2303,10 +2316,95 @@ static int charge_mode(void)
 	charge_log("%s after %.0f min: battery %d%%%s%s%s", r ? "the charger pulled out: turning off" : "the power button: starting",
 		(mono() - t0) / 60, pct, r && slept ? " (the last wake: " : "", r && slept ? (woke[0] ? woke : "not known") : "",
 		r && slept ? ")" : "");
+	if (pins) leds_unhold();
 	led_set(amber, "off", level);
 	led_set(green, r ? "off" : "on", level);
 	if (!r) cpus_low(0);	/* (the boot's banana-perf sets the governor it wants) */
 	return r;
+}
+
+/* ---- the PWM LEDs through a deep sleep ----
+ * The RG DS Plus's deep sleep (BL31's sleep-mode-config 0x5ec, vdd_logic off: 2-linux-1020, upstream 0.8.0) powers off
+ * the PWM block the green, amber (and the RG DS's red) LEDs hang on: their pins go dark however the LED was set, and
+ * at the wake the block's registers are gone while the kernel still thinks it is on (it never enables it again: the
+ * LEDs stayed dark after the first sleep). So asleep, each of those pins is a plain GPIO output instead, held by GPIO0
+ * (the PMU domain, alive while it sleeps): lit at full where the LED should be (led_sleep, the charging light), dark
+ * where not. At the wake the lines are let go and the PWMs and pwm-leds bound again, which muxes the pins back and
+ * writes their registers anew; leds_update then sets the levels. Each LED by its function, its pin (GPIO0_C4, C5,
+ * C6) and its PWM (pwm5, pwm6, pwm7 of the RK3568), only when it is a PWM LED (the RG DS Plus's red is a GPIO one). */
+static const struct { const char *function; int line; const char *pwm; } PWM_LEDS[] = {
+	{ "power", 20, "fe6e0010.pwm" }, { "charging", 21, "fe6e0020.pwm" }, { "status", 22, "fe6e0030.pwm" },
+};
+#define NPWM_LEDS (int)(sizeof PWM_LEDS / sizeof PWM_LEDS[0])
+_Static_assert(sizeof PWM_LEDS / sizeof PWM_LEDS[0] == NPWM_LEDS_MAX, "NPWM_LEDS_MAX: charge_mode's lights");
+static int led_gpio_fd = -1;	/* the lines' handle while asleep (GPIO's v1 interface: the toolchain's headers predate v2) */
+static int led_gpio_n, led_gpio_which[NPWM_LEDS];	/* (which PWM_LEDS each line of the handle is) */
+
+/* a LED of pwm-leds (its device's link ends in pwm-leds), not a GPIO one */
+static int led_is_pwm(const char *led)
+{
+	char p[400], t[400];
+	snprintf(p, sizeof p, "%s/device", led);
+	ssize_t n = readlink(p, t, sizeof t - 1);
+	if (n <= 0) return 0;
+	t[n] = 0;
+	const char *b = strrchr(t, '/');
+	return !strcmp(b ? b + 1 : t, "pwm-leds");
+}
+
+/* asleep: the PWM LEDs' pins held as GPIO outputs, on[i] for PWM_LEDS[i] (taken the first time, set after) */
+static void leds_hold(const int on[])
+{
+	if (led_gpio_fd < 0) {
+		struct gpiohandle_request r;
+		memset(&r, 0, sizeof r);
+		led_gpio_n = 0;
+		for (int i = 0; i < NPWM_LEDS; i++) {
+			char led[300];
+			led_path(PWM_LEDS[i].function, led, sizeof led);
+			if (!led[0] || !led_is_pwm(led)) continue;
+			led_gpio_which[led_gpio_n] = i;
+			r.lineoffsets[led_gpio_n] = PWM_LEDS[i].line;
+			r.default_values[led_gpio_n] = on[i] ? 1 : 0;
+			led_gpio_n++;
+		}
+		if (!led_gpio_n) return;
+		int chip = open("/dev/gpiochip0", O_RDWR | O_CLOEXEC);	/* (gpio0: the SoC's first bank, probed first) */
+		if (chip < 0) return;
+		r.flags = GPIOHANDLE_REQUEST_OUTPUT;
+		r.lines = led_gpio_n;
+		snprintf(r.consumer_label, sizeof r.consumer_label, "bananad-leds");
+		if (ioctl(chip, GPIO_GET_LINEHANDLE_IOCTL, &r) == 0) led_gpio_fd = r.fd;
+		else sleep_log("LEDs: their pins not held through the sleep (%s)", strerror(errno));
+		close(chip);
+		return;
+	}
+	struct gpiohandle_data d;
+	memset(&d, 0, sizeof d);
+	for (int k = 0; k < led_gpio_n; k++) d.values[k] = on[led_gpio_which[k]] ? 1 : 0;
+	ioctl(led_gpio_fd, GPIOHANDLE_SET_LINE_VALUES_IOCTL, &d);
+}
+
+/* awake again: the pins back to their PWMs, bound again (their registers didn't live through the deep sleep) */
+static void leds_unhold(void)
+{
+	if (led_gpio_fd >= 0) { close(led_gpio_fd); led_gpio_fd = -1; }
+	const char *L = "/sys/bus/platform/drivers/leds_pwm", *P = "/sys/bus/platform/drivers/rockchip-pwm";
+	char p[200], dev[200];
+	snprintf(p, sizeof p, "%s/pwm-leds", L);
+	if (access(p, F_OK) != 0) return;	/* (no pwm-leds: nothing of this) */
+	snprintf(p, sizeof p, "%s/unbind", L);
+	write_file(p, "pwm-leds");
+	for (int i = 0; i < NPWM_LEDS; i++) {
+		snprintf(dev, sizeof dev, "%s/%s", P, PWM_LEDS[i].pwm);
+		if (access(dev, F_OK) != 0) continue;
+		snprintf(p, sizeof p, "%s/unbind", P);
+		write_file(p, PWM_LEDS[i].pwm);
+		snprintf(p, sizeof p, "%s/bind", P);
+		write_file(p, PWM_LEDS[i].pwm);
+	}
+	snprintf(p, sizeof p, "%s/bind", L);
+	write_file(p, "pwm-leds");
 }
 
 int leds_last = -2;	/* the upper LED's state as last set; -2: set it again */
@@ -2349,6 +2447,11 @@ static void leds_update(void)
 		amber_last = amber_on;
 		led_set(amber, amber_on ? "on" : "off", leds_asleep ? 255 : level);
 		rec("led", "charging light %s", amber_on ? "on" : "off");
+	}
+	/* asleep: the PWM LEDs' pins as GPIOs, as set above (a red blinking holds steady: no timer runs asleep) */
+	if (leds_asleep) {
+		const int on[NPWM_LEDS] = { leds_last == 1, amber_on, leds_last >= 2 };
+		leds_hold(on);
 	}
 }
 
