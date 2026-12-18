@@ -1,0 +1,158 @@
+#!/usr/bin/python3
+"""Apply and atomically persist the RG DS family's built-in stick calibration."""
+
+import errno
+import fcntl
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+
+
+SYSFS = Path('/sys/bus/platform/devices')
+PROFILE = Path('/data/banana/gamepad-calibration-physical.conf')
+LOCK = Path('/run/banana/gamepad-calibration.lock')
+DATA_FAILED = Path('/run/banana/data-failed')
+MAX_PROFILE = 256
+BOOT_WAIT = 2.0
+RETRY_DELAY = 0.10
+TRANSIENT = (errno.ENOENT, errno.ENODEV, errno.EAGAIN, errno.EBUSY)
+
+
+def normalize(profile):
+    # Limit input and accept a single ASCII line. The driver validates all values again.
+    if len(profile) > MAX_PROFILE:
+        raise ValueError('profile is too long')
+    result = profile.removesuffix('\n').strip(' \t')
+    fields = r'(?:[ \t]+-?[0-9]{1,5}){14}'
+    radii = r'(?:[ \t]+[0-9]{1,4}){16}'
+    if not re.fullmatch(r'0|3' + fields + r'|4' + fields + radii, result):
+        raise ValueError('invalid profile format')
+    return ' '.join(result.split()) + '\n'
+
+
+def read_profile(path):
+    with path.open('r', encoding='ascii', newline='') as out:
+        return normalize(out.read(MAX_PROFILE + 1))
+
+
+def write_profile(path, profile):
+    # A rejected driver write raises on flush/close and must not be persisted.
+    with path.open('w', encoding='ascii', newline='') as out:
+        out.write(profile)
+
+
+def driver_info(device):
+    # Do not apply physical coordinates to a downstream relative (v1/v2) driver.
+    if (device / 'joystick_profile_version').read_text(encoding='ascii').strip() != '4':
+        raise ValueError('incompatible calibration driver')
+    count = (device / 'joystick_sticks').read_text(encoding='ascii').strip()
+    if count not in ('1', '2'):
+        raise ValueError('unknown built-in stick topology')
+    return count
+
+
+def ensure_regular(path):
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ValueError('refusing a symbolic link')
+    if path.exists() and not path.is_file():
+        raise ValueError('not a regular calibration file')
+
+
+def apply_saved(device, path, wait):
+    ensure_regular(path)
+    with path.open('r', encoding='ascii', newline='') as source:
+        header = source.readline(48)
+        saved = normalize(source.read(MAX_PROFILE + 1))
+    sysfs = device / 'joystick_profile'
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            count = driver_info(device)
+            if header != f'banana-physical {count}\n':
+                raise ValueError('profile was saved for a different built-in pad')
+            if read_profile(sysfs) == saved:
+                return False
+            write_profile(sysfs, saved)
+            if read_profile(sysfs) != saved:
+                raise OSError(errno.EAGAIN, 'driver profile did not match after restore')
+            return True
+        except OSError as exc:
+            if exc.errno not in TRANSIENT or time.monotonic() >= deadline:
+                raise
+            time.sleep(RETRY_DELAY)
+
+
+def sync_directory(path):
+    try:
+        dfd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError as exc:
+        # Some exFAT mounts cannot fsync directories. Flush the rename instead.
+        os.sync()
+        if exc.errno not in (errno.EINVAL, errno.EROFS, errno.ENOTSUP):
+            print(f'gamepad-calibration: directory flush: {exc}', file=sys.stderr)
+
+
+def persist(device, path, profile):
+    profile = normalize(profile)
+    ensure_regular(path)
+    count = driver_info(device)
+    sysfs = device / 'joystick_profile'
+    previous = read_profile(sysfs)
+    # Stage and flush before touching the driver. If replace fails, restore the live profile.
+    fd, temp = tempfile.mkstemp(prefix='.gamepad-calibration.', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='ascii', newline='') as out:
+            out.write(f'banana-physical {count}\n{profile}')
+            out.flush()
+            os.fsync(out.fileno())
+        write_profile(sysfs, profile)
+        try:
+            if read_profile(sysfs) != profile:
+                raise OSError(errno.EIO, 'driver profile did not match after saving')
+            os.replace(temp, path)
+        except OSError:
+            write_profile(sysfs, previous)
+            raise
+        sync_directory(path.parent)
+    finally:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
+
+
+def main(argv):
+    loading = argv in (['load'], ['load', '--boot'])
+    boot = argv == ['load', '--boot']
+    if not loading and not (len(argv) == 2 and argv[0] == 'save'):
+        print('usage: gamepad-calibration load [--boot] | save PROFILE', file=sys.stderr)
+        return 2
+    try:
+        # A missing calibration file must never stop regular boot.
+        if loading and (DATA_FAILED.exists() or not PROFILE.exists() and not PROFILE.is_symlink()):
+            return 0
+        if not loading and DATA_FAILED.exists():
+            raise ValueError('settings storage is unavailable; the profile would not survive reboot')
+        with LOCK.open('a') as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            device = SYSFS / 'rocknix-singleadc-joypad'
+            if loading:
+                if apply_saved(device, PROFILE, BOOT_WAIT if boot else 0):
+                    print('gamepad-calibration: restored and verified the saved profile')
+            else:
+                persist(device, PROFILE, argv[1])
+        return 0
+    except (OSError, ValueError) as exc:
+        print(f'gamepad-calibration: {exc}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

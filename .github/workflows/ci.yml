@@ -95,6 +95,11 @@ jobs:
         run: sudo system/bananad/tests/sleep-test.sh
       - name: Stick calibration (the runtime axis maths, host C99)
         run: cc -std=c99 -Wall -Wextra -Werror -O2 buildroot/board/rgds/kernel/stick-cal-test.c -o /tmp/stick-cal-test && /tmp/stick-cal-test
+      - name: Persistent built-in stick calibration
+        run: |
+          cc -std=c99 -Wall -Wextra -Werror -O2 system/tests/gamepad-calibration-math.c -lm -o /tmp/gamepad-calibration-math
+          /tmp/gamepad-calibration-math
+          python3 -B system/tests/gamepad-calibration-test.py
       - name: DS launchers (run-drastic's drastic.cfg changes, nds-saves, against a made-up card)
         # (as root: run-port's mounts for a port on the second card, in a namespace of their own)
         run: sudo sh system/tests/launchers-test.sh
