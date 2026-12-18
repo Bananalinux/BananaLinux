@@ -159,6 +159,55 @@
       }
     },
     {
+      "id": "cmp",
+      "name": "CMP",
+      "tile": "CMP",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#0A84FF",
+      "summary": "Play local videos and music with a touch remote, album covers and synced lyrics.",
+      "description": "CMP shows the movie or album on the top screen and puts playback controls on the lower one. Browse with the D-pad and press A to choose, or tap the screen. Resume videos and music separately. Pick an audio or subtitle track, adjust subtitle timing and skip an opening chapter. Browse album covers while a track plays and follow lyrics from matching LRC files. Screen off switches off the lower backlight until you touch it. Add files to Music and Videos on the data card. CMP also reads roms/music and roms/mplayer. Playback uses software decoding, so demanding videos may stutter.",
+      "icon": "apps/cmp/icon.png",
+      "screenshots": [
+        "apps/cmp/brand.png",
+        "apps/cmp/remote.png",
+        "apps/cmp/flow.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/cmp",
+        "tag_prefix": "banana-v",
+        "asset": "CMP-BananaOS-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "cmp",
+        "dest": "/storage/.config/rocknixds/cmp",
+        "check": "cmp",
+        "executable": [
+          "launch.sh",
+          "cmp",
+          "lib/ld-linux-aarch64.so.1"
+        ],
+        "version_file": "VERSION"
+      },
+      "menu": {
+        "system": "cmp",
+        "folder": "/storage/.config/rocknixds/apps/cmp",
+        "entry": "CMP.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
       "id": "bananaplayer",
       "name": "Banana Player",
       "tile": "Banana Player",
