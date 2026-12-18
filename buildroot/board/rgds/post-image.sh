@@ -25,8 +25,16 @@ if [ $BOARD = universal ]; then
 else
     sed "s/@DTB@/$DTBS/g" "$HERE/extlinux.conf.in" > extlinux.conf
 fi
+# Bind each root to this image's GPT entry, not to a label shared by other cards.
+ROOT_A=$(cat /proc/sys/kernel/random/uuid)
+ROOT_B=$(cat /proc/sys/kernel/random/uuid)
+sed -i -e "s/root=PARTLABEL=banana-root-a /root=PARTUUID=$ROOT_A /" \
+       -e "s/root=PARTLABEL=banana-root-b /root=PARTUUID=$ROOT_B /" extlinux.conf
+grep -q "root=PARTUUID=$ROOT_A " extlinux.conf
+grep -q "root=PARTUUID=$ROOT_B " extlinux.conf
 FILES=; for d in $DTBS; do FILES="$FILES\t\tfile a/$d.dtb { image = \"$d.dtb\" }\n"; done
-sed -e "s|^.*@DTBFILES@.*$|$FILES|" -e "s/@BOARD@/$BOARD/g" "$HERE/genimage.cfg.in" > genimage.cfg
+sed -e "s|^.*@DTBFILES@.*$|$FILES|" -e "s/@BOARD@/$BOARD/g" \
+    -e "s/@ROOT_A@/$ROOT_A/" -e "s/@ROOT_B@/$ROOT_B/" "$HERE/genimage.cfg.in" > genimage.cfg
 rm -rf "$BUILD_DIR/genimage.tmp"
 genimage --rootpath "$TARGET_DIR" --tmppath "$BUILD_DIR/genimage.tmp" --inputpath "$BINARIES_DIR" \
     --outputpath "$BINARIES_DIR" --config genimage.cfg

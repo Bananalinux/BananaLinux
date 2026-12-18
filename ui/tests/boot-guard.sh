@@ -116,6 +116,24 @@ run roll early
 [ -e "$OUT/roll/boot/trial" ] && bad "roll: the next boot of the known-good slot started on trial"
 [ -s "$OUT/roll/rebooted" ] && bad "roll: the known-good slot was rolled back again (loop)"
 
+# PARTUUID return paths must match this disk's GPT entries, not another slot or card.
+partuuid_card() {
+    card "$1"; onb "$1"; printf 'b a 2\n' > "$F/boot/trial"
+    mkdir -p "$F/sys/class/block/"{mmcblk0p2,mmcblk1p2,mmcblk1p3}
+    printf '/dev/mmcblk1\n' > "$F/run/banana/disk"
+    printf 'PARTUUID=11111111-1111-4111-8111-111111111111\nPARTNAME=banana-root-a\n' > "$F/sys/class/block/mmcblk1p2/uevent"
+    printf 'PARTUUID=22222222-2222-4222-8222-222222222222\nPARTNAME=banana-root-b\n' > "$F/sys/class/block/mmcblk1p3/uevent"
+    printf 'PARTUUID=33333333-3333-4333-8333-333333333333\nPARTNAME=banana-root-a\n' > "$F/sys/class/block/mmcblk0p2/uevent"
+    sed -i -e 's/root=PARTLABEL=banana-root-a/root=PARTUUID=11111111-1111-4111-8111-111111111111/' \
+           -e 's/root=PARTLABEL=banana-root-b/root=PARTUUID=22222222-2222-4222-8222-222222222222/' "$F/boot/extlinux/extlinux.conf"
+}
+partuuid_card uuid; run uuid early
+[ "$(dflt uuid)" = a ] && [ -e "$OUT/uuid/rebooted" ] || bad "uuid: rollback to this SD's slot a failed"
+partuuid_card wronguuid
+sed -i 's/11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333/' "$F/boot/extlinux/extlinux.conf"
+run wronguuid early
+[ "$(dflt wronguuid)" = b ] && [ ! -e "$OUT/wronguuid/rebooted" ] || bad "wronguuid: accepted a root on another disk"
+
 # 7. a start count above the limit is the same: rolled back, no extra grace
 card third; onb third; printf 'b a 9\n' > "$OUT/third/boot/trial"
 run third early

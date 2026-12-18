@@ -62,6 +62,10 @@ PARTIAL=$UPDATES/.partial
 DL=$RUN/update-download
 other() { [ "$1" = a ] && echo b || echo a; }
 partition() { [ "$1" = a ] && echo ${DISK}p2 || echo ${DISK}p3; }
+partition_uuid() {
+    _slot_partition=$(partition "$1")
+    sed -n 's/^PARTUUID=//p' "/sys/class/block/${_slot_partition##*/}/uevent" 2>/dev/null
+}
 status() { echo "$*" > $STATUS.new && mv -f $STATUS.new $STATUS; }
 fail() {
     status "failed: $*"; echo "update: $*" >&2; rm -rf "$UPDATES/.unpack"
@@ -92,14 +96,17 @@ extlinux_ok() {   # extlinux_ok <slot> <new> <old>
         [ "$(grep -c '^LABEL ' "$2")" = "$(grep -c '^LABEL ' "$3")" ] &&
         [ "$(grep -c 'APPEND .*root=' "$2")" = "$(grep -c 'APPEND .*root=' "$3")" ] &&
         # (not "default": gawk 5.4 reserves it, and the card's awk is the build's own)
-        awk -v slot="$1" '
+        awk -v slot="$1" -v uuid="$(partition_uuid "$1")" '
             $1 == "DEFAULT" { def = ($2 == slot) }
             $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
             inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
             inlabel && $1 == "APPEND" {
-                for (i = 2; i <= NF; i++) if ($i == "root=PARTLABEL=banana-root-" slot) root = 1
+                for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                    roots++
+                    root = ($i == "root=PARTLABEL=banana-root-" slot || (uuid != "" && $i == "root=PARTUUID=" uuid))
+                }
             }
-            END { exit !(def && label && kernel && root) }
+            END { exit !(def && label && kernel && roots == 1 && root) }
         ' "$2" || return 1
     # a package without the device tree U-Boot loads (or with it under another name) would stop before rcS, where
     # no guard can choose the other slot: refuse the switch instead (#90)
@@ -126,21 +133,24 @@ extlinux_fdt_ok() {   # extlinux_fdt_ok <slot> <file>: the device tree U-Boot lo
     return 1
 }
 # label_fits <slot> <package dir>: the slot's label in extlinux.conf boots what the package brings: its own kernel
-# (LINUX /<slot>/Image), its own root (root=PARTLABEL=banana-root-<slot>) and a device tree from its own folder that
+# (LINUX /<slot>/Image), its own root (GPT PARTUUID or legacy PARTLABEL) and a device tree from its own folder that
 # the package has (FDT /<slot>/<name>.dtb, or FDTDIR /<slot>/). Asked before anything is written: extlinux_ok asked it
 # only at the switch, after the slot's root, kernel and device trees were already overwritten, so a package whose
 # device tree had another name was refused with Previous version (that slot's system) gone
 label_fits() {
-    _fdt=$(awk -v slot="$1" '
+    _fdt=$(awk -v slot="$1" -v uuid="$(partition_uuid "$1")" '
         $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
         inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
         inlabel && $1 == "APPEND" {
-            for (i = 2; i <= NF; i++) if ($i == "root=PARTLABEL=banana-root-" slot) root = 1
+            for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                roots++
+                root = ($i == "root=PARTLABEL=banana-root-" slot || (uuid != "" && $i == "root=PARTUUID=" uuid))
+            }
         }
         inlabel && $1 == "FDT" { fdt = $2 }
         inlabel && $1 == "FDTDIR" { fdtdir = $2 }
         END {
-            if (!(label && kernel && root)) exit 1
+            if (!(label && kernel && roots == 1 && root)) exit 1
             if (fdt != "") { n = fdt; sub(/.*\//, "", n); if (fdt != "/" slot "/" n) exit 1; print n; exit 0 }
             if (fdtdir == "/" slot || fdtdir == "/" slot "/") exit 0
             exit 1

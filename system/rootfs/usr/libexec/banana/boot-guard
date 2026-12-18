@@ -49,14 +49,23 @@ put() {   # put <file> <text>: written whole, and the rename synced (a FAT renam
 }
 extlinux_ok() {   # extlinux_ok <slot> <file>: DEFAULT and that slot's label are whole, and its kernel and root are its own
     # (not "default": gawk 5.4 reserves it, and the card's awk is the build's own)
-    awk -v slot="$1" '
+    _disk=$(cat "$RUN/disk" 2>/dev/null)
+    case "$1" in a) _part=2 ;; b) _part=3 ;; *) return 1 ;; esac
+    _uuid=
+    if [ -n "$_disk" ]; then
+        _uuid=$(sed -n 's/^PARTUUID=//p' "$R/sys/class/block/${_disk##*/}p$_part/uevent" 2>/dev/null)
+    fi
+    awk -v slot="$1" -v uuid="$_uuid" '
         $1 == "DEFAULT" { def = ($2 == slot) }
         $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
         inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
         inlabel && $1 == "APPEND" {
-            for (i = 2; i <= NF; i++) if ($i == "root=PARTLABEL=banana-root-" slot) root = 1
+            for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                roots++
+                root = ($i == "root=PARTLABEL=banana-root-" slot || (uuid != "" && $i == "root=PARTUUID=" uuid))
+            }
         }
-        END { exit !(def && label && kernel && root) }
+        END { exit !(def && label && kernel && roots == 1 && root) }
     ' "$2" || return 1
     extlinux_fdt_ok "$1" "$2"
 }
