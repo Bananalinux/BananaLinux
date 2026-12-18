@@ -1,0 +1,36 @@
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
+@@ -1594,6 +1594,10 @@
+ 	};
+ };
+ 
++/*
++ * SD-card Linux only: keep internal UFS (Android) and its inline crypto engine out of Linux's hands.
++ * The bootloader/ATF UFS state is left as it is; nothing here writes internal storage.
++ */
+ &ufs_mem_hc {
+ 	reset-gpios = <&tlmm 178 GPIO_ACTIVE_LOW>;
+ 
+@@ -1602,16 +1606,20 @@
+ 	vccq-supply = <&vreg_l3d_1p28>;
+ 	vccq-max-microamp = <1200000>;
+ 
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &ufs_mem_phy {
+ 	vdda-phy-supply = <&vreg_l1d_0p96>;
+ 	vdda-pll-supply = <&vreg_l4b_1p2>;
+ 
+-	status = "okay";
++	status = "disabled";
+ };
+ 
++&ice {
++	status = "disabled";
++};
++
+ &usb_1 {
+ 	dr_mode = "otg";
+ 	usb-role-switch;

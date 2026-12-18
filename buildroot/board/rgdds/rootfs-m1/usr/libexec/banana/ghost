@@ -1,0 +1,92 @@
+#!/bin/sh
+# BananaOS RG DDS trial Ghost launcher: reuse the existing persistent ROCKNIX Arch rootfs at
+# /storage/dev/rootfs (never copy it), start the same omp-web namespace/chroot as omp-web-serve, and stop it cleanly.
+# Called only in trial mode by the M1 rcS, after /storage (the existing STORAGE ext4 partition) is mounted.
+#   ghost up|down|status
+R=/storage/dev/rootfs
+SOCK=$R/opt/dds-labd.sock
+LOG=/run/ghost.log
+PID=/run/ghost.pid
+
+up() {
+    [ -d "$R/home/dev/.omp" ] || { echo "ghost: no persistent rootfs at $R" >&2; return 1; }
+    if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+        echo "ghost: already running pid $(cat "$PID")"
+        return 0
+    fi
+    mkdir -p /run
+    hwclock -s 2>/dev/null || :
+    modprobe pwm_fan 2>/dev/null || :
+    # util-linux unshare (the Arch rootfs's own unshare is also used inside the chroot for its disposable sessions)
+    UNSHARE=/usr/bin/unshare
+    [ -x "$UNSHARE" ] || UNSHARE=$(command -v unshare)
+    [ -x "$UNSHARE" ] || { echo "ghost: unshare not available" >&2; return 1; }
+    setsid "$UNSHARE" -m -i -p -f /bin/sh -c '
+      set -eu
+      R=/storage/dev/rootfs
+      umask 077
+      mount --make-rprivate / 2>/dev/null || :
+      mount -o bind "$R" "$R"
+      mount -t proc -o nosuid,nodev,noexec proc "$R/proc"
+      mount -t tmpfs -o mode=755,nosuid tmpfs "$R/dev"
+      for n in null zero full random urandom tty; do touch "$R/dev/$n"; mount -o bind "/dev/$n" "$R/dev/$n"; done
+      mkdir -m 755 "$R/dev/pts"; mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 devpts "$R/dev/pts"
+      ln -sfn pts/ptmx "$R/dev/ptmx"; ln -sfn /proc/self/fd "$R/dev/fd"
+      for i in 0 1 2; do
+        if [ "$i" = 0 ]; then ln -sfn fd/0 "$R/dev/stdin";
+        elif [ "$i" = 1 ]; then ln -sfn fd/1 "$R/dev/stdout";
+        else ln -sfn fd/2 "$R/dev/stderr"; fi
+      done
+      mkdir -m 1777 "$R/dev/shm"
+      mount -t tmpfs -o mode=1777,nosuid,nodev,size=1G tmpfs "$R/tmp"
+      mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "$R/run"
+      mkdir -p "$R/run/systemd/resolve"
+      cp /etc/resolv.conf "$R/run/systemd/resolve/resolv.conf" 2>/dev/null || :
+      chmod 644 "$R/run/systemd/resolve/resolv.conf" 2>/dev/null || :
+      mount -o remount,ro,nosuid,nodev,noexec -t proc proc "$R/proc" 2>/dev/null || :
+      mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$R/sys" 2>/dev/null || :
+      exec chroot "$R" /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups \
+        --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+        /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME=/home/dev USER=dev LOGNAME=dev \
+          LANG=C.UTF-8 SHELL=/bin/bash TERM=xterm-256color MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2 \
+        /usr/local/bin/omp-web-serve
+    ' >"$LOG" 2>&1 &
+    echo $! > "$PID"
+    echo "ghost: started pid $! (log $LOG)"
+}
+
+down() {
+    if [ -f "$PID" ]; then
+        p=$(cat "$PID" 2>/dev/null)
+        [ -n "$p" ] && kill -TERM -"$p" 2>/dev/null || true
+        sleep 2
+        [ -n "$p" ] && kill -KILL -"$p" 2>/dev/null || true
+        rm -f "$PID"
+    fi
+    # stop the Arch tmux/omp-web inside the chroot if still alive (never remove the socket while a server lives)
+    if [ -x /usr/bin/chroot ] && [ -d "$R/home/dev/.omp-web" ]; then
+        chroot "$R" /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs \
+            --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+            /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
+            /usr/bin/tmux -S /home/dev/.omp-web/tmux.sock kill-server 2>/dev/null || true
+    fi
+    sync
+    return 0
+}
+
+status() {
+    if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+        echo "ghost: running pid $(cat "$PID")"
+    else
+        echo "ghost: stopped"
+    fi
+    [ -S "$SOCK" ] && echo "ghost: broker socket present"
+    return 0
+}
+
+case ${1:-status} in
+up) up ;;
+down) down ;;
+status) status ;;
+*) echo "usage: ghost up|down|status" >&2; exit 2 ;;
+esac

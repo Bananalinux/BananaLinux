@@ -1,1 +1,2 @@
-sha256 228ed33eab434273520004166091628370a2413dd71d6be7c15e2450c45e6e8a  rocknix-extra-firmware-rgdds-c7345cf08a5761988a280c1151ed418c496cf891.tar.gz
+# from ROCKNIX's projects/ROCKNIX/packages/linux-firmware/extra-firmware/package.mk
+sha256  228ed33eab434273520004166091628370a2413dd71d6be7c15e2450c45e6e8a  c7345cf08a5761988a280c1151ed418c496cf891.tar.gz

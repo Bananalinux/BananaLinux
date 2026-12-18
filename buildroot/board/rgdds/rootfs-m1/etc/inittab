@@ -1,0 +1,5 @@
+# Minimal RG DDS M1 boot: serial console on the debug UART (ttyMSM0, 115200), no menu yet.
+::sysinit:/etc/init.d/rcS
+ttyMSM0::respawn:/sbin/getty -L ttyMSM0 115200 vt100
+::shutdown:/etc/init.d/rcK
+::ctrlaltdel:/sbin/reboot

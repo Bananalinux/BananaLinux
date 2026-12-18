@@ -60,3 +60,14 @@ CONFIG_USB_DWC3_DUAL_ROLE=y
 CONFIG_USB_ROLE_SWITCH=y
 CONFIG_EXTCON=y
 # CONFIG_USB_CONFIGFS is not set
+# M1 bootability image: the audio, media, Wi-Fi and Bluetooth stacks are built and enabled in M2/M3; leaving them
+# out of the M1 kernel shortens the first build. Re-enable them for the full image later.
+# CONFIG_SOUND is not set
+# CONFIG_SND_SOC_AW88166 is not set
+# CONFIG_MEDIA_SUPPORT is not set
+# CONFIG_BT is not set
+# CONFIG_ATH11K is not set
+# CONFIG_ATH11K_AHB is not set
+# CONFIG_RFKILL is not set
+# CONFIG_WLAN is not set
+# CONFIG_WIRELESS is not set

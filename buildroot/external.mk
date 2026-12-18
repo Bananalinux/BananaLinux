@@ -62,6 +62,10 @@ define BANANA_LINUX_RGDDS_PATCHES
 		patch -p1 -N --no-backup-if-mismatch -d $(LINUX_DIR) < $$p || exit 1; \
 	done
 	cp $(BANANA_RGDDS)/dts/qcom/sm7675-anbernic-rg-dds.dts $(LINUX_DIR)/arch/arm64/boot/dts/qcom/
+	for p in $(sort $(wildcard $(BANANA_RGDDS)/dts-patches/*.patch)); do \
+		[ -f "$$p" ] || continue; \
+		patch -p1 -N -d $(LINUX_DIR) < $$p || exit 1; \
+	done
 endef
 LINUX_POST_PATCH_HOOKS += BANANA_LINUX_RGDDS_PATCHES
 endif
