@@ -830,6 +830,57 @@
       }
     },
     {
+      "id": "rgdsmoon",
+      "name": "Moonlight",
+      "tile": "Moonlight",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Game streaming",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#86D6FF",
+      "summary": "Stream games from a Sunshine PC and use the lower screen as a trackpad.",
+      "description": "Enter your PC’s IPv4 address on a trusted local network and type the four-digit PIN into Sunshine. Choose an app or resume a session. The top screen plays H.264 video with stereo audio. The lower touchscreen controls the mouse, scrolling and Escape. The built-in controller goes to the PC. Start at 360p and try 480p or 576p at a target of 30 FPS. Disconnect leaves the app running on the PC. The Store keeps the pairing files and last address on the card.",
+      "icon": "apps/rgdsmoon/icon.png",
+      "screenshots": [
+        "apps/rgdsmoon/screen-top.png",
+        "apps/rgdsmoon/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/rgdsmoon",
+        "tag_prefix": "v",
+        "asset": "rgdsmoon-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "rgdsmoon",
+        "dest": "/storage/.config/rocknixds/rgdsmoon",
+        "check": "moon",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "moon"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "rgdsmoon",
+        "folder": "/storage/.config/rocknixds/apps/rgdsmoon",
+        "entry": "Moonlight.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
       "id": "bananabrowser",
       "name": "BananaBrowser",
       "tile": "BananaBrowser",
@@ -931,57 +982,6 @@
         "ports": false,
         "media": {
           "image": "images/icon-256.png"
-        }
-      }
-    },
-    {
-      "id": "rgdsmoon",
-      "name": "Moonlight",
-      "tile": "Moonlight",
-      "kind": "app",
-      "developer": "cobanov",
-      "genre": "Game streaming",
-      "players": "1",
-      "releasedate": "20261218T000000",
-      "accent": "#86D6FF",
-      "summary": "Stream games from a Sunshine PC and use the lower screen as a trackpad.",
-      "description": "Enter your PC’s IPv4 address on a trusted local network and type the four-digit PIN into Sunshine. Choose an app or resume a session. The top screen plays H.264 video with stereo audio. The lower touchscreen controls the mouse, scrolling and Escape. The built-in controller goes to the PC. Start at 360p and try 480p or 576p at a target of 30 FPS. Disconnect leaves the app running on the PC. The Store keeps the pairing files and last address on the card.",
-      "icon": "apps/rgdsmoon/icon.png",
-      "screenshots": [
-        "apps/rgdsmoon/screen-top.png",
-        "apps/rgdsmoon/screen-bottom.png"
-      ],
-      "devices": [
-        "rgds",
-        "rgds-plus"
-      ],
-      "release": {
-        "github": "cobanov/rgdsmoon",
-        "tag_prefix": "v",
-        "asset": "rgdsmoon-{version}-aarch64.zip"
-      },
-      "package": {
-        "root": "rgdsmoon",
-        "dest": "/storage/.config/rocknixds/rgdsmoon",
-        "check": "moon",
-        "keep": [
-          "data"
-        ],
-        "executable": [
-          "launch.sh",
-          "moon"
-        ],
-        "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
-      },
-      "menu": {
-        "system": "rgdsmoon",
-        "folder": "/storage/.config/rocknixds/apps/rgdsmoon",
-        "entry": "Moonlight.sh",
-        "launch": "launch.sh",
-        "ports": false,
-        "media": {
-          "image": "assets/icon.png"
         }
       }
     }
