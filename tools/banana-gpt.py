@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a raw BananaOS card image. --recover creates a new copy; never use a device."""
+"""Experimental BananaOS offline recovery. Verified backups required. --recover creates a new copy; never use a device."""
 import argparse
 import hashlib
 import os
