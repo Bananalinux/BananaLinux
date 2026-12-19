@@ -26,7 +26,7 @@
       "description": "The selection, the logo and the boot banana colour: one of Banana's named accents, a colour (its lighter/darker/band/low shades are worked out), or all five shades.",
       "anyOf": [
         {
-          "enum": ["yellow", "blue", "red", "green", "purple", "pink"],
+          "enum": ["yellow", "orange", "blue", "red", "green", "purple", "pink"],
           "description": "One of Banana's named accents."
         },
         {

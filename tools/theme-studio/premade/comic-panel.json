@@ -681,7 +681,7 @@
                   "x": 12,
                   "y": 384,
                   "text": "=upper(either(game.sub, 'a banana comic'))",
-                  "size": 10,
+                  "size": 11,
                   "color": "=white",
                   "w": 276,
                   "font": "inter-semibold",

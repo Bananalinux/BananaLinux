@@ -125,7 +125,7 @@
         { "type": "list", "source": "hints", "direction": "row", "flow": true, "gap": 16, "scrollMode": "none", "x": 8, "y": 3, "w": "100%", "h": 16,
           "item": { "type": "group", "layout": "row", "gap": 5, "align": "center", "h": 16, "children": [
             { "type": "group", "layout": "row", "padding": 2, "h": 16, "fill": "#ffffff", "radius": 3, "border": 1, "borderColor": "#7f9db9",
-              "children": [ { "type": "text", "y": -1, "text": "{item.key}", "font": "inter-bold", "size": 10, "color": "#000000" } ] },
+              "children": [ { "type": "text", "y": -1, "text": "{item.key}", "font": "inter-bold", "size": 11, "color": "#000000" } ] },
             { "type": "text", "text": "{item.label}", "size": 11, "color": "#000000" } ] } }
       ]
     },
