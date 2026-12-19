@@ -37,7 +37,7 @@ The verified gap is a **board-support parity gap**, not a proven single register
 ## Regression tests
 
 - DTS/kernel build checks for all RK3568 DTS targets after any DTS or patch edit.
-- Existing suspend/lid tests (`system/tests` and `make test` sleep coverage) must pass.
+- Existing suspend/lid tests must pass: `system/bananad/tests/sleep-test.sh` (CI's "Sleep" step, as root) and `make test`.
 - A repeatable measurement script or documented procedure must record current, duration, image build ID, and wake counters; the procedure must not report a pass from a short sample alone.
 - Static review must confirm no Plus-only board change is carried into the non-Plus DTS without board evidence.
 
@@ -55,3 +55,10 @@ Requires an **original RG DS** (not RG DS Plus) with a bench power measurement o
 - Blocked on original RG DS hardware and a reporter/model clarification.
 - If the drain is off-state/charger leakage rather than suspend, route the relevant part to #295 instead.
 - Risk: copying Plus DTS values could disable a fitted peripheral or regulator on the non-Plus board; measurement is mandatory.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document:
+
+- `45dc805d` has three parts, and only one is Plus-only. The kernel side, `2-linux-1020-soc-rockchip-rk3568-bl31-suspend-mode.patch` (the `rk3568_pm_config` driver that passes the sleep and wake-up config to BL31), is built into the one kernel both handhelds use, and the joypad's amux deselect in `joypad_suspend()` is shared driver code. What the original RG DS lacks is the device-tree side: the `rockchip_suspend` node, `&pmic_pins` on `&rk817` and the regulator suspend states in `rk3568-anbernic-rg-ds-plus.dts`. The likely change is therefore DTS-only, still gated on measurement as above.
+- The sleep test is `system/bananad/tests/sleep-test.sh`, not under `system/tests`.
