@@ -4041,10 +4041,7 @@ namespace banana
 	Settings::Result Settings::touchNetworks(float cx, float cy)
 	{
 		if (downY >= 418 && downY <= 466)
-		{
-			if (downX < 320) return pressNetworks(Key::B);
-			return pressNetworks(Key::A);
-		}
+			return pressNetworks(chipAt(networkChips(), downX));
 		for (int r = 0; r < ROWS && ntop + r < (int)nets.size(); r++)
 		{
 			float ry = 82 + r * 64;
@@ -4138,10 +4135,20 @@ namespace banana
 		r(0, 8, 12, 10);
 	}
 
+	// (X was only named in the other screen's text, which a message replaces: nothing by the buttons said the list can be
+	// searched again)
+	std::vector<Settings::Chip> Settings::networkChips()
+	{
+		const wifi::Network* cur = nsel < (int)nets.size() ? &nets[nsel] : nullptr;
+		std::vector<Chip> cs = { { Key::B, "B", "Back" }, { Key::X, "X", wifiEnabled ? "Search" : "Turn on" } };
+		std::string act = !cur || cur->current || cur->unsupported || !joining.empty() ? "" : cur->secured && (!cur->saved || cur->ssid == failed) ? "Password" : "Join";
+		if (!act.empty()) cs.push_back({ Key::A, "A", act, true });
+		return cs;
+	}
+
 	void Settings::renderNetworks()
 	{
 		SPal p = pal(light);
-		const wifi::Network* cur = nsel < (int)nets.size() ? &nets[nsel] : nullptr;
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
@@ -4188,14 +4195,7 @@ namespace banana
 			{ AsNamed named(*this); text(fit(n.ssid, true, 20, right - 38), true, 20, 38, y + 16, c); }
 		}
 		if (nets.empty() && wifiEnabled && !scanning && scannedOnce) text("No networks found. X searches again.", true, 20, 38, 98, p.muted);
-		float bw = faceWidth("B", "Back");
-		face("B", "Back", 18, bw);
-		std::string act = !cur || cur->current || cur->unsupported || !joining.empty() ? "" : cur->secured && (!cur->saved || cur->ssid == failed) ? "Password" : "Join";
-		if (!act.empty())
-		{
-			float aw = faceWidth("A", act);
-			face("A", act, 622 - aw, aw);
-		}
+		drawChips(networkChips());
 		be->endScreen();
 	}
 

@@ -214,6 +214,18 @@ rm -f "$OUT/ux-wifi-move.n"
   grep -q 'ssid="Charlie"' "$UXD/wifi.conf" && ! grep -q 'ssid="Bravo"' "$UXD/wifi.conf" ) ||
     { echo "FAIL $size: Networks: after a new scan Y forgot another network than the one selected ($(grep -c ssid= "$OUT/ux-wifi-data-$size/wifi.conf") left: $(sed -n 's/.*ssid="\(.*\)"/\1/p' "$OUT/ux-wifi-data-$size/wifi.conf" | tr '\n' ' '))"; fail=1; }
 
+# Networks: X searches again, and the buttons at the bottom say so: a tap on X's there is one scan more than the same
+# visit without it
+for tap in "" "touch 1 170 440; "; do
+    rm -f "$OUT/ux-wifi-search.n"
+    BANANA_WIFI="$HERE/tests/fake-wifi.sh" FAKE_WIFI_MOVE="$OUT/ux-wifi-search.n" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
+        --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$UXFX/roms" --data "$UXFX/data" \
+        --script "home nds; press start; press r; press r; press r; press a; press up; press a; sleep 300; shot ux-wifi-search; ${tap}sleep 300" 2> "$OUT/$size-wifi-search.log"
+    [ -n "$tap" ] || scans=$(cat "$OUT/ux-wifi-search.n" 2>/dev/null)
+done
+[ -n "$scans" ] && [ "$(cat "$OUT/ux-wifi-search.n" 2>/dev/null)" = $((scans + 1)) ] ||
+    { echo "FAIL $size: Networks: a tap on X Search didn't search again ($(cat "$OUT/ux-wifi-search.n" 2>/dev/null) scans, $scans without it)"; fail=1; }
+
 # a card without roms/ports (#78: a deleted PortMaster folder once kept the menu from starting): the menu starts and
 # Ports is off the row; with Shown systems > Ports > Always its shelf is on it (one more tile), and opens empty; a
 # roms/ports that is a broken link the same
