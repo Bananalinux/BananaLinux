@@ -13,43 +13,45 @@ Proposal only. This draft PR contains no production code or asset files. It reco
 **Partially fixed / unresolved residual bug.**
 
 - The refresh-exit stall portion was fixed and released in 0.8.0.
-- The remaining verified bug is that the Store catalog for **Pixelado Party** (the simple app section affected in the report) points at raw `https://raw.githubusercontent.com/...` artwork URLs instead of shipping verified local assets. With no network, changed upstream paths, or blocked GitHub access, the tile/detail art fails; the catalog also makes the Store dependent on mutable third-party URLs.
+- The remaining verified bug: **Pixelado Party**'s `icon` and `screenshots` in `store/catalog.json` are full `https://raw.githubusercontent.com/pixeladodev/pixelado-party/<commit>/...` URLs (pinned to commit `92f8b305`). Every other app gives a path relative to the catalog (`apps/<id>/icon.png`). The Store fetches both kinds over the network (`media_for()`), but a relative path is joined to the address the catalog itself came from (`url_of()` with `catalog_base()`), so it follows a mirror of the catalog. Pixelado Party's full URLs always go to raw.githubusercontent.com, so where that host is unreachable (the reporter's case, in mainland China) every refresh waits on them until `curl` times out.
 
 ## Root cause
 
-`store/catalog.json` (and possibly the app metadata that generates it) records remote raw GitHub URLs for the Pixelado Party icon/screenshot assets. The Store loads catalog JSON and expects local/package-managed assets; a raw URL can fail at runtime and is not pinned to a commit or validated by the catalog check. The remote path is not part of the release image, so offline or network-restricted behavior differs from the developer setup.
+`store/catalog.json` gives Pixelado Party's icon and screenshot as absolute URLs on a third-party repository. They are pinned to a commit, but they bypass wherever the catalog was fetched from, and the catalog check does not look at artwork fields. The Store's pictures are never in the image: relative or absolute, they are downloaded on refresh and cached per URL under the Store's `media/<id>`.
 
 ## Affected files
 
 - `store/catalog.json` — replace affected remote URLs with committed local asset paths.
-- `store/assets/` or the repository’s existing pinned asset location for the two Pixelado Party images (follow existing Store art conventions; do not invent a second layout).
-- `store/` catalog source/generator if catalog entries are generated from templates rather than edited directly.
-- `store/check-catalog.py` (or existing catalog validation script) — reject raw HTTP(S) artwork URLs and assert referenced local files exist.
-- `system/tests` or Store test fixture that loads the packaged catalog with networking unavailable.
+- `store/apps/pixelado-party/` — the two images, as every other app keeps them (`store/apps/<id>/`).
+- `store/check-catalog.py` (on `release/0.8.0`; reaches `main` with #536) — reject absolute artwork URLs and assert each relative one exists under `store/`.
+- `store/test-banana.py` — the Store's own test, which already serves a made-up GitHub from files.
 
 ## Implementation plan
 
-1. Locate every artwork URL in the Store catalog (not only Pixelado Party) and classify each as pinned/remote or local. For Pixelado Party, fetch the exact upstream images at a reviewed commit, record the source/commit in the asset provenance note, and commit the images under the existing Store asset directory.
-2. Update the catalog entries to use the local relative paths and preserve the existing `version_match` release field and app metadata semantics; do not change unrelated app versions.
-3. Extend `check-catalog.py` (or the existing validator) to fail on `http://`/`https://` artwork fields and to verify every referenced local asset exists under the Store asset root. Keep the check deterministic and runnable offline with `python3 -I`.
-4. Confirm the Store loader resolves packaged asset paths on both main and release builds and does not require a network request to render Pixelado Party.
-5. If a catalog generator owns the JSON, make the same change in the source and regenerate the committed catalog; avoid hand-editing generated output only.
+1. Check every artwork field in the catalog (as of Dec 19 only Pixelado Party's two are absolute). Take its images from the commit the URLs already pin (`92f8b305`), record that source, and commit them as `store/apps/pixelado-party/icon.png` and its screenshot.
+2. Point the catalog entries at those relative paths; change nothing else in the entry.
+3. Extend `check-catalog.py` to fail on an absolute `icon`/`screenshots` URL and on a relative one that does not exist under `store/`. Keep it offline and runnable with `python3 -I`.
+4. In `store/test-banana.py`, with a catalog served from a stand-in address, check that Pixelado Party's media is requested from that address and never from raw.githubusercontent.com.
 
 ## Regression tests
 
-- Run the Store catalog validator (`python3 -I store/check-catalog.py` or exact repo command) after the change; it must fail if an old raw GitHub artwork URL is restored and must verify the two local Pixelado Party assets exist.
-- Add a catalog fixture/unit check that loads Pixelado Party with networking unavailable and asserts icon/screenshot paths resolve locally.
+- `python3 -I store/check-catalog.py`: fails with the old absolute URLs restored, passes with the two files in `store/apps/pixelado-party/`.
+- `store/test-banana.py`: Pixelado Party's media comes from the catalog's own base address.
 - Run existing Store tests/CI JSON schema and companion validation; no change to app rows beyond the affected assets.
 - Verify the release diff does not reintroduce an external URL through generated metadata.
 
 ## Hardware acceptance criteria
 
-- On RG DS and RG DS Plus 0.8.0+ with networking disabled (or airplane mode), open Store and display Pixelado Party: icon, tile, and screenshot render from local assets; no black/placeholder art.
+- On RG DS or RG DS Plus, refresh the Store and open Pixelado Party: icon and screenshot show, as for other apps. (The pictures are downloaded on refresh for every app; this change does not make them work offline.)
 - Repeat after a Store refresh and after rebooting, and open/close the detail page; the previously fixed refresh-exit behavior remains responsive with no stall or crash.
-- With networking enabled, no artwork request is required for these assets; if the Store intentionally supports remote fallback, it must not be required for this row.
+- If possible, refresh with raw.githubusercontent.com blocked (or with a mirrored catalog): leaving the Store returns to the menu at once and Pixelado Party's art comes from the mirror.
 
 ## Risks and dependencies
 
 - Asset licensing/provenance must be recorded for the committed images; use images from the project’s own upstream commit and do not copy arbitrary third-party art.
 - Keep the change scoped to the catalog/art issue; do not revive the already fixed refresh-exit investigation as if it were unresolved.
 - No open PR covers this residual fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: the earlier version said the URLs were not pinned to a commit and that relative paths are local, packaged assets that work offline. Neither is so: the URLs pin `92f8b305`, and the Store downloads every app's pictures, joining relative paths to the catalog's own address (`rocknixds-store`: `media_for()`, `url_of()`, `catalog_base()`). The fault #440 reports is that Pixelado Party's absolute URLs skip that address. The images belong in `store/apps/pixelado-party/` (as #440 suggests), and the offline hardware check is replaced with one that fits.
