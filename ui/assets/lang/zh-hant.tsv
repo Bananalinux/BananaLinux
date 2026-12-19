@@ -173,26 +173,26 @@ settings		FSR	FSR
 settings		LCD (DS colours)	LCD (DS colours)
 settings		LCD 1x	LCD 1x
 settings		LCD 3x	LCD 3x
-settings		Fast LCD	Fast LCD
-settings		DS colours	DS colours
-settings		Retro	Retro
-settings		Bevel	Bevel
-settings		Sharp bilinear	Sharp bilinear
-settings		Sharp + scanlines	Sharp + scanlines
-settings		Fast CRT	Fast CRT
+settings		Fast LCD	快速 LCD
+settings		DS colours	DS 原色
+settings		Retro	復古
+settings		Bevel	浮雕
+settings		Sharp bilinear	銳利雙線性
+settings		Sharp + scanlines	銳化＋掃描線
+settings		Fast CRT	快速 CRT
 settings		Integer	整數縮放
-settings		Integer fill	Integer fill
-settings		LCD grid 2x	LCD grid 2x
+settings		Integer fill	整數倍填滿
+settings		LCD grid 2x	LCD 網格 2 倍
 settings		Dot (MiZai)	Dot (MiZai)
 settings		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-settings		Retro tiles	Retro tiles
+settings		Retro tiles	復古方格
 settings		DraStic LCD	DraStic LCD
 settings		DraStic LCD + colours	DraStic LCD + colours
 settings		DraStic Quilez	DraStic Quilez
-settings		DraStic sharp	DraStic sharp
-settings		DraStic sharp + colours	DraStic sharp + colours
-settings		DraStic fast LCD	DraStic fast LCD
-settings		DraStic fast LCD + colours	DraStic fast LCD + colours
+settings		DraStic sharp	DraStic 銳化
+settings		DraStic sharp + colours	DraStic 銳化＋色彩增強
+settings		DraStic fast LCD	DraStic 快速 LCD
+settings		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增強
 settings		Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None costs no GPU work.	Crisp：精確像素區域縮放。Grid 與 LCD：DS 的螢幕格線。Colours：DS 原生較暗淡的色彩。CRT：電視掃描線。FSR：平滑邊緣，最耗效能。無：不消耗 GPU 效能。
 settings		Shader	著色器
 settings		3D resolution	3D 解析度
@@ -241,7 +241,7 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	10 秒後
 settings		After 30 s	30 秒後
 settings		After 1 minute	1 分鐘後
-settings		Pokémon companion	Pokémon companion
+settings		Pokémon companion	寶可夢助手
 settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	《寶可夢 紅寶石／藍寶石／綠寶石／火紅／葉綠》（英文版）的第二螢幕輔助：顯示隊伍等級、HP 與招式；對戰時顯示對手、屬性及各招式相剋效果。隨遊戲執行即時讀取；其他遊戲維持原面板。需開啟「第二螢幕」。靈感來自 Lidor Itzhari 的 PokeDaisy。
 settings		Game companion	遊戲夥伴
 settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	其他 Game Boy Advance 遊戲的第二螢幕輔助：隨遊戲執行顯示七個頁面（狀態、詳情、戰鬥、地圖、背包、收集品、進度），可讀取時從遊戲取得，否則顯示備註。寶可夢遊戲仍使用 Pokémon companion。需開啟「第二螢幕」。靈感來自 Lidor Itzhari 的 PokeDaisy。
@@ -604,30 +604,30 @@ bananads		Crisp	Crisp
 bananads		Crisp + DS colours	Crisp + DS colours
 bananads		LCD grid	LCD grid
 bananads		LCD grid + colours	LCD grid + colours
-bananads		LCD grid 2x	LCD grid 2x
+bananads		LCD grid 2x	LCD 網格 2 倍
 bananads		FSR	FSR
 bananads		LCD (DS colours)	LCD (DS colours)
 bananads		LCD 1x	LCD 1x
 bananads		LCD 3x	LCD 3x
-bananads		Fast LCD	Fast LCD
-bananads		DS colours	DS colours
-bananads		Retro	Retro
-bananads		Bevel	Bevel
-bananads		Sharp bilinear	Sharp bilinear
-bananads		Sharp + scanlines	Sharp + scanlines
-bananads		Fast CRT	Fast CRT
+bananads		Fast LCD	快速 LCD
+bananads		DS colours	DS 原色
+bananads		Retro	復古
+bananads		Bevel	浮雕
+bananads		Sharp bilinear	銳利雙線性
+bananads		Sharp + scanlines	銳化＋掃描線
+bananads		Fast CRT	快速 CRT
 bananads		Integer	Integer
-bananads		Integer fill	Integer fill
+bananads		Integer fill	整數倍填滿
 bananads		Dot (MiZai)	Dot (MiZai)
 bananads		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-bananads		Retro tiles	Retro tiles
+bananads		Retro tiles	復古方格
 bananads		DraStic LCD	DraStic LCD
 bananads		DraStic LCD + colours	DraStic LCD + colours
 bananads		DraStic Quilez	DraStic Quilez
-bananads		DraStic sharp	DraStic sharp
-bananads		DraStic sharp + colours	DraStic sharp + colours
-bananads		DraStic fast LCD	DraStic fast LCD
-bananads		DraStic fast LCD + colours	DraStic fast LCD + colours
+bananads		DraStic sharp	DraStic 銳化
+bananads		DraStic sharp + colours	DraStic 銳化＋色彩增強
+bananads		DraStic fast LCD	DraStic 快速 LCD
+bananads		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增強
 bananads		Shader	著色器
 bananads		Edge marking	邊緣描邊
 bananads		Fog	霧效
@@ -978,7 +978,7 @@ settings		ROCKNIXDS Pixel's two palettes, dark or light for daylight; Carts (exp
 settings		The top screen's backlight. F + volume changes both screens anywhere, in games too.	上螢幕的背光。按 F + 音量鍵可在任何地方（包括遊戲中）同時調整兩塊螢幕。
 settings		The bananas and the cartridge while Banana starts, and backwards when it shuts down. Off goes straight to the menu once it is ready, and straight to black.	Banana 啟動時顯示的香蕉與卡匣，關機時反向播放。關閉後，準備就緒便直接進入選單，關機則直接黑屏。
 settings		SuperDrastic: DraStic straight onto both panels, with its own governor. BananaDS: Banana's own emulator (melonDS's core). Both draw 3D with the Gengis Engine at 2x and have their menu on L3; each keeps its own settings below. X on a game in the library picks one for that game alone.	SuperDrastic：DraStic 直接鋪滿兩塊螢幕，使用內建的排程器。BananaDS：Banana 自家的模擬器（基於 melonDS 核心）。兩者均用 Gengis Engine 以 2 倍解析度繪製 3D，並透過 L3 開啟選單；各自的設定保留在下方。在遊戲庫中對某遊戲按 X 可單獨為其指定模擬器。
-settings		Sharp pixels (integer)	Sharp pixels (integer)
+settings		Sharp pixels (integer)	銳利像素（整數倍）
 settings		Sharp pixels: every DS pixel an exact square, no blur (4x4 on the RG DS Plus, 2x2 in a frame on the RG DS). Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None: smooth scaling, no GPU work. Your own: .frag files in banana/shaders (letters, digits and . _ + - in the name).	Sharp pixels：每個 DS 像素都是精確的方塊，無模糊（RG DS Plus 上為 4×4，RG DS 上為帶邊框的 2×2）。Crisp：精確的像素面積縮放。Grid 與 LCD：DS 的螢幕網格。Colours：DS 原生較暗的色彩。CRT：電視掃描線。FSR：平滑邊緣，最耗效能。None：平滑縮放，不佔用 GPU。自訂：banana/shaders 中的 .frag 檔案（名稱只能包含字母、數字及 . _ + -）。
 settings		2x draws the DS's 3D at twice its size on these panels. 1x is the DS's own, the lightest. 3x and 4x (experimental): three or four times (4x is the RG DS Plus panels' own size), the sharpest and the heaviest: a busy 3D scene can drop below full speed.	2x 在這些螢幕上以兩倍尺寸繪製 DS 的 3D 畫面。1x 為 DS 原生解析度，最輕量。3x 與 4x（實驗性）：三倍或四倍（4x 即 RG DS Plus 螢幕的原生尺寸），最清晰也最耗效能：複雜的 3D 場景可能低於全速。
 settings		Accurate is melonDS's own. Fast lets the two CPUs run longer between meeting (about 10% faster), but it can break a game: Golden Sun: Dark Dawn loses its 3D world.	精確：melonDS 原生模式。快速：讓兩顆 CPU 在兩次同步之間運行更久（約快 10%），但可能導致遊戲異常：《黃金太陽：漆黑的黎明》會遺失 3D 場景。
@@ -1048,7 +1048,7 @@ settings		On: quitting keeps where you are, and the game goes on from there next
 settings		A look for the systems RetroArch runs: a handheld's LCD grid, a CRT's scanlines, or sharp pixels at any size. RetroArch's own Shaders menu still picks any of libretro's presets.	為 RetroArch 執行的系統提供外觀：掌機的 LCD 網格、CRT 的掃描線，或任意尺寸的銳利像素。RetroArch 自身的「著色器」選單仍可選擇 libretro 的任何預設。
 settings		LCD	LCD
 settings		CRT	CRT
-settings		Sharp pixels	Sharp pixels
+settings		Sharp pixels	銳利像素
 settings		Audio latency	音訊延遲
 settings		RetroArch's audio buffer. Low is the quickest to react and can crackle on a busy game; Safe has the most margin (and the most delay).	RetroArch 的音訊緩衝。低：反應最快，但在繁忙遊戲中可能出現爆音；安全：餘量最大（延遲也最大）。
 settings		Low (32 ms)	低（32 毫秒）
@@ -3441,3 +3441,33 @@ menu	Menu	run-retroarch: the {value}	RetroArch：{value}
 settings	Settings: updates (progress and errors)	the update repository changed since the check: Check for updates again	檢查更新後更新來源已變更，請重新檢查更新
 menu	Menu	{prog} cannot be started (no executable bit)	無法啟動 {prog}（缺少可執行權限）
 menu	Menu	{prog} is missing from this image	目前系統映像檔缺少 {prog}
+settings		Save state	儲存狀態
+settings		Load state	讀取狀態
+settings		Screenshot	截圖
+settings		Swap screens	交換螢幕
+settings		Blow on the mic	對麥克風吹氣
+settings		Device	裝置
+settings		, charging	，充電中
+settings		{n}%, charging	{n}%，充電中
+settings		None yet	還沒有
+files		Replace	覆蓋
+files		Empty	空
+settings		FXAA	FXAA 反鋸齒
+settings		Address	位址
+settings		All	全部
+settings		Chosen	已選取
+settings		Copies the server's games to the card and syncs saves both ways. Your own files stay.	將伺服器上的遊戲複製到記憶卡，並雙向同步存檔。你自己的檔案會保留。
+settings		Game Boy	Game Boy
+settings		Game Boy Advance	Game Boy Advance
+settings		Game Boy Color	Game Boy Color
+settings		Grey	灰色
+settings		Its address	其位址
+settings		Mega Drive	Mega Drive
+settings		Nintendo 64	Nintendo 64
+settings		PlayStation	PlayStation
+settings		Port	連接埠
+settings		Protocol	通訊協定
+settings		Stopped.	已停止。
+settings		Super Nintendo	Super Nintendo
+settings		{value} game	{value} 款遊戲
+settings		{value} games	{value} 款遊戲
