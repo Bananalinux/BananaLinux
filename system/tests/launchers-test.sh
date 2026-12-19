@@ -1172,8 +1172,10 @@ rm -rf "$N3/engine"
 # the build copied over a card from before 0.7.0: the game's save, mod and cheats still in its old folder
 O7="$N3/pocket-native/games/$ID7"; mkdir -p "$O7/data/user" "$O7/mods/m" "$O7/cheats"
 echo old > "$O7/data/user/save"; : > "$O7/mods/m/x"; : > "$O7/cheats/$ID7.txt"
+for d in config amiibo filters; do mkdir -p "$N3/pocket-native/$d"; echo "old $d" > "$N3/pocket-native/$d/x"; done
 check "$(r3 "$N3/Game.sh")" "0:$N3/roms/$ID7.3ds|$N3|$N3/saves/$ID7|$N3/games/$ID7/title.so " "no engine/ (Build games only): BananaOS's program plays it from games/, roms/ and saves/"
 check "$(cat "$N3/saves/$ID7/user/save") $(ls "$N3/mods/$ID7") $(ls "$N3/cheats")" "old m $ID7.txt" "... the save, mod and cheats from the card's old folder moved to where 0.7.0 reads them"
+check "$(cat "$N3/config/x" "$N3/amiibo/x" "$N3/filters/x" 2>&1 | tr '\n' ' ')" "old config old amiibo old filters " "... and the settings, amiibo and filters all games share"
 mkdir -p "$O7/data/user"; echo other > "$O7/data/user/save"; r3 "$N3/Game.sh" >/dev/null
 check "$(cat "$N3/saves/$ID7/user/save") $(cat "$O7/data/user/save")" "old other" "... a save already in saves/ is never written over: the old one stays where it was"
 check "$(r3 "$P3/roms7/Up.sh" | cut -d'|' -f2)" "$N3" "launchers moved up beside the Pocket Native folder: the folder found from them"
