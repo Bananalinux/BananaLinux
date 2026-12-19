@@ -227,6 +227,9 @@ tests/portmaster-art-test: tests/portmaster-art-test.cpp $(LIB_TEST_OBJS) src/li
 # lang.cpp)
 tests/arcade-tile-test: tests/arcade-tile-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/arcade-tile-test.cpp $(LIB_TEST_OBJS) -lpthread
+# Y (Favorite) on the home row: systems take a star, the collections don't (#553)
+tests/collection-fav-test: tests/collection-fav-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/collection-fav-test.cpp $(LIB_TEST_OBJS) -lpthread
 
 install:
 	install -D -m 755 banana-ui $(DESTDIR)/usr/bin/banana-ui
@@ -257,7 +260,7 @@ install:
 
 clean:
 	rm -rf obj rc-obj
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
+	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/collection-fav-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
 	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
