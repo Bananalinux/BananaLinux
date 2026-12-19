@@ -11,8 +11,8 @@ Proposal only. This draft PR contains no production code. It records the verifie
 ## Root cause
 
 - `ui/src/library.cpp` persists favorite systems in `favorite-systems.txt` (`favSystems`) and provides a toggle used by the library/systems UI path (`favSystems.erase/insert` followed by `saveFavs()`).
-- `arrange()`/Favorites filtering is game-oriented, while collection shelves such as Favorites and Recently played (and derived system/collection rows) are treated as toggleable “systems.”
-- `ui/src/layout.cpp` exposes the Y Favorite hint uniformly on home/library screens, so the action is offered even for rows that are not real persisted systems.
+- `arrange()` puts favourite systems first on the home row (`library.cpp:978-984`), so a favourite on a real system does something. Collection shelves (`favorites`, `recently-played`, `search`: library.cpp:995/1014/1033) are treated as toggleable “systems”: Y stores the id and lights the star (`r.fav`, :1265) with no other effect. The Apps tile is already refused (library.cpp:1472).
+- The Y Favorite hint is drawn in three places: `ui/src/layout.cpp` (call at :1967), `ui/src/carts.cpp` (:405), and, for the default dark theme's menu, the imported `ui/rnds/RndsUI.cpp` ("Y Fav" at :1335, toggle at :1224), which is listed in `ui/rnds/UPSTREAM` if changed.
 - As a result, users can favorite synthetic collection IDs; those IDs are written to `favorite-systems.txt`, where they have no meaningful system record, producing confusing or ineffective favorite state (and potentially persistent bad data).
 
 This is a verified persistence/UI-contract bug.
@@ -21,8 +21,8 @@ This is a verified persistence/UI-contract bug.
 
 - `ui/src/library.cpp`, `ui/src/library.h` — `favSystems` load/save/sanitize, favorite toggle, `arrange()` filtering.
 - `ui/src/layout.cpp` — Y Favorite hint visibility/conditions.
-- `ui/src/main.cpp` (or the key/action handler that invokes the favorite toggle) — guard the action through the centralized predicate.
-- `ui/tests/` library/favorites persistence tests (or a new headless test) and any existing Favorites/hint UX tests.
+- `Library::toggleSystemFav` (`library.cpp:1470`) — one guard there covers all three callers; `main.cpp` does not call it.
+- `ui/tests/run.sh` (it already writes `favorites` into `favorite-systems.txt` at :313) and `ui/tests/arcade-tile-test.cpp` (builds a `Library` directly).
 
 ## Implementation plan
 
@@ -53,3 +53,7 @@ Requires RG DS and RG DS Plus hardware (UI/persistence verification):
 - Do not delete valid user favorites during sanitization; keep the change to invented/derived IDs only.
 - Confirm the exact IDs used for collections/shelves and whether "all games" or custom shelves are also in scope; include them in the predicate audit and tests.
 - No open PR covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: favourites on real systems do reorder the home row; the hint and toggle live in `layout.cpp`, `carts.cpp` and imported `RndsUI.cpp`, all through `Library::toggleSystemFav`, where one guard covers them; the Apps tile is already excluded; existing tests are named. #553 also lists DS and GBA, real systems, as surprising: say whether real-system favourites stay (they do reorder the row).
