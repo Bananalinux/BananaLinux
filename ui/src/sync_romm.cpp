@@ -23,13 +23,53 @@ namespace bsync
 	// platform whose folder (fs_slug) is one of ours is taken as that system too
 	const std::map<std::string, std::string> ROMM_SLUGS = {
 		{ "nds", "nds" }, { "gba", "gba" }, { "gbc", "gbc" }, { "gb", "gb" }, { "nes", "nes" }, { "famicom", "nes" },
-		{ "snes", "snes" }, { "sfam", "snes" }, { "genesis", "megadrive" }, { "genesis-slash-megadrive", "megadrive" },
-		{ "megadrive", "megadrive" }, { "psx", "psx" }, { "ps", "psx" }, { "n64", "n64" },
+		{ "snes", "snes" }, { "sfam", "snes" }, { "fds", "fds" }, { "famicom-disk-system", "fds" },
+		{ "genesis", "megadrive" }, { "genesis-slash-megadrive", "megadrive" }, { "megadrive", "megadrive" },
+		{ "sms", "mastersystem" }, { "mastersystem", "mastersystem" }, { "master-system", "mastersystem" }, { "sega-master-system", "mastersystem" },
+		{ "gamegear", "gamegear" }, { "gg", "gamegear" }, { "sega-game-gear", "gamegear" },
+		{ "sg1000", "sg-1000" }, { "sg-1000", "sg-1000" }, { "sega-sg-1000", "sg-1000" },
+		{ "segacd", "megacd" }, { "segacd32", "megacd" }, { "megacd", "megacd" }, { "mega-cd", "megacd" }, { "sega-cd", "megacd" },
+		{ "sega32", "sega32x" }, { "sega32x", "sega32x" }, { "32x", "sega32x" }, { "sega-32x", "sega32x" },
+		{ "psx", "psx" }, { "ps", "psx" }, { "ps1", "psx" }, { "playstation", "psx" },
+		{ "psp", "psp" }, { "psp-minis", "psp" }, { "playstation-portable", "psp" },
+		{ "dc", "dreamcast" }, { "dreamcast", "dreamcast" }, { "sega-dreamcast", "dreamcast" },
+		{ "n64", "n64" },
 		{ "c64", "c64" }, { "commodore-64", "c64" }, { "commodore64", "c64" },
 		{ "zxs", "zxspectrum" }, { "zx-spectrum", "zxspectrum" }, { "zxspectrum", "zxspectrum" },
+		{ "acpc", "amstradcpc" }, { "amstradcpc", "amstradcpc" }, { "amstrad-cpc", "amstradcpc" },
+		{ "atari800", "atari800" }, { "atari8bit", "atari800" }, { "atari-8-bit", "atari800" }, { "atari-xegs", "atari800" },
+		{ "atari5200", "atari5200" }, { "atari-5200", "atari5200" },
+		{ "atari2600", "atari2600" }, { "atari-2600", "atari2600" },
+		{ "atari7800", "atari7800" }, { "atari-7800", "atari7800" },
+		{ "lynx", "atarilynx" }, { "atarilynx", "atarilynx" }, { "atari-lynx", "atarilynx" },
+		{ "dos", "dos" }, { "msdos", "dos" }, { "ms-dos", "dos" },
+		{ "neo-geo-pocket", "ngp" }, { "ngp", "ngp" }, { "neogeopocket", "ngp" },
+		{ "neo-geo-pocket-color", "ngpc" }, { "ngpc", "ngpc" }, { "neogeopocketcolor", "ngpc" },
+		{ "wonderswan", "wonderswan" }, { "ws", "wonderswan" }, { "wswan", "wonderswan" },
+		{ "wonderswan-color", "wonderswancolor" }, { "wonderswancolor", "wonderswancolor" }, { "wsc", "wonderswancolor" }, { "wswanc", "wonderswancolor" },
+		{ "virtualboy", "virtualboy" }, { "vb", "virtualboy" }, { "virtual-boy", "virtualboy" },
+		{ "pokemon-mini", "pokemini" }, { "pokemini", "pokemini" },
+		{ "tg16", "pcengine" }, { "pcengine", "pcengine" }, { "pce", "pcengine" }, { "turbografx-16", "pcengine" }, { "turbografx16", "pcengine" },
+		{ "turbografx-cd", "pcenginecd" }, { "pcenginecd", "pcenginecd" }, { "pcecd", "pcenginecd" }, { "tg-cd", "pcenginecd" }, { "tg16cd", "pcenginecd" },
+		{ "colecovision", "colecovision" }, { "coleco", "colecovision" },
+		{ "intellivision", "intellivision" }, { "intv", "intellivision" },
+		{ "vectrex", "vectrex" },
+		{ "odyssey-2", "odyssey2" }, { "odyssey2", "odyssey2" }, { "videopac", "odyssey2" }, { "videopac-g7400", "odyssey2" },
+		{ "arcade", "arcade" }, { "fbneo", "arcade" }, { "fba", "arcade" }, { "mame", "arcade" }, { "mame-advmame", "arcade" },
+		{ "neogeoaes", "neogeo" }, { "neogeomvs", "neogeo" }, { "neogeo", "neogeo" }, { "neo-geo", "neogeo" },
+		{ "cps1", "cps1" }, { "cps2", "cps2" }, { "cps3", "cps3" },
 		{ "g-and-w", "gameandwatch" },
+		{ "tic-80", "tic-80" }, { "tic80", "tic-80" },
+		{ "pico", "pico-8" }, { "pico8", "pico-8" }, { "pico-8", "pico-8" },
+		{ "arduboy", "arduboy" },
 	};
-	const std::set<std::string> BANANA_FOLDERS = { "nds", "gba", "gbc", "gb", "nes", "snes", "megadrive", "c64", "zxspectrum", "psx", "n64", "gameandwatch" };
+	const std::set<std::string> BANANA_FOLDERS = {
+		"nds", "gba", "gbc", "gb", "nes", "snes", "fds", "megadrive", "c64", "mastersystem", "gamegear", "sg-1000",
+		"megacd", "sega32x", "zxspectrum", "amstradcpc", "psx", "psp", "dreamcast", "n64", "atari800", "atari5200",
+		"dos", "ngp", "ngpc", "wonderswan", "wonderswancolor", "atarilynx", "virtualboy", "pokemini", "pcengine",
+		"pcenginecd", "atari2600", "atari7800", "colecovision", "intellivision", "vectrex", "odyssey2", "arcade",
+		"neogeo", "cps1", "cps2", "cps3", "gameandwatch", "tic-80", "pico-8", "arduboy",
+	};
 	// one more thing for the sync's note (its last line, and the menu's status when nothing failed)
 	void addNote(std::string& note, const std::string& s) { note += (note.empty() ? "" : "; ") + s; }
 	// a server ROM: its system (our folder), its stem and file name as RomM has them, the file the ROM sync writes for
@@ -162,7 +202,7 @@ namespace bsync
 			if (!list(skip, err)) return false;
 			std::map<std::string, MSystem> by;
 			std::map<std::string, std::vector<std::pair<std::string, std::string>>> alt;	// per game as by has them: its regions, its file's stem
-			for (auto& f : platforms) by[f.second].folder = f.second;
+			for (auto& f : platforms) { std::string rf = romFolder(f.second); by[f.second].folder = rf.empty() ? f.second : rf; }
 			// Game & Watch: the games' MAME artwork zips, in the platform's artwork folder, which RomM lists as one ROM of
 			// several files (its files only on its own page): each zip goes with its game (gameandwatch/artwork/<game>.zip,
 			// run-gw's place for it), so a chosen game brings its artwork and the folder is no game of its own
@@ -190,9 +230,11 @@ namespace bsync
 			for (auto& it : romJson)
 			{
 				std::string folder = platforms[(long long)it->num("platform_id")], fsName = it->str("fs_name");
+				std::string rf = romFolder(folder);
+				if (rf.empty()) rf = folder;
 				long long id = (long long)it->num("id");
 				if (folder == "gameandwatch" && fsName == "artwork") continue;	// (its zips go with their games: above)
-				if (!safeRel(folder + "/" + fsName) || it->flag("missing_from_fs")) { m.skipped++; continue; }
+				if (!safeRel(rf + "/" + fsName) || it->flag("missing_from_fs")) { m.skipped++; continue; }
 				MGame g;
 				g.title = romTitle(*it, it->str("fs_name_no_ext", stemOf(fsName)));
 				const JVal* files = it->get("files");
@@ -201,7 +243,7 @@ namespace bsync
 				if (!multi)
 				{
 					MFile f;
-					f.path = folder + "/" + fsName;
+					f.path = rf + "/" + fsName;
 					f.size = (long long)it->num("fs_size_bytes", -1);
 					if (files && files->isArr() && files->arr.size() == 1)
 					{
@@ -255,7 +297,7 @@ namespace bsync
 				{
 					MFile f;
 					f.media = true;
-					f.path = folder + "/media/box/" + stem + "." + (cext == "png" ? "png" : "jpg");
+					f.path = rf + "/media/box/" + stem + "." + (cext == "png" ? "png" : "jpg");
 					f.url = urlFix(cover.compare(0, 4, "http") == 0 ? cover : c.server + cover);
 					if (safeRel(f.path)) { g.files.push_back(f); image = "./media/box/" + stem + "." + (cext == "png" ? "png" : "jpg"); }
 				}
