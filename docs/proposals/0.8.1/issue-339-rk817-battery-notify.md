@@ -55,3 +55,7 @@ Requires a physical RG DS Plus (and original RG DS if its charger/LED path is in
 - Polling every 8 seconds is still slower than the gauge hardware; this proposal fixes notification latency, not the gauge sampling rate.
 - Determine whether the reporter’s model is RG DS or RG DS Plus before claiming model-specific hardware validation.
 - Do not duplicate #295 (charging/off-state hardware investigation) or #369 (charger ghost image).
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). No factual errors found. Checked: bananad's battery poll is 60 s (`bananad.c:2653`); it already reads `power_supply` uevents (`bananad.c:16`) and calls `leds_update()`; no local patch in `buildroot/board/rgds/linux-patches` adds `power_supply_changed()` to the RK817 monitor. Note the RK817 patches live in the `5-mainline-rockchip-0xx-power-supply-rk817-*` series, which is where a new RK817 patch belongs, rather than `2-linux-0031`.
