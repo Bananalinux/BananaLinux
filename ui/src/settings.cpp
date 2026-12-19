@@ -963,9 +963,14 @@ namespace banana
 		add(O, "gamepad", "Reset RetroArch", "Restores RetroArch's settings. Saves, states and your account stay. Press A twice.",
 			"", "ra_reset", { "" }, { "" }, Item::ACTION);
 		const char* W = "Network";
-		add(W, "phone", "Wi-Fi", "The wireless network.", menu, "wifi", { "On", "Off" }, { "on", "off" });
-		items.back().hints = { "Wi-Fi on. A on Networks joins one.", "Wi-Fi off. Saves battery." };
-		add(W, "phone", "Network", "Networks nearby. A on one joins it.", "", "network", {}, {}, Item::PAGE);
+		// Wi-Fi's page (as Bluetooth's): the switch, then the networks nearby
+		add(W, "phone", "Wi-Fi", "The wireless network and the networks nearby.", "", "net_wifi", {}, {}, Item::PAGE);
+		{
+			const char* WF = "Wi-Fi";
+			add(WF, "phone", "Wi-Fi", "The wireless network.", menu, "wifi", { "On", "Off" }, { "on", "off" });
+			items.back().hints = { "Wi-Fi on. A on Networks joins one.", "Wi-Fi off. Saves battery." };
+			add(WF, "phone", "Networks", "Networks nearby. A on one joins it.", "", "network", {}, {}, Item::PAGE);
+		}
 		add(W, "phone", "Bluetooth", "Controllers, headphones and speakers.", "", "net_bt", {}, {}, Item::PAGE);
 		add(W, "phone", "File sharing", "Share the card on your network: on or off, login, password and SSH.", "", "net_share", {}, {}, Item::PAGE);
 		// the Bluetooth page (Network > Bluetooth)
@@ -1281,7 +1286,8 @@ namespace banana
 			{ "Theme options", { "Accent colour", "Text on accent", "Game pictures", "Motion", "Reset theme options" } },
 			{ "Screens", { "Top brightness", "Bottom brightness", "Screen colours" } },
 			{ "Sound", { "Volume", "Menu sounds", "Speaker EQ" } },
-			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server", "Network" } },
+			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server" } },
+			{ "Wi-Fi", { "Wi-Fi", "Networks" } },
 			{ "Sleep & power", { "Sleep when idle", "Closing the lid", "Dim when idle", "Power off after sleeping", "Waking up", "LEDs" } },
 			// (the two rows main gained since: the RetroAchievements account and Apps in play time)
 			{ "System", { "Language", "Time zone", "Updates", "Second SD card", "Hotkeys", "First-time setup", "Reset options", "Parental controls", "RetroAchievements account", "Apps in play time", "About", "Credits", "Developer options" } },
@@ -1725,6 +1731,7 @@ namespace banana
 					{ "ra_second", "Second screen", "retroarch_panel" },
 				{ "ra_picture", "Picture & sound" },	// (a submenu: its shader's "Off" is not the page's state)
 				{ "ra_systems", "Per system configurations" },
+				{ "net_wifi", "Wi-Fi" },
 				{ "net_bt", "Bluetooth", "bluetooth" },
 				{ "net_share", "File sharing", "share" },
 				{ "sys_updates", "Updates" },
@@ -3453,6 +3460,7 @@ namespace banana
 				bool bds = e && e->at < (int)e->values.size() && e->values[e->at] == "bananads";
 				if (bds == (it.key == "nds_emu_bds")) v = "In use";
 			}
+			else if (it.kind == Item::PAGE && it.key == "net_wifi") { const bool nm = wifiOn() && wstat.connected; AsNamed named(*this, nm); v = !wifiOn() ? "Off" : wstat.connected ? fit(wstat.ssid, true, 19, 300) : "Not connected"; nameValue = nm; }
 			else if (it.kind == Item::PAGE && it.key == "network") { AsNamed named(*this, wstat.connected); v = wstat.connected ? fit(wstat.ssid, true, 19, 300) : (wifiOn() ? "Choose" : ""); nameValue = wstat.connected; }
 			else if (it.kind == Item::PAGE && it.key == "bt_devices") v = btRow();
 			else if (it.kind == Item::PAGE && (it.key == "update" || it.key == "sys_updates")) v = updatesWaiting(updatesDir, runDir, version);	// (and on its page's row)

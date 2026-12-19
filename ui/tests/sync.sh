@@ -984,7 +984,7 @@ if [ -x "$HERE/banana-ui" ]; then
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$FX/data" \
-        --script "home nds; wait 2400; press start; press r; press r; press r; press a; press up; press up; shot hs-row; press a; shot hs-page; press a; shot hs-choose; press down; press a; wait 300; shot hs-code; press a; press start; sleep 300; wait 600; shot hs-paired; press down; shot hs-sync; press b; press b" \
+        --script "home nds; wait 2400; press start; row Network homesync; shot hs-row; press a; shot hs-page; press a; shot hs-choose; press down; press a; wait 300; shot hs-code; press a; press start; sleep 300; wait 600; shot hs-paired; press down; shot hs-sync; press b; press b" \
         2> "$OUT/ui.log" || bad "banana-ui (Home server) exited $?"
     grep -q '^discover' "$SL" || bad "the Server row didn't look on the LAN: $(cat "$SL")"
     grep -q 'pair http://192.168.50.96:8092 .' "$SL" || bad "the code wasn't sent to pair: $(cat "$SL")"
@@ -1003,7 +1003,7 @@ if [ -x "$HERE/banana-ui" ]; then
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" FAKE_SYNC_FIND=romm "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FXR/roms" --data "$FXR/data" \
-        --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press a; press down; press a; wait 300; press a; press start; sleep 300; wait 600; shot hs-rhromm; sleep 2600; wait 600" \
+        --script "home 0; wait 2400; press start; row Network homesync; press a; press a; press down; press a; wait 300; press a; press start; sleep 300; wait 600; shot hs-rhromm; sleep 2600; wait 600" \
         2> "$OUT/ui-rhromm.log" || bad "banana-ui (RomM where Romhost's address was asked) exited $?"
     grep -q ' pair --romm http://' "$SL" || bad "RomM where Romhost's address was asked: no RomM pairing: $(cat "$SL")"
     grep -q '"token": "rmm_test"' "$FXR/data/romsync.json" 2>/dev/null || bad "RomM where Romhost's address was asked: not paired: $(grep 'home server' "$OUT/ui-rhromm.log")"
@@ -1014,7 +1014,7 @@ if [ -x "$HERE/banana-ui" ]; then
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$FX/data" \
-        --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press down; press down; press down; press down; press a; wait 300; shot sv-list; press a; wait 100; shot sv-game; press a; wait 300; press down; press down; press x; press x; wait 100; press a; wait 300; shot sv-restored" \
+        --script "home 0; wait 2400; press start; row Network homesync; press a; press down; press down; press down; press down; press down; press down; press down; press a; wait 300; shot sv-list; press a; wait 100; shot sv-game; press a; wait 300; press down; press down; press x; press x; wait 100; press a; wait 300; shot sv-restored" \
         2> "$OUT/ui-sv.log" || bad "banana-ui (Saves) exited $?"
     grep -q "resolve 5/autosave card" "$SL" || bad "Saves: this handheld's not chosen: $(cat "$SL")"
     [ "$(grep -c "^.* saves" "$SL")" -ge 2 ] || bad "Saves: the list not read again after a choice: $(cat "$SL")"
@@ -1022,7 +1022,7 @@ if [ -x "$HERE/banana-ui" ]; then
     cmp -s "$OUT/ui-sv-list-top.png" "$OUT/ui-sv-game-top.png" && bad "Saves: A didn't open a game"
     # (a game with nothing to choose: every button on it is safe. Two conflicts, the first settled: the next A opens the
     # list's, never settles the second's. Left during a choice and come back to: no freeze)
-    SAVESCRIPT="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press down; press down; press down; press down; press a; wait 300"
+    SAVESCRIPT="home 0; wait 2400; press start; row Network homesync; press a; press down; press down; press down; press down; press down; press down; press down; press a; wait 300"
     uis() { BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" FAKE_SYNC_SAVES=$1 "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$FX/data" --script "$SAVESCRIPT; $2" 2> "$OUT/ui-sv.log" || bad "banana-ui (Saves, $1) exited $?"; }
     : > "$SL"; uis queued "press a; wait 100; press down; press a; press x; press r; press a; wait 100; press b; wait 100"
     grep -q "resolve\\|restore\\|drop" "$SL" && bad "Saves: a game with no actions ran: $(cat "$SL")"
@@ -1050,7 +1050,7 @@ if [ -x "$HERE/banana-ui" ]; then
     printf 'wifi = on\n' >> "$FX/data/settings.conf"
     SL=$OUT/fake-sync-r.log
     export BANANA_RUN=$OUT/ui-run-r
-    HS="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press a"
+    HS="home 0; wait 2400; press start; row Network homesync; press a; press a"
     # ur <name> <script> [VAR=value...]: the menu on a card never paired, from the Home server choice page, with the
     # stand-in; its log in $OUT/ui-<name>.log. UR_SYNC_PID: a sync's pid in sync.pid from the start; UR_STATUS: the
     # last sync's status line
@@ -1103,7 +1103,7 @@ if [ -x "$HERE/banana-ui" ]; then
     # (Device name, the paired page's row after Systems: typed, renamed in RomM by banana-sync rename, the new name on the row)
     env BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press down; press down; press down; press down; press down; shot hs-namerow; press a; press b; press b; press b; press b; press b; type Den DS; press start; sleep 300; wait 600; wait 600; shot hs-renamed" \
+        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; row Network homesync; press a; press down; press down; press down; press down; press down; press down; press down; press down; shot hs-namerow; press a; press b; press b; press b; press b; press b; type Den DS; press start; sleep 300; wait 600; wait 600; shot hs-renamed" \
         2> "$OUT/ui-rename.log" || bad "banana-ui (rename) exited $?"
     grep -q ' rename Den DS$' "$SL" || bad "Device name: no rename asked: $(tail -3 "$SL")"
     grep -q '"name": "Den DS"' "$FX/data/romsync.json" || bad "Device name: the name not kept: $(cat "$FX/data/romsync.json")"
@@ -1214,7 +1214,7 @@ if [ -x "$HERE/banana-ui" ]; then
     printf '{"server": "http://192.168.50.96:8092", "token": "rh1_test", "serverName": "Test server"}\n' > "$FX/data/romsync.json"
     env BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press down; press down; press down; press down; press down; press down; shot hs-nobackend; press a; press a; sleep 300; wait 300" \
+        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; row Network homesync; press a; press down; press down; press down; press down; press down; press down; press down; press down; press down; shot hs-nobackend; press a; press a; sleep 300; wait 300" \
         2> "$OUT/ui-nobackend.log" || bad "banana-ui (no backend) exited $?"
     grep -q ' forget$' "$SL" || bad "a pairing naming no kind: Forget not the Romhost page's last row, or not run: $(cat "$SL")"
     grep -q 'home server: forgotten' "$OUT/ui-nobackend.log" || bad "Forget's end not taken: $(grep 'home server' "$OUT/ui-nobackend.log")"
@@ -1224,7 +1224,7 @@ if [ -x "$HERE/banana-ui" ]; then
     ug() { env BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$FX/data" --script "$1" 2> "$OUT/ui-get.log" || bad "banana-ui (Get games) exited $?"; }
-    GET="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; shot hs-getrow; press a; sleep 300; wait 300"
+    GET="home 0; wait 2400; press start; row Network homesync; press a; press down; press down; shot hs-getrow; press a; sleep 300; wait 300"
     ug "$GET; shot hs-get0; press a; shot hs-get1; press a; wait 100; press down; press a; sleep 300; wait 1100; shot hs-get2"
     grep -qx 'gba/Pocket Hack.gba' "$GL" 2>/dev/null || bad "Get games: A didn't put the game on the list: $(cat "$GL" 2>&1)"
     grep -qx 'gba/Orchard Tactics.gba' "$GL" && bad "Get games: a game on the card was put on the list"
@@ -1293,9 +1293,9 @@ if [ -x "$HERE/banana-ui" ]; then
     bs rce pair "$UE" "$CODE" > "$OUT/rce-pair.log" 2>&1 || bad "rce: pairing failed: $(st rce) $(cat "$OUT/rce-pair.log")"
     bs rce games >/dev/null 2>&1
     curl -s -XPOST "$UE/test/fault" -d '{"path": "GET /api/roms/.*/content/Peel", "kind": "slow", "arg": 30000, "count": 1}' >/dev/null
-    E_GET="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press a; sleep 300; wait 300"
+    E_GET="home 0; wait 2400; press start; row Network homesync; press a; press down; press down; press a; sleep 300; wait 300"
     # (Settings opened again on the group it was left on, Network: A at once)
-    E_OPEN="press start; press a; press up; press up; press a; press down; press down; press a; sleep 300; wait 300"
+    E_OPEN="press start; press a; press up; press a; press down; press down; press a; sleep 300; wait 300"
     E_WAIT="sleep 1000"; for i in $(seq 13); do E_WAIT="$E_WAIT; sleep 1000"; done
     # (the systems: Game Boy Advance, Nintendo DS, PlayStation; a system opens on its first game)
     E_SCRIPT="$E_GET; press down; press a; press a; sleep 800; wait 100; press b; press up; press a; press a; sleep 800; wait 100"
@@ -1380,7 +1380,7 @@ if [ -x "$HERE/banana-ui" ]; then
     [ "$(grep -c ' games$' "$SL")" = 1 ] || bad "Get games: another server's kept list was shown: $(cat "$SL")"
     rm -f "$GKF"
     # (saves to settle: counted on Manage saves' row and on Network's Home server row, nothing said with none)
-    NET="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; wait 100"
+    NET="home 0; wait 2400; press start; row Network homesync; wait 100"
     ug "$NET; shot net-settle0; press a; press down; press down; press down; press down; press down; press down; wait 100; shot hs-settle0"
     cp "$FX/data/romsync.json" "$OUT/romsync-plain.json"
     printf '{"backend": "romm", "server": "https://romm.example.com", "token": "rmm_test", "serverName": "RomM 5.4.1", "conflicts": {"5/autosave": {"path": "saves/gba/Orchard Tactics.srm", "why": "both changed"}}, "held": {"6/autosave": {"path": "saves/gba/Aaa.srm", "why": "a format this handheld doesn'"'"'t read"}}}\n' > "$FX/data/romsync.json"
@@ -1405,7 +1405,7 @@ if [ -x "$HERE/banana-ui" ]; then
     grep -qx 'homesync_slot = autosave' "$SCF" && grep -q 'home server: save slot autosave' "$OUT/ui-get.log" || bad "Save slot: emptied, not Autosave again: $(grep homesync_slot "$SCF")"
     cp "$OUT/romsync-plain.json" "$FX/data/romsync.json"
     # (Sync now as Wi-Fi comes back, pressed as the lid opens: it waits, and starts once Wi-Fi has an address)
-    HSN="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a"
+    HSN="home 0; wait 2400; press start; row Network homesync; press a"
     rm -f "$BANANA_RUN/sync.status"; : > "$SL"
     ug "$HSN; wifi coming; press down; press a; sleep 1000; wait 100; shot hs-wifiwait"
     grep -q 'home server: the sync waits for Wi-Fi' "$OUT/ui-get.log" || bad "Sync now with Wi-Fi coming back didn't wait: $(grep 'home server' "$OUT/ui-get.log")"
