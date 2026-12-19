@@ -473,6 +473,56 @@
       }
     },
     {
+      "id": "tougepocket",
+      "name": "TOUGE Pocket",
+      "tile": "TOUGE Pocket",
+      "kind": "game",
+      "developer": "VUME Studio",
+      "genre": "Racing",
+      "players": "1",
+      "releasedate": "20261219T000000",
+      "accent": "#19DCCD",
+      "summary": "Drift down three mountain roads and race your ghost on two screens.",
+      "description": "Chase your best time or link drifts on Night Pass, Cedar Ridge and East Hairpin. Follow the car on the top screen and tap the map below to see the next bends. Earn credits to unlock cars and paint in the garage. Hold A to accelerate, B to brake, R1 for the handbrake and R2 for nitrous. Press Y to recover and START to pause. The Store keeps your garage, records and ghosts on the card.",
+      "icon": "apps/tougepocket/icon.png",
+      "screenshots": [
+        "apps/tougepocket/screen-top.png",
+        "apps/tougepocket/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/touge-pocket",
+        "tag_prefix": "v",
+        "asset": "tougepocket-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "tougepocket",
+        "dest": "/storage/.config/rocknixds/tougepocket",
+        "check": "touge",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "touge"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "tougepocket",
+        "folder": "/storage/.config/rocknixds/apps/tougepocket",
+        "entry": "TOUGE Pocket.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
       "id": "dodakvarter",
       "name": "Döda Kvarter",
       "tile": "Döda Kvarter",
