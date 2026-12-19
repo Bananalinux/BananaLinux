@@ -7,6 +7,8 @@
 // keeps working.
 (function (global) {
   "use strict";
+  // Translate only editor-owned messages, never theme data or protocol values.
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
 
   const DEFAULT_SCRIPT = "home 0; wait 900; shot home; press right; wait 700; shot home2; press a; wait 900; shot lib; press down; wait 600; shot lib2; press a; wait 400; shot launch";
 
@@ -31,7 +33,7 @@
         this.available = false;
         this.themesDir = "";
         this.localThemes = "";
-        this.detail = "no preview server (open the page with tools/theme-studio/serve.py for exact previews)";
+        this.detail = T("no preview server (open the page with tools/theme-studio/serve.py for exact previews)");
       }
       return this.available;
     },
@@ -42,7 +44,7 @@
       const body = JSON.stringify({ theme: theme, script: script || DEFAULT_SCRIPT, size: size || "640x480", assets: assets || [] });
       const r = await fetch("api/render", { method: "POST", headers: { "content-type": "application/json" }, body: body });
       if (!r.ok) {
-        let msg = "render failed (HTTP " + r.status + ")";
+        let msg = T("render failed (HTTP ") + r.status + ")";
         try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (e) { /* ignore */ }
         throw new Error(msg);
       }
@@ -59,7 +61,7 @@
       const body = JSON.stringify({ name: name, theme: theme, assets: assets || [] });
       const r = await fetch("api/themes/save", { method: "POST", headers: { "content-type": "application/json" }, body: body });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((j && j.error) || ("save failed (HTTP " + r.status + ")"));
+      if (!r.ok) throw new Error((j && j.error) || (T("save failed (HTTP ") + r.status + ")"));
       return j;
     },
 
@@ -68,7 +70,7 @@
       const body = JSON.stringify({ name: name, theme: theme, assets: assets || [] });
       const r = await fetch("api/send", { method: "POST", headers: { "content-type": "application/json" }, body: body });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((j && j.error) || ("send failed (HTTP " + r.status + ")"));
+      if (!r.ok) throw new Error((j && j.error) || (T("send failed (HTTP ") + r.status + ")"));
       return j;
     },
   };

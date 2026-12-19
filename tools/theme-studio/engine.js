@@ -10,6 +10,8 @@
 // fetch() anything) as well as from any static host. Nothing is sent anywhere.
 (function (global) {
   "use strict";
+  // Translate only editor-owned messages, never theme data or protocol values.
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
 
   const BUTTONS = { left: 0, right: 1, up: 2, down: 3, a: 4, b: 5, x: 6, y: 7, l: 8, r: 9 };
   const THEME_DIR = "/theme";
@@ -29,7 +31,7 @@
       const self = this;
       this._loading = new Promise(function (resolve) {
         const start = () => {
-          if (typeof global.BananaEngineModule !== "function") { self.fail("wasm/banana-engine.js didn't define the engine"); return resolve(false); }
+          if (typeof global.BananaEngineModule !== "function") { self.fail(T("wasm/banana-engine.js didn't define the engine")); return resolve(false); }
           self.build = global.BananaEngineBuild || null;
           global.BananaEngineModule({
             print: function () {},
@@ -52,14 +54,14 @@
             self.applyHost();
             self.state = "ready";
             resolve(true);
-          }, function (e) { self.fail("the engine didn't start: " + (e && e.message || e)); resolve(false); });
+          }, function (e) { self.fail(T("the engine didn't start: ") + (e && e.message || e)); resolve(false); });
         };
         if (typeof global.BananaEngineModule === "function") return start();
-        if (typeof document === "undefined") { self.fail("no document to load the engine into"); return resolve(false); }
+        if (typeof document === "undefined") { self.fail(T("no document to load the engine into")); return resolve(false); }
         const s = document.createElement("script");
         s.src = src || "wasm/banana-engine.js";
         s.onload = start;
-        s.onerror = function () { self.fail("wasm/banana-engine.js isn't there (build it with tools/theme-studio/wasm/build.sh)"); resolve(false); };
+        s.onerror = function () { self.fail(T("wasm/banana-engine.js isn't there (build it with tools/theme-studio/wasm/build.sh)")); resolve(false); };
         document.head.appendChild(s);
       });
       return this._loading;
@@ -166,7 +168,7 @@
         const kv = /^name\s*=\s*(.*)$/.exec(ln);
         if (cur && kv) cur.name = kv[1];
       });
-      out.push({ id: "favorites", name: "Favorites" }, { id: "recently-played", name: "Recently played" }, { id: "search", name: "Search" });
+      out.push({ id: "favorites", name: T("Favorites") }, { id: "recently-played", name: T("Recently played") }, { id: "search", name: T("Search") });
       const look = {};
       this.readText("/rnds/systems.cfg").split("\n").forEach(function (ln) {
         const t = ln.replace(/#.*$/, "").trim().split(/\s+/);

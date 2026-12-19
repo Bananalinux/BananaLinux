@@ -5,6 +5,8 @@
 // A classic script with no dependencies, so it works from file://.
 (function (global) {
   "use strict";
+  // Translate only editor-owned messages, never theme data or protocol values.
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
 
   const CRC = (function () {
     const t = new Uint32Array(256);
@@ -57,7 +59,7 @@
       return new Uint8Array(await new Response(s).arrayBuffer());
     }
     if (typeof require === "function") return new Uint8Array(require("zlib").inflateRawSync(data));
-    throw new Error("this browser can't unpack compressed zip files");
+    throw new Error(T("this browser can't unpack compressed zip files"));
   }
 
   // Uint8Array (a .zip) -> [{ path, data: Uint8Array }] (folders left out). Throws on something that isn't one
@@ -66,12 +68,12 @@
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
     let end = -1;
     for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 65535); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
-    if (end < 0) throw new Error("not a zip file");
+    if (end < 0) throw new Error(T("not a zip file"));
     const count = v.getUint16(end + 10, true);
     let p = v.getUint32(end + 16, true);
     const out = [];
     for (let k = 0; k < count; k++) {
-      if (v.getUint32(p, true) !== 0x02014b50) throw new Error("a damaged zip file");
+      if (v.getUint32(p, true) !== 0x02014b50) throw new Error(T("a damaged zip file"));
       const flags = v.getUint16(p + 8, true), method = v.getUint16(p + 10, true);
       const csize = v.getUint32(p + 20, true), nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
       const lho = v.getUint32(p + 42, true);
@@ -79,13 +81,13 @@
       const name = flags & 0x800 ? new TextDecoder().decode(nameBytes) : Array.from(nameBytes, (c) => String.fromCharCode(c)).join("");
       p += 46 + nlen + xlen + clen;
       if (name.endsWith("/")) continue;
-      if (flags & 1) throw new Error(name + " is encrypted");
+      if (flags & 1) throw new Error(name + T(" is encrypted"));
       const start = lho + 30 + v.getUint16(lho + 26, true) + v.getUint16(lho + 28, true);
       const raw = b.subarray(start, start + csize);
       let data;
       if (method === 0) data = raw.slice();
       else if (method === 8) data = await inflateRaw(raw);
-      else throw new Error(name + " is packed in a way this can't unpack (method " + method + ")");
+      else throw new Error(name + T(" is packed in a way this can't unpack (method ") + method + ")");
       out.push({ path: name.replace(/\\/g, "/"), data: data });
     }
     return out;
