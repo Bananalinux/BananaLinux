@@ -78,7 +78,7 @@
       "fill": "=pane", "border": 1, "borderColor": "=edge", "onTap": "=tap",
       "children": [
         { "type": "group", "layout": "row", "padding": 6, "h": 20, "radius": 10, "fill": "=chip",
-          "children": [ { "type": "text", "y": -2, "text": "=key", "font": "inter-bold", "size": 10, "color": "=chipInk" } ] },
+          "children": [ { "type": "text", "y": -2, "text": "=key", "font": "inter-bold", "size": 11, "color": "=chipInk" } ] },
         { "type": "text", "text": "=label", "font": "inter-medium", "size": 14, "color": "=ink", "y": 2 }
       ]
     },
@@ -175,7 +175,7 @@
             { "type": "image", "src": "{sys.resumeArt}", "fallback": "{sys.icon}", "fit": "cover", "x": 9, "y": 8, "w": 42, "h": 42,
               "radius": 8, "placeholder": "=alpha(sys.color, 0.8)" },
             { "type": "text", "x": 62, "y": 10, "text": "{upper(either(sys.resumeEyebrow, 'Last played'))}", "font": "inter-semibold",
-              "size": 10, "spacing": 0.5, "color": "=soft" },
+              "size": 11, "spacing": 0.5, "color": "=soft" },
             { "type": "text", "x": 62, "y": 25, "w": 250, "text": "{sys.resumeTitle}", "font": "inter-semibold", "size": 17.5, "color": "=ink" }
           ] }
         ] }
