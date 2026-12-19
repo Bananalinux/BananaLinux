@@ -246,7 +246,7 @@ are wrapped once, when it opens, to the width of the font's own layout (kerning 
 longer than a line where the line is full, Chinese and Japanese between characters (the CJK pixel font is loaded for a
 file that needs it). Where each file was left is kept for the session in Files' store of folders' places.
 
-**SSH** (Settings > Network, off by default): dropbear with keys only, as root. The keys are written in
+**SSH** (Settings > System > Developer options, off by default; hiding them turns it off): dropbear with keys only, as root. The keys are written in
 `banana/ssh/authorized_keys` on the card and copied to `/run/banana/ssh` (mode 0600, which exFAT can't hold;
 `/root/.ssh` points there); the host key is made once per card. Logs and `sleep_debug`'s timings can be read
 on a computer without taking the card out. sftp and scp work too (gesftpserver as dropbear's `sftp-server`).

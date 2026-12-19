@@ -967,7 +967,7 @@ namespace banana
 		items.back().hints = { "Wi-Fi on. A on Networks joins one.", "Wi-Fi off. Saves battery." };
 		add(W, "phone", "Network", "Networks nearby. A on one joins it.", "", "network", {}, {}, Item::PAGE);
 		add(W, "phone", "Bluetooth", "Controllers, headphones and speakers.", "", "net_bt", {}, {}, Item::PAGE);
-		add(W, "phone", "File sharing", "Share the card on your network: on or off, login, password and SSH.", "", "net_share", {}, {}, Item::PAGE);
+		add(W, "phone", "File sharing", "Share the card on your network: on or off, login and password.", "", "net_share", {}, {}, Item::PAGE);
 		// the Bluetooth page (Network > Bluetooth)
 		{
 			const char* BT = "Bluetooth";
@@ -979,7 +979,7 @@ namespace banana
 				menu, "bt_audio", { "Low latency", "Best quality" }, { "latency", "quality" });
 			items.back().hints = { "The sound as close to the picture as Bluetooth gets: for games.", "The best sound the headphones have, a little later and a little more battery." };
 		}
-		// the File sharing page (Network > File sharing), SSH with it
+		// the File sharing page (Network > File sharing)
 		{
 			const char* FS = "File sharing";
 			add(FS, "phone", "File sharing", "The card as a shared folder on your network, over Wi-Fi.", menu, "share", { "Off", "On" }, { "off", "on" });
@@ -988,8 +988,6 @@ namespace banana
 				menu, "share_login", { "Name and password", "Guest" }, { "password", "guest" });
 			items.back().hints = { "The name and password below, for SMB and SFTP. Windows needs one.", "Anyone on the network, and no SFTP. Only on a network you trust." };
 			add(FS, "phone", "Sharing name and password", "", "", "share_account", {}, {}, Item::PAGE);
-			add(FS, "phone", "SSH", "A shell on the handheld from a computer, over Wi-Fi.", menu, "ssh", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "Off.", "On: ssh root@<address>." };
 		}
 		add(W, "phone", "Home server", "Your saves synced, and your games, from your own RomM or Romhost server.",
 			"", "homesync", {}, {}, Item::PAGE);
@@ -1101,6 +1099,9 @@ namespace banana
 		add("Developer options", "gear", "Flight recorder", "Records what the handheld does, in banana/logs/sessions on the card.", power, "recorder",
 			{ "Off", "On" }, { "off", "on" });
 		items.back().hints = { "Not recording.", "Recording. Hold Select for 2 seconds to mark a moment." };
+		// (SSH: root, for working on Banana itself; here rather than with File sharing, whose login it doesn't use)
+		add("Developer options", "gear", "SSH", "A shell on the handheld from a computer, over Wi-Fi.", menu, "ssh", { "Off", "On" }, { "off", "on" });
+		items.back().hints = { "Off.", "On: ssh root@<address>." };
 		add("Developer options", "gear", "Hide developer options", "Takes the Developer options row away again (A seven times on System > About brings it back). Press A twice.",
 			"", "dev_hide", { "" }, { "" }, Item::ACTION);
 		// the hotkey pages: System > Hotkeys (everywhere and the menu) and one for each emulator (from Nintendo DS and
@@ -1599,6 +1600,12 @@ namespace banana
 				if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
 		inGroups = true;
 		devOn = getConfValue(data + "/settings.conf", "developer", "off") == "on";
+		// SSH on from before it moved here (it was with File sharing): its row stays in reach
+		if (!devOn && getConfValue(data + "/settings.conf", "ssh", "off") == "on")
+		{
+			devOn = true;
+			setConfValue(data + "/settings.conf", "developer", "on");
+		}
 		aboutTaps = 0;
 		if (!devOn && (items[sel].key == "developer" || items[sel].section == "Developer options")) sel = 0;
 		gsel = std::min(groupOf(sel), gridCount() - 1);	// (Power has no tile: back on the first)
@@ -1820,6 +1827,9 @@ namespace banana
 				armed = -1;
 				devOn = false;
 				setConfValue(data + "/settings.conf", "developer", "off");
+				// (as a phone's USB debugging: hidden developer options leave nothing of theirs running)
+				for (auto& r : items)
+					if (r.key == "ssh" && r.at != 0) { r.at = 0; save(r); }
 				for (size_t i = 0; i < items.size(); i++) if (items[i].key == "about") sel = (int)i;
 				top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
 				toast("Developer options hidden", "A seven times on System > About brings them back.", 0x6ad07a, 1, 4000);
