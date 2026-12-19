@@ -1063,6 +1063,7 @@ namespace banana
 		std::vector<float> chipXs(const std::vector<Chip>& cs, std::vector<float>& ws);
 		std::vector<Chip> keyboardChips();
 		std::vector<Chip> networkChips();	// the Wi-Fi networks page's buttons
+		std::vector<Chip> bluetoothChips();	// the Bluetooth devices page's
 		std::vector<Chip> achChips(int n);	// the Achievements page's buttons: Back, and L / R Page for a list longer than the panel
 		// the reader (settings_text.cpp, #173, #203): a text file on both panels, read-only, opened by Files and by a game's
 		// page (its guide); B goes back to textBack. openText: "" when it opened, else why not (a file that isn't text).

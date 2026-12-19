@@ -4339,7 +4339,7 @@ namespace banana
 
 	Settings::Result Settings::touchBluetooth(float cx, float cy)
 	{
-		if (downY >= 418 && downY <= 466) return pressBluetooth(downX < 320 ? Key::B : Key::A);
+		if (downY >= 418 && downY <= 466) return pressBluetooth(chipAt(bluetoothChips(), downX));
 		for (int r = 0; r < ROWS && btop + r < (int)btDevs.size(); r++)
 		{
 			float ry = 82 + r * 64;
@@ -4357,10 +4357,19 @@ namespace banana
 		return NONE;
 	}
 
+	// (X as on the Wi-Fi networks page, and for the same reason)
+	std::vector<Settings::Chip> Settings::bluetoothChips()
+	{
+		const bt::Device* cur = bsel < (int)btDevs.size() ? &btDevs[bsel] : nullptr;
+		std::vector<Chip> cs = { { Key::B, "B", "Back" }, { Key::X, "X", btEnabled ? "Search" : "Turn on" } };
+		std::string act = !cur || !btBusy.empty() || !btEnabled ? "" : !cur->paired ? "Pair" : cur->connected ? "Disconnect" : "Connect";
+		if (!act.empty()) cs.push_back({ Key::A, "A", act, true });
+		return cs;
+	}
+
 	void Settings::renderBluetooth()
 	{
 		SPal p = pal(light);
-		const bt::Device* cur = bsel < (int)btDevs.size() ? &btDevs[bsel] : nullptr;
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
@@ -4408,14 +4417,7 @@ namespace banana
 			{ AsNamed named(*this); text(fit(d.name, true, 20, right - 38), true, 20, 38, y + 16, c); }
 		}
 		if (btDevs.empty() && btEnabled && !btScanning && btScanned) text("No devices found. X searches again.", true, 20, 38, 98, p.muted);
-		float bw = faceWidth("B", "Back");
-		face("B", "Back", 18, bw);
-		std::string act = !cur || !btBusy.empty() || !btEnabled ? "" : !cur->paired ? "Pair" : cur->connected ? "Disconnect" : "Connect";
-		if (!act.empty())
-		{
-			float aw = faceWidth("A", act);
-			face("A", act, 622 - aw, aw);
-		}
+		drawChips(bluetoothChips());
 		be->endScreen();
 	}
 
