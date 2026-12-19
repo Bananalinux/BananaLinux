@@ -178,26 +178,26 @@ settings		FSR	FSR
 settings		LCD (DS colours)	LCD (DS colours)
 settings		LCD 1x	LCD 1x
 settings		LCD 3x	LCD 3x
-settings		Fast LCD	Fast LCD
-settings		DS colours	DS colours
-settings		Retro	Retro
-settings		Bevel	Bevel
-settings		Sharp bilinear	Sharp bilinear
-settings		Sharp + scanlines	Sharp + scanlines
-settings		Fast CRT	Fast CRT
+settings		Fast LCD	快速 LCD
+settings		DS colours	DS 原色
+settings		Retro	复古
+settings		Bevel	浮雕
+settings		Sharp bilinear	锐利双线性
+settings		Sharp + scanlines	锐化＋扫描线
+settings		Fast CRT	快速 CRT
 settings		Integer	整数
-settings		Integer fill	Integer fill
-settings		LCD grid 2x	LCD grid 2x
+settings		Integer fill	整数倍填充
+settings		LCD grid 2x	LCD 网格 2 倍
 settings		Dot (MiZai)	Dot (MiZai)
 settings		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-settings		Retro tiles	Retro tiles
+settings		Retro tiles	复古方格
 settings		DraStic LCD	DraStic LCD
 settings		DraStic LCD + colours	DraStic LCD + colours
 settings		DraStic Quilez	DraStic Quilez
-settings		DraStic sharp	DraStic sharp
-settings		DraStic sharp + colours	DraStic sharp + colours
-settings		DraStic fast LCD	DraStic fast LCD
-settings		DraStic fast LCD + colours	DraStic fast LCD + colours
+settings		DraStic sharp	DraStic 锐化
+settings		DraStic sharp + colours	DraStic 锐化＋色彩增强
+settings		DraStic fast LCD	DraStic 快速 LCD
+settings		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增强
 settings		Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None costs no GPU work.	清晰：精确像素区域缩放。网格与 LCD：DS 的屏幕网格。原色：DS 自身的、较暗淡的色彩。CRT：电视的扫描线。FSR：边缘平滑，最耗性能。无：不占用 GPU。
 settings		Shader	着色器
 settings		3D resolution	3D 分辨率
@@ -247,7 +247,7 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	10 秒后
 settings		After 30 s	30 秒后
 settings		After 1 minute	1 分钟后
-settings		Pokémon companion	Pokémon companion
+settings		Pokémon companion	宝可梦助手
 settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	宝可梦 红宝石、蓝宝石、绿宝石、火红与叶绿（英文版）在第二屏幕上的显示：队伍及其等级、HP 与招式；对战中显示对手、其属性，以及各招式对其的效果。随游戏运行实时读取；其他游戏保持面板不变。需要开启「第二屏幕」。灵感来自 Lidor Itzhari 的 PokeDaisy。
 settings		Game companion	游戏伴侣
 settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	其他 Game Boy Advance 游戏在第二屏幕上的显示：随游戏运行展示七个页面（状态、细看、战斗、地图、背包、收集品、进度），能读取时从游戏获取，不能时则显示备注。宝可梦游戏仍使用宝可梦伴侣。需要开启「第二屏幕」。灵感来自 Lidor Itzhari 的 PokeDaisy。
@@ -612,30 +612,30 @@ bananads		Crisp	Crisp
 bananads		Crisp + DS colours	Crisp + DS colours
 bananads		LCD grid	LCD grid
 bananads		LCD grid + colours	LCD grid + colours
-bananads		LCD grid 2x	LCD grid 2x
+bananads		LCD grid 2x	LCD 网格 2 倍
 bananads		FSR	FSR
 bananads		LCD (DS colours)	LCD (DS colours)
 bananads		LCD 1x	LCD 1x
 bananads		LCD 3x	LCD 3x
-bananads		Fast LCD	Fast LCD
-bananads		DS colours	DS colours
-bananads		Retro	Retro
-bananads		Bevel	Bevel
-bananads		Sharp bilinear	Sharp bilinear
-bananads		Sharp + scanlines	Sharp + scanlines
-bananads		Fast CRT	Fast CRT
+bananads		Fast LCD	快速 LCD
+bananads		DS colours	DS 原色
+bananads		Retro	复古
+bananads		Bevel	浮雕
+bananads		Sharp bilinear	锐利双线性
+bananads		Sharp + scanlines	锐化＋扫描线
+bananads		Fast CRT	快速 CRT
 bananads		Integer	Integer
-bananads		Integer fill	Integer fill
+bananads		Integer fill	整数倍填充
 bananads		Dot (MiZai)	Dot (MiZai)
 bananads		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-bananads		Retro tiles	Retro tiles
+bananads		Retro tiles	复古方格
 bananads		DraStic LCD	DraStic LCD
 bananads		DraStic LCD + colours	DraStic LCD + colours
 bananads		DraStic Quilez	DraStic Quilez
-bananads		DraStic sharp	DraStic sharp
-bananads		DraStic sharp + colours	DraStic sharp + colours
-bananads		DraStic fast LCD	DraStic fast LCD
-bananads		DraStic fast LCD + colours	DraStic fast LCD + colours
+bananads		DraStic sharp	DraStic 锐化
+bananads		DraStic sharp + colours	DraStic 锐化＋色彩增强
+bananads		DraStic fast LCD	DraStic 快速 LCD
+bananads		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增强
 bananads		Shader	着色器
 bananads		Edge marking	边缘描边
 bananads		Fog	雾效
@@ -996,7 +996,7 @@ settings		ROCKNIXDS Pixel's two palettes, dark or light for daylight; Carts (exp
 settings		The top screen's backlight. F + volume changes both screens anywhere, in games too.	上屏幕的背光。按 F + 音量键可在任何地方（包括游戏中）同时调节两块屏幕。
 settings		The bananas and the cartridge while Banana starts, and backwards when it shuts down. Off goes straight to the menu once it is ready, and straight to black.	Banana 启动时显示的香蕉与卡带，关机时反向播放。关闭后，准备就绪便直接进入菜单，关机则直接黑屏。
 settings		SuperDrastic: DraStic straight onto both panels, with its own governor. BananaDS: Banana's own emulator (melonDS's core). Both draw 3D with the Gengis Engine at 2x and have their menu on L3; each keeps its own settings below. X on a game in the library picks one for that game alone.	SuperDrastic：DraStic 直接铺满两块屏幕，使用其自带的调度器。BananaDS：Banana 自家的模拟器（基于 melonDS 内核）。两者均用 Gengis Engine 以 2 倍分辨率渲染 3D，并拥有 L3 菜单；各自的设置在下方保留。在游戏库中对某游戏按 X 可单独为其指定其一。
-settings		Sharp pixels (integer)	Sharp pixels (integer)
+settings		Sharp pixels (integer)	锐利像素（整数倍）
 settings		Sharp pixels: every DS pixel an exact square, no blur (4x4 on the RG DS Plus, 2x2 in a frame on the RG DS). Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None: smooth scaling, no GPU work. Your own: .frag files in banana/shaders (letters, digits and . _ + - in the name).	Sharp pixels：每个 DS 像素都是精确的方块，无模糊（RG DS Plus 上为 4×4，RG DS 上为带边框的 2×2）。Crisp：精确的像素面积缩放。Grid 与 LCD：DS 的屏幕网格。Colours：DS 自身的、较暗的原色。CRT：电视的扫描线。FSR：平滑边缘，最耗费性能。None：平滑缩放，不占用 GPU。自定义：banana/shaders 中的 .frag 文件（名称只能包含字母、数字以及 . _ + -）。
 settings		2x draws the DS's 3D at twice its size on these panels. 1x is the DS's own, the lightest. 3x and 4x (experimental): three or four times (4x is the RG DS Plus panels' own size), the sharpest and the heaviest: a busy 3D scene can drop below full speed.	2x 在这些屏幕上以两倍尺寸绘制 DS 的 3D 画面。1x 为 DS 原生分辨率，最轻量。3x 与 4x（实验性）：三倍或四倍（4x 即 RG DS Plus 屏幕的原生尺寸），最清晰也最耗费性能：繁忙的 3D 场景可能低于全速。
 settings		Accurate is melonDS's own. Fast lets the two CPUs run longer between meeting (about 10% faster), but it can break a game: Golden Sun: Dark Dawn loses its 3D world.	精确：melonDS 自带的模式。快速：让两颗 CPU 在两次同步之间运行更久（约快 10%），但可能导致游戏异常：《黄金太阳：黑暗黎明》会丢失其 3D 场景。
@@ -1066,7 +1066,7 @@ settings		On: quitting keeps where you are, and the game goes on from there next
 settings		A look for the systems RetroArch runs: a handheld's LCD grid, a CRT's scanlines, or sharp pixels at any size. RetroArch's own Shaders menu still picks any of libretro's presets.	为 RetroArch 运行的系统提供外观：掌机的 LCD 网格、CRT 的扫描线，或任意尺寸的锐利像素。RetroArch 自身的「着色器」菜单仍可选择 libretro 的任何预设。
 settings		LCD	LCD
 settings		CRT	CRT
-settings		Sharp pixels	Sharp pixels
+settings		Sharp pixels	锐利像素
 settings		Audio latency	音频延迟
 settings		RetroArch's audio buffer. Low is the quickest to react and can crackle on a busy game; Safe has the most margin (and the most delay).	RetroArch 的音频缓冲。低：反应最快，但在繁忙游戏中可能出现爆音；安全：余量最大（延迟也最大）。
 settings		Low (32 ms)	低（32 毫秒）
@@ -3510,3 +3510,15 @@ menu	Menu	run-retroarch: the {value}	RetroArch：{value}
 settings	Settings: updates (progress and errors)	the update repository changed since the check: Check for updates again	检查更新后更新源已变更，请重新检查更新
 menu	Menu	{prog} cannot be started (no executable bit)	无法启动 {prog}（缺少可执行权限）
 menu	Menu	{prog} is missing from this image	当前系统镜像缺少 {prog}
+settings		Save state	即时存档
+settings		Load state	即时读档
+settings		Screenshot	截图
+settings		Swap screens	交换上下屏
+settings		Blow on the mic	对麦克风吹气
+settings		Device	设备型号
+settings		, charging	，充电中
+settings		{n}%, charging	{n}%，充电中
+settings		None yet	暂无
+files		Replace	替换
+files		Empty	空
+settings		FXAA	FXAA 抗锯齿
