@@ -17,15 +17,15 @@ RetroArch’s Ozone driver expects the full `ozone/` asset tree under `/usr/shar
 ## Affected files
 
 - `buildroot/package/retroarch/retroarch.mk` — pin/download the Ozone asset source and install the full `ozone/` subtree; preserve existing RGUI fonts.
-- Package hash/checksum metadata if the download mechanism uses one.
-- Relevant RetroArch config only if an explicit assets path is needed; do not add an `--ignore-missing-assets` workaround or fake fallback.
+- A `retroarch.hash` file: there is none today and `BR2_DOWNLOAD_FORCE_CHECK_HASHES` is unset in all three defconfigs, so add one if a tarball is pinned.
+- No config change for the path: it is already set (`etc/banana/retroarch.cfg:33`, and `run-retroarch:194-195` forces it); do not add an `--ignore-missing-assets` workaround or fake fallback.
 - Build-time asset assertion script/hook in the package or CI.
 
 ## Implementation plan
 
-1. Pin the `retroarch-assets` archive (or required archive/tree) at a known-good commit/tag compatible with RetroArch v1.22.2 and the existing pinned RGUI font commit; prefer one reproducible source that contains both the RGUI fonts and the complete Ozone tree, or pin both coherently.
+1. Today the package fetches single raw files; for a whole `ozone/` tree, follow the joypad tarball already in `retroarch.mk` (`EXTRA_DOWNLOADS` plus a post-extract hook). Pin the `retroarch-assets` archive (or required archive/tree) at a known-good commit/tag compatible with RetroArch v1.22.2 and the existing pinned RGUI font commit; prefer one reproducible source that contains both the RGUI fonts and the complete Ozone tree, or pin both coherently.
 2. Install `ozone/` to `/usr/share/retroarch/assets/ozone/` with the exact paths Ozone expects: fonts (`regular.ttf`, `bold.ttf`), PNG theme/background/cursor files, and `ozone/png/icons` (plus any required fallback/localized font files). Keep existing RGUI fonts and Russian/CJK/Polish localization paths intact; avoid duplicating or overwriting them with a conflicting version.
-3. Prefer the standard asset root RetroArch searches; only set an explicit assets path if the packaging layout cannot match the default. Preserve file modes/permissions only where needed.
+3. Install under the assets path the config already sets. Preserve file modes/permissions only where needed.
 4. Add a build-time assertion that enumerates required Ozone files (at minimum the fonts, icon directory set, and core PNG theme assets) and fails the package build if any are missing; do not let the build succeed with partial assets.
 5. Verify package install size and clean-build reproducibility; do not introduce a network fetch at runtime.
 
@@ -51,3 +51,7 @@ Requires RG DS and RG DS Plus (or the supported model) hardware with the rebuilt
 - The pinned asset commit/tag must match the RetroArch version’s expected Ozone asset layout; verify the exact required file list from the pinned source rather than guessing.
 - Keep the fix scoped to packaging; do not paper over missing assets with fallback icons.
 - No open PR covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: there is no hash file to update; the assets path is already set in `retroarch.cfg` and `run-retroarch`; the tarball pattern in `retroarch.mk` is the precedent for a whole tree. What Ozone needs at v1.22.2 beyond `ozone/` (e.g. `xmb/` or `pkg/` fonts) was not checked against RetroArch's source.
