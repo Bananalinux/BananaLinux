@@ -3655,6 +3655,31 @@ int main(int argc, char** argv)
 		if (!gbaDecided)
 			run = pickRun(sd, rom);
 		std::string cmd = replaceAll(replaceAll(run, "%ROM%", shellQuote(rom)), "%SYSTEM%", shellQuote(sd.id));
+		// A run line the menu cannot start: said on screen and in the log, and no game is started. The menu runs the line
+		// as it is (sh -c), so a launcher without its executable bit ends at once with status 126 and the menu simply came
+		// back, with nothing to say why (0.8.0 Beta: run-easy, so every PSP and Dreamcast game).
+		{
+			const std::string prog = run.substr(0, run.find(' '));
+			std::string why;
+			if (!prog.empty() && prog[0] == '/')
+			{
+				struct stat st;
+				if (stat(prog.c_str(), &st) != 0) why = prog + " is missing from this image";
+				else if (!S_ISREG(st.st_mode) || access(prog.c_str(), X_OK) != 0) why = prog + " cannot be started (no executable bit)";
+			}
+			if (!why.empty())
+			{
+				logf("launch refused: %s (%s)", why.c_str(), cmd.c_str());
+				recordEvent("game", "refused: %s", why.c_str());
+				{
+					std::lock_guard<std::mutex> l(worker.uiLock);
+					events.show("The game couldn't start", why, 2, 0xffb340, nowMs());
+				}
+				sound.play("notify");
+				dirty = true;
+				return;
+			}
+		}
 		const double letGo = nowMs();
 		logf("starting %s: %s", sd.id.c_str(), cmd.c_str());
 		{
@@ -3889,12 +3914,30 @@ int main(int argc, char** argv)
 		double start = nowMs();
 		// (#338: the time away from it, the lid shut or asleep, comes off the game's time at its end: bananad's count)
 		const double away0 = awayNow();
+		// What the launcher says (its stdout and its stderr) goes to a file of this game's own, and from there into the
+		// menu's log when the game ends, as it always did: a game that ended at once can then say why on screen.
+		const std::string gameLog = o.data + "/logs/game.log";
+		int gameLogFd = ::open(gameLog.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		if (gameLogFd < 0)
+		{
+			mkdir((o.data + "/logs").c_str(), 0755);
+			gameLogFd = ::open(gameLog.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		}
+		if (gameLogFd < 0) logf("game log: %s: the launcher's words stay in the menu's log only", strerror(errno));
 		pid_t pid = fork();
 		// The parent lets go of its copy of the lease right away, whether the fork worked or not: the child has its own
 		// through the fd table it inherited, and a fork that failed (pid < 0) would otherwise leak the lease fd, which
 		// nothing else closes on that path.
 		if (pid != 0 && leaseFd >= 0) { ::close(leaseFd); leaseFd = -1; }
-		if (pid < 0) logf("fork failed: %s", strerror(errno));
+		if (pid != 0 && gameLogFd >= 0) { ::close(gameLogFd); gameLogFd = -1; }	// (the child has its own)
+		if (pid < 0)
+		{
+			logf("fork failed: %s", strerror(errno));
+			{
+				std::lock_guard<std::mutex> l(worker.uiLock);
+				events.show("The game couldn't start", std::string("The menu could not start it: ") + strerror(errno), 2, 0xffb340, nowMs());
+			}
+		}
 		if (pid > 0) logf("game start: the menu let go in %.0f ms (the sound device %.0f ms)", start - letGo, soundMs);
 		if (pid == 0)
 		{
@@ -3917,6 +3960,13 @@ int main(int argc, char** argv)
 			{
 				setenv(BOVL_ENV, ndsOverlay.file().c_str(), 1);
 				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
+			}
+			// the launcher's own words to this game's log (the menu's log gets them when the game ends)
+			if (gameLogFd >= 0)
+			{
+				dup2(gameLogFd, 1);
+				dup2(gameLogFd, 2);
+				if (gameLogFd > 2) ::close(gameLogFd);
 			}
 			execl("/bin/sh", "sh", "-c", cmd.c_str(), (char*)nullptr);
 			_exit(127);
@@ -4026,6 +4076,62 @@ int main(int argc, char** argv)
 		const double away1 = awayNow();
 		long secs = playSeconds(start, nowMs(), away0, away1);
 		logf("game ended after %ld s (status %d), not counting %.0f s away (the lid shut, asleep)", secs, status, away1 > away0 ? away1 - away0 : 0.0);
+		// what the launcher said: into the menu's log, as it always was, and the file stays until the next game replaces it
+		std::string said;
+		if (gameLogFd >= 0) { ::close(gameLogFd); gameLogFd = -1; }
+		{
+			std::ifstream f(gameLog);
+			std::string ln;
+			while (std::getline(f, ln) && said.size() < 16384) said += ln + "\n";
+		}
+		if (!said.empty())
+		{
+			fprintf(stderr, "banana-ui: what %s's launcher said:\n%s", sd.id.c_str(), said.c_str());
+			fflush(stderr);
+		}
+		// A game that ended at once without playing: say so on screen, with the launcher's own words. The menu came back
+		// with nothing at all before (a launcher that could not start, a missing one, an emulator that refused).
+		if (pid > 0 && secs < 3 && (WIFSIGNALED(status) || (WIFEXITED(status) && WEXITSTATUS(status) != 0)))
+		{
+			std::string why = "It ended at once (status " + std::to_string(WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)) + ").";
+			std::string firstLine, diagLine, errLine;
+			auto isLauncherInfo = [](const std::string& s) {
+				static const char* const prefixes[] = {
+					"run-retroarch: core ", "run-retroarch: buttons: ", "run-retroarch: screen border ",
+					"run-retroarch: picture size ", "run-retroarch: resuming ", "run-retroarch: state slot ",
+					"run-retroarch: the ", "ra-coreopts: "
+				};
+				for (const char* p : prefixes)
+					if (s.rfind(p, 0) == 0) return true;
+				return false;
+			};
+			for (size_t at = 0; at < said.size(); )
+			{
+				const size_t nl = said.find('\n', at);
+				std::string ln = said.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
+				at = nl == std::string::npos ? said.size() : nl + 1;
+				const size_t b = ln.find_first_not_of(" \t\r");
+				if (b == std::string::npos) continue;
+				std::string t = ln.substr(b, ln.find_last_not_of(" \t\r") - b + 1);
+				if (firstLine.empty()) firstLine = t;
+				if (t.rfind("run-retroarch: error: ", 0) == 0 && t.size() > 22)
+				{
+					errLine = t.substr(22);
+					break;
+				}
+				if (diagLine.empty() && !isLauncherInfo(t)) diagLine = t;
+			}
+			if (!errLine.empty()) why = errLine;
+			else if (!diagLine.empty()) why = diagLine;
+			else if (!firstLine.empty()) why = firstLine;
+			if (why.size() > 120) why = why.substr(0, 117) + "...";
+			logf("the game didn't start: %s", why.c_str());
+			recordEvent("game", "didn't start: %s", why.c_str());
+			{
+				std::lock_guard<std::mutex> l(worker.uiLock);
+				events.show("The game didn't start", why, 2, 0xffb340, nowMs());
+			}
+		}
 		recordEvent("game", "ended after %ld s (status %d)", secs, status);
 		int openTries = 0;
 		for (; !disp.open(o.top, err) && openTries < 100; openTries++) usleep(50000);

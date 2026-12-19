@@ -1,3 +1,4 @@
+#include "board.h"
 #include "settings_storage.h"
 #include <ctime>
 #include "settings.h"
@@ -165,11 +166,10 @@ namespace banana
 	static std::vector<std::string> readListFile(const std::string& path) { return bsync::readListLines(path); }
 	static bool writeListFile(const std::string& path, const std::string& header, const std::vector<std::string>& lines) { return bsync::writeListLines(path, header, lines); }
 
-	// the handheld (/etc/banana/board: rgds, rgds-plus); BANANA_BOARD stands in for it in the host tests
+	// the handheld (rgds, rgds-plus); BANANA_BOARD stands in for it in the host tests, universal resolves via DT/cmdline
 	static std::string board_()
 	{
-		if (const char* b = getenv("BANANA_BOARD")) return b;
-		return readLine("/etc/banana/board");
+		return banana::detectBoard();
 	}
 
 	// a program in the background, not waited for (Wi-Fi coming up takes seconds)
@@ -1592,6 +1592,7 @@ namespace banana
 	}
 	void Settings::open()
 	{
+		returnTo.clear();
 		// a core downloaded (or deleted) in RetroArch since the rows were made: a system's emulator row comes or goes
 		if (coreSignature() != coreSig) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
 		if (groups.empty())
@@ -1790,7 +1791,13 @@ namespace banana
 			if (it.key == "ds_name") { startEntry(ENTRY_DS_NAME, "The DS's name", "10 characters at most", LIST, dsName()); return MOVED; }
 			if (it.key == "ra_account") { startEntry(ENTRY_RA_USER, "RetroAchievements", "Account name", LIST, account("ra_user")); return MOVED; }
 			if (it.key == "bt_devices") { openBluetooth(); return MOVED; }
-			if (const Subpage* s = subpageFrom(it.key)) { message.clear(); openSection(s->section); return MOVED; }
+			if (const Subpage* s = subpageFrom(it.key))
+			{
+				message.clear();
+				returnTo[it.key] = { sel, top };
+				openSection(s->section);
+				return MOVED;
+			}
 			if (it.key == "hs_server")
 			{
 				// (a pairing under way: its screen. Paired with RomM: its form on the paired address, for Check certificate
@@ -1972,6 +1979,8 @@ namespace banana
 		const std::string menu = data + "/settings.conf";
 		std::string beforeTheme = getConfValue(menu, "theme", "dark");
 		std::string beforeAccent = getConfValue(menu, "accent", "yellow");
+		const int oldStart = groupStart(groupOf(sel));
+		const int oldOffset = std::max(0, top - oldStart);
 
 		resetSettings(data, emulator ? ResetScope::Emulator : ResetScope::System);
 		if (!emulator) speakereq::applySaved(data, eqShare());	// (its keys are back to theirs)
@@ -2015,7 +2024,10 @@ namespace banana
 		const std::string action = emulator ? "reset_emulator" : "reset_system";
 		sel = 0;
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == action) { sel = (int)i; break; }
-		top = std::max(0, std::min(sel, std::max(0, groupEnd(groupOf(sel)) - ROWS)));
+		int b = groupStart(groupOf(sel)), e = groupEnd(groupOf(sel));
+		top = std::max(b, std::min(b + oldOffset, std::max(b, e - ROWS)));
+		if (sel < top) top = sel;
+		if (sel >= top + ROWS) top = sel - ROWS + 1;
 		armed = -1;
 
 		toast(emulator ? "Emulator settings reset" : "System settings reset",
@@ -2093,8 +2105,14 @@ namespace banana
 			if (const Subpage* s = subpageOf(groups[g]))	// a subpage: back to the row that opened it
 			{
 				message.clear();
+				sel = groupStart(g);
 				for (size_t i = 0; i < items.size(); i++) if (items[i].key == s->key) sel = (int)i;
-				top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
+				int b = groupStart(groupOf(sel)), e = groupEnd(groupOf(sel));
+				auto back = returnTo.find(s->key);
+				if (back != returnTo.end())
+					top = std::max(b, std::min(back->second.second, std::max(b, e - ROWS)));
+				else
+					top = std::max(b, sel - ROWS + 1);
 				armed = -1;
 				return MOVED;
 			}
@@ -5535,7 +5553,8 @@ namespace banana
 		if (installView) { renderInstall(); return; }
 		SPal p = pal(light);
 		const std::string& bd = board.empty() ? online.board : board;	// (/etc/banana/board, or the check's)
-		const std::string handheld = bd == "rgds-plus" ? "RG DS Plus" : bd == "rgds" ? "RG DS" : "handheld";
+		const std::string hw = bd == "universal" ? board_() : bd;
+		const std::string handheld = hw == "rgds-plus" ? "RG DS Plus" : hw == "rgds" ? "RG DS" : "handheld";
 		auto mb = [](long long b) { return std::to_string((b + 524288) / 1048576); };
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
@@ -6554,7 +6573,7 @@ namespace banana
 			std::string id = bot.substr(dir.size() + 1, bot.size() - dir.size() - 1 - 17);	// (less "-<8 hex>-bot.png")
 			cmd += "mkdir -p \"$D/x\" && printf 'theme = %s\\n' " + q(v) + " > \"$D/x/settings.conf\" && timeout 40 " + q(exe) +
 				" --headless \"$D/x/\" --size 640x480 " + thumbArgs + " --data \"$D/x\" --script 'home 0; wait 1500; shot s' >/dev/null 2>&1 && " +
-				"mkdir -p " + q(dir) + " && rm -f " + q(dir + "/" + id) + "-????????-???.png; " +
+				"mkdir -p " + q(dir) + " && rm -f " + q(dir + "/" + id) + "-???????\?-???.png; " +
 				(ownTop ? std::string() : "mv \"$D/x/s-top.png\" " + q(top) + "; ") + "mv \"$D/x/s-bot.png\" " + q(bot) + "; rm -rf \"$D/x\"; ";
 		}
 		if (cmd.empty()) return;
