@@ -57,6 +57,8 @@ if [ -n "$H" ]; then
     move() { [ -e "$O/$1" ] && [ ! -e "$H/$2" ] && mkdir -p "$(dirname "$H/$2")" && mv "$O/$1" "$H/$2" && echo "run-3ds: moved $O/$1 to $H/$2" >&2; }
     move data/textures "textures/$ID"; move data "saves/$ID"; move cheats.txt "saves/$ID/cheats.txt"
     move mods "mods/$ID"; move "cheats/$ID.txt" "cheats/$ID.txt"
+    # and what all games share, the settings in config/ among it, before config/ is made anew below
+    for O in "$H/pocket-native" "$F/pocket-native"; do move config config; move amiibo amiibo; move filters filters; done
     # 0.7.0's program finds mods, cheats and texture packs from the Pocket Native folder
     export ZAKURO_ROOT="$H"
 fi
