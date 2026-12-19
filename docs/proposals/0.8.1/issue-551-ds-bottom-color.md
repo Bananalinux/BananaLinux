@@ -25,7 +25,7 @@ This is a verified cross-component architecture defect; BananaOS alone cannot fi
 - `ui/src/colors.cpp`, `ui/src/colors.h` — `ColorTable` and shared mapping logic.
 - `ui/src/main.cpp` — `disp.close()` handoff and settings passing.
 - `ui/src/settings.cpp` — help/behavior text once both screens are supported; also verify settings values are persisted/readable by BananaDS.
-- External BananaDS source pinned by `buildroot/package/bananads/bananads.mk` — KMS frontend, frame copying/scanout, gamma LUT lifecycle, software correction, and tests; bump the pin after upstream merge.
+- External BananaDS source pinned by `buildroot/package/bananads/bananads.mk` (and Banana's local patches in `buildroot/patches/bananads/`, five today, which could carry the change before an upstream merge). SuperDrastic (`run-drastic`, pinned in `superdrastic.mk`) also draws on both panels and comes from the same repository at another commit; it needs the same treatment or a stated reason it doesn't — KMS frontend, frame copying/scanout, gamma LUT lifecycle, software correction, and tests; bump the pin after upstream merge.
 - `docs/` or settings help only if the limitation remains for some modes.
 
 ## Implementation plan
@@ -38,7 +38,7 @@ This is a verified cross-component architecture defect; BananaOS alone cannot fi
 
 ## Regression tests
 
-- Unit tests for the shared `ColorTable` mapping and both-screen colour calculations (normal, neutral/off, distinct top/bottom settings) with fixed expected values.
+- Extend `ui/tests/colors-test.cpp` (it exists) for the shared `ColorTable` mapping and both-screen colour calculations (normal, neutral/off, distinct top/bottom settings) with fixed expected values.
 - BananaDS frontend tests where feasible for frame-copy software correction (pixel-exact fixture) and gamma LUT set/clear on lifecycle transitions; build both BananaOS and BananaDS in CI.
 - A contract test/fixture that a settings change invalidates/reloads BananaDS correction without restarting the game where supported, and that cleanup restores banana-ui ownership.
 - Existing colour-correction tests/`make test` and launcher tests pass; no performance regression in headless frame path.
@@ -58,3 +58,7 @@ Requires RG DS and RG DS Plus hardware (test both panels and both models if poss
 - VOP2 exposes only one gamma LUT; software correction adds per-frame work on the bottom panel and must be benchmarked.
 - Avoid colour-correction ownership races during `disp.close()`/reopen and during fast game switching.
 - No open PR covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: DS games also run in SuperDrastic (the default `nds_emulator`), which draws on both panels; `buildroot/patches/bananads/` is a second place the change can go; colour tests extend the existing `ui/tests/colors-test.cpp`. How BananaDS renders, and whether its GPU shader pass (`run-bananads:33`) is a cheaper place for the bottom correction, could not be checked here.
