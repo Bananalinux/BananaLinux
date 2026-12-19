@@ -49,3 +49,7 @@ Requires RG DS and RG DS Plus hardware with speaker, headphone, and (where avail
 - Do not replace the race with an unbounded UI stall: if ALSA/DMA genuinely hangs, the close diagnostic must surface the fault in logs; hardware testing should measure worst-case close time.
 - The Bluetooth earbud/channel and other parts of #376 need separate hardware/log evidence and are out of scope for this concrete fix.
 - No open PR covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). No factual errors found. `Sound::release(true)` waits at most 100 x 5 ms = 500 ms (`ui/src/sound.cpp:136-152`). One addition from #376 itself: the `EBUSY` the reporter saw was on the Bluetooth route (`bluealsa`, launching MKDS with Menu sounds on), so the hardware check must include a Bluetooth headset, not only the speaker and headphone routes.
