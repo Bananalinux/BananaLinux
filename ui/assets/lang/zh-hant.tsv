@@ -173,26 +173,26 @@ settings		FSR	FSR
 settings		LCD (DS colours)	LCD (DS colours)
 settings		LCD 1x	LCD 1x
 settings		LCD 3x	LCD 3x
-settings		Fast LCD	Fast LCD
-settings		DS colours	DS colours
-settings		Retro	Retro
-settings		Bevel	Bevel
-settings		Sharp bilinear	Sharp bilinear
-settings		Sharp + scanlines	Sharp + scanlines
-settings		Fast CRT	Fast CRT
+settings		Fast LCD	快速 LCD
+settings		DS colours	DS 原色
+settings		Retro	復古
+settings		Bevel	浮雕
+settings		Sharp bilinear	銳利雙線性
+settings		Sharp + scanlines	銳化＋掃描線
+settings		Fast CRT	快速 CRT
 settings		Integer	整數縮放
-settings		Integer fill	Integer fill
-settings		LCD grid 2x	LCD grid 2x
+settings		Integer fill	整數倍填滿
+settings		LCD grid 2x	LCD 網格 2 倍
 settings		Dot (MiZai)	Dot (MiZai)
 settings		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-settings		Retro tiles	Retro tiles
+settings		Retro tiles	復古方格
 settings		DraStic LCD	DraStic LCD
 settings		DraStic LCD + colours	DraStic LCD + colours
 settings		DraStic Quilez	DraStic Quilez
-settings		DraStic sharp	DraStic sharp
-settings		DraStic sharp + colours	DraStic sharp + colours
-settings		DraStic fast LCD	DraStic fast LCD
-settings		DraStic fast LCD + colours	DraStic fast LCD + colours
+settings		DraStic sharp	DraStic 銳化
+settings		DraStic sharp + colours	DraStic 銳化＋色彩增強
+settings		DraStic fast LCD	DraStic 快速 LCD
+settings		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增強
 settings		Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None costs no GPU work.	Crisp：精確像素區域縮放。Grid 與 LCD：DS 的螢幕格線。Colours：DS 原生較暗淡的色彩。CRT：電視掃描線。FSR：平滑邊緣，最耗效能。無：不消耗 GPU 效能。
 settings		Shader	著色器
 settings		3D resolution	3D 解析度
@@ -241,7 +241,7 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	10 秒後
 settings		After 30 s	30 秒後
 settings		After 1 minute	1 分鐘後
-settings		Pokémon companion	Pokémon companion
+settings		Pokémon companion	寶可夢助手
 settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	《寶可夢 紅寶石／藍寶石／綠寶石／火紅／葉綠》（英文版）的第二螢幕輔助：顯示隊伍等級、HP 與招式；對戰時顯示對手、屬性及各招式相剋效果。隨遊戲執行即時讀取；其他遊戲維持原面板。需開啟「第二螢幕」。靈感來自 Lidor Itzhari 的 PokeDaisy。
 settings		Game companion	遊戲夥伴
 settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	其他 Game Boy Advance 遊戲的第二螢幕輔助：隨遊戲執行顯示七個頁面（狀態、詳情、戰鬥、地圖、背包、收集品、進度），可讀取時從遊戲取得，否則顯示備註。寶可夢遊戲仍使用 Pokémon companion。需開啟「第二螢幕」。靈感來自 Lidor Itzhari 的 PokeDaisy。
@@ -604,30 +604,30 @@ bananads		Crisp	Crisp
 bananads		Crisp + DS colours	Crisp + DS colours
 bananads		LCD grid	LCD grid
 bananads		LCD grid + colours	LCD grid + colours
-bananads		LCD grid 2x	LCD grid 2x
+bananads		LCD grid 2x	LCD 網格 2 倍
 bananads		FSR	FSR
 bananads		LCD (DS colours)	LCD (DS colours)
 bananads		LCD 1x	LCD 1x
 bananads		LCD 3x	LCD 3x
-bananads		Fast LCD	Fast LCD
-bananads		DS colours	DS colours
-bananads		Retro	Retro
-bananads		Bevel	Bevel
-bananads		Sharp bilinear	Sharp bilinear
-bananads		Sharp + scanlines	Sharp + scanlines
-bananads		Fast CRT	Fast CRT
+bananads		Fast LCD	快速 LCD
+bananads		DS colours	DS 原色
+bananads		Retro	復古
+bananads		Bevel	浮雕
+bananads		Sharp bilinear	銳利雙線性
+bananads		Sharp + scanlines	銳化＋掃描線
+bananads		Fast CRT	快速 CRT
 bananads		Integer	Integer
-bananads		Integer fill	Integer fill
+bananads		Integer fill	整數倍填滿
 bananads		Dot (MiZai)	Dot (MiZai)
 bananads		Dot (MiZai, RG DS+)	Dot (MiZai, RG DS+)
-bananads		Retro tiles	Retro tiles
+bananads		Retro tiles	復古方格
 bananads		DraStic LCD	DraStic LCD
 bananads		DraStic LCD + colours	DraStic LCD + colours
 bananads		DraStic Quilez	DraStic Quilez
-bananads		DraStic sharp	DraStic sharp
-bananads		DraStic sharp + colours	DraStic sharp + colours
-bananads		DraStic fast LCD	DraStic fast LCD
-bananads		DraStic fast LCD + colours	DraStic fast LCD + colours
+bananads		DraStic sharp	DraStic 銳化
+bananads		DraStic sharp + colours	DraStic 銳化＋色彩增強
+bananads		DraStic fast LCD	DraStic 快速 LCD
+bananads		DraStic fast LCD + colours	DraStic 快速 LCD＋色彩增強
 bananads		Shader	著色器
 bananads		Edge marking	邊緣描邊
 bananads		Fog	霧效
@@ -978,7 +978,7 @@ settings		ROCKNIXDS Pixel's two palettes, dark or light for daylight; Carts (exp
 settings		The top screen's backlight. F + volume changes both screens anywhere, in games too.	上螢幕的背光。按 F + 音量鍵可在任何地方（包括遊戲中）同時調整兩塊螢幕。
 settings		The bananas and the cartridge while Banana starts, and backwards when it shuts down. Off goes straight to the menu once it is ready, and straight to black.	Banana 啟動時顯示的香蕉與卡匣，關機時反向播放。關閉後，準備就緒便直接進入選單，關機則直接黑屏。
 settings		SuperDrastic: DraStic straight onto both panels, with its own governor. BananaDS: Banana's own emulator (melonDS's core). Both draw 3D with the Gengis Engine at 2x and have their menu on L3; each keeps its own settings below. X on a game in the library picks one for that game alone.	SuperDrastic：DraStic 直接鋪滿兩塊螢幕，使用內建的排程器。BananaDS：Banana 自家的模擬器（基於 melonDS 核心）。兩者均用 Gengis Engine 以 2 倍解析度繪製 3D，並透過 L3 開啟選單；各自的設定保留在下方。在遊戲庫中對某遊戲按 X 可單獨為其指定模擬器。
-settings		Sharp pixels (integer)	Sharp pixels (integer)
+settings		Sharp pixels (integer)	銳利像素（整數倍）
 settings		Sharp pixels: every DS pixel an exact square, no blur (4x4 on the RG DS Plus, 2x2 in a frame on the RG DS). Crisp: exact pixel-area scaling. Grid and LCD: the DS's screen grid. Colours: the DS's own, duller colours. CRT: a TV's scanlines. FSR: smooth edges, the heaviest. None: smooth scaling, no GPU work. Your own: .frag files in banana/shaders (letters, digits and . _ + - in the name).	Sharp pixels：每個 DS 像素都是精確的方塊，無模糊（RG DS Plus 上為 4×4，RG DS 上為帶邊框的 2×2）。Crisp：精確的像素面積縮放。Grid 與 LCD：DS 的螢幕網格。Colours：DS 原生較暗的色彩。CRT：電視掃描線。FSR：平滑邊緣，最耗效能。None：平滑縮放，不佔用 GPU。自訂：banana/shaders 中的 .frag 檔案（名稱只能包含字母、數字及 . _ + -）。
 settings		2x draws the DS's 3D at twice its size on these panels. 1x is the DS's own, the lightest. 3x and 4x (experimental): three or four times (4x is the RG DS Plus panels' own size), the sharpest and the heaviest: a busy 3D scene can drop below full speed.	2x 在這些螢幕上以兩倍尺寸繪製 DS 的 3D 畫面。1x 為 DS 原生解析度，最輕量。3x 與 4x（實驗性）：三倍或四倍（4x 即 RG DS Plus 螢幕的原生尺寸），最清晰也最耗效能：複雜的 3D 場景可能低於全速。
 settings		Accurate is melonDS's own. Fast lets the two CPUs run longer between meeting (about 10% faster), but it can break a game: Golden Sun: Dark Dawn loses its 3D world.	精確：melonDS 原生模式。快速：讓兩顆 CPU 在兩次同步之間運行更久（約快 10%），但可能導致遊戲異常：《黃金太陽：漆黑的黎明》會遺失 3D 場景。
@@ -1048,7 +1048,7 @@ settings		On: quitting keeps where you are, and the game goes on from there next
 settings		A look for the systems RetroArch runs: a handheld's LCD grid, a CRT's scanlines, or sharp pixels at any size. RetroArch's own Shaders menu still picks any of libretro's presets.	為 RetroArch 執行的系統提供外觀：掌機的 LCD 網格、CRT 的掃描線，或任意尺寸的銳利像素。RetroArch 自身的「著色器」選單仍可選擇 libretro 的任何預設。
 settings		LCD	LCD
 settings		CRT	CRT
-settings		Sharp pixels	Sharp pixels
+settings		Sharp pixels	銳利像素
 settings		Audio latency	音訊延遲
 settings		RetroArch's audio buffer. Low is the quickest to react and can crackle on a busy game; Safe has the most margin (and the most delay).	RetroArch 的音訊緩衝。低：反應最快，但在繁忙遊戲中可能出現爆音；安全：餘量最大（延遲也最大）。
 settings		Low (32 ms)	低（32 毫秒）
@@ -3260,3 +3260,214 @@ settings		Forgetting the server...	正在忘記伺服器...
 settings		The server's certificate isn't trusted. For a certificate of your own making, turn off Check certificate below (or put your CA's certificate on the card as homesync_ca), then pair again.	伺服器的憑證不受信任。若是你自己製作的憑證，請關閉下方的「檢查憑證」（或把你的 CA 憑證作為 homesync_ca 放到卡上），然後重新配對。
 settings		Stopping the last pairing...	正在停止上一次配對...
 settings		A sync is running. Wait for it to end, or stop it on Sync now, then pair.	正在同步。請等它結束，或在「立即同步」處停止它，然後再配對。
+menu	Menu: library, dates and times	Apps & tools	應用與工具
+menu	Menu: library, dates and times	NOT RATED	未分級
+menu	Menu: library, dates and times	RP	RP
+menu	Menu	save state	保存即時存檔
+menu	Menu	load state	讀取即時存檔
+menu	Menu	fast-forward off	關閉快進
+menu	Menu	fast-forward on	開啟快進
+menu	Menu	{value} (panel-tap)	{value}（點按面板）
+settings	Settings	Arduboy	Arduboy
+settings	Settings	Ardens	Ardens
+settings	Settings	Arduous	Arduous
+settings	Settings	Gearsystem	Gearsystem
+settings	Settings	SMS Plus GX	SMS Plus GX
+settings	Settings	RACE	RACE
+settings	Settings	Beetle NeoPop	Beetle NeoPop
+settings	Settings	Beetle Cygne	Beetle Cygne
+settings	Settings	Handy	Handy
+settings	Settings	Beetle Lynx	Beetle Lynx
+settings	Settings	Holani	Holani
+settings	Settings	Beetle VB	Beetle VB
+settings	Settings	PokeMini	PokeMini
+settings	Settings	Beetle PCE FAST	Beetle PCE FAST
+settings	Settings	Beetle PCE	Beetle PCE
+settings	Settings	Beetle SuperGrafx	Beetle SuperGrafx
+settings	Settings	Geargrafx	Geargrafx
+settings	Settings	Atari 2600	Atari 2600
+settings	Settings	Stella	Stella
+settings	Settings	Stella 2014	Stella 2014
+settings	Settings	Atari 7800	Atari 7800
+settings	Settings	ProSystem	ProSystem
+settings	Settings	Gearcoleco	Gearcoleco
+settings	Settings	FreeIntv	FreeIntv
+settings	Settings	Atari 800	Atari 800
+settings	Settings	Atari800	Atari800
+settings	Settings	Atari 5200	Atari 5200
+settings	Settings	Amstrad CPC	Amstrad CPC
+settings	Settings	Caprice32	Caprice32
+settings	Settings	CrocoDS	CrocoDS
+settings	Settings	DOS	DOS
+settings	Settings	DOSBox Pure	DOSBox Pure
+settings	Settings	DOSBox-core	DOSBox-core
+settings	Settings	DOSBox SVN	DOSBox SVN
+settings	Settings	Amstrad	Amstrad
+settings	Settings	CPC	CPC
+settings	Settings	800, XL and XE	800、XL 與 XE
+settings	Settings	PlayStation Portable	PlayStation Portable
+settings	Settings	PC	PC
+settings	Settings: options and their help texts	Theme options	主題選項
+settings	Settings: options and their help texts	The theme's colours, its game pictures and its motion.	主題配色、遊戲圖片與動態效果。
+settings	Settings: options and their help texts	Game pictures	遊戲圖片
+settings	Settings: options and their help texts	What the games show: the cartridges, Glass's cards, Plaza's tiles.	遊戲顯示的圖片：卡帶、Glass 的卡片與 Plaza 的磁貼。
+settings	Settings: options and their help texts	The covers Scrape artworks fetched. A game without one shows its own icon.	抓取封面素材所獲取的封面。沒有封面的遊戲會顯示自身圖示。
+settings	Settings: options and their help texts	A DS game's own icon, as the DSi menu shows it. Other games show their logo, or their box art without one.	DS 遊戲自身的圖示，與 DSi 選單中顯示的一致。其他遊戲顯示其標誌，沒有標誌則顯示盒裝封面。
+settings	Settings: options and their help texts	The menu's gentle movement and shine.	選單的柔和動態與光澤效果。
+settings	Settings: options and their help texts	The menu moves and shines.	選單會帶有動態與光澤效果。
+settings	Settings: options and their help texts	The menu holds still, and saves a little battery.	選單保持靜止，並可略微省電。
+settings	Settings: options and their help texts	Reset theme options	重置主題選項
+settings	Settings: options and their help texts	The accent, its text, the game pictures and motion as they first were. Press A twice.	將強調色、文字顏色、遊戲圖片與動態效果恢復為初始設定。按 A 兩次。
+settings	Settings: options and their help texts	Screens	螢幕
+settings	Settings: options and their help texts	Each screen's brightness, and its colours.	各塊螢幕的亮度與色彩。
+settings	Settings: options and their help texts	Sound	聲音
+settings	Settings: options and their help texts	The volume, the menu's sounds and the speakers' EQ.	音量、選單音效與揚聲器等化器。
+settings	Settings: options and their help texts	The menu's sounds, softer than the games.	選單音效，音量比遊戲更輕柔。
+settings	Settings: options and their help texts	Evens out the speakers. Headphones stay as they are.	均衡揚聲器音色。耳機保持原樣。
+settings	Settings: options and their help texts	Home row	主畫面列表
+settings	Settings: options and their help texts	Which systems are on it, where the apps go, and whether it goes round.	顯示哪些系統、應用放在何處，以及是否循環捲動。
+settings	Settings: options and their help texts	Arcade systems	街機系統
+settings	Settings: options and their help texts	Where Arcade, Neo Geo and the CPS systems go on the home row.	Arcade、Neo Geo 與 CPS 系統在主畫面列表中的位置。
+settings	Settings: options and their help texts	In an Arcade tile	歸入街機磁貼
+settings	Settings: options and their help texts	With the systems	與各系統並列
+settings	Settings: options and their help texts	With games in two or more of them, one Arcade tile holds them. A opens it, B goes back.	當其中兩個及以上系統有遊戲時，合併為一個街機磁貼。按 A 開啟，按 B 返回。
+settings	Settings: options and their help texts	Each has its own tile on the row, as before.	各自在列表中擁有獨立磁貼，與之前相同。
+settings	Settings: options and their help texts	Where Files, Bshare, PortMaster and the Store's apps go on the home row.	檔案、Bshare、PortMaster 與商店應用在主畫面列表中的位置。
+settings	Settings: options and their help texts	In an Apps tile	歸入應用磁貼
+settings	Settings: options and their help texts	One Apps tile at the end of the row holds every app.	列表末尾的一個應用磁貼容納所有應用。
+settings	Settings: options and their help texts	Each app has its own tile on the row, among the systems.	每個應用在列表中擁有獨立磁貼，與各系統排在一起。
+settings	Settings: options and their help texts	Endless row	循環列表
+settings	Settings: options and their help texts	Whether the home row goes round, the first system after the last.	主畫面列表是否首尾循環，在最後一個系統之後回到第一個。
+settings	Settings: options and their help texts	The row goes round: right on the last is the first again.	列表循環捲動：在最後一項按右會回到第一項。
+settings	Settings: options and their help texts	The row has two ends, as a game list. Plaza's pages always do.	列表有起點和終點，與遊戲列表一樣。Plaza 的頁面始終如此。
+settings	Settings: options and their help texts	How the date shows on the top screen, in the themes that show it.	在顯示日期的主題中，上螢幕日期的顯示格式。
+settings	Settings: options and their help texts	Month, then day.	先月後日。
+settings	Settings: options and their help texts	Day, then month.	先日後月。
+settings	Settings: options and their help texts	Day, then month, with dots.	先日後月，以點號分隔。
+settings	Settings: options and their help texts	Year, month, day.	年、月、日。
+settings	Settings: options and their help texts	The month's name, then the day.	月份名稱在前，日期在後。
+settings	Settings: options and their help texts	The day, then the month's name.	日期在前，月份名稱在後。
+settings	Settings: options and their help texts	The weekday, the month's name, the day.	星期、月份名稱、日期。
+settings	Settings: options and their help texts	The weekday, the day, the month's name.	星期、日期、月份名稱。
+settings	Settings: options and their help texts	Which screen PSP games play on.	PSP 遊戲在哪塊螢幕上執行。
+settings	Settings: options and their help texts	What the other screen shows while PSP games play.	執行 PSP 遊戲時另一塊螢幕顯示的內容。
+settings	Settings: options and their help texts	Achievements and tiles to save, load, open PPSSPP's menu, fast-forward and quit.	成就以及用於保存、讀取、開啟 PPSSPP 選單、快進和退出的磁貼。
+settings	Settings: options and their help texts	Open RetroArch	開啟 RetroArch
+settings	Settings: options and their help texts	RetroArch's own menu: cores, playlists and its updater. F + Start comes back.	RetroArch 自身選單：核心、播放清單與更新程式。按 F + Start 返回。
+settings	Settings: options and their help texts	Scrape artworks	抓取封面素材
+settings	Settings: options and their help texts	Covers, logos and title screens: fetch them, for the systems you pick.	為你選擇的系統獲取封面、標誌與標題畫面。
+settings	Settings: options and their help texts	Fetch artworks	獲取封面素材
+settings	Settings: options and their help texts	Covers, logos, title screens, genres and years for the systems picked. Needs Wi-Fi.	為所選系統獲取封面、標誌、標題畫面、類型與年份。需要 Wi-Fi。
+settings	Settings: options and their help texts	Which systems' games get artworks.	哪些系統的遊戲需要獲取封面素材。
+settings	Settings: options and their help texts	Artworks from	素材來源
+settings	Settings: options and their help texts	The cover the top screen shows. Run Fetch artworks again after changing it.	上螢幕顯示的封面類型。更改後請重新執行「獲取封面素材」。
+settings	Settings: options and their help texts	The cover Artworks from picked.	由「素材來源」選定的封面。
+settings	Settings: options and their help texts	The cover on the bottom screen's cartridges. Run Fetch artworks again after changing it.	下螢幕卡帶上顯示的封面。更改後請重新執行「獲取封面素材」。
+settings	Settings: options and their help texts	The cover Artworks from picked, or the game's icon, as DS cartridges says.	由「素材來源」選定的封面，或按「DS 卡帶」設定顯示遊戲圖示。
+settings	Settings: options and their help texts	The model, the versions, the storage, the battery and the network.	型號、版本、儲存空間、電池與網路資訊。
+settings	Settings: options and their help texts	Back twice	連按兩次返回
+settings	Settings: options and their help texts	In a port (PortMaster's games, and PortMaster itself) and in PICO-8: Back pressed twice quickly.	在移植遊戲（PortMaster 遊戲及 PortMaster 本身）和 PICO-8 中：快速連按兩次返回鍵。
+settings	Settings: options and their help texts	Back to Splore	返回 Splore
+settings	Settings: options and their help texts	In a PICO-8 game started from Splore: back to Splore's list.	在從 Splore 啟動的 PICO-8 遊戲中：返回 Splore 列表。
+settings	Settings	%.1f of %.1f GB free	可用 %.1f / %.1f GB
+settings	Settings	Rockchip {soc}	Rockchip {soc}
+settings	Settings	{n} cores	{n} 核心
+settings	Settings	%ld of %ld MB used	已用 %ld / %ld MB
+settings	Settings	{m} d {m} h	{m} 天 {m} 小時
+settings	Settings	{m} h {m} min	{m} 小時 {m} 分鐘
+settings	Settings	{m} min	{m} 分鐘
+settings	Settings	Version	版本
+settings	Settings	Kernel	核心
+settings	Settings	Not installed	未安裝
+settings	Settings	Processor	處理器
+settings	Settings	Memory	記憶體
+settings	Settings	Storage	儲存空間
+settings	Settings	Second card	第二張記憶卡
+settings	Settings	No card	無記憶卡
+settings	Settings	IP address	IP 位址
+settings	Settings	Wi-Fi MAC address	Wi-Fi MAC 位址
+settings	Settings	Up time	執行時間
+settings	Settings	Artwork systems	素材系統
+settings	Settings: options and their help texts	open RetroArch	開啟 RetroArch
+settings	Settings: options and their help texts	Theme options reset	主題選項已重置
+settings	Settings: options and their help texts	The accent, its text, the game pictures and motion as they first were.	強調色、文字顏色、遊戲圖片與動態效果已恢復為初始設定。
+settings	Settings	The screens PSP games play on.	PSP 遊戲使用的螢幕。
+settings	Settings	Whether Fetch artworks gets this system's covers, logos and title screens.	「獲取封面素材」是否獲取此系統的封面、標誌與標題畫面。
+settings	Settings	Fetch	獲取
+settings	Settings	Its games get artworks.	此系統的遊戲會獲取封面素材。
+settings	Settings	Left as they are: what they have stays.	保持原樣：保留現有素材。
+settings	Settings	The cover on this system's cartridges on the bottom screen. A game's own page can pick another. Run Fetch artworks again after changing it.	此系統在下螢幕卡帶上顯示的封面。單個遊戲的詳情頁可另選其他封面。更改後請重新執行「獲取封面素材」。
+settings	Settings	The cover the top screen shows for this system's games. A game's own page can pick another. Run Fetch artworks again after changing it.	此系統的遊戲在上螢幕顯示的封面。單個遊戲的詳情頁可另選其他封面。更改後請重新執行「獲取封面素材」。
+settings	Settings	Which systems show, the theme, games artworks, brightness, volume and sounds.	顯示的系統、主題、遊戲素材、亮度、音量與音效。
+settings	Settings	The two screens rarely show the same white. The same test pattern on both, and red, green, blue, gamma, brightness and black for the top, the bottom or both; each screen keeps its own. A game that draws on both screens (the DS) shows only the top one corrected. Now: {c}	兩塊螢幕的白平衡通常略有差異。可在雙螢幕顯示相同測試圖案，分別或同時調整上螢幕、下螢幕的紅、綠、藍、伽瑪、亮度與黑電平；每塊螢幕各自保存設定。雙螢幕繪製的遊戲（如 DS）僅上螢幕套用校正。目前：{c}
+settings	Settings	both screens corrected.	雙螢幕均已校正。
+settings	Settings	{on} of {all}	{on} / {all}
+settings	Settings: screen colours	Back to no correction on both: A keeps that, B goes back to what was kept.	雙螢幕返回「不校正」：按 A 套用該狀態，按 B 回到之前保留的設定。
+settings	Settings: screen colours	Back to no correction on the top: A keeps that, B goes back to what was kept.	上螢幕返回「不校正」：按 A 套用該狀態，按 B 回到之前保留的設定。
+settings	Settings: screen colours	Back to no correction on the bottom: A keeps that, B goes back to what was kept.	下螢幕返回「不校正」：按 A 套用該狀態，按 B 回到之前保留的設定。
+settings	Settings: screen colours	Both screens corrected	雙螢幕均已校正
+settings	Settings: screen colours	Both: a step moves each screen's own value. X: no correction on both.	雙螢幕：每步同時微調各自數值。按 X：雙螢幕均不校正。
+settings	Settings: screen colours	Make one screen look like the other. X: no correction on it.	使一塊螢幕看起來與另一塊一致。按 X：不校正。
+settings	Settings: screen colours	Both	雙螢幕
+settings	Settings	Covers, title screens, genres and years for the games on the card, from libretro's free collections: no account needed. Settings > Look & sound > Scrape artworks runs it again for new games.	從 libretro 免費圖庫為記憶卡上的遊戲獲取封面、標題畫面、類型與年份，無需帳號。可在「設定 > 顯示與聲音 > 抓取封面素材」中為新遊戲再次執行。
+settings	Settings	{have} of {all} games	{have} / {all} 個遊戲
+settings	Game panel (second screen)	PPSSPP	PPSSPP
+settings	Game panel (second screen)	Waiting for PPSSPP...	正在等待 PPSSPP...
+systems	Menu: systems	SG-1000	SG-1000
+systems	Menu: systems	32X	32X
+systems	Menu: systems	Dreamcast	Dreamcast
+systems	Menu: systems	PokeDaisy	PokeDaisy
+systems	Menu: systems	Libretro	Libretro
+systems	Menu: systems	TIC-80	TIC-80
+systems	Menu: systems	Nesbox	Nesbox
+settings	Settings: updates (progress and errors)	another BananaOS card is in the handheld ({_o}): take it out, restart and try again	掌機中插入了另一張 BananaOS 記憶卡（{_o}）：請取出後重啟再試
+settings	Settings: updates (progress and errors)	the package has no {_fdt}, the device tree slot {slot} starts with: nothing was written	更新包缺少槽位 {slot} 啟動所需的裝置樹 {_fdt}：未寫入任何內容
+settings	Settings: updates (progress and errors)	slot {slot}'s entry in extlinux.conf doesn't name its own kernel, root and device tree: nothing was written	extlinux.conf 中槽位 {slot} 的項目未指定其核心、根分區與裝置樹：未寫入任何內容
+settings	Settings: updates (progress and errors)	{partition} is named {pn}, not banana-root-{slot}: nothing was written	{partition} 的名稱為 {pn}，而非 banana-root-{slot}：未寫入任何內容
+menu	Menu	It ended at once (status {WIFEXITED}).	程式立即結束（狀態碼 {WIFEXITED}）。
+menu	Menu	The game couldn't start	無法啟動遊戲
+menu	Menu	The game didn't start	遊戲未能啟動
+menu	Menu	The menu could not start it: {errno}	選單無法啟動：{errno}
+menu	Menu	didn't start: %s	未能啟動：%s
+menu	Menu	ra-coreopts: {value}	核心選項：{value}
+menu	Menu	refused: %s	已拒絕：%s
+menu	Menu	run-retroarch: buttons: {value}	RetroArch 按鍵：{value}
+menu	Menu	run-retroarch: core {value}	RetroArch 核心：{value}
+menu	Menu	run-retroarch: picture size {value}	RetroArch 畫面大小：{value}
+menu	Menu	run-retroarch: resuming {value}	RetroArch 恢復進度：{value}
+menu	Menu	run-retroarch: screen border {value}	RetroArch 螢幕邊框：{value}
+menu	Menu	run-retroarch: state slot {value}	RetroArch 即時存檔位：{value}
+menu	Menu	run-retroarch: the {value}	RetroArch：{value}
+settings	Settings: updates (progress and errors)	the update repository changed since the check: Check for updates again	檢查更新後更新來源已變更，請重新檢查更新
+menu	Menu	{prog} cannot be started (no executable bit)	無法啟動 {prog}（缺少可執行權限）
+menu	Menu	{prog} is missing from this image	目前系統映像檔缺少 {prog}
+settings		Save state	儲存狀態
+settings		Load state	讀取狀態
+settings		Screenshot	截圖
+settings		Swap screens	交換螢幕
+settings		Blow on the mic	對麥克風吹氣
+settings		Device	裝置
+settings		, charging	，充電中
+settings		{n}%, charging	{n}%，充電中
+settings		None yet	還沒有
+files		Replace	覆蓋
+files		Empty	空
+settings		FXAA	FXAA 反鋸齒
+settings		Address	位址
+settings		All	全部
+settings		Chosen	已選取
+settings		Copies the server's games to the card and syncs saves both ways. Your own files stay.	將伺服器上的遊戲複製到記憶卡，並雙向同步存檔。你自己的檔案會保留。
+settings		Game Boy	Game Boy
+settings		Game Boy Advance	Game Boy Advance
+settings		Game Boy Color	Game Boy Color
+settings		Grey	灰色
+settings		Its address	其位址
+settings		Mega Drive	Mega Drive
+settings		Nintendo 64	Nintendo 64
+settings		PlayStation	PlayStation
+settings		Port	連接埠
+settings		Protocol	通訊協定
+settings		Stopped.	已停止。
+settings		Super Nintendo	Super Nintendo
+settings		{value} game	{value} 款遊戲
+settings		{value} games	{value} 款遊戲
