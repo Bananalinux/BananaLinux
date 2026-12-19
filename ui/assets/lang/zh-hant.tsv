@@ -3260,3 +3260,9 @@ settings		Forgetting the server...	正在忘記伺服器...
 settings		The server's certificate isn't trusted. For a certificate of your own making, turn off Check certificate below (or put your CA's certificate on the card as homesync_ca), then pair again.	伺服器的憑證不受信任。若是你自己製作的憑證，請關閉下方的「檢查憑證」（或把你的 CA 憑證作為 homesync_ca 放到卡上），然後重新配對。
 settings		Stopping the last pairing...	正在停止上一次配對...
 settings		A sync is running. Wait for it to end, or stop it on Sync now, then pair.	正在同步。請等它結束，或在「立即同步」處停止它，然後再配對。
+menu		Real-time clock	即時時鐘
+menu		Which clock DS games use after loading a save state.	即時讀檔後 DS 遊戲使用的時鐘來源。
+menu		Save state	即時存檔
+menu		System time	系統時間
+menu		Loading a state keeps the time the state was saved at.	即時讀檔時保持存檔當時的遊戲時間。
+menu		Loading a state updates the game's clock to the handheld's current time.	即時讀檔時將遊戲時鐘同步為掌機目前時間。

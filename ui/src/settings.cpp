@@ -755,6 +755,9 @@ namespace banana
 			add(SD, "nds", "Threaded 3D", "How the DS's 3D is drawn alongside the game.",
 				dcfg, "threaded_3d", { "On", "Off" }, { "1", "0" });
 			items.back().hints = { "Drawn beside the game: the faster way.", "Drawn in step with the game. For a game whose 3D shows on the wrong screen or a frame late (the Dragon Quest games)." };
+			add(SD, "nds", "Real-time clock", "Which clock DS games use after loading a save state.",
+				dcfg, "rtc_system_time", { "Save state", "System time" }, { "0", "1" });
+			items.back().hints = { "Loading a state keeps the time the state was saved at.", "Loading a state updates the game's clock to the handheld's current time." };
 			add(SD, "nds", "CPU clock", "How fast the processor runs in DS games.",
 				sd, "DSFLIP_CPUGOV", { "Saves battery", "Always full" }, { "1", "0" });
 			items.back().hints = { "Finds the lowest speed each game runs at full speed, and remembers it.", "Always the top speed. Uses more battery." };
