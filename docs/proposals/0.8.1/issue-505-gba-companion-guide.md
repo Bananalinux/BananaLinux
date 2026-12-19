@@ -13,8 +13,8 @@ Proposal only. This draft PR contains no production code or data patch. It recor
 The GBA Pokémon companion guide has three related verified defects that can each leave late-game milestones stuck:
 
 1. **Localized trainer names cannot resolve to IDs:** `ui/src/nds/guide.cpp` loads milestones with optional `trainer_ids`; otherwise it resolves `foe` using localized runtime trainer names/classes. The English guide JSONs (`system/rootfs/usr/share/banana/companions/gba-pokemon/leafgreen.json`, `firered.json`, and likely other GBA guides) omit explicit IDs for late-game rival/Elite Four/rematch milestones. On Spanish (and other localized) ROMs, displayed trainer names/classes such as “ALTO MANDO”/“CAMPEÓN” do not match the guide’s `foe`, so beaten-trainer flags never resolve.
-2. **Postgame milestones with `"none"` can never complete:** `ui/src/nds/logic.cpp` `milestoneDone()` treats `doneWhen == "later"` as true only when a later milestone is done via a known rule or resolved foe. Champion/postgame entries use `"none"` with no intrinsic rule, and trailing `"none"` entries have no later completion to piggyback on. Even an English save can leave Champion/postgame milestones stuck after the League.
-3. **GBA snapshot does not propagate clear/story flags:** `ui/src/gba/gen3live.cpp::toLive()` never copies `Snapshot.champion` (derived from the game-clear flag in `ui/src/pokemon.h`/`pokemon.cpp`) or relevant story flags into `nds::Live::flags`. Therefore rules such as `flag:2092` (game clear) cannot evaluate on GBA, so the Champion milestone cannot complete through the flag rule.
+2. **Postgame milestones with `"none"` can never complete:** `ui/src/nds/logic.cpp` `milestoneDone()` treats `doneWhen == "later"` as true only when a later milestone is done via a known rule or resolved foe. The Champion entry (`champion-rival`) uses `"later"` and the postgame entries after it use `"none"`, none with an intrinsic rule, and trailing `"none"` entries have no later completion to piggyback on. Even an English save can leave Champion/postgame milestones stuck after the League.
+3. **GBA snapshot does not propagate clear/story flags:** `ui/src/gba/gen3live.cpp::toLive()` never copies `Snapshot.champion` (derived from the game-clear flag in `ui/src/pokemon.h`/`pokemon.cpp`) or relevant story flags into `nds::Live::flags`. Therefore rules such as `flag:2092` (game clear; FireRed/LeafGreen 0x82C — Emerald's is 0x864 = 2148, Ruby/Sapphire's 0x800, `ui/src/pokemon.cpp:73-75`) cannot evaluate on GBA, so the Champion milestone cannot complete through the flag rule.
 
 ## Affected files
 
@@ -23,7 +23,8 @@ The GBA Pokémon companion guide has three related verified defects that can eac
 - `ui/src/gba/gen3live.cpp` — Snapshot → `nds::Live` flag conversion.
 - `ui/src/pokemon.h`, `ui/src/pokemon.cpp` — snapshot champion/story flag fields if needed.
 - `system/rootfs/usr/share/banana/companions/gba-pokemon/*.json` — at minimum `leafgreen.json`, `firered.json`, `emerald.json`, `ruby.json`, `sapphire.json`; audit other guides for late-game milestones with missing `trainer_ids` or trailing `"none"` rules.
-- Companion validation tests or fixtures under `ui/tests/` and `system/tests/`.
+- `ui/src/pokemon.cpp`/`pokemon.h` — the Snapshot has no story-flag field and the reader fetches only flags 0x800-0x87F (`pokemon.cpp:1305, 1435-1440`), so carrying story flags means changing the reader.
+- Tests in `ui/tests/nds-logic-test.cpp` (later/none cases at 142-164), `ui/tests/guide-test.cpp` and `ui/tests/gba-live-test.cpp`; the validator to extend is `tools/companions/nds-validate.py` (both gba-pokemon and nds-pokemon). `system/tests` is for launchers.
 
 ## Implementation plan
 
@@ -55,3 +56,13 @@ Requires a device (RG DS/Plus) with legitimate test saves/fixtures for the affec
 - Trainer ID tables differ by game/ROM revision and localization; use verified IDs rather than guessed indices and document provenance.
 - Do not mark genuinely unknown milestones complete just to make the guide advance; choose a clear display-only/unknown state if data is missing.
 - No open PR covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: LeafGreen's Champion is `"later"`, not `"none"`; the game-clear flag differs per game; story flags need `pokemon.cpp` changes; tests and the validator are named.
+
+Still to settle before implementing:
+
+- Plan step 1 cannot finish the Champion by trainer IDs: as #505 explains, the Hall of Fame script clears the champion trainer flags, so the Champion and its rematch need the game-clear flag (step 3), not IDs.
+- #505's comment (Dec 18) reports Spanish Emerald on 0.8.0 stuck at Wally, and that the DS guides (Platinum, HeartGold, Black) also lack `trainer_ids`. This document is GBA-only; say whether the DS guides are in scope.
+- `"none"` milestones do get the "done once a later one is" pass (`logic.cpp:309-316`); what blocks them is that a later `"none"` milestone's beaten foe doesn't count (:316) and none has a rule.
