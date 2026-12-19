@@ -40,6 +40,12 @@ mkdir -p $MESA_SHADER_CACHE_DIR
 # 1 GB, Pokémon X's 1437 filled the memory after ~220 and the handheld froze until a restart (2026-11-28). Set aside
 # (renamed, not deleted), the shaders build as the game draws them, as without that box ticked
 MEM=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo)
+# curb glibc's per-thread arenas and heap retention on 1 GB handhelds so Mesa's shader compiler does not hoard ~400 MiB
+if [ "${MEM:-0}" -lt 2000000 ]; then
+    export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+    export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
+    export MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-131072}"
+fi
 if [ -f "$G/vertex/precache.txt" ] && [ "${MEM:-0}" -lt 2000000 ] && [ -z "$POCKET_NATIVE_PRECACHE" ]; then
     mv -f "$G/vertex/precache.txt" "$G/vertex/precache.txt.off" &&
         echo "run-3ds: the precache list set aside (precache.txt.off): too many shaders at once for ${MEM} kB" >&2
