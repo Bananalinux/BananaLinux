@@ -1018,6 +1018,15 @@ RA_SET='state_slot = "-1"' RA_CUT=1 rr snes snes9x Mario.sfc >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "5" "a slot picked in RetroArch since is the one put back"
 rm -f "$RR/data/retroarch/.banana-state-slot"; sed -i 's/^state_slot = .*/state_slot = "-1"/' "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "0" "a card left at -1 before this (no slot kept): 0, RetroArch's first"
+echo "run-retroarch: a retroarch.cfg without the panel and menu keys gets Banana's (#593)"
+# the card's file as #593's: written by another program, no video_monitor_index, context, fullscreen or menu driver
+printf 'video_driver = "gl"\naudio_driver = "alsa"\ninput_driver = "udev"\nconfig_save_on_exit = "false"\n' > "$RR/data/retroarch/retroarch.cfg"
+rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg video_monitor_index) $(rcfg video_context_driver) $(rcfg video_fullscreen) $(rcfg menu_driver)" "2 kms true rgui" "the top panel through KMS, fullscreen, RGUI"
+check "$(grep -c '^video_monitor_index = ' "$RR/data/retroarch/retroarch.cfg")" "1" "one line for it"
+sed -i 's/^video_monitor_index = .*/video_monitor_index = "1"/; s/^menu_driver = .*/menu_driver = "ozone"/' "$RR/data/retroarch/retroarch.cfg"
+rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg video_monitor_index) $(rcfg menu_driver)" "1 ozone" "the user's bottom panel and menu kept"
 echo "run-ps1: three swapchain images for PCSX-ReARMed (R111); the two the other systems get stay"
 # run-ps1 with its paths in a made-up root; run-retroarch is a stand-in that says it was handed over to
 P1="$T/ps1"; mkdir -p "$P1/lib" "$P1/bin" "$P1/root/config/PCSX-ReARMed" "$P1/root/config/Snes9x"
