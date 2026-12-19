@@ -94,6 +94,9 @@ make -s -C "$HERE" tests/textfile-test >/dev/null && "$HERE/tests/textfile-test"
 # the JSON reader's strings: a \u escape that isn't four hex digits refused, a surrogate alone read as U+FFFD
 make -s -C "$HERE" tests/json-test >/dev/null && "$HERE/tests/json-test" 2> "$OUT/json-test.log" || { echo "FAIL the JSON reader's strings: $(grep FAIL "$OUT/json-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/gbarun-test >/dev/null && "$HERE/tests/gbarun-test" 2> "$OUT/gbarun-test.log" || { echo "FAIL the Game Boy Advance line beside GBA DS: $(grep FAIL "$OUT/gbarun-test.log" | head -3)"; fail=1; }
+# the shipped translations: each file in assets/lang is listed in Settings > Language, so only real ones go there
+# (a test's own language file, written into that folder by hand and committed, showed as "Test" in 0.8.0's candidate)
+for t in "$HERE"/assets/lang/*.tsv; do head -n 1 "$t" | grep -q '^# BananaOS translation: ' || { echo "FAIL the translations: $(basename "$t") is not a translation (its first line isn't \"# BananaOS translation: ...\")"; fail=1; }; done
 # the translations: a line's %d takes a number only, not a game's or a file's name
 make -s -C "$HERE" tests/lang-raw-test >/dev/null && "$HERE/tests/lang-raw-test" "$OUT" 2> "$OUT/lang-raw-test.log" || { echo "FAIL the translations: $(grep FAIL "$OUT/lang-raw-test.log" | head -3)"; fail=1; }
 # the speaker EQ: profiles parsed as Equalizer APO's, the curves against reference values, headroom, no clipping, stability
@@ -665,6 +668,14 @@ PY
     grep -q '^theme = dark' "$FX/data/settings.conf" || { echo "FAIL $size: emulator reset wiped a system key"; fail=1; }
     for s in reset-system reset-emulator; do
         [ -s "$OUT/$size-$s-top.png" ] && [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s shot"; fail=1; }
+    done
+    # Reset options keeps its rows off the scroll edge through arming, cancelling and applying, and B puts back the
+    # parent list's row and scroll position
+    run_reset "home nds; press start; row System sys_reset; shot reset-parent; press a; press down; shot reset-before; press a; shot reset-armed; press left; shot reset-disarmed; press a; press a; wait 300; shot reset-applied; press b; shot reset-returned"
+    for pair in "reset-before reset-applied" "reset-parent reset-returned"; do
+        set -- $pair
+        d=$(compare -metric AE "$OUT/$size-$1-bot.png" "$OUT/$size-$2-bot.png" null: 2>&1) || true; d=${d%% *}
+        [ "$d" = 0 ] || { echo "FAIL $size: Reset options moved its rows or lost the parent scroll ($1 to $2: $d pixels)"; fail=1; }
     done
     # an action is A's alone: on Shut down (Power, Y on the groups: up from Sleep, its first row), RIGHT twice (as a held
     # RIGHT repeats) isn't the second press; A twice then is (result 6: POWEROFF)
@@ -1485,6 +1496,8 @@ for size in 640x480 1024x768; do
 done
 # systems.conf's pick (main.cpp pickRun) and its integration with gbaRunFor (#322)
 OUT="$OUT" FX="$FX" sh "$HERE/tests/pick-test.sh" || fail=1
+# ColecoVision & Game & Watch discovery, menu launch and systems.history upgrade
+OUT="$OUT" sh "$HERE/tests/coleco-gw-test.sh" || fail=1
 # RomM's slotted saves, which the save sync is built on: the stand-in checked against what a real RomM 5.4.1 does
 OUT="$OUT" "$HERE/tests/sync-slots.sh" || fail=1
 OUT="$OUT" "$HERE/tests/romm-interop.sh" || fail=1
