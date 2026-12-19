@@ -104,6 +104,9 @@ namespace banana
 	// ---- gamelist.xml: just the fields the shelf shows -------------------------------------------------------------
 	// the order a list is in: the sort title where there is one, else the title, without case
 	static std::string sortKey(const Game& g) { return lower(g.sort.empty() ? g.title : g.sort); }
+	// Favorites, Recently played and Search: copies of other systems' games, not a system. A group's tile (also
+	// favorites = true) is a system's place on the row and keeps its star
+	static bool isCollection(const Shelf& s) { return s.favorites && s.group.empty(); }
 
 	struct GlEntry { std::string name, sortname, genre, date, image, thumb, cart, boxback, marquee, developer, publisher, players, esrb; };
 
@@ -1262,7 +1265,8 @@ namespace banana
 		long secs = 0;
 		for (auto& g : s.games) { if (g.plays > 0) r.played++; secs += g.seconds; }
 		r.time = fmtTime(secs);
-		r.fav = favSystems.count(s.def.id) > 0;
+		// (a collection's id left in favorite-systems.txt by an older version lights no star: Y can't take it off, #553)
+		r.fav = !isCollection(s) && favSystems.count(s.def.id) > 0;
 		// (one of the menu's own pages, as Files: never played, so no "Not played yet" chip for its one entry, nor "Last
 		// played: Files"; X on it opens the page as A does)
 		int res = s.apps || s.def.run.compare(0, 7, "banana:") == 0 ? -1 : resumeIndex(s);
@@ -1470,6 +1474,8 @@ namespace banana
 	void Library::toggleSystemFav(int sys)
 	{
 		if (sys < 0 || sys >= (int)shelves.size() || shelves[sys].apps) return;	// (the Apps tile stays last)
+		// a collection is always first on the row: a star on it did nothing but sit in favorite-systems.txt (#553)
+		if (isCollection(shelves[sys])) return;
 		const std::string& id = shelves[sys].def.id;
 		if (!favSystems.erase(id)) favSystems.insert(id);
 		saveFavs();
