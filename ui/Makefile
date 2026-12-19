@@ -153,6 +153,10 @@ tests/ach-test: tests/ach-test.cpp $(ACH_OBJS) src/achievements.h src/settings_c
 tests/boxart-pick-test: tests/boxart-pick-test.cpp src/boxart_pick.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/boxart-pick-test.cpp
 
+# every system with games has a thumbnails collection the scrape fetches from (tests/run.sh runs it; #589)
+tests/artsystems-test: tests/artsystems-test.cpp src/artsystems.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/artsystems-test.cpp
+
 # a PBP's own name from its PARAM.SFO, as the scrape matches it (tests/run.sh runs it)
 tests/pbp-test: tests/pbp-test.cpp src/pbp.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/pbp-test.cpp
@@ -258,7 +262,7 @@ install:
 clean:
 	rm -rf obj rc-obj
 	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/artsystems-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
 
