@@ -35,6 +35,7 @@
     favBorder: "#e23b4a", favBand: "#fff2f3", favBody: "#ffdfe3", favInk: "#c8283a", glint: "#ffffff73", floor: "#3a2e1433",
     slotDark: "#2a2620", slotLip: "#a69d8c", cartLabel: "#ffffff", onPick: "#17161c", onPickAccent: "#7a3a00" };
   const ACCENTS = { yellow: ["#f0b429", "#ffe68a", "#8a5a00", "#ffcf5c", "#c98f12"],
+    orange: ["#f0832c", "#ffd0a6", "#7a360a", "#f5a462", "#c96616"],
     blue: ["#4a9fe0", "#b7e1ff", "#0f3f66", "#7cc0f2", "#2f7fc0"],
     red: ["#e8574d", "#ffb8b0", "#7a1a14", "#f58a80", "#c23b32"],
     green: ["#56bf6b", "#bff0c8", "#1d5a2b", "#86d896", "#3d9a52"],
