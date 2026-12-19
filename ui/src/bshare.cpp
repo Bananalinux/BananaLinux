@@ -840,7 +840,7 @@ namespace
 				execl(tool.c_str(), tool.c_str(), what, who.c_str(), pid.c_str(), (char*)nullptr);
 				_exit(127);
 			}
-			if (p > 0) waitpid(p, nullptr, 0);
+			if (p > 0) while (waitpid(p, nullptr, 0) < 0 && errno == EINTR) {}
 		}
 	};
 
