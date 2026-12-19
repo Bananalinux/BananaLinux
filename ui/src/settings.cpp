@@ -540,8 +540,22 @@ namespace banana
 	// the systems a home server syncs, as the Home server systems page lists them (its homesync.<id> rows) and Get games
 	// names them
 	struct HomeSystem { const char* id; const char* name; };
-	static const HomeSystem HOME_SYSTEMS[] = { { "nds", "Nintendo DS" }, { "gba", "Game Boy Advance" }, { "gbc", "Game Boy Color" }, { "gb", "Game Boy" },
-		{ "nes", "NES" }, { "snes", "Super Nintendo" }, { "megadrive", "Mega Drive" }, { "c64", "Commodore 64" }, { "zxspectrum", "ZX Spectrum" }, { "psx", "PlayStation" }, { "n64", "Nintendo 64" }, { "gameandwatch", "Game & Watch" } };
+	static const HomeSystem HOME_SYSTEMS[] = {
+		{ "nds", "Nintendo DS" }, { "gba", "Game Boy Advance" }, { "gbc", "Game Boy Color" }, { "gb", "Game Boy" },
+		{ "nes", "NES" }, { "snes", "Super Nintendo" }, { "fds", "Famicom Disk System" }, { "megadrive", "Mega Drive" },
+		{ "c64", "Commodore 64" }, { "mastersystem", "Master System" }, { "gamegear", "Game Gear" }, { "sg-1000", "SG-1000" },
+		{ "megacd", "Mega CD" }, { "sega32x", "32X" }, { "zxspectrum", "ZX Spectrum" }, { "amstradcpc", "Amstrad CPC" },
+		{ "psx", "PlayStation" }, { "psp", "PSP" }, { "dreamcast", "Dreamcast" }, { "n64", "Nintendo 64" },
+		{ "atari800", "Atari 800" }, { "atari5200", "Atari 5200" }, { "dos", "DOS" },
+		{ "ngp", "Neo Geo Pocket" }, { "ngpc", "Neo Geo Pocket Color" },
+		{ "wonderswan", "WonderSwan" }, { "wonderswancolor", "WonderSwan Color" },
+		{ "atarilynx", "Lynx" }, { "virtualboy", "Virtual Boy" }, { "pokemini", "Pokémon mini" },
+		{ "pcengine", "PC Engine" }, { "pcenginecd", "PC Engine CD" },
+		{ "atari2600", "Atari 2600" }, { "atari7800", "Atari 7800" },
+		{ "colecovision", "ColecoVision" }, { "intellivision", "Intellivision" }, { "vectrex", "Vectrex" }, { "odyssey2", "Odyssey 2" },
+		{ "arcade", "Arcade" }, { "neogeo", "Neo Geo" }, { "cps1", "CPS-1" }, { "cps2", "CPS-2" }, { "cps3", "CPS-3" },
+		{ "gameandwatch", "Game & Watch" }, { "tic-80", "TIC-80" }, { "pico-8", "PICO-8" }, { "arduboy", "Arduboy" },
+	};
 
 	void Settings::build()
 	{
@@ -5862,6 +5876,8 @@ namespace banana
 	static std::string pickSysName(const std::string& f)
 	{
 		for (auto& s : HOME_SYSTEMS) if (f == s.id) return s.name;
+		if (f == "coleco") return "ColecoVision";
+		if (f == "odyssey") return "Odyssey 2";
 		return f;
 	}
 
