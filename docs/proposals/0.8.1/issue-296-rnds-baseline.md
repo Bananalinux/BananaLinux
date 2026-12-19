@@ -24,6 +24,7 @@ This is a verified geometry/metrics bug in the UI rasterizer; it is not a font-r
 - `ui/rnds/RndsRaster.cpp` — fallback glyph sizing, `fbDown` computation, and glyph placement.
 - `ui/rnds/` shared metrics code if a common helper is extracted.
 - `ui/tests/ux.sh` (or an Rnds-specific headless test) for alignment and screenshot/fixture regression coverage.
+- `ui/rnds/UPSTREAM` — `ui/rnds` is imported code (`tools/import-rnds.sh`; CLAUDE.md: don't edit). Banana does carry local changes there, the earlier #296 work among them (`Font::mCap`, `mWideMid`, `renderLine`'s `fbDown`), but each one is listed in `ui/rnds/UPSTREAM` so the next import keeps it. This fix must be added to that list, and ideally to ROCKNIXDS's `dii-ess-aye/es-rgds-rnds.patch`.
 
 ## Implementation plan
 
@@ -51,3 +52,7 @@ This is a verified geometry/metrics bug in the UI rasterizer; it is not a font-r
 - Font metrics may vary with fallback font selection; the shared helper must use the same selected font that the renderer uses.
 - Whole-pixel integer placement on a low-DPI panel can leave a 1 px residual; acceptance should be <=1 px with a documented optical-center definition.
 - No open PR currently covers this fix.
+
+## Corrections (Dec 19 audit)
+
+Checked again against `origin/release/0.8.0` (`2c04ba1c`) and `origin/main` (`4323ca9d`, which adds only the #582 GPT fix since `5aa0e8de`). What changed in this document: `ui/rnds` is imported code, so the affected files now include `ui/rnds/UPSTREAM`, where Banana's local changes to it are recorded (the first #296 fix is already there). `baseline()` (RndsUI.cpp:608), `renderLine()` (RndsRaster.cpp:759) and `fbDown`/`mWideMid` (RndsRaster.cpp:507, 789-808) are where the document says.
