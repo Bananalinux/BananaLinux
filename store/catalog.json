@@ -3,58 +3,58 @@
   "name": "Store",
   "_comment": "BananaOS's Store catalog (rocknixds-store reads it with RNDS_STORE_PLATFORM=banana). Paths are ROCKNIX's, mapped by the Store: /storage/.config/rocknixds/<id> -> /data/store/apps/<id>, the tile folder -> /data/store/tiles. Döda Kvarter and Bank come with the system (\"builtin\": removing one takes its tile off the menu, installing puts it back), and so does the Store.",
   "apps": [
-  {
-   "id": "qmunana",
-   "name": "Qmunana",
-   "tile": "Qmunana",
-   "kind": "app",
-   "developer": "Majirefy",
-   "genre": "Media",
-   "players": "1",
-   "releasedate": "20261209T003000",
-   "accent": "#5CE1A0",
-   "summary": "QQ Music on both RG DS Plus screens, with library pages, offline downloads and synced lyrics.",
-   "description": "Qmunana is an unofficial dual-screen QQ Music client for BananaOS on the RG DS Plus. The top screen shows the album cover, KTV lyrics, the current source and a 360 ms dissolve transition; the bottom screen is a touch player with a left icon tab bar, dedicated Daily, Liked, Playlists and Hot Chart pages, a queue, transport controls, volume and brightness. Library pages load asynchronously, cache for five minutes and quietly refresh in the background. Sign in by QQ QR code to sync liked songs and playlists. Playback is audio-only through libmpv; the app streams audio and never bundles music. Offline download, audio quality selection, sleep timer, per-song lyric offset and translation toggle are included. Resume restores the last source, song and position. Requires internet access for QQ Music APIs.",
-   "icon": "apps/qmunana/icon.png",
-   "screenshots": [
-    "apps/qmunana/screen-top.png",
-    "apps/qmunana/screen-bottom.png",
-    "apps/qmunana/screen-settings.png"
-   ],
-   "devices": [
-    "rgds-plus"
-   ],
-   "release": {
-    "github": "Majirefy/Qmunana",
-    "tag_prefix": "v",
-    "asset": "Qmunana-{version}-aarch64.zip"
-   },
-   "package": {
-    "root": "Qmunana",
-    "dest": "/storage/.config/rocknixds/qmunana",
-    "check": "bin/qmunana",
-    "keep": [
-     "data",
-     "cache"
-    ],
-    "executable": [
-     "launch.sh",
-     "bin/qmunana"
-    ],
-    "version_file": "VERSION",
-    "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
-   },
-   "menu": {
-    "system": "qmunana",
-    "folder": "/storage/.config/rocknixds/apps/qmunana",
-    "entry": "Qmunana.sh",
-    "launch": "launch.sh",
-    "ports": false,
-    "media": {
-     "image": "assets/icon-256.png"
-    }
-   }
-  },
+    {
+      "id": "qmunana",
+      "name": "Qmunana",
+      "tile": "Qmunana",
+      "kind": "app",
+      "developer": "Majirefy",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261209T003000",
+      "accent": "#5CE1A0",
+      "summary": "QQ Music on both RG DS Plus screens, with library pages, offline downloads and synced lyrics.",
+      "description": "Qmunana is an unofficial dual-screen QQ Music client for BananaOS on the RG DS Plus. The top screen shows the album cover, KTV lyrics, the current source and a 360 ms dissolve transition; the bottom screen is a touch player with a left icon tab bar, dedicated Daily, Liked, Playlists and Hot Chart pages, a queue, transport controls, volume and brightness. Library pages load asynchronously, cache for five minutes and quietly refresh in the background. Sign in by QQ QR code to sync liked songs and playlists. Playback is audio-only through libmpv; the app streams audio and never bundles music. Offline download, audio quality selection, sleep timer, per-song lyric offset and translation toggle are included. Resume restores the last source, song and position. Requires internet access for QQ Music APIs.",
+      "icon": "apps/qmunana/icon.png",
+      "screenshots": [
+        "apps/qmunana/screen-top.png",
+        "apps/qmunana/screen-bottom.png",
+        "apps/qmunana/screen-settings.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "Majirefy/Qmunana",
+        "tag_prefix": "v",
+        "asset": "Qmunana-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "Qmunana",
+        "dest": "/storage/.config/rocknixds/qmunana",
+        "check": "bin/qmunana",
+        "keep": [
+          "data",
+          "cache"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/qmunana"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "qmunana",
+        "folder": "/storage/.config/rocknixds/apps/qmunana",
+        "entry": "Qmunana.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
+    },
     {
       "id": "ereaderds",
       "name": "eReaderDS",
@@ -931,6 +931,62 @@
         "ports": false,
         "media": {
           "image": "images/icon-256.png"
+        }
+      }
+    },
+    {
+      "id": "onsyuri",
+      "name": "ONScripter Yuri",
+      "tile": "ONScripter",
+      "kind": "app",
+      "developer": "Zhimiao",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261215T090000",
+      "accent": "#7AA2F7",
+      "summary": "ONScripter visual novel engine (onsyuri_libretro) integrated into the BananaOS shelf.",
+      "description": "Adds ONScripter visual novel support to BananaOS via the ONScripter-Yuri libretro core (onsyuri_libretro) with GBK Chinese buffer-overflow fixes. Installing from the Store copies the core into /data/retroarch/cores/ and registers an ONScripter shelf entry in /data/banana/systems.conf without touching the system partition. Put your visual novel folders (containing nscript.dat or 0.txt) in roms/ons/<game>/, restart the menu once, and launch games directly from the native ONScripter shelf using RetroArch.",
+      "icon": "apps/onsyuri/icon.png",
+      "screenshots": [
+        "apps/onsyuri/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.7.0"
+      },
+      "release": {
+        "github": "zjz1012/bananaos-ons",
+        "tag_prefix": "v",
+        "asset": "bananaos-ons-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "ons",
+        "dest": "/storage/.config/rocknixds/onsyuri",
+        "check": "onsyuri_libretro.so",
+        "executable": [
+          "launch.sh",
+          "install.sh",
+          "uninstall.sh",
+          "merge-systems.py"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)",
+        "setup": [
+          "/bin/sh",
+          "{dest}/install.sh"
+        ]
+      },
+      "menu": {
+        "system": "onsyuri",
+        "folder": "/storage/.config/rocknixds/apps/onsyuri",
+        "entry": "ONScripter.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
         }
       }
     }
