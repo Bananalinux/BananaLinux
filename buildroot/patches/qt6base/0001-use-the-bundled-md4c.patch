@@ -1,0 +1,18 @@
+Use the bundled md4c, not the build host's.
+
+Qt's INPUT_libmd4c defaults to "undefined", which lets configure pick up a system libmd4c. The build host
+has one whose MD_DIALECT_GITHUB also carries MD_FLAG_ADMONITIONS and MD_FLAG_FOOTNOTES, and
+src/gui/text/qtextmarkdownimporter.cpp asserts that its own DialectGitHub equals the md4c combination, so
+the host build of qt6base 6.9.1 stopped with "static assertion failed ... (1068812 == 1593100)"
+(2026-12-20). Qt's own copy is the one its enums were written against.
+--- a/src/gui/configure.cmake	2026-12-20 13:58:53.994672342 -0500
++++ b/src/gui/configure.cmake	2026-12-20 13:58:53.994958687 -0500
+@@ -18,7 +18,7 @@
+ set_property(CACHE INPUT_libjpeg PROPERTY STRINGS undefined no qt system)
+ 
+ # input libmd4c
+-set(INPUT_libmd4c "undefined" CACHE STRING "")
++set(INPUT_libmd4c "qt" CACHE STRING "")
+ set_property(CACHE INPUT_libmd4c PROPERTY STRINGS undefined no qt system)
+ 
+ # input libpng
