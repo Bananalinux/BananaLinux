@@ -913,9 +913,13 @@ namespace banana
 			if (launchable || (!kids && (def.always || mode == "show"))) shelves.push_back(sh);
 		}
 		if (!apps.games.empty()) shelves.push_back(apps);
-		if (lib >= (int)shelves.size()) lib = 0;	// (before the off-row shelf: arrange keeps lib on it only when it was)
-		for (Shelf& s : offRow) shelves.push_back(std::move(s));
-		if (onOffRow) lib = (int)shelves.size() - 1;
+		// Collections return in arrange(). Until then even a valid selection can be past the end (#560).
+		if (!offRow.empty())
+		{
+			if (onOffRow) lib = (int)shelves.size();
+			else if (lib == (int)shelves.size()) lib = 0;
+			shelves.push_back(std::move(offRow.back()));
+		}
 		arrange();
 		if (lib >= (int)shelves.size()) lib = 0;
 	}

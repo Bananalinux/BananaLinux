@@ -69,6 +69,9 @@ int main(int argc, char** argv)
 		const int rows = lib.systemCount();
 		check(place(lib, "retroarch") < 0, "RetroArch hidden, but on the row");
 
+		lib.openLibrary(place(lib, "gba"));
+		lib.scan();
+		check(lib.shelf(lib.currentShelf()).def.id == "gba", "a rescan with Recently played lost the last visible shelf");
 		const std::string priorShelf = lib.shelf(lib.currentShelf()).def.id;
 		check(lib.launchOffRow(ra), "launchOffRow refused RetroArch's entry");
 		check(pending(lib) == ra, "Open RetroArch: the start waiting is \"" + pending(lib) + "\", not RetroArch");
