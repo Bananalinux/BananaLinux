@@ -1000,7 +1000,7 @@ namespace banana
 			items.back().hints = { "The name and password below, for SMB and SFTP. Windows needs one.", "Anyone on the network, and no SFTP. Only on a network you trust." };
 			add(FS, "phone", "Sharing name and password", "", "", "share_account", {}, {}, Item::PAGE);
 			add(FS, "phone", "SSH", "A shell on the handheld from a computer, over Wi-Fi.", menu, "ssh", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "Off.", "On: ssh root@<address>." };
+			items.back().hints = { "Off.", board_() == "rgdds" ? "On: ssh -p 2222 root@<address>." : "On: ssh root@<address>." };
 		}
 		add(W, "phone", "Home server", "Your saves synced, and your games, from your own RomM or Romhost server.",
 			"", "homesync", {}, {}, Item::PAGE);
@@ -2510,9 +2510,10 @@ namespace banana
 				if (wall) c.tex = be->upload(*wall, false);
 				it = put(kb, c, wall ? *wall : rnds::Bitmap());
 			}
+			// (the picture is the frame's, as the panels' blurred pieces are: a wider screen's sides in the colour)
 			const Cached& c = keep(it);
+			if (!c.tex || dw > sw) be->fill((float)dx, 0, (float)dw, (float)sh, pal(light).screenBg);
 			if (c.tex) be->draw(c.tex, 0, 0, (float)c.tex->w, (float)c.tex->h, Color(1, 1, 1, 1));
-			else be->fill(0, 0, (float)sw, (float)sh, pal(light).screenBg);
 			return true;
 		}
 		if (pick || key)
@@ -2589,6 +2590,7 @@ namespace banana
 
 	void Settings::box(const std::string& kind, bool on, float x, float y, float w, float h)
 	{
+		if (kind == "screen" && x == 0 && w == 640) screenSpan(x, w);	// a screen's background: all of a wider one
 		if (glassLook.blur > 0 && glassBox(kind, on, x, y, w, h)) return;
 		SPal p = pal(light);
 		int dw = (int)std::lround(X(w)), dh = (int)std::lround(X(h));
@@ -3157,7 +3159,8 @@ namespace banana
 		if (cur.kind == Item::INFO && cur.key != "hk") help = about;	// (Hotkeys' rows have their own)
 		if (cur.key == "wifi") help = "Wi-Fi: " + wifiInfo + ". Network, below, joins one; networks can also be written in banana/wifi.conf on a computer (see banana/README.txt).";
 		if (cur.key == "ssh")
-			help = "For working on Banana itself: ssh root@" + (ip.empty() ? std::string("<address>") : ip) +
+			help = (board == "rgdds" ? "For working on Banana itself: ssh -p 2222 root@" : "For working on Banana itself: ssh root@") +
+				(ip.empty() ? std::string("<address>") : ip) +
 				", with the public keys in banana/ssh/authorized_keys on the card (no passwords). Files: sftp and scp too, or File sharing.";
 		if (cur.key == "hs_server")
 		{
@@ -3226,7 +3229,7 @@ namespace banana
 			help = "The card on the network: \\\\" + at + "\\banana in Windows' File Explorer, smb://" + at +
 				"/banana on a Mac (Finder, Go, Connect to Server). " +
 				(getConfValue(data + "/settings.conf", "share_login", "password") == "guest" ? std::string("Anyone on the network can open it with no password (Sharing login): leave it off on networks you don't trust.")
-					: "Name " + shareUser() + ", password " + sharePassword() + " (Sharing name and password, below). The same login opens sftp://" + at + " in FileZilla or a phone's file manager.");
+					: "Name " + shareUser() + ", password " + sharePassword() + " (Sharing name and password, below). The same login opens sftp://" + at + (board == "rgdds" ? ":2222" : "") + " in FileZilla or a phone's file manager.");
 			if (ip.empty()) help += " (Not connected to Wi-Fi now.)";
 		}
 		return help;

@@ -167,13 +167,31 @@ namespace banana
 	static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the alpha byte is read from the words' memory");
 	static void encodeRuns(SoftTex& t) { encodeRuns(t, (const uint8_t*)t.px.data() + 3, 4, (size_t)t.w * 4); }
 
-	SoftBackend::SoftBackend(int w, int h) : W(w), H(h)
+	SoftBackend::SoftBackend(int w0, int w1, int h) : W(w0), H(h), SW{ w0, w1 }, CW(std::min(w0, w1)), OX{ (w0 - CW) / 2, (w1 - CW) / 2 }
 	{
 		for (int s = 0; s < 2; s++)
 		{
-			scr[s].assign((size_t)W * H, 0xff000000u);
-			dmg[s] = { 0, 0, W, H };
+			scr[s].assign((size_t)SW[s] * H, 0xff000000u);
+			dmg[s] = { 0, 0, SW[s], H };
 		}
+	}
+
+	void SoftBackend::putContent(int s, const uint32_t* px)
+	{
+		uint32_t* d = canvas(s);
+		const int w = SW[s], ox = OX[s];
+		for (int y = 0; y < H; y++, d += w, px += CW)
+		{
+			std::fill(d, d + ox, 0xff000000u);
+			memcpy(d + ox, px, (size_t)CW * 4);
+			std::fill(d + ox + CW, d + w, 0xff000000u);
+		}
+	}
+
+	void SoftBackend::getContent(int s, uint32_t* px) const
+	{
+		const uint32_t* d = scr[s].data() + OX[s];
+		for (int y = 0; y < H; y++, d += SW[s], px += CW) memcpy(px, d, (size_t)CW * 4);
 	}
 
 	rnds::TexPtr SoftBackend::upload(const rnds::Bitmap& b, bool smooth)
@@ -206,6 +224,7 @@ namespace banana
 	void SoftBackend::beginScreen(int screen)
 	{
 		cur = screen;
+		W = SW[cur];
 		rec[cur].clear();
 	}
 
@@ -420,17 +439,17 @@ namespace banana
 
 	void SoftBackend::draw(const rnds::TexPtr& t, float x, float y, float w, float h, const rnds::Color& tint)
 	{
-		rec[cur].push_back({ Cmd::DRAW, t, x, y, w, h, { tint.r, tint.g, tint.b, tint.a } });
+		rec[cur].push_back({ Cmd::DRAW, t, x + OX[cur], y, w, h, { tint.r, tint.g, tint.b, tint.a } });
 	}
 
 	void SoftBackend::fill(float x, float y, float w, float h, const rnds::Color& c)
 	{
-		rec[cur].push_back({ Cmd::FILL, nullptr, x, y, w, h, { c.r, c.g, c.b, c.a } });
+		rec[cur].push_back({ Cmd::FILL, nullptr, x + OX[cur], y, w, h, { c.r, c.g, c.b, c.a } });
 	}
 
 	void SoftBackend::pushClip(float x, float y, float w, float h)
 	{
-		rec[cur].push_back({ Cmd::PUSH, nullptr, x, y, w, h, { 0, 0, 0, 0 } });
+		rec[cur].push_back({ Cmd::PUSH, nullptr, x + OX[cur], y, w, h, { 0, 0, 0, 0 } });
 	}
 
 	void SoftBackend::popClip()

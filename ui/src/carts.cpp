@@ -169,7 +169,7 @@ namespace banana
 				poolX[xx] = poolK * std::exp(-dx * dx * 1.4f);
 				float nx = u / 320 - 1;
 				vigX[xx] = nx * nx * 0.85f;
-				dotX[xx] = (x0 + xx) % step < dot;
+				dotX[xx] = ((x0 + xx) % step + step) % step < dot;	// (x0 < 0: a wider screen's left side)
 				if (ga > 0) { float gx = (x0 + xx + 0.5f - gcx) / grx; glowX[xx] = std::exp(-gx * gx * 3.2f); }
 			}
 			for (int yy = 0; yy < h; yy++)
@@ -574,8 +574,10 @@ namespace banana
 		{
 			// a screen's background in a colour not seen yet (tens of milliseconds: not on the main thread)
 			CartTex ct;
-			int H = (int)std::lround(480 * s), W = (int)std::lround(640 * s);
-			ct.tex = be->upload(backgroundRect(j.back, j.accent, s, 0, 0, W, H, H), false);	// made a texture here, as walls are
+			int H = (int)std::lround(480 * s);
+			float sx = 0, sw = 640 * s;
+			be->screenSpan(j.back, sx, sw);	// (all of a wider screen)
+			ct.tex = be->upload(backgroundRect(j.back, j.accent, s, (int)std::lround(sx), 0, (int)std::lround(sw), H, H), false);	// made a texture here, as walls are
 			{
 				std::lock_guard<std::mutex> l(jm);
 				doneTex.push_back({ j.key, std::move(ct) });
@@ -772,7 +774,10 @@ namespace banana
 
 	bool CartMenu::background(int screen, uint32_t accent)
 	{
-		int W = (int)std::lround(X(640)), H = (int)std::lround(X(480));
+		// all of a screen wider than the frame (the RG DDS's top), from its left edge
+		float sx = 0, sw = X(640);
+		be->screenSpan(screen, sx, sw);
+		int X0 = (int)std::lround(sx), W = (int)std::lround(sw), H = (int)std::lround(X(480));
 		std::string key = std::to_string(screen) + ":" + std::to_string(accent);
 		auto it = backs.find(key);
 		if (it == backs.end())
@@ -794,11 +799,11 @@ namespace banana
 			else
 			{
 				if (backs.size() > 12) backs.clear();
-				it = backs.emplace(key, be->upload(backgroundRect(screen, accent, s, 0, 0, W, H, H), false)).first;
+				it = backs.emplace(key, be->upload(backgroundRect(screen, accent, s, X0, 0, W, H, H), false)).first;
 			}
 		}
 		const rnds::TexPtr& t = it != backs.end() ? it->second : lastBack[screen];
-		be->draw(t, 0, 0, (float)W, (float)H, rnds::Color(1, 1, 1, 1));
+		be->draw(t, (float)X0, 0, (float)W, (float)H, rnds::Color(1, 1, 1, 1));
 		lastBack[screen] = t;
 		return it != backs.end();
 	}

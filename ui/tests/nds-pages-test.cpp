@@ -24,7 +24,7 @@ static int fails = 0;
 
 static bool savePng(const SoftBackend& be, int screen, const std::string& path)
 {
-	int w = be.width(), h = be.height();
+	int w = be.width(screen), h = be.height();
 	std::vector<uint8_t> rgb((size_t)w * h * 3);
 	const uint32_t* p = be.pixels(screen);
 	for (size_t i = 0; i < (size_t)w * h; i++) { rgb[i * 3] = (p[i] >> 16) & 255; rgb[i * 3 + 1] = (p[i] >> 8) & 255; rgb[i * 3 + 2] = p[i] & 255; }
@@ -32,7 +32,7 @@ static bool savePng(const SoftBackend& be, int screen, const std::string& path)
 }
 static std::vector<uint32_t> grab(const SoftBackend& be, int screen)
 {
-	return std::vector<uint32_t>(be.pixels(screen), be.pixels(screen) + (size_t)be.width() * be.height());
+	return std::vector<uint32_t>(be.pixels(screen), be.pixels(screen) + (size_t)be.width(screen) * be.height());
 }
 static double ms(std::chrono::steady_clock::time_point a) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); }
 

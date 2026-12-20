@@ -35,8 +35,13 @@ namespace banana
 		bool handOver = false;
 		void close();
 		bool isOpen() const { return fd >= 0; }
-		int width() const { return W; }
+		// screen s's frame as the user sees it (upright): its own width (the RG DDS's top is wider than its bottom),
+		// both the same height
+		int width(int s) const { return SW[s]; }
 		int height() const { return H; }
+		// the width both screens have (the narrower one's): the 4:3 frame the menus are laid out in, centred on a wider
+		// screen. Touch is mapped into it (touchTransform)
+		int contentWidth() const { return W; }
 		PanelTouchTransform touchTransform(int screen) const
 		{
 			const Panel& pn = p[screen];
@@ -48,7 +53,7 @@ namespace banana
 		bool flipPending() const { return pending > 0; }
 		bool masterAtOpen = false;	// the master was had at open() (else another program still held it after the wait)
 		int failedFlips = 0, failedSets = 0;	// page flips refused, and of those not put up by a modeset either (no master)
-		// the composed screens (rows of width() words) and what changed on each since the last present
+		// the composed screens (screen s: rows of width(s) words) and what changed on each since the last present
 		bool present(const uint32_t* const screens[2], const Damage dmg[2]);
 		void handleEvents();	// the flip events from pollFd()
 		// after a resume or a lost master: show the current buffers again
@@ -62,6 +67,9 @@ namespace banana
 		// program's DRM device, or -1. present() and restore() leave the screen alone until close().
 		int lease(int s);
 		int leasedScreen() const { return leased; }
+		// the DRM device this display opened (the RG DS's /dev/dri/card0, the RG DDS's /dev/dri/card1): the path a
+		// program that draws through a lease of this display opens (banana-leaseshim.so, BANANA_DRM_LEASE_DEV)
+		const std::string& devicePath() const { return devPath; }
 		// the display controller's interrupt storm (VOP2 POST_BUF_EMPTY, a panel's scanout underflowing ~100k times a
 		// second, seen after RetroArch's leased panel was given back): measured over 200 ms, and when it storms both
 		// CRTCs are switched off and on again, the one thing that ends it. The rate after, or -1 when it was calm.
@@ -79,6 +87,8 @@ namespace banana
 		// logical frame is written with, from the connector's panel orientation (a panel mounted turned in the device)
 		struct Panel { uint32_t conn = 0, crtc = 0; std::string connName; uint8_t mode[68]; int mw = 0, mh = 0, rot = 0; Buf buf[2]; int front = 0; Damage missed[2]; int setFails = 0; };
 		int fd = -1, W = 0, H = 0, pending = 0, leased = -1;
+		std::string devPath;	// the card open() chose
+		int SW[2] = { 0, 0 };	// each screen's own upright width (W: the narrower)
 		// the screen colours asked for, and the screen whose frames present() corrects (the second one corrected: #74)
 		ScreenColors colors;
 		int softScreen = -1;

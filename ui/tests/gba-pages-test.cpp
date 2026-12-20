@@ -27,7 +27,7 @@ static int fails = 0;
 
 static bool savePng(const SoftBackend& be, int screen, const std::string& path)
 {
-	int w = be.width(), h = be.height();
+	int w = be.width(screen), h = be.height();
 	std::vector<uint8_t> rgb((size_t)w * h * 3);
 	const uint32_t* p = be.pixels(screen);
 	for (size_t i = 0; i < (size_t)w * h; i++) { rgb[i * 3] = (p[i] >> 16) & 255; rgb[i * 3 + 1] = (p[i] >> 8) & 255; rgb[i * 3 + 2] = p[i] & 255; }

@@ -61,7 +61,10 @@ namespace banana
 	}
 
 	// a CRTC's primary plane: the one its pictures are on now, else a primary one it can use (0: none)
-	static uint32_t primaryPlane(int fd, uint32_t crtc)
+	// (avoid: a plane already given to the other panel. On the RG DDS's msm DPU every primary plane may go on any CRTC,
+	// and at the boot none is on one yet, so both panels got the first: the second's modeset took it from the first and
+	// was refused, EINVAL, the bottom panel left dark until restore())
+	static uint32_t primaryPlane(int fd, uint32_t crtc, uint32_t avoid = 0)
 	{
 		drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
 		drmModeRes* res = drmModeGetResources(fd);
@@ -85,7 +88,7 @@ namespace banana
 				drmModeFreeObjectProperties(pp);
 			}
 			if (mine && primary && pl->crtc_id == crtc) plane = pl->plane_id;
-			if (mine && primary && !any) any = pl->plane_id;
+			if (mine && primary && !any && pl->plane_id != avoid) any = pl->plane_id;
 			drmModeFreePlane(pl);
 		}
 		if (pr) drmModeFreePlaneResources(pr);
@@ -225,9 +228,10 @@ namespace banana
 			// screen 0 is the top panel: the named connector, else the second one
 			if (!found[0].top && !found[1].top) std::swap(found[0], found[1]);
 			if (found[1].top) std::swap(found[0], found[1]);
-			// each panel keeps its own preferred mode (the RG DDS's differ: 720x1200 the top, 720x960 the bottom); the
-			// logical frame is the largest rectangle both can show upright
+			// each panel keeps its own preferred mode (the RG DDS's differ: 720x1200 the top, 720x960 the bottom) and gets
+			// a frame of its own upright width; both frames have the height both can show
 			fd = f;
+			devPath = path;
 			// the master: the boot's early light-up (--panels-on) may still hold it for a moment; it gives it up as soon
 			// as its modesets are queued (a second at most)
 			masterAtOpen = handOver;
@@ -245,6 +249,7 @@ namespace banana
 				// the panel's size as the user sees it (turned 90/270, the mode is sideways)
 				int uw = p[s].rot == 90 || p[s].rot == 270 ? p[s].mh : p[s].mw;
 				int uh = p[s].rot == 90 || p[s].rot == 270 ? p[s].mw : p[s].mh;
+				SW[s] = uw;
 				W = s ? std::min(W, uw) : uw; H = s ? std::min(H, uh) : uh;
 				if (!makeBuf(p[s].buf[0], p[s].mw, p[s].mh) || !makeBuf(p[s].buf[1], p[s].mw, p[s].mh)) { err = "can't make scanout buffers"; close(); return false; }
 			}
@@ -269,9 +274,11 @@ namespace banana
 		drmModeAtomicReq* req[2] = {};
 		uint32_t blob[2] = {};
 		bool ok = true;
+		uint32_t taken = 0;
 		for (int s = 0; s < 2 && ok; s++)
 		{
-			uint32_t plane = primaryPlane(fd, p[s].crtc);
+			uint32_t plane = primaryPlane(fd, p[s].crtc, taken);
+			taken = plane;
 			uint32_t modeId = propId(fd, p[s].crtc, DRM_MODE_OBJECT_CRTC, "MODE_ID");
 			uint32_t active = propId(fd, p[s].crtc, DRM_MODE_OBJECT_CRTC, "ACTIVE");
 			uint32_t connCrtc = propId(fd, p[s].conn, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID");
@@ -449,7 +456,7 @@ namespace banana
 		int soft = target >= 0 && c.corrected(1 - target) ? 1 - target : -1;
 		if (soft >= 0) softTable.build(c.cal[soft]);
 		if (soft != softScreen || soft >= 0)
-			for (auto& pn : p) pn.missed[0] = pn.missed[1] = Damage{ 0, 0, W, H };
+			for (int s = 0; s < 2; s++) p[s].missed[0] = p[s].missed[1] = Damage{ 0, 0, SW[s], H };
 		softScreen = soft;
 		if (fd < 0) return "no display";
 		// the other screen's table off first: the kernel refuses a second one
@@ -512,6 +519,7 @@ namespace banana
 		{
 			if (s == leased) continue;	// a game draws there
 			Panel& pn = p[s];
+			const int W = SW[s];	// (this screen's frame)
 			// the hidden buffer missed what changed since it was shown: this frame's part and the last frame's
 			int back = pn.front ^ 1;
 			Damage d = dmg[s];

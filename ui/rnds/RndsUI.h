@@ -124,6 +124,9 @@ namespace rnds
 		virtual void popClip() = 0;
 		virtual void beginScreen(int screen) = 0;	// 0 top, 1 bottom
 		virtual void endScreen() = 0;
+		// a screen wider than the menus' frame (the RG DDS's top: 1200 px beside the bottom's 960): the frame centred
+		// on it, the whole screen from x (< 0) for w device px. Left as given (0, the frame's width): the frame is all of it
+		virtual void screenSpan(int /*screen*/, float& /*x*/, float& /*w*/) const {}
 	};
 
 	// a texture plus where its CSS box sits in it (device px)

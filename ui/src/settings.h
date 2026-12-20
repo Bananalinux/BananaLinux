@@ -1022,6 +1022,8 @@ namespace banana
 		// the screen being drawn (a Glass theme's panels show their screen's picture)
 		int scr = 0;
 		void beginScreen(int n) { scr = n; be->beginScreen(n); }
+		// the current screen's whole width in layout px, from x (< 0 on a screen wider than the frame; Backend::screenSpan)
+		void screenSpan(float& x, float& w) const { float dx = 0, dw = X(640); be->screenSpan(scr, dx, dw); x = dx / s; w = dw / s; }
 		float text(const std::string& t, bool medium, float size, float x, float top, const rnds::Color& c, bool upper = false, float ls = 0, bool measureOnly = false);
 		void wrapped(const std::string& t, float size, float x, float top, float width, int maxLines, const rnds::Color& c);
 		// text in a box of `width`: as it is when it fits, else cut with "...", or scrolling while picked (a marquee);

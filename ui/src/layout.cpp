@@ -1639,7 +1639,12 @@ namespace banana
 				Scope ss;
 				ss.parent = &vs;
 				ss.set("screen", EV((double)screen));
-				Frame f{ 0, 0, 1, 1, screen };
+				// a screen wider than the frame (the RG DDS's top): laid out at its own width, from its left edge
+				// (Backend::screenSpan; "W" that width while it is drawn). Touch is the bottom screen's, the frame's
+				float sx = 0, sw = 640 * s;
+				m->be->screenSpan(screen, sx, sw);
+				W = sw / s;
+				Frame f{ sx / s, 0, 1, 1, screen };
 				if (const auto* nodes = screenFor(viewName(), side))
 					for (size_t i = 0; i < nodes->size(); i++) renderNode((*nodes)[i].get(), ss, f, W, H, std::string(side) + std::to_string(i));
 				auto all = screens.find(std::string("all.") + side);
@@ -1648,6 +1653,7 @@ namespace banana
 				if (debug && screen == 0 && !m->mErrors.empty()) drawErrors();
 				m->be->endScreen();
 			}
+			W = 640;
 			lastFrame = monoMs();
 		}
 

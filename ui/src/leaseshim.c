@@ -15,7 +15,12 @@
 static int lease(const char* path, int flags)
 {
 	const char* e = getenv("BANANA_DRM_LEASE_FD");
-	if (!e || !path || strcmp(path, "/dev/dri/card0")) return -1;
+	if (!e || !path) return -1;
+	// the card the lease is of: banana-ui names it (BANANA_DRM_LEASE_DEV: the RG DS's /dev/dri/card0, the RG DDS's
+	// /dev/dri/card1). Without it (a menu from before it was written) the RG DS's card0, as it always was.
+	const char* dev = getenv("BANANA_DRM_LEASE_DEV");
+	if (!dev || !*dev) dev = "/dev/dri/card0";
+	if (strcmp(path, dev)) return -1;
 	return fcntl(atoi(e), (flags & O_CLOEXEC) ? F_DUPFD_CLOEXEC : F_DUPFD, 3);
 }
 static mode_t mode_of(int flags, va_list a) { return (flags & O_CREAT) ? (mode_t)va_arg(a, int) : 0; }

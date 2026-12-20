@@ -374,6 +374,7 @@ struct Options
 	std::string theme;		// --theme FILE: that theme's .json instead of the settings' (a theme being made)
 	std::string brand;		// --brand TEXT: beside the logo, as the device's version file makes it ("Alpha 0.5.3"; headless)
 	int w = 640, h = 480;
+	int topW = 0;	// --top-width N: the top screen wider than the bottom (the RG DDS: 960x720 below, 1200 above; headless)
 };
 
 static std::string envOr(const char* name, const std::string& def)
@@ -1297,9 +1298,22 @@ static void drawTimeLeft(Library& lib, const Menu& ui, Settings& settings)
 	settings.timeLeftPill((left + 59) / 60, x, y, room);
 }
 
+// The boot animation's and the arrival's frames: the menus' frame (contentWidth() wide), put on the screens centred
+// (SoftBackend::putContent). Made once: a frame each refresh allocates nothing
+struct ContentFrames
+{
+	std::vector<uint32_t> px[2];
+	uint32_t* top(SoftBackend& be) { return get(be, 0); }
+	uint32_t* bot(SoftBackend& be) { return get(be, 1); }
+	uint32_t* get(SoftBackend& be, int sc) { px[sc].resize((size_t)be.contentWidth() * be.height()); return px[sc].data(); }
+	void show(SoftBackend& be) { for (int sc = 0; sc < 2; sc++) be.putContent(sc, px[sc].data()); }
+	void take(SoftBackend& be) { for (int sc = 0; sc < 2; sc++) be.getContent(sc, get(be, sc)); }
+};
+static ContentFrames gContent;
+
 static int runHeadless(const Options& o, Host& lib, const std::string& variant, const std::string& theme)
 {
-	SoftBackend be(o.w, o.h);
+	SoftBackend be(o.topW > 0 ? o.topW : o.w, o.w, o.h);
 	std::string layout = themePath(theme);
 	std::unique_ptr<Menu> uiPtr(theme == "carts" ? (Menu*)new CartMenu(&lib, &be, o.banana + "/fonts", o.h / 480.0f)
 		: isLayoutTheme(layout) ? (Menu*)new LayoutMenu(&lib, &be, layout, o.h / 480.0f, o.assets + "/fonts", o.banana + "/fonts")
@@ -1311,10 +1325,11 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 	auto settle = [&] { ui.update(now); ui.finishWork(); ui.update(now); };
 	auto save = [&](int s, const std::string& path)
 	{
-		std::vector<uint8_t> rgb((size_t)o.w * o.h * 3);
+		const int w = be.width(s);
+		std::vector<uint8_t> rgb((size_t)w * o.h * 3);
 		const uint32_t* p = be.pixels(s);
-		for (size_t i = 0; i < (size_t)o.w * o.h; i++) { rgb[i * 3] = (p[i] >> 16) & 255; rgb[i * 3 + 1] = (p[i] >> 8) & 255; rgb[i * 3 + 2] = p[i] & 255; }
-		return stbi_write_png(path.c_str(), o.w, o.h, 3, rgb.data(), o.w * 3) != 0;
+		for (size_t i = 0; i < (size_t)w * o.h; i++) { rgb[i * 3] = (p[i] >> 16) & 255; rgb[i * 3 + 1] = (p[i] >> 8) & 255; rgb[i * 3 + 2] = p[i] & 255; }
+		return stbi_write_png(path.c_str(), w, o.h, 3, rgb.data(), w * 3) != 0;
 	};
 	ui.setHome(0);
 	Settings settings(&be, o.assets, o.data, o.h / 480.0f, variant);
@@ -1633,10 +1648,11 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			{
 				Splash sp;
 				if (!sp.load(o.splash, o.banana + "/banana-48.png", variant, o.w, o.h) || !ar.load(o.splash, o.w, o.h)) { logf("no splash assets in %s", o.splash.c_str()); return 1; }
-				sp.draw(be.canvas(0), be.canvas(1), Splash::INTRO_END, true);
-				ar.setStart(be.pixels(0), be.pixels(1));
+				sp.draw(gContent.top(be), gContent.bot(be), Splash::INTRO_END, true);
+				ar.setStart(gContent.top(be), gContent.bot(be));
 				settings.renderCard("Welcome to", "", 174, 26);
-				ar.setCaption(be.pixels(0));
+				be.getContent(0, gContent.top(be));
+				ar.setCaption(gContent.top(be));
 				ar.onCue = [](const std::string& c) { logf("arrival cue %s", c.c_str()); };
 				loaded = true;
 			}
@@ -1644,7 +1660,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			{
 				std::string name; double t = 0;
 				cs >> name >> t;
-				ar.draw(be.canvas(0), be.canvas(1), t);
+				ar.draw(gContent.top(be), gContent.bot(be), t);
+				gContent.show(be);
 				if (!save(0, o.headless + name + "-top.png") || !save(1, o.headless + name + "-bot.png")) return 1;
 				logf("arrival %s at %.0f ms", name.c_str(), t);
 			}
@@ -1661,7 +1678,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 					while (ph < 4 && t >= ends[ph]) ph++;
 					if (ar.still(t)) continue;
 					double t0 = nowMs();
-					ar.draw(be.canvas(0), be.canvas(1), t);
+					ar.draw(gContent.top(be), gContent.bot(be), t);
+					gContent.show(be);
 					double d = nowMs() - t0;
 					sum[ph] += d; worst[ph] = std::max(worst[ph], d); cnt[ph]++;
 					if (d > 12) over++;
@@ -2091,7 +2109,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			static Splash sp;
 			static bool loaded = false;
 			if (!loaded && !(loaded = sp.load(o.splash, o.banana + "/banana-48.png", variant, o.w, o.h))) { logf("no splash assets in %s", o.splash.c_str()); return 1; }
-			sp.draw(be.canvas(0), be.canvas(1), t, ready != 0);
+			sp.draw(gContent.top(be), gContent.bot(be), t, ready != 0);
+			gContent.show(be);
 			if (!save(0, o.headless + name + "-top.png") || !save(1, o.headless + name + "-bot.png")) return 1;
 			logf("splash %s at %.0f ms", name.c_str(), t);
 		}
@@ -2104,7 +2123,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			static bool loaded = false;
 			if (!loaded && !(loaded = sp.load(o.splash, o.banana + "/banana-48.png", variant, o.w, o.h))) { logf("no splash assets in %s", o.splash.c_str()); return 1; }
 			sp.onCue = [](const std::string& n) { logf("outro cue %s", n.c_str()); };
-			sp.drawOutro(be.canvas(0), be.canvas(1), t);
+			sp.drawOutro(gContent.top(be), gContent.bot(be), t);
+			gContent.show(be);
 			if (!save(0, o.headless + name + "-top.png") || !save(1, o.headless + name + "-bot.png")) return 1;
 			logf("outro %s at %.0f ms", name.c_str(), t);
 		}
@@ -2146,7 +2166,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			for (double d : dts) over += d > 16.7;
 			logf("bench: %d frames, %.2f ms average, %.2f ms p95, %d over 16.7 ms (composing the screens %.2f ms average)", n, n ? total / n : 0, p95, over, n ? be.composeMs / n : 0);
 			logf("bench: %d frames, %.2f ms average, %.2f ms worst (drawing %.2f / %.2f; the worker %.2f / %.2f), %d of %d screens unchanged, %.1f%% of pixels drawn again", n, total / n, worst,
-				draw / n, drawWorst, work / n, workWorst, be.skipped, 2 * n, 100.0 * be.redrawn / (2.0 * n * be.width() * be.height()));
+				draw / n, drawWorst, work / n, workWorst, be.skipped, 2 * n, 100.0 * be.redrawn / ((double)n * (be.width(0) + be.width(1)) * be.height()));
 		}
 		else if (!op.empty()) { logf("unknown command %s", op.c_str()); return 2; }
 		if (settings.isOpen()) { settings.update(now); settings.update(now); }
@@ -2252,6 +2272,12 @@ static void waitFlips(Display& disp, int sig)
 		if (p[0].revents & POLLIN) disp.handleEvents();
 	}
 }
+// both screens' whole pictures (each its own width)
+static void grab(SoftBackend& be, std::vector<uint32_t>* pic)
+{
+	for (int sc = 0; sc < 2; sc++) pic[sc].assign(be.pixels(sc), be.pixels(sc) + (size_t)be.width(sc) * be.height());
+}
+
 static void showFrame(Display& disp, SoftBackend& be, int sig)
 {
 	if (disp.flipPending()) waitFlips(disp, sig);
@@ -2268,7 +2294,7 @@ static Splash gSplash;
 static void playSplash(Display& disp, SoftBackend& be, const Options& o, const std::string& variant, bool on,
 	std::atomic<bool>& ready, Sound& sound, int sig)
 {
-	if (!on || !gSplash.load(o.splash, o.banana + "/banana-48.png", variant, be.width(), be.height()))
+	if (!on || !gSplash.load(o.splash, o.banana + "/banana-48.png", variant, be.contentWidth(), be.height()))
 	{
 		while (!ready) usleep(2000);
 		return;
@@ -2280,7 +2306,8 @@ static void playSplash(Display& disp, SoftBackend& be, const Options& o, const s
 		double t = nowMs() - t0;
 		bool r = ready;
 		if (gSplash.finished(t, r)) break;
-		gSplash.draw(be.canvas(0), be.canvas(1), t, r);
+		gSplash.draw(gContent.top(be), gContent.bot(be), t, r);
+		gContent.show(be);
 		showFrame(disp, be, sig);
 		int wait = gSplash.nextFrame(nowMs() - t0, ready);
 		if (wait > 16) usleep(std::min(wait, 50) * 1000);	// waiting on the library: look again now and then
@@ -2293,23 +2320,25 @@ struct Iris
 {
 	Display& disp;
 	SoftBackend& be;
-	int W, H, block;
-	size_t n;
+	int W[2], H, block;
+	size_t n[2];
 	float full;
 	// the boot's (the user: the boot animation keeps its length, only the boot itself gets faster); after a game the
 	// opening is GAME_OPEN, 3x as fast
 	static constexpr double CLOSE = 360, HOLD = 70, OPEN = 450, GAME_OPEN = 150;
-	Iris(Display& d, SoftBackend& b) : disp(d), be(b), W(b.width()), H(b.height())
+	Iris(Display& d, SoftBackend& b) : disp(d), be(b), W{ b.width(0), b.width(1) }, H(b.height())
 	{
-		n = (size_t)W * H;
+		const int wide = std::max(W[0], W[1]);
+		for (int sc = 0; sc < 2; sc++) n[sc] = (size_t)W[sc] * H;
 		block = std::max(1, (int)std::lround(2 * H / 480.0f));
-		full = std::sqrt((float)(W * W + H * H)) / 2 + block;	// the corners
+		full = std::sqrt((float)(wide * wide + H * H)) / 2 + block;	// the corners
 	}
 	void frame(const std::vector<uint32_t>* src, float r)
 	{
 		for (int sc = 0; sc < 2; sc++)
 		{
 			uint32_t* d = be.canvas(sc);
+			const int W = this->W[sc];
 			for (int y0 = 0; y0 < H; y0 += block)
 			{
 				// the row band's half-width inside the circle, in whole blocks
@@ -2347,7 +2376,7 @@ struct Iris
 	// the canvas
 	void open(const std::vector<uint32_t>* pic, double holdUntil, double dur)
 	{
-		for (int sc = 0; sc < 2; sc++) std::fill(be.canvas(sc), be.canvas(sc) + n, 0xff000000u);
+		for (int sc = 0; sc < 2; sc++) std::fill(be.canvas(sc), be.canvas(sc) + n[sc], 0xff000000u);
 		be.invalidate();
 		while (nowMs() < holdUntil) showFrame(disp, be, -1);
 		const double t2 = nowMs();
@@ -2367,12 +2396,12 @@ struct Iris
 	void openOn(Menu& ui, double hold, double dur = OPEN)
 	{
 		const double t1 = nowMs();
-		std::vector<uint32_t> menu[2] = { std::vector<uint32_t>(n), std::vector<uint32_t>(n) };
+		std::vector<uint32_t> menu[2] = { std::vector<uint32_t>(n[0]), std::vector<uint32_t>(n[1]) };
 		ui.update(t1 + 300);
 		ui.finishWork();
 		be.invalidate();
 		ui.render();
-		for (int sc = 0; sc < 2; sc++) std::copy(be.canvas(sc), be.canvas(sc) + n, menu[sc].begin());
+		for (int sc = 0; sc < 2; sc++) std::copy(be.canvas(sc), be.canvas(sc) + n[sc], menu[sc].begin());
 		open(menu, t1 + hold, dur);
 	}
 };
@@ -2383,7 +2412,8 @@ static void irisToMenu(Display& disp, SoftBackend& be, Menu& ui)
 {
 	if (!gSplash.played()) return;
 	Iris iris(disp, be);
-	std::vector<uint32_t> was[2] = { std::vector<uint32_t>(be.pixels(0), be.pixels(0) + iris.n), std::vector<uint32_t>(be.pixels(1), be.pixels(1) + iris.n) };
+	std::vector<uint32_t> was[2];
+	grab(be, was);
 	// the menu's first frame drawn now, before the circle closes (its first draw takes ~130 ms: the glyphs and boxes
 	// made; with the splash's last frame still and on screen that wait doesn't show), the splash's put back
 	ui.update(nowMs());
@@ -2411,7 +2441,6 @@ static void fadeSteps(Display& disp, SoftBackend& be, const std::vector<uint32_t
 {
 	const int steps = std::abs(to - from), dir = to > from ? 1 : -1;
 	if (!steps) return;
-	const size_t n = (size_t)be.width() * be.height();
 	const double t0 = nowMs();
 	int shown = from;
 	for (;;)
@@ -2426,6 +2455,7 @@ static void fadeSteps(Display& disp, SoftBackend& be, const std::vector<uint32_t
 			{
 				uint32_t* d = be.canvas(sc);
 				const uint32_t* sp = pic[sc].data();
+				const size_t n = pic[sc].size();
 				if (k >= 255) std::copy(sp, sp + n, d);
 				else if (k == 0) std::fill(d, d + n, 0xff000000u);
 				else for (size_t i = 0; i < n; i++) d[i] = mulPx(sp[i], k);
@@ -2437,22 +2467,18 @@ static void fadeSteps(Display& disp, SoftBackend& be, const std::vector<uint32_t
 	}
 }
 
-static void grab(SoftBackend& be, std::vector<uint32_t>* pic)
-{
-	const size_t n = (size_t)be.width() * be.height();
-	for (int sc = 0; sc < 2; sc++) pic[sc].assign(be.pixels(sc), be.pixels(sc) + n);
-}
-
 // The first boot's arrival (arrival.h), from the boot animation's last frame to black. A or START skips to the setup;
 // a signal (a shutdown, a wake from sleep) ends it too. Its frame times go to the log.
 static void playArrival(Display& disp, SoftBackend& be, const Options& o, Input& input, Sound& sound, Settings& sv, int sig,
 	const std::function<void()>& frameTick)
 {
 	Arrival a;
-	if (!a.load(o.splash, be.width(), be.height())) { logf("arrival: no pictures in %s", o.splash.c_str()); return; }
-	a.setStart(be.pixels(0), be.pixels(1));
+	if (!a.load(o.splash, be.contentWidth(), be.height())) { logf("arrival: no pictures in %s", o.splash.c_str()); return; }
+	gContent.take(be);
+	a.setStart(gContent.top(be), gContent.bot(be));
 	sv.renderCard("Welcome to", "", 174, 26);
-	a.setCaption(be.pixels(0));
+	be.getContent(0, gContent.top(be));
+	a.setCaption(gContent.top(be));
 	a.onCue = [&sound](const std::string& c) { sound.playBase(c == "burst" ? "ready" : "fav"); };
 	const double t0 = nowMs();
 	const int flips0 = disp.failedFlips, sets0 = disp.failedSets, unsent0 = gUnsent;
@@ -2491,7 +2517,8 @@ static void playArrival(Display& disp, SoftBackend& be, const Options& o, Input&
 		if (a.still(t)) { usleep(4000); last = -1; continue; }
 		frameTick();	// (the CPU's clock up while it moves, as for the menu's animations)
 		double d0 = nowMs();
-		a.draw(be.canvas(0), be.canvas(1), t);
+		a.draw(gContent.top(be), gContent.bot(be), t);
+		gContent.show(be);
 		double dd = nowMs() - d0;
 		showFrame(disp, be, -1);
 		double now = nowMs();
@@ -2562,19 +2589,23 @@ static void welcomeToMenu(Display& disp, SoftBackend& be, Menu& ui, Settings& sv
 static void playOutro(Display& disp, SoftBackend& be, const Options& o, const std::string& variant, Sound& sound)
 {
 	Splash sp;
-	if (!sp.load(o.splash, o.banana + "/banana-48.png", variant, be.width(), be.height())) return;
+	if (!sp.load(o.splash, o.banana + "/banana-48.png", variant, be.contentWidth(), be.height())) return;
 	sp.onCue = [&sound](const std::string& n) { if (n == "eject") sound.playBase("back"); };	// (the outro: the menu's own)
 	Iris iris(disp, be);
-	std::vector<uint32_t> was[2] = { std::vector<uint32_t>(be.pixels(0), be.pixels(0) + iris.n), std::vector<uint32_t>(be.pixels(1), be.pixels(1) + iris.n) };
-	std::vector<uint32_t> first[2] = { std::vector<uint32_t>(iris.n), std::vector<uint32_t>(iris.n) };
-	sp.drawOutro(first[0].data(), first[1].data(), 0);
+	std::vector<uint32_t> was[2], first[2];
+	grab(be, was);
+	// the outro's first frame on the screens' canvases (centred), taken as the picture the iris opens on
+	sp.drawOutro(gContent.top(be), gContent.bot(be), 0);
+	gContent.show(be);
+	grab(be, first);
 	iris.close(was, 280);
 	iris.open(first, nowMs() + Iris::HOLD, 300);
 	const double t0 = nowMs();
 	for (;;)
 	{
 		double t = nowMs() - t0;
-		sp.drawOutro(be.canvas(0), be.canvas(1), t);
+		sp.drawOutro(gContent.top(be), gContent.bot(be), t);
+		gContent.show(be);
 		be.invalidate();
 		showFrame(disp, be, -1);
 		if (t >= Splash::OUTRO_END) break;
@@ -2586,7 +2617,7 @@ static void playOutro(Display& disp, SoftBackend& be, const Options& o, const st
 static void irisFromGame(Display& disp, SoftBackend& be, Menu& ui)
 {
 	Iris iris(disp, be);
-	for (int sc = 0; sc < 2; sc++) std::fill(be.canvas(sc), be.canvas(sc) + iris.n, 0xff000000u);
+	for (int sc = 0; sc < 2; sc++) std::fill(be.canvas(sc), be.canvas(sc) + iris.n[sc], 0xff000000u);
 	be.invalidate();
 	showFrame(disp, be, -1);
 	iris.openOn(ui, 40, Iris::GAME_OPEN);
@@ -2792,6 +2823,7 @@ int main(int argc, char** argv)
 		else if (a == "--theme") o.theme = next();
 		else if (a == "--brand") o.brand = next();
 		else if (a == "--size") { std::string s = next(); if (sscanf(s.c_str(), "%dx%d", &o.w, &o.h) != 2) { logf("bad size"); return 2; } }
+		else if (a == "--top-width") o.topW = atoi(next().c_str());
 		else { logf("unknown option %s", a.c_str()); return 2; }
 	}
 
@@ -2879,8 +2911,8 @@ int main(int argc, char** argv)
 		if (tries >= 100) { logf("%s", err.c_str()); return 1; }
 		usleep(50000);
 	}
-	SoftBackend be(disp.width(), disp.height());
-	logf("panels %dx%d%s", disp.width(), disp.height(), disp.masterAtOpen ? "" : " (the display's master still held by another program: taken at the first frame)");
+	SoftBackend be(disp.width(0), disp.width(1), disp.height());
+	logf("panels %dx%d and %dx%d%s", disp.width(0), disp.height(), disp.width(1), disp.height(), disp.masterAtOpen ? "" : " (the display's master still held by another program: taken at the first frame)");
 	bootMark("banana-ui: panels open");
 	// the screen colours (Settings > Look & sound > Screen colours): each screen's own (the one colour table on one)
 	auto applyColors = [&](const char* when)
@@ -2974,7 +3006,7 @@ int main(int argc, char** argv)
 	auto openTouch = [&]
 	{
 		const PanelTouchTransform transforms[2] = { disp.touchTransform(0), disp.touchTransform(1) };
-		input.open(o.touch, disp.width(), disp.height(), transforms, board == "rgdds");
+		input.open(o.touch, disp.contentWidth(), disp.height(), transforms, board == "rgdds");
 	};
 	openTouch();
 	float scale = disp.height() / 480.0f;
@@ -3112,7 +3144,7 @@ int main(int argc, char** argv)
 		double t = nowMs();
 		// the flight recorder recording (bananad's /run/banana/recording): a small red dot in the top corner
 		if (access("/run/banana/recording", F_OK) == 0)
-			be.fill(std::round(disp.width() - 16 * scale), std::round(6 * scale), std::round(6 * scale), std::round(6 * scale), rnds::Color::hex(0xff3b30));
+			be.fill(std::round(be.width(0) - be.originX(0) - 16 * scale), std::round(6 * scale), std::round(6 * scale), std::round(6 * scale), rnds::Color::hex(0xff3b30));
 		if (!settingsView.isOpen()) drawTimeLeft(lib, *ui, settingsView);	// (under the notices)
 		if (drawNotice(t)) {}
 		std::string gl1, gl2;
@@ -3814,7 +3846,7 @@ int main(int argc, char** argv)
 			}
 			nds::setAssets(o.assets);
 			const bool known = g.id != nds::GameId::NONE || (ndsMode == "on" && nds::maybeRomHack(ndsHdr, sizeof ndsHdr));	// (the reader decides)
-			if ((ndsMode == "test" || known) && ndsOverlay.create(disp.width(), disp.height()))
+			if ((ndsMode == "test" || known) && ndsOverlay.create(disp.width(1), disp.height()))
 			{
 				if (ndsMode == "test") ndsPage = nds::makeTestPage(ndsOverlay);
 				else
@@ -3867,7 +3899,7 @@ int main(int argc, char** argv)
 			if (!ndsPage) { if (ndsMode == "test" || known) logf("nds companion: no overlay file: %s", strerror(errno)); ndsOverlay.close(); }
 			else
 			{
-				logf("nds companion: %s (%dx%d)", ndsMode == "test" ? "the overlay's test page" : g.title.c_str(), disp.width(), disp.height());
+				logf("nds companion: %s (%dx%d)", ndsMode == "test" ? "the overlay's test page" : g.title.c_str(), disp.width(1), disp.height());
 				if (!compLink.create()) logf("companion: no shared memory: %s", strerror(errno));
 			}
 		}
@@ -3916,6 +3948,12 @@ int main(int argc, char** argv)
 			if (panel)
 			{
 				setenv("BANANA_DRM_LEASE_FD", std::to_string(leaseFd).c_str(), 1);
+				// which card the lease is of: banana-leaseshim.so hands the lease out for this path only (the RG DS's
+				// card0, the RG DDS's card1; a program that opens another card gets it as it is)
+				setenv("BANANA_DRM_LEASE_DEV", disp.devicePath().c_str(), 1);
+				// the panel's turn: the menu turns the frames it draws itself (clockwise degrees, 0 when the panel
+				// is not turned); a program that draws unrotated (RetroArch) turns its own by this
+				setenv("BANANA_DRM_LEASE_ROTATION", std::to_string(disp.touchTransform(gameScreen).rotation).c_str(), 1);
 				setenv("BANANA_RA_CMD", FIFO, 1);
 				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
 				if (outFd >= 0) setenv("BANANA_RA_OUT", OUT, 1);

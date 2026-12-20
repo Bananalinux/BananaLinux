@@ -51,19 +51,30 @@ namespace banana
 	class SoftBackend : public rnds::Backend
 	{
 	public:
-		SoftBackend(int w, int h);
-		int width() const { return W; }
+		// w0, w1: the top and bottom screens' widths, h: both screens' height (Display's width(s), height())
+		SoftBackend(int w0, int w1, int h);
+		SoftBackend(int w, int h) : SoftBackend(w, w, h) {}	// both screens the same size
+		int width(int screen) const { return SW[screen]; }
 		int height() const { return H; }
-		// the composed screen, 0xXXRRGGBB rows of W words
+		// the frame the menus are laid out in (the narrower screen's width): every draw is placed in it, and it is
+		// centred on a wider screen, originX(s) device px in. A draw meant for the whole of screen s goes from
+		// -originX(s) for width(s)
+		int contentWidth() const { return CW; }
+		int originX(int screen) const { return OX[screen]; }
+		// a frame of contentWidth() x height() (the boot animation's, the arrival's) put on screen s centred, the rest
+		// black; and screen s's centred part copied out of it the same way
+		void putContent(int screen, const uint32_t* px);
+		void getContent(int screen, uint32_t* px) const;
+		// the composed screen, 0xXXRRGGBB rows of width(screen) words
 		const uint32_t* pixels(int screen) const { return scr[screen].data(); }
 		// the part touched since the last call (empty: none); clears the mark
 		Damage takeDamage(int screen) { Damage d = dmg[screen]; dmg[screen] = Damage(); return d; }
 		// everything again (new scanout buffers): the next frame is drawn in full
 		// (the background copy goes too: it is another screen's draws now - a game's panel, 2026-11-03)
-		void invalidate() { for (int s = 0; s < 2; s++) { dmg[s] = { 0, 0, W, H }; last[s].clear(); full[s] = true; dropBase(s); } }
+		void invalidate() { for (int s = 0; s < 2; s++) { dmg[s] = { 0, 0, SW[s], H }; last[s].clear(); full[s] = true; dropBase(s); } }
 		// a screen's pixels to draw on directly (the boot animation): all of it counts as changed, and the engine's
 		// next frame is drawn over all of it
-		uint32_t* canvas(int screen) { dmg[screen] = { 0, 0, W, H }; last[screen].clear(); full[screen] = true; dropBase(screen); return scr[screen].data(); }
+		uint32_t* canvas(int screen) { dmg[screen] = { 0, 0, SW[screen], H }; last[screen].clear(); full[screen] = true; dropBase(screen); return scr[screen].data(); }
 
 		// (touches nothing of the backend's but the new texture: callable from the picture workers)
 		rnds::TexPtr upload(const rnds::Bitmap& b, bool smooth) override;
@@ -73,6 +84,7 @@ namespace banana
 		void popClip() override;
 		void beginScreen(int screen) override;
 		void endScreen() override;
+		void screenSpan(int screen, float& x, float& w) const override { x = (float)-OX[screen]; w = (float)SW[screen]; }
 
 		// drawn over every screen just before it ends (the menu's notices), so it is part of the screen's draw list
 		std::function<void(int screen)> overlay;
@@ -134,7 +146,8 @@ namespace banana
 		void blitRuns(const SoftTex* t, int bx0, int by0, int x0, int y0, int x1, int y1, uint32_t tr, uint32_t tg, uint32_t tb, uint32_t ta, uint32_t tintWord);
 		void doDraw(SoftTex* t, float x, float y, float w, float h, const rnds::Color& tint, const Clip& cl);
 		void doFill(float x, float y, float w, float h, const rnds::Color& c, const Clip& cl);
-		int W, H, cur = 0;
+		int W, H, cur = 0;	// W: the screen being drawn's width (SW[cur])
+		int SW[2], CW, OX[2];
 		std::vector<uint32_t> scr[2];
 		Damage dmg[2];
 		std::vector<Clip> clips;

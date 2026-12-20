@@ -516,9 +516,9 @@ namespace rnds
 					logo = resize(own, std::max(1, (int)std::lround(own.w * k)), std::max(1, (int)std::lround(own.h * k)));
 				}
 			// a user theme's pictures behind the screens, at the screens' device size
-			int sw = (int)std::lround(640 * s), sh = (int)std::lround(480 * s);
-			if (!themeFiles.wallTop.empty()) if (Bitmap b = decodeFile(themeFiles.wallTop); !b.empty()) wallTop = resize(b, sw, sh);
-			if (!themeFiles.wallBottom.empty()) if (Bitmap b = decodeFile(themeFiles.wallBottom); !b.empty()) wallBottom = resize(b, sw, sh);
+			int sh = (int)std::lround(480 * s);
+			if (!themeFiles.wallTop.empty()) if (Bitmap b = decodeFile(themeFiles.wallTop); !b.empty()) wallTop = resize(b, (int)std::lround(screenSpan(0).w), sh);
+			if (!themeFiles.wallBottom.empty()) if (Bitmap b = decodeFile(themeFiles.wallBottom); !b.empty()) wallBottom = resize(b, (int)std::lround(screenSpan(1).w), sh);
 			tintAccent(logo);
 			wifi = loadPng("wifi" + sfx);
 			batt = loadPng("battery" + sfx);
@@ -597,6 +597,22 @@ namespace rnds
 		void drawBox(const BoxCss& css, float x, float y, float w, float h, const Xf* xf = nullptr)
 		{
 			drawSprite(box(css, w, h), x, y, xf);
+		}
+
+		// a screen's whole width (device px, x from the menus' origin; Backend::screenSpan)
+		struct Span { float x, w; };
+		Span screenSpan(int screen) const
+		{
+			Span sp{ 0, 640 * s };
+			be->screenSpan(screen, sp.x, sp.w);
+			return sp;
+		}
+		// a screen's background: its theme picture (wall) and the screen box, over the whole of a wider screen
+		void drawScreenBack(int screen, const char* key, const Bitmap& wall)
+		{
+			const Span sp = screenSpan(screen);
+			if (!wall.empty()) drawSprite(still(key, wall, true), sp.x / s, 0);
+			drawBox(screenBox(!wall.empty()), sp.x / s, 0, sp.w / s, 480);
 		}
 
 		// ---- text ----
@@ -1801,8 +1817,7 @@ namespace rnds
 		void drawTop()
 		{
 			be->beginScreen(0);
-			if (!wallTop.empty()) drawSprite(still("wall-top", wallTop, true), 0, 0);
-			drawBox(screenBox(!wallTop.empty()), 0, 0, 640, 480);
+			drawScreenBack(0, "wall-top", wallTop);
 			float ry = rise(topAt);
 			drawStatus(ry);
 			const SysInfo& sy = sys(ui->mSys);
@@ -1997,8 +2012,7 @@ namespace rnds
 		void drawBottom()
 		{
 			be->beginScreen(1);
-			if (!wallBottom.empty()) drawSprite(still("wall-bottom", wallBottom, true), 0, 0);
-			drawBox(screenBox(!wallBottom.empty()), 0, 0, 640, 480);
+			drawScreenBack(1, "wall-bottom", wallBottom);
 			float rb = rise(shellAt);
 			Geo g = geometry();
 			View v = ui->mView;
