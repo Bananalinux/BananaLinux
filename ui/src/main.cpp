@@ -1049,7 +1049,8 @@ static bool launchPath(Host& lib, const std::string& want)
 	for (int s = 0; s < lib.shelfCount(); s++)
 		for (int i = 0; i < (int)lib.shelf(s).games.size(); i++)
 			if (lib.shelf(s).games[i].path == want && !lib.shelf(s).favorites) { lib.openLibrary(lib.reveal(s)); lib.launch(i); return true; }	// (a system inside a group's tile: the group's row)
-	return false;
+	// (a system Shown systems keeps off the row: Open RetroArch with RetroArch hidden)
+	return lib.launchOffRow(want);
 }
 
 // a game's title in the library by its path (its file's name, without the extension, when it isn't there)
@@ -2179,6 +2180,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				unlink((testRun + "/resume-once").c_str());	// (its launcher's to remove)
 				gamePlays();
 			}
+			if (lib.dropOffRow()) logf("launch: the off-row shelf gone");	// (launchOffRow's: this start's only)
 		}
 		else if (gate.active())
 		{
@@ -3635,6 +3637,7 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			bsNotice.showPlaytime("up", 0, nowMs());
+			lib.dropOffRow();	// (launchOffRow's shelf: this start's only)
 			ui->setLibrary(lib.currentShelf(), game);	// (back from the ready screen's "Starting...": no game comes)
 			sound.play("notify");
 			dirty = true;
@@ -4157,8 +4160,10 @@ int main(int argc, char** argv)
 			std::ifstream(PROGRESS) >> achA >> achB;
 			recordPlay(lib, o.data, game, secs, achA, achB);	// (a start that failed straight away isn't a play)
 		}
+		// (launchOffRow's shelf: this start's only; the menu as it was, where the Settings were opened)
+		const bool offRow = lib.dropOffRow();
 		ui->dataChanged();
-		backFromGame(lib, *ui, game);
+		if (!offRow) backFromGame(lib, *ui, game);
 		if (disp.isOpen()) irisFromGame(disp, be, *ui);
 		if (!forceStorm && stormIrqs >= 0 && disp.isOpen())
 		{
@@ -4347,7 +4352,7 @@ int main(int argc, char** argv)
 		{
 			g = gateGame;
 			gateGame = -1;
-			if (gate.backed()) { dirty = true; continue; }
+			if (gate.backed()) { lib.dropOffRow(); dirty = true; continue; }
 			runGame(g);
 			continue;
 		}

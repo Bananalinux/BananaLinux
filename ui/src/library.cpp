@@ -734,6 +734,11 @@ namespace banana
 	{
 		forgetIconNames();
 		loadState();
+		// launchOffRow's shelf outlives the read: a rescan between Open RetroArch and its start dropped it, and the
+		// start still waiting (launchGame) then ran a game of whatever shelf came first
+		std::vector<Shelf> offRow;
+		const bool onOffRow = !shelves.empty() && shelves.back().offRow && lib == (int)shelves.size() - 1;
+		if (!shelves.empty() && shelves.back().offRow) offRow.push_back(std::move(shelves.back()));
 		shelves.clear();
 		everything.clear();
 		MediaIndex media;
@@ -908,6 +913,9 @@ namespace banana
 			if (launchable || (!kids && (def.always || mode == "show"))) shelves.push_back(sh);
 		}
 		if (!apps.games.empty()) shelves.push_back(apps);
+		if (lib >= (int)shelves.size()) lib = 0;	// (before the off-row shelf: arrange keeps lib on it only when it was)
+		for (Shelf& s : offRow) shelves.push_back(std::move(s));
+		if (onOffRow) lib = (int)shelves.size() - 1;
 		arrange();
 		if (lib >= (int)shelves.size()) lib = 0;
 	}
@@ -978,10 +986,13 @@ namespace banana
 
 	void Library::arrange()
 	{
+		// (a start waiting on launchOffRow's shelf: still that shelf's, whatever collections come or go before it)
+		const bool onOffRow = lib >= 0 && lib < (int)shelves.size() && shelves[lib].offRow;
 		shelves.erase(std::remove_if(shelves.begin(), shelves.end(), [](const Shelf& s) { return s.favorites; }), shelves.end());
 		// the configured order, favourite systems first, the Apps tile last
 		std::stable_sort(shelves.begin(), shelves.end(), [this](const Shelf& a, const Shelf& b)
 		{
+			if (a.offRow != b.offRow) return b.offRow;	// (launchOffRow's shelf stays last, where dropOffRow looks for it)
 			if (a.apps != b.apps) return b.apps;
 			int fa = (int)favSystems.count(a.def.id), fb = (int)favSystems.count(b.def.id);
 			return fa != fb ? fa > fb : a.order < b.order;
@@ -998,7 +1009,7 @@ namespace banana
 			srch.def.id = "search"; srch.def.name = "Search"; srch.def.maker = "\u201c" + query + "\u201d";
 			for (int s = 0; s < (int)shelves.size(); s++)
 			{
-				if (shelves[s].apps) continue;
+				if (shelves[s].apps || shelves[s].offRow) continue;	// (launchOffRow's: gone after its start)
 				for (auto& g : shelves[s].games)
 					if (searchMatch(g, words)) { srch.games.push_back(g); srch.sysOf.push_back(s); }
 			}
@@ -1017,7 +1028,7 @@ namespace banana
 			rec.def.id = "recently-played"; rec.def.name = "Recently played"; rec.def.maker = "Collection";
 			std::vector<std::pair<time_t, std::pair<int, size_t>>> played;	// last play, (system, game)
 			for (int s = 0; s < (int)shelves.size(); s++)
-				if (!shelves[s].apps)
+				if (!shelves[s].apps && !shelves[s].offRow)
 					for (size_t i = 0; i < shelves[s].games.size(); i++)
 						if (shelves[s].games[i].last > 0) played.push_back({ shelves[s].games[i].last, { s, i } });
 			std::sort(played.begin(), played.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -1036,7 +1047,7 @@ namespace banana
 			fav.def.id = "favorites"; fav.def.name = "Favorites"; fav.def.maker = "Collection";
 			std::vector<std::pair<Game, int>> fs;
 			for (int s = 0; s < (int)shelves.size(); s++)
-				if (!shelves[s].apps)
+				if (!shelves[s].apps && !shelves[s].offRow)
 					for (auto& g : shelves[s].games)
 						if (g.fav) fs.push_back({ g, s });
 			std::stable_sort(fs.begin(), fs.end(), [](const auto& a, const auto& b) { return sortKey(a.first) < sortKey(b.first); });
@@ -1045,6 +1056,7 @@ namespace banana
 		}
 		for (auto& c : front) for (int& s : c.sysOf) s += (int)front.size();
 		shelves.insert(shelves.begin(), front.begin(), front.end());
+		if (onOffRow) lib = (int)shelves.size() - 1;
 		if (lib >= (int)shelves.size()) lib = 0;
 		groupRows();
 		changed = false;
@@ -1059,7 +1071,7 @@ namespace banana
 	void Library::groupRows()
 	{
 		const int n = (int)shelves.size();
-		rows = n;
+		rows = n - (n > 0 && shelves.back().offRow ? 1 : 0);	// (launchOffRow's shelf: never on the row)
 		std::map<std::string, int> count;
 		for (auto& s : shelves)
 			if (!s.favorites && !s.def.group.empty() && !loose.count(s.def.group)) count[s.def.group]++;
@@ -1073,6 +1085,7 @@ namespace banana
 		for (int i = 0; i < n; i++)
 		{
 			const Shelf& s = shelves[i];
+			if (s.offRow) { rest.push_back(i); continue; }	// (last of all, as it was)
 			if (!inGroup.empty()) { (tiled(s) && s.def.group == inGroup ? row : rest).push_back(i); continue; }
 			if (!tiled(s)) { row.push_back(i); continue; }
 			if (std::find(tiles.begin(), tiles.end(), s.def.group) == tiles.end())
@@ -1443,6 +1456,49 @@ namespace banana
 	{
 		Power p = power();
 		return p.percent < 0 ? -1 : p.percent / 100.0f;
+	}
+
+	bool Library::launchOffRow(const std::string& path)
+	{
+		dropOffRow();
+		if (kids) return false;	// (Parental controls: no apps)
+		size_t sl = path.rfind('/');
+		if (sl == std::string::npos) return false;
+		const std::string dir = path.substr(0, sl);
+		std::map<std::string, std::string> modes = shelfModes();
+		for (const SystemDef& def : defs)
+		{
+			if (hidden.count(def.id)) continue;	// (the Store took it off: not there at all)
+			auto m = modes.find(def.id);
+			if (m == modes.end() || m->second != "hide" || folderPath(romRoot, def.folder) != dir) continue;
+			if (access(path.c_str(), F_OK) != 0) return false;
+			Shelf sh;
+			sh.def = def;
+			sh.order = 1 << 23;
+			sh.offRow = true;
+			Game g;
+			g.rel = path.substr(sl + 1);
+			g.path = path;
+			g.title = def.name.empty() ? def.id : def.name;
+			sh.games.push_back(g);
+			offRowFrom = lib >= 0 && lib < (int)shelves.size() ? shelves[lib].def.id : "";
+			shelves.push_back(sh);
+			lib = (int)shelves.size() - 1;
+			launchGame = 0;
+			return true;
+		}
+		return false;
+	}
+
+	bool Library::dropOffRow()
+	{
+		if (shelves.empty() || !shelves.back().offRow) return false;
+		shelves.pop_back();
+		lib = 0;
+		for (int i = 0; i < (int)shelves.size(); i++)
+			if (!offRowFrom.empty() && shelves[i].def.id == offRowFrom) { lib = i; break; }
+		offRowFrom.clear();
+		return true;
 	}
 
 	bool Library::online()
