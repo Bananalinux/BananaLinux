@@ -1,0 +1,14 @@
+config BR2_PACKAGE_RGDDS_PS1_SWANSTATION
+	bool "rgdds-ps1-swanstation"
+	depends on BR2_PACKAGE_RETROARCH
+	depends on BR2_PACKAGE_LIBRETRO_SWANSTATION
+	help
+	  PlayStation on the RG DDS: the launcher that runs the SwanStation
+	  core (run-ps1-swan), and the shelf entry that points at it.
+
+	  The image's own /etc/banana/systems.conf keeps the shared
+	  run-ps1 line; this package rewrites the PlayStation entry in the
+	  target only, so the RG DS and RG DS Plus images are not changed.
+
+	  The core needs a PlayStation BIOS in RetroArch's system directory
+	  (/data/bios) and a game; neither is provided here.

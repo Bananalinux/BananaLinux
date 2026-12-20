@@ -23,7 +23,7 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 # BR2_TARGET_GENERIC_GETTY is not set
 BR2_ENABLE_LOCALE_PURGE=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_BANANA_PATH)/../system/rootfs $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/rootfs"
-BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/post-build.sh"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/post-build.sh $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/post-image.sh"
 BR2_ROOTFS_POST_SCRIPT_ARGS="rgdds"
 
@@ -101,3 +101,60 @@ BR2_PACKAGE_SDL2_OPENGLES=y
 # iw: the Wi-Fi link's power save and state. On 2026-12-20 the DDS's link showed 60-200 ms round trips on the LAN,
 # roaming between two APs of one SSID and AP-side DISASSOC_LOW_ACK drops; power save is the first thing to read.
 BR2_PACKAGE_IW=y
+
+# PlayStation: RetroArch with the SwanStation core. RetroArch is what run-retroarch keeps PlayStation on
+# (its core draws with the GPU), and the DDS image had neither RetroArch nor a PS1 core, so the shelf entry
+# could not start at all. Only this core is added: every core in retroarch/cores.in is "default y" under
+# RetroArch, and the systems the others belong to are not in this image (added one at a time).
+BR2_PACKAGE_RETROARCH=y
+BR2_PACKAGE_LIBRETRO_SWANSTATION=y
+BR2_PACKAGE_RGDDS_PS1_SWANSTATION=y
+# BR2_PACKAGE_LIBRETRO_GPSP is not set
+# BR2_PACKAGE_LIBRETRO_BANANAGBA is not set
+# BR2_PACKAGE_LIBRETRO_ARDENS is not set
+# BR2_PACKAGE_LIBRETRO_FCEUMM is not set
+# BR2_PACKAGE_LIBRETRO_BANANANES is not set
+# BR2_PACKAGE_LIBRETRO_SNES9X is not set
+# BR2_PACKAGE_LIBRETRO_BANANASNES is not set
+# BR2_PACKAGE_LIBRETRO_PICODRIVE is not set
+# BR2_PACKAGE_LIBRETRO_VICE is not set
+# BR2_PACKAGE_LIBRETRO_ATARI800 is not set
+# BR2_PACKAGE_LIBRETRO_FUSE is not set
+# BR2_PACKAGE_LIBRETRO_CAP32 is not set
+# BR2_PACKAGE_LIBRETRO_PCSX_REARMED is not set
+# BR2_PACKAGE_LIBRETRO_MUPEN64PLUS_NEXT is not set
+# BR2_PACKAGE_LIBRETRO_DOSBOX_PURE is not set
+# BR2_PACKAGE_LIBRETRO_FAKE08 is not set
+# BR2_PACKAGE_LIBRETRO_TIC80 is not set
+# BR2_PACKAGE_LIBRETRO_RACE is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_WSWAN is not set
+# BR2_PACKAGE_LIBRETRO_HANDY is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_VB is not set
+# BR2_PACKAGE_LIBRETRO_POKEMINI is not set
+# BR2_PACKAGE_LIBRETRO_GW is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_PCE_FAST is not set
+# BR2_PACKAGE_LIBRETRO_STELLA is not set
+# BR2_PACKAGE_LIBRETRO_PROSYSTEM is not set
+# BR2_PACKAGE_LIBRETRO_GEARCOLECO is not set
+# BR2_PACKAGE_LIBRETRO_FREEINTV is not set
+# BR2_PACKAGE_LIBRETRO_VECX is not set
+# BR2_PACKAGE_LIBRETRO_O2EM is not set
+# BR2_PACKAGE_LIBRETRO_FBNEO is not set
+# BR2_PACKAGE_LIBRETRO_VBAM is not set
+# BR2_PACKAGE_LIBRETRO_GEARBOY is not set
+# BR2_PACKAGE_LIBRETRO_NESTOPIA is not set
+# BR2_PACKAGE_LIBRETRO_MESEN is not set
+# BR2_PACKAGE_LIBRETRO_SNES9X2010 is not set
+# BR2_PACKAGE_LIBRETRO_GENESIS_PLUS_GX is not set
+# BR2_PACKAGE_LIBRETRO_GEARSYSTEM is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_NGP is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_LYNX is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_PCE is not set
+# BR2_PACKAGE_LIBRETRO_GEARGRAFX is not set
+# BR2_PACKAGE_LIBRETRO_STELLA2014 is not set
+# BR2_PACKAGE_LIBRETRO_MAME2003_PLUS is not set
+# BR2_PACKAGE_LIBRETRO_FBALPHA2012 is not set
+# BR2_PACKAGE_LIBRETRO_BEETLE_PSX is not set
+# BR2_PACKAGE_LIBRETRO_PARALLEL_N64 is not set
+# BR2_PACKAGE_RETROARCH_GLSL_SHADERS is not set
+# BR2_PACKAGE_LIBRETRO_CHEATS_NDS is not set

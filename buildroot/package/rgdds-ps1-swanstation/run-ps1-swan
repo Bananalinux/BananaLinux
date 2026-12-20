@@ -1,0 +1,71 @@
+#!/bin/sh
+# PlayStation on the RG DDS: RetroArch with the SwanStation core (libretro). This image carries no PCSX-ReArmed,
+# so the shared run-ps1 (which needs it) is not used here.
+#
+# The core needs the console's BIOS in RetroArch's system directory (/data/bios: scph5500.bin, scph5501.bin,
+# scph5502.bin or psxonpsx660.bin) and a game (.chd, .cue, .pbp or an .m3u of them).
+#   run-ps1-swan <rom>
+[ -f /usr/lib/libretro/swanstation_libretro.so ] || { echo "SwanStation isn't installed" >&2; exit 1; }
+R=/data/retroarch
+C=SwanStation
+mkdir -p "$R/config/$C"
+
+# Three swapchain images for this core (RetroArch's per-core override, once per card: a value saved from
+# RetroArch's own menu afterwards is kept). With the two images the other systems get (retroarch.cfg, the lowest
+# latency), the KMS context waits for every page flip before the next frame can start, so a frame that misses a
+# vblank takes two instead of one: under vsync the core's frame rate can halve. Three let the next frame render
+# while the last flips, at one frame more latency. The same reasoning as run-ps1's for PCSX-ReArmed.
+#   swan_swapchain <core config> <marker>
+swan_swapchain() {
+    [ -f "$2" ] && return 0
+    grep -q '^ *video_max_swapchain_images *=' "$1" 2>/dev/null || echo 'video_max_swapchain_images = "3"' >> "$1"
+    touch "$2"
+}
+
+# Written once: a card from before gets this image's choices, and a change made in RetroArch's own menu
+# afterwards is kept. Delete the marker to have the defaults written again.
+M=$R/.banana-ps1-swan-1
+if [ ! -f "$M" ]; then
+    # Scaling: a 320x240 PS1 frame is exactly 2x on the RG DDS (640x480); integer scaling keeps the pixels square.
+    printf 'video_scale_integer = "true"\n' > "$R/config/$C/$C.cfg"
+    # The left stick drives the d-pad in games that only know the digital pad (as run-ps1 does for its core).
+    printf 'input_player1_analog_dpad_mode = "1"\n' >> "$R/config/$C/$C.cfg"
+    touch "$M"
+fi
+
+# RetroArch loads this core's own config after its --appendconfig, so a video_monitor_index or a stdin_cmd_enable
+# saved into it (RetroArch's "Save Core Override") would have the last word and send the game onto both panels:
+# those keys are dropped here, so run-retroarch's panel settings always win. Banana's own keys stay.
+CF=$R/config/$C/$C.cfg
+if grep -q -e '^ *video_monitor_index *=' -e '^ *stdin_cmd_enable *=' "$CF" 2>/dev/null; then
+    sed -i -e '/^ *video_monitor_index *=/d' -e '/^ *stdin_cmd_enable *=/d' "$CF"
+fi
+swan_swapchain "$CF" "$R/.banana-ps1-swan-swapchain-1"
+
+# The picture's turn. The RG DDS's panels are mounted turned and banana-ui turns the frames it draws itself, clockwise,
+# by the panel's rotation (kms_transform.h, rotatePixel: "Rotate a logical frame clockwise into its panel's native
+# scanout coordinates"); RetroArch draws unrotated, so its output has to be turned the same way.
+# video_rotation is RetroArch's own quarter turns, and the "gl" driver this image uses (video_driver in
+# retroarch.cfg) turns the frame the other way round: gl2_set_rotation takes 90 * rotation and gl2_set_projection
+# multiplies the ortho by [[cos, -sin], [sin, cos]] (matrix_4x4_multiply(out, a, b) is a * b, so the turn comes after
+# the ortho, in NDC, where y is up), which is a counter-clockwise quarter on the panel. A clockwise 90 degrees is
+# therefore video_rotation 3 (270 counter-clockwise) and a clockwise 270 is video_rotation 1.
+# banana-ui exports the leased panel's rotation in BANANA_DRM_LEASE_ROTATION (0 when the panel is not turned).
+# /data/banana/ra-rotation overrides it with a number of degrees: a card file, so a picture turned the wrong way is a
+# one-line change and no new image (write 0 to turn nothing).
+ROT=${BANANA_DRM_LEASE_ROTATION:-0}
+[ -f /data/banana/ra-rotation ] && ROT=$(cat /data/banana/ra-rotation 2>/dev/null)
+case $ROT in
+    90) VR=3 ;;
+    180) VR=2 ;;
+    270) VR=1 ;;
+    *) VR=0 ;;
+esac
+sed -i '/^ *video_rotation *=/d' "$CF"
+printf 'video_rotation = "%s"\n' "$VR" >> "$CF"
+echo "run-ps1-swan: panel rotation $ROT, video_rotation $VR" >&2
+
+# No core options are written: SwanStation's own defaults are used (its renderer picks what this RetroArch
+# offers), so nothing here can name an option the core does not have.
+
+exec /usr/libexec/banana/run-retroarch swanstation "$1"
