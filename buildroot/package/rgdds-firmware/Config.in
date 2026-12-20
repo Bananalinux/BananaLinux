@@ -1,0 +1,7 @@
+config BR2_PACKAGE_RGDDS_FIRMWARE
+	bool "rgdds-firmware"
+	help
+	  The Anbernic RG DDS (SM7675) firmware blobs: Adreno 735 (gen71100),
+	  ADSP/CDSP/WPSS, aw88166 ACF, the AnbernicRGDDS audio topology, WCN6750
+	  ath11k board.bin and QCA Bluetooth. Proprietary; downloaded from the
+	  pinned ROCKNIX/extra-firmware commit (see board/rgdds/UPSTREAM-SOURCES.md).

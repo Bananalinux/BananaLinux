@@ -1,0 +1,377 @@
+BananaOS: RG DDS portrait scanout, guide keys and jack route switching
+
+Based on the RG DDS playable trial for BananaFront 1e087ab. On direct
+opens select the DSI card, not the EFI framebuffer. The leased path is
+unchanged. Board-local; not applied to landscape RK3568 builds.
+
+diff -r a/src/audio.c b/src/audio.c
+--- a/src/audio.c	2026-12-18 21:17:12.449231856 -0500
++++ b/src/audio.c	2026-12-18 21:17:32.086982539 -0500
+@@ -46,6 +46,8 @@
+ 
+ static bool open_now(const char* device, int latency_ms)
+ {
++    // bananad replaces the default PCM on jack transitions. ALSA caches the old route.
++    snd_config_update_free_global();
+     snd_pcm_t* p = NULL;
+     int e = snd_pcm_open(&p, device, SND_PCM_STREAM_PLAYBACK, SND_PCM_NONBLOCK);
+     if (e < 0) { bf_log("audio: %s: %s", device, snd_strerror(e)); return false; }
+diff -r a/src/input.c b/src/input.c
+--- a/src/input.c	2026-12-18 21:08:39.620531750 -0500
++++ b/src/input.c	2026-12-18 21:09:41.870336882 -0500
+@@ -231,7 +231,8 @@
+     const bool keyboard = BIT(keys, KEY_A) && BIT(keys, KEY_Z) && BIT(keys, KEY_SPACE) && BIT(keys, KEY_ENTER);
+     const bool pad = BIT(keys, BTN_SOUTH) || BIT(keys, BTN_DPAD_UP) || BIT(abs, ABS_HAT0X) || BIT(keys, KEY_UP) ||
+                      BIT(keys, KEY_VOLUMEUP) || keyboard;
+-    if (touch || !pad || ndevs >= MAXDEV) { close(fd); return; }
++    const bool home = !strcmp(name, "Anbernic RG DDS Keys") && BIT(keys, KEY_F11);
++    if (touch || (!pad && !home) || ndevs >= MAXDEV) { close(fd); return; }
+     dev_t_* d = &devs[ndevs++];
+     memset(d, 0, sizeof *d);
+     d->fd = fd;
+@@ -242,7 +243,7 @@
+     // player 1
+     const bool joypad = BIT(keys, BTN_SOUTH) || BIT(keys, BTN_DPAD_UP) || BIT(abs, ABS_HAT0X);
+     d->port = 0;
+-    if (joypad && !strstr(d->name, "retrogame")) {
++    if (joypad && !strstr(d->name, "retrogame") && strcmp(name, "Anbernic RG DDS Gamepad")) {
+         bool used[NPORT] = { false };
+         for (int i = 0; i < ndevs - 1; i++) used[devs[i].port] = true;
+         bool builtin = false;
+@@ -335,6 +336,10 @@
+     // the on-screen keyboard types for the game: its F1 is the C64's F1, not the menu, its Return no START and its
+     // letters no pad buttons (X, A, Q... are on a keyboard's pad keys); with the menu open, nothing
+     if (d->onscreen) { if (!raw_mode) kb_key(code, value != 0); return; }
++    // The guide switches and the separate GPIO Home key must also close the raw-input menu.
++    if ((code == KEY_F10 || code == KEY_F11 || code == KEY_F12) &&
++        (!strcmp(d->name, "Anbernic RG DDS Gamepad") || !strcmp(d->name, "Anbernic RG DDS Keys")))
++        code = BTN_MODE;
+     if (raw_mode) { raw_push(code, value); return; }
+     const bool down = value != 0;
+     // another keyboard (USB, Bluetooth) types for a computer's core too, as in RetroArch, and keeps its pad keys and
+diff -r a/src/kms.c b/src/kms.c
+--- a/src/kms.c	2026-12-18 21:08:39.620289057 -0500
++++ b/src/kms.c	2026-12-18 21:10:22.351392286 -0500
+@@ -15,3 +15,4 @@
+ #include <fcntl.h>
++#include <glob.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -64,6 +64,7 @@
+     bool ov_on, ov_was;
+     buf_t canvas[2];   // the menu: panel-sized XRGB8888, on the primary plane while the menu is open
+     int canvas_shown;
++    uint32_t *menu_pixels, *overlay_pixels;
+     int fd;
+     bool leased;
+     uint32_t conn, crtc, plane, mode_blob;
+@@ -146,11 +147,34 @@
+ static int fixed[4];  // the screen border's hole: the picture goes exactly there
+ void bf_video_fixed_rect(int x, int y, int w, int h) { fixed[0] = x; fixed[1] = y; fixed[2] = w; fixed[3] = h; }
+ 
++// The two RG DDS DSI modes scan from the bottom left, like banana-ui's scalePanel.
++static bool portrait(void)
++{
++    return K.mode.hdisplay == 720 && (K.mode.vdisplay == 1200 || K.mode.vdisplay == 960);
++}
++
++static void upright(buf_t *b, int x, int y, int w, int h,
++                    const void *pixels, int sw, int sh, int pitch, int bytes)
++{
++    // Native rows are logical columns. Walk contiguous destination pixels, never the padded stride.
++    for (int i = 0; i < w; i++) {
++        const int sx = (2 * i + 1) * sw / (2 * w);
++        const uint8_t *src = (const uint8_t *)pixels + sx * bytes;
++        uint8_t *dst = (uint8_t *)b->map + (size_t)(x + i) * b->pitch + (b->w - y - h) * bytes;
++        for (int j = 0; j < h; j++) {
++            const int sy = (2 * (h - j) - 1) * sh / (2 * h);
++            if (bytes == 2) ((uint16_t *)dst)[j] = *(const uint16_t *)(src + sy * pitch);
++            else ((uint32_t *)dst)[j] = *(const uint32_t *)(src + sy * pitch);
++        }
++    }
++}
++
+ // where the picture goes on the panel
+ static void dest_rect(unsigned sw, unsigned sh, int* x, int* y, int* w, int* h)
+ {
+     if (fixed[2] > 0 && fixed[3] > 0) { *x = fixed[0]; *y = fixed[1]; *w = fixed[2]; *h = fixed[3]; return; }
+-    const int W = K.mode.hdisplay, H = K.mode.vdisplay;
++    const int W = portrait() ? K.mode.vdisplay : K.mode.hdisplay;
++    const int H = portrait() ? K.mode.hdisplay : K.mode.vdisplay;
+     const double a = K.aspect > 0 ? K.aspect : (double)sw / sh;
+     if (K.scale == BF_SCALE_STRETCH) { *x = *y = 0; *w = W; *h = H; return; }
+     if (K.scale == BF_SCALE_INTEGER) {
+@@ -208,3 +233,3 @@
+         drmModeConnector* c = drmModeGetConnector(K.fd, res->connectors[i]);
+-        if (c && c->connection == DRM_MODE_CONNECTED && c->count_modes) {
++        if (c && c->connector_type == DRM_MODE_CONNECTOR_DSI && c->connection == DRM_MODE_CONNECTED && c->count_modes) {
+             conns[n] = c->connector_id;
+@@ -300,8 +325,21 @@
+-    if (K.fd < 0) K.fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+-    if (K.fd < 0) { bf_log("kms: /dev/dri/card0: %s", strerror(errno)); return false; }
++    if (K.fd < 0) {
++        glob_t g = {0};
++        if (!glob("/sys/class/drm/card*-DSI-1", 0, NULL, &g)) {
++            unsigned card;
++            if (sscanf(g.gl_pathv[0], "/sys/class/drm/card%u-", &card) == 1) {
++                char path[64];
++                snprintf(path, sizeof(path), "/dev/dri/card%u", card);
++                K.fd = open(path, O_RDWR | O_CLOEXEC);
++            }
++        }
++        globfree(&g);
++        if (K.fd < 0) { bf_log("kms: cannot open DSI card"); return false; }
++    }
+     drmSetClientCap(K.fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+     if (drmSetClientCap(K.fd, DRM_CLIENT_CAP_ATOMIC, 1)) { bf_log("kms: no atomic modesetting"); return false; }
+     if (!pick_panel(o)) return false;
++    extern int shader_portrait;
++    shader_portrait = portrait();
+     const uint32_t P = DRM_MODE_OBJECT_PLANE;
+     K.p_fb = prop(K.plane, P, "FB_ID");
+     K.p_crtc = prop(K.plane, P, "CRTC_ID");
+@@ -357,7 +383,7 @@
+     static int plane_env = -1;
+     if (plane_env < 0) plane_env = getenv("BANANAFRONT_PLANE_SCALE") && atoi(getenv("BANANAFRONT_PLANE_SCALE"));
+     // (core-sized buffers for the shader's input, or the plane's scaler when asked for; else panel-sized, CPU-scaled)
+-    const bool want_hw = K.shader || plane_env;
++    const bool want_hw = K.shader || (plane_env && !portrait());
+     if (K.b[0].fb && K.b[0].fmt == f &&
+         ((K.hw && want_hw && K.b[0].w >= w && K.b[0].h >= h) || (!K.hw && !want_hw && K.core_fmt == core_fmt)))
+         return true;
+@@ -396,6 +422,7 @@
+     K.hw = true;
+     dest_rect(sw, sh, &x, &y, &w, &h);
+     K.hw = hw;
++    if (portrait()) { int t = w; w = h; h = t; }
+     if (K.out[0].fb && (int)K.out[0].w == w && (int)K.out[0].h == h) return true;
+     while (K.pending >= 0) bf_video_events();
+     for (int i = 0; i < NBUF; i++) freebuf(&K.out[i]);
+@@ -450,6 +477,10 @@
+         memset(b->map, 0, b->size);
+         b->lx = x; b->ly = y; b->lw = w; b->lh = h;
+     }
++    if (portrait()) {
++        upright(b, x, y, w, h, K.cpu_src, K.src_w, K.src_h, K.cpu_pitch, bpp);
++        return;
++    }
+     static uint32_t* xmap;
+     static uint16_t* runs;  // how many panel pixels each source pixel covers (xmap rises by 0 or 1: runs, in order)
+     static int xmap_w, runs_max;
+@@ -528,6 +559,7 @@
+     K.hw = true;
+     dest_rect(K.src_w, K.src_h, &x, &y, &w, &h);
+     K.hw = hw;
++    if (portrait()) { int t = x; x = K.mode.hdisplay - y - h; y = t; }
+     drmModeAtomicAddProperty(r, K.plane, K.p_fb, b->fb);
+     drmModeAtomicAddProperty(r, K.plane, K.p_crtc, K.crtc);
+     drmModeAtomicAddProperty(r, K.plane, K.p_sx, 0);
+@@ -618,8 +650,8 @@
+ 
+ int bf_video_size(int* w, int* h)
+ {
+-    *w = K.mode.hdisplay;
+-    *h = K.mode.vdisplay;
++    *w = portrait() ? K.mode.vdisplay : K.mode.hdisplay;
++    *h = portrait() ? K.mode.hdisplay : K.mode.vdisplay;
+     return 0;
+ }
+ 
+@@ -659,8 +691,15 @@
+     if (K.ov_rows != rows) {
+         // (a new size: only from the main thread's first use, or with the plane off - see frontend.c)
+         for (int i = 0; i < 4; i++) freebuf(&K.ovb[i]);
++        if (portrait()) {
++            if (rows > K.mode.hdisplay) return NULL;
++            free(K.overlay_pixels);
++            K.overlay_pixels = malloc((size_t)rows * K.mode.vdisplay * 4);
++            if (!K.overlay_pixels) return NULL;
++        }
+         for (int i = 0; i < 4; i++)
+-            if (!mkbuf(&K.ovb[i], K.mode.hdisplay, (uint32_t)rows, DRM_FORMAT_ARGB8888)) { K.ov = 0; return NULL; }
++            if (!mkbuf(&K.ovb[i], portrait() ? rows : K.mode.hdisplay,
++                       portrait() ? K.mode.vdisplay : rows, DRM_FORMAT_ARGB8888)) { K.ov = 0; return NULL; }
+         K.ov_rows = rows;
+         __atomic_store_n(&K.ov_pub, -1, __ATOMIC_RELEASE);
+         K.ov_scan = K.ov_prev = -1;
+@@ -670,6 +709,12 @@
+     int k = 0;
+     while (k == pub || k == scan || k == prev) k++;
+     K.ov_draw = k;
++    if (portrait()) {
++        *w = K.mode.vdisplay;
++        *pitch = *w * 4;
++        memset(K.overlay_pixels, 0, (size_t)rows * *pitch);
++        return K.overlay_pixels;
++    }
+     *pitch = (int)K.ovb[k].pitch;
+     *w = K.mode.hdisplay;
+     memset(K.ovb[k].map, 0, K.ovb[k].size);
+@@ -678,6 +723,9 @@
+ // the buffer just drawn goes up with the next commit (on), or the plane comes down (off)
+ void bf_video_overlay_show(bool on)
+ {
++    if (on && K.ov && K.ov_rows && portrait())
++        upright(&K.ovb[K.ov_draw], 0, 0, K.mode.vdisplay, K.ov_rows,
++                K.overlay_pixels, K.mode.vdisplay, K.ov_rows, K.mode.vdisplay * 4, 4);
+     if (on && K.ov && K.ov_rows) __atomic_store_n(&K.ov_pub, K.ov_draw, __ATOMIC_RELEASE);
+     __atomic_store_n(&K.ov_on, on && K.ov && K.ov_rows, __ATOMIC_RELEASE);
+ }
+@@ -695,7 +743,7 @@
+         drmModeAtomicAddProperty(r, K.ov, K.ov_sy, 0);
+         drmModeAtomicAddProperty(r, K.ov, K.ov_sw, (uint64_t)b->w << 16);
+         drmModeAtomicAddProperty(r, K.ov, K.ov_sh, (uint64_t)b->h << 16);
+-        drmModeAtomicAddProperty(r, K.ov, K.ov_cx, 0);
++        drmModeAtomicAddProperty(r, K.ov, K.ov_cx, portrait() ? K.mode.hdisplay - b->w : 0);
+         drmModeAtomicAddProperty(r, K.ov, K.ov_cy, 0);
+         drmModeAtomicAddProperty(r, K.ov, K.ov_cw, b->w);
+         drmModeAtomicAddProperty(r, K.ov, K.ov_ch, b->h);
+@@ -718,6 +766,14 @@
+     for (int i = 0; i < 2; i++)
+         if (!K.canvas[i].fb && !mkbuf(&K.canvas[i], K.mode.hdisplay, K.mode.vdisplay, DRM_FORMAT_XRGB8888)) return -1;
+     const int k = K.canvas_shown == 0 ? 1 : 0;
++    if (portrait()) {
++        bf_video_size(w, h);
++        if (!K.menu_pixels) K.menu_pixels = malloc((size_t)*w * *h * 4);
++        if (!K.menu_pixels) return -1;
++        *px = K.menu_pixels;
++        *pitch = *w * 4;
++        return k;
++    }
+     *px = K.canvas[k].map;
+     *pitch = (int)K.canvas[k].pitch;
+     *w = K.mode.hdisplay;
+@@ -731,6 +787,7 @@
+     while (K.pending >= 0) bf_video_events();
+     drmModeAtomicReq* r = drmModeAtomicAlloc();
+     const buf_t* b = &K.canvas[k];
++    if (portrait()) upright(&K.canvas[k], 0, 0, b->h, b->w, K.menu_pixels, b->h, b->w, b->h * 4, 4);
+     drmModeAtomicAddProperty(r, K.plane, K.p_fb, b->fb);
+     drmModeAtomicAddProperty(r, K.plane, K.p_crtc, K.crtc);
+     drmModeAtomicAddProperty(r, K.plane, K.p_sx, 0);
+@@ -831,6 +888,9 @@
+     for (int i = 0; i < NBUF; i++) freebuf(&K.out[i]);
+     for (int i = 0; i < 4; i++) freebuf(&K.ovb[i]);
+     free(K.cpu_src);
++    free(K.menu_pixels);
++    free(K.overlay_pixels);
++    K.menu_pixels = K.overlay_pixels = NULL;
+     close(K.fd);
+     K.fd = -1;
+ }
+diff -r a/src/shader.c b/src/shader.c
+--- a/src/shader.c	2026-12-18 21:08:53.237675860 -0500
++++ b/src/shader.c	2026-12-18 21:17:32.188982679 -0500
+@@ -385,6 +385,7 @@
+     if (!ctx || !eglMakeCurrent(dpy, 0, 0, ctx)) { SLOG("[shader] no surfaceless GLES2 context\n"); return 0; }
+ 
+     /* upload path: DraStic's XRGB8888 is B,G,R,X in memory; BGRA uploads need no swizzle in the shader */
++    SLOG("[shader] renderer: %s\n", (const char *)glGetString(0x1F01 /* GL_RENDERER */));
+     const char *gx = (const char *)glGetString(0x1F03 /* GL_EXTENSIONS */);
+     up_fmt = gx && strstr(gx, "GL_EXT_texture_format_BGRA8888") ? 0x80E1 /* GL_BGRA_EXT */ : 0x1908 /* GL_RGBA */;
+     ready = 1;
+@@ -464,19 +465,21 @@
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f);
+ }
++int shader_portrait;
+ static void quad(const sprog *p, int sw, int shh, int dw, int dhh) {
+     static const GLfloat pos[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
+     static const GLfloat uv[] = { 0, 0, 1, 0, 0, 1, 1, 1 };     /* buffer row 0 (panel top) at GL y = -1 */
++    static const GLfloat rotated[] = { 0, 1, 0, 0, 1, 1, 1, 0 };
+     glViewport(0, 0, dw, dhh);
+     /* a clear first, though the quad covers every pixel: without it the GPU reads each tile's old contents back
+      * from the buffer before drawing (a tile-based GPU keeps what a draw doesn't cover), 3 MB a panel a frame */
+     if (clear_first) glClear(0x4000 /* GL_COLOR_BUFFER_BIT */);
+     use(p);
+     glUniform2f(p->u_tsize, (GLfloat)sw, (GLfloat)shh);
+-    glUniform2f(p->u_osize, (GLfloat)dw, (GLfloat)dhh);
++    glUniform2f(p->u_osize, (GLfloat)(shader_portrait ? dhh : dw), (GLfloat)(shader_portrait ? dw : dhh));
+     glUniform1f(p->u_fch, (GLfloat)dhh);
+     glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, pos); glEnableVertexAttribArray(0);
+-    glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, uv); glEnableVertexAttribArray(1);
++    glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, shader_portrait ? rotated : uv); glEnableVertexAttribArray(1);
+     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+ }
+ 
+diff -r a/tests/test_dds_scanout.c b/tests/test_dds_scanout.c
+--- a/tests/test_dds_scanout.c	1969-12-31 19:00:00.000000000 -0500
++++ b/tests/test_dds_scanout.c	2026-12-18 21:17:49.749006813 -0500
+@@ -0,0 +1,30 @@
++#include "../src/kms.c"
++#include <assert.h>
++
++int main(void)
++{
++    for (int width = 960; width <= 1200; width += 240) {
++        K.mode.hdisplay = 720;
++        K.mode.vdisplay = width;
++        int w, h;
++        bf_video_size(&w, &h);
++        assert(w == width && h == 720);
++        for (int bytes = 2; bytes <= 4; bytes += 2) {
++            buf_t b = { .w = 720, .h = width, .pitch = 736 * bytes };
++            b.map = calloc(width, b.pitch);
++            assert(b.map);
++            uint32_t src32[] = {1,2,3,4};
++            uint16_t src16[] = {1,2,3,4};
++            const void *src = bytes == 4 ? (void *)src32 : (void *)src16;
++            upright(&b, 10, 20, w - 20, h - 40, src, 2, 2, bytes * 2, bytes);
++            for (int row = 0; row < w; row++) for (int col = 0; col < 736; col++) {
++                int i = row * 736 + col;
++                unsigned want = row < 10 || row >= w - 10 || col < 20 || col >= h - 20 ? 0 :
++                                1 + (row >= w / 2) + 2 * (col < h / 2);
++                assert((bytes == 4 ? ((uint32_t *)b.map)[i] : ((uint16_t *)b.map)[i]) == want);
++            }
++            free(b.map);
++        }
++    }
++    puts("DDS scanout: both panels, padded RGB565 and XRGB8888 passed");
++}
+diff -r a/tests/test_input.c b/tests/test_input.c
+--- a/tests/test_input.c	2026-12-18 21:08:53.240270324 -0500
++++ b/tests/test_input.c	2026-12-18 21:09:41.974337024 -0500
+@@ -141,11 +141,43 @@
+     bf_input_close();
+ }
+ 
++static void test_dds(void)
++{
++    bf_input_open(on_hk);
++    unsigned long keys[NB(KEY_MAX)] = { 0 }, abs[NB(ABS_MAX)] = { 0 };
++    int home[2], padfd[2];
++    if (pipe2(home, O_NONBLOCK | O_CLOEXEC) || pipe2(padfd, O_NONBLOCK | O_CLOEXEC)) exit(1);
++    set_bit(keys, KEY_F11);
++    add_dev(home[0], "Anbernic RG DDS Keys", keys, abs);
++    const int before = hotkeys;
++    send(home[1], KEY_F11, 1);
++    send(home[1], KEY_F11, 0);
++    CHECK(hotkeys == before + 1);
++    memset(keys, 0, sizeof keys);
++    set_bit(keys, BTN_SOUTH);
++    set_bit(keys, KEY_F10);
++    set_bit(keys, BTN_START);
++    add_dev(padfd[0], "Anbernic RG DDS Gamepad", keys, abs);
++    send(padfd[1], BTN_SOUTH, 1);
++    CHECK(pad() & (1u << RETRO_DEVICE_ID_JOYPAD_B));
++    send(padfd[1], BTN_SOUTH, 0);
++    send(padfd[1], KEY_F10, 1);
++    const int count = hotkeys;
++    send(padfd[1], BTN_START, 1);
++    CHECK(hotkeys == count + 1 && !pad());
++    send(padfd[1], BTN_START, 0);
++    send(padfd[1], KEY_F10, 0);
++    close(home[1]);
++    close(padfd[1]);
++    bf_input_close();
++}
++
+ int main(void)
+ {
+     setenv("BANANAFRONT_INPUT", "/dev/null", 1);
+     test_onscreen();
+     test_usb_keyboard();
++    test_dds();
+     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
+     printf("all passed\n");
+     return 0;

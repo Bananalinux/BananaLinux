@@ -13,6 +13,21 @@ config BR2_PACKAGE_RETROARCH
 	  RetroArch, for the systems other than the DS: on one panel through KMS and GLES (no compositor), ALSA,
 	  udev input (libudev-zero), and its RGUI menu, whose pixel look fits the menu's.
 
+config BR2_PACKAGE_LIBRETRO_MGBA
+	bool "libretro-mgba"
+	depends on BR2_PACKAGE_RETROARCH || BR2_PACKAGE_BANANAFRONT
+	default y if BR2_PACKAGE_RETROARCH
+	help
+	  Game Boy Advance, accurate and with RetroAchievements support
+	  (gpSP has none): chosen per system in Settings.
+
+config BR2_PACKAGE_LIBRETRO_GAMBATTE
+	bool "libretro-gambatte"
+	depends on BR2_PACKAGE_RETROARCH || BR2_PACKAGE_BANANAFRONT
+	default y if BR2_PACKAGE_RETROARCH
+	help
+	  Game Boy and Game Boy Color.
+
 if BR2_PACKAGE_RETROARCH
 source "$BR2_EXTERNAL_BANANA_PATH/package/retroarch/cores.in"
 endif

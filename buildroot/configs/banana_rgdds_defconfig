@@ -1,6 +1,4 @@
-# Banana for the Anbernic RG DDS (SM7675), M1 development image. Build: make rgdds (see the README)
-# M1 is a bootability image: RG DDS kernel + DTB + firmware + busybox root filesystem + minimal serial init. The
-# Banana UI, emulators and audio/Wi-Fi userspace are added in M2/M3.
+# BananaOS for the Anbernic RG DDS (SM7675), OpenABL microSD image. Build: make rgdds
 BR2_aarch64=y
 BR2_cortex_a55=y
 BR2_OPTIMIZE_2=y
@@ -8,7 +6,7 @@ BR2_OPTIMIZE_2=y
 # every symbol at start; FORTIFY level 1 stays, it costs nothing
 BR2_SSP_NONE=y
 BR2_RELRO_PARTIAL=y
-BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_BANANA_PATH)/patches"
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_BANANA_PATH)/patches $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/patches"
 # The Arm GNU AArch64 toolchain builds on both x86_64 and aarch64 build hosts (Bootlin's toolchains are x86_64-only;
 # the RG DDS itself is aarch64).
 BR2_TOOLCHAIN_EXTERNAL=y
@@ -24,19 +22,18 @@ BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_BANANA_PATH)/board/rgd
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 # BR2_TARGET_GENERIC_GETTY is not set
 BR2_ENABLE_LOCALE_PURGE=y
-# the common rootfs overlay supplies firstboot and the settings skeleton; the M1 overlay replaces rcS/inittab
-BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_BANANA_PATH)/../system/rootfs $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/rootfs-m1"
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_BANANA_PATH)/../system/rootfs $(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/rootfs"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/post-image.sh"
 BR2_ROOTFS_POST_SCRIPT_ARGS="rgdds"
 
-# kernel: OHC 7.4-rc3 base + ROCKNIX's SM7675 RG DDS series (board/rgdds/ROCKNIX), plus the Campaign 4/5 upstream
-# backports in linux-patches/9001-*.patch .. 9007-*.patch
+# kernel: OHC 7.4-rc3 base + ROCKNIX's SM7675 RG DDS series (vendored in board/rgdds/linux-patches; provenance in
+# board/rgdds/UPSTREAM-SOURCES.md), plus the Campaign 4/5 upstream backports in linux-patches/9001-*.patch .. 9007-*.patch
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/OpenHandheldCollective/linux/archive/66fca582bc040f959280a73546b35dc264697185.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
-BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/linux-rocknix.config"
+BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/linux-dds.config"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/linux-banana.fragment"
 BR2_LINUX_KERNEL_DTS_SUPPORT=y
 BR2_LINUX_KERNEL_INTREE_DTS_NAME="qcom/sm7675-anbernic-rg-dds"
@@ -50,23 +47,46 @@ BR2_TARGET_ROOTFS_SQUASHFS=y
 BR2_TARGET_ROOTFS_SQUASHFS4_ZSTD=y
 # BR2_TARGET_ROOTFS_TAR is not set
 BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_DTC=y
+BR2_PACKAGE_DTC=y
+BR2_PACKAGE_DTC_PROGRAMS=y
 BR2_PACKAGE_HOST_DOSFSTOOLS=y
 BR2_PACKAGE_HOST_MTOOLS=y
 
 # firmware: SM7675 GPU/ADSP/CDSP/WPSS/amp/topology/WCN6750 blobs from ROCKNIX's pinned extra-firmware, and cfg80211's
 # regulatory database
-BR2_PACKAGE_ROCKNIX_EXTRA_FIRMWARE_RGDDS=y
+BR2_PACKAGE_RGDDS_FIRMWARE=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 
-# minimal userland for M1: busybox init, firstboot's partition tools, expatibility for /data
+BR2_PACKAGE_BANANA_UI=y
+BR2_PACKAGE_BANANAD=y
+BR2_PACKAGE_BANANAFRONT=y
+BR2_PACKAGE_LIBRETRO_GAMBATTE=y
+BR2_PACKAGE_LIBRETRO_MGBA=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_ALSACTL=y
+BR2_PACKAGE_ALSA_UTILS_ALSAUCM=y
+BR2_PACKAGE_LIBCURL_CURL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+BR2_PACKAGE_LIBSSH2_OPENSSL=y
+BR2_PACKAGE_CA_CERTIFICATES=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_AUTOSCAN=y
+BR2_PACKAGE_BLUEZ5_UTILS=y
+BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y
+BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_HID=y
+BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_HOG=y
+BR2_PACKAGE_BLUEZ_ALSA=y
+BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
+BR2_PACKAGE_KMOD=y
+BR2_PACKAGE_KMOD_TOOLS=y
 BR2_PACKAGE_EXFATPROGS=y
 BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_BINARIES=y
 BR2_PACKAGE_UTIL_LINUX_PARTX=y
-# no Store/extra apps in the M1 bootability image
 # BR2_PACKAGE_ROCKNIXDS_STORE is not set
-# Banana's external Config.in defaults these on for the full handheld image; not needed by the M1 bootability image
 # BR2_PACKAGE_DODAKVARTER is not set
 # BR2_PACKAGE_MAME_GNW is not set
-# Ghost launcher uses util-linux unshare (BusyBox's lacks --propagation private)
-BR2_PACKAGE_UTIL_LINUX_UNSHARE=y

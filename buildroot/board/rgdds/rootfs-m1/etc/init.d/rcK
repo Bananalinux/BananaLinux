@@ -1,8 +1,0 @@
-#!/bin/sh
-# Minimal RG DDS M1 shutdown: stop Ghost cleanly (flush OMP state), sync and unmount.
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-[ -x /usr/libexec/banana/ghost ] && /usr/libexec/banana/ghost down 2>/dev/null
-sync
-umount /data 2>/dev/null || true
-umount /boot 2>/dev/null || true
-umount /storage 2>/dev/null || true

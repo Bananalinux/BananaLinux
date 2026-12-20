@@ -1,0 +1,62 @@
+# RG DDS upstream sources and attribution
+
+The RG DDS (Anbernic RG DDS, Qualcomm SM7675 "palawan"/"lamma") hardware enablement in
+this directory is derived from work published by ROCKNIX and the OpenHandheld
+Collective. BananaOS vendors the result and does not depend on a ROCKNIX installation
+to build, boot or recover. The build downloads the pinned proprietary firmware
+below; no ROCKNIX userspace is required at runtime.
+
+## Kernel patches (`linux-patches/`)
+
+- Source: ROCKNIX device support for SM7675, published in the `sm7675-rg-dds` branch of
+  <https://github.com/beebono/distribution> at commit
+  `5ffe6d8c6b6a915157e5ea33364ef6058b56f889`.
+- Each patch keeps its own header: author, `Signed-off-by`, upstream commit reference
+  and `GPL-2.0` (or the license it states). Those notices are the attribution and must
+  not be stripped when a patch is rebased or dropped.
+- The `9001-*` .. `9007-*` patches are not from ROCKNIX: they are upstream Linux
+  backports, with the upstream commit named in each header.
+
+## Kernel
+
+- Base: OpenHandheldCollective Linux, commit
+  `66fca582bc040f959280a73546b35dc264697185` (Buildroot downloads the tarball).
+- `linux-dds.config` is ROCKNIX's SM7675 `linux.aarch64.conf` as a starting point.
+  `linux-banana.fragment` holds BananaOS's changes on top; the merged result is what
+  builds. The config is vendored here and edited as BananaOS's own.
+
+## Device tree
+
+- `dts/qcom/sm7675-anbernic-rg-dds.dts` comes from the same ROCKNIX commit.
+  `dts-patches/` holds BananaOS's changes, including disabling UFS and ICE so an SD
+  card never claims the internal Android storage.
+
+## Firmware (`buildroot/package/rgdds-firmware`)
+
+- Source: <https://github.com/ROCKNIX/extra-firmware> at commit
+  `c7345cf08a5761988a280c1151ed418c496cf891` (the commit ROCKNIX's extra-firmware
+  package pins). The blobs are proprietary; they are downloaded at build time and are
+  not committed here. The `SM7675/` directory holds the Adreno 735 GPU firmware,
+  ADSP/CDSP/WPSS, the aw88166 ACF, the AnbernicRGDDS audio topology and the WCN6750
+  ath11k/QCA files.
+
+## Audio profiles (`rootfs/usr/share/alsa/ucm2/`)
+
+The earlier BananaOS DDS trial supplied Daniel Martin's ROCKNIX Anbernic/RGDDS
+profile and the [ALSA UCM configuration](https://github.com/alsa-project/alsa-ucm-conf)
+codec and library files. Keep the author notices and the included BSD-3-Clause
+`LICENSE`. BananaOS supplies the board-local `ucm.conf` and explicitly restores
+the headphone path's off state when selecting the speaker in a new UCM session.
+
+## BananaFront
+
+`patches/bananafront/` carries the BananaOS DDS trial's scanout, input and jack
+changes against BananaFront `1e087ab`, with DSI card selection for direct opens.
+Apply only on this board; the shared BananaFront package pins the full revision.
+
+## Updating
+
+There is no automatic sync script. To refresh a source, fetch the named commit, diff it
+against the vendored copy, re-apply BananaOS's changes (`linux-banana.fragment`,
+`dts-patches/`), and keep every copyright/license header. Record the new commit here in
+the same change.

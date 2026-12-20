@@ -6,25 +6,12 @@ config BR2_PACKAGE_LIBRETRO_GPSP
 	help
 	  Game Boy Advance, with its ARM64 dynamic recompiler.
 
-config BR2_PACKAGE_LIBRETRO_MGBA
-	bool "libretro-mgba"
-	default y
-	help
-	  Game Boy Advance, accurate and with RetroAchievements support
-	  (gpSP has none): chosen per system in Settings.
-
 config BR2_PACKAGE_LIBRETRO_BANANAGBA
 	bool "libretro-bananagba"
 	default y
 	help
 	  BananaGBA: BananaOS's mGBA for the RG DS and RG DS Plus (the picture drawn
 	  on a second core), as bananagba_libretro.so: chosen per system in Settings.
-
-config BR2_PACKAGE_LIBRETRO_GAMBATTE
-	bool "libretro-gambatte"
-	default y
-	help
-	  Game Boy and Game Boy Color.
 
 config BR2_PACKAGE_LIBRETRO_ARDENS
 	bool "libretro-ardens"

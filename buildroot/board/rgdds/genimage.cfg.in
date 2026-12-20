@@ -11,7 +11,8 @@ image boot.vfat {
 		file a/Image.gz { image = "Image.gz" }
 		file a/sm7675-anbernic-rg-dds.dtb { image = "sm7675-anbernic-rg-dds.dtb" }
 		file a/boot-confirm { image = "boot-confirm" }
-		file loader/entries/banana.conf { image = "banana.conf" }
+		file loader/loader.conf { image = "loader.conf" }
+		file loader/entries/banana-a.conf { image = "banana-a.conf" }
 	}
 	size = 64M
 }

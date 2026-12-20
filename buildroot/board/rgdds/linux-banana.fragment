@@ -1,4 +1,5 @@
-# Banana's changes over ROCKNIX's SM7675 config (linux-rocknix.config): a kernel that boots straight to a read-only
+# Banana's changes over the vendored SM7675 base config (linux-dds.config, provenance in UPSTREAM-SOURCES.md): a
+# kernel that boots straight to a read-only
 # squashfs root with no initramfs, and the drivers the two-panel handheld needs on the boot path. ROCKNIX's SM7675
 # config already enables the SoC platform, MDSS/DSI, NV3051F panel, FT5x06 touch, singleadc joypad, aw88166, WCD939x,
 # Q6V5 remoteprocs, ath11k, battmgr and the QCOM clocks/interconnects; this fragment only overrides Banana's choices.
@@ -22,7 +23,7 @@ CONFIG_EXPERT=y
 # CONFIG_FRAMEBUFFER_CONSOLE is not set
 # CONFIG_LOGO is not set
 # DRM_MSM is a module so the GPU/display driver's firmware (gen71100_zap.mbn, gen71100_sqe.fw, gen71100_gmu.bin,
-# installed by rocknix-extra-firmware-rgdds) is available from the mounted root before msm probes; rcS modprobes msm
+# installed by rgdds-firmware) is available from the mounted root before msm probes; rcS modprobes msm
 # before banana-ui --panels-on. The panel/touch/joypad drivers stay built in.
 CONFIG_DRM_MSM=m
 CONFIG_DRM_MSM_GPU_STATE=y
@@ -37,7 +38,6 @@ CONFIG_DRM_MSM_DSI_7NM_PHY=y
 CONFIG_DRM_PANEL_NEWVISION_NV3051F=y
 CONFIG_JOYSTICK_SINGLEADC_JOYPAD=y
 CONFIG_TOUCHSCREEN_EDT_FT5X06=y
-CONFIG_SND_SOC_AW88166=y
 CONFIG_BACKLIGHT_PWM=y
 CONFIG_PWM_GPIO=y
 CONFIG_LEDS_GPIO=y
@@ -60,14 +60,7 @@ CONFIG_USB_DWC3_DUAL_ROLE=y
 CONFIG_USB_ROLE_SWITCH=y
 CONFIG_EXTCON=y
 # CONFIG_USB_CONFIGFS is not set
-# M1 bootability image: the audio, media, Wi-Fi and Bluetooth stacks are built and enabled in M2/M3; leaving them
-# out of the M1 kernel shortens the first build. Re-enable them for the full image later.
-# CONFIG_SOUND is not set
-# CONFIG_SND_SOC_AW88166 is not set
+# Keep the base sound, WCN6750 and Bluetooth stacks. No camera/video capture stack.
 # CONFIG_MEDIA_SUPPORT is not set
-# CONFIG_BT is not set
-# CONFIG_ATH11K is not set
-# CONFIG_ATH11K_AHB is not set
-# CONFIG_RFKILL is not set
-# CONFIG_WLAN is not set
-# CONFIG_WIRELESS is not set
+# SD-only: no UFS host driver, even if firmware supplies a different device tree.
+# CONFIG_SCSI_UFSHCD is not set
