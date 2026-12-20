@@ -1,0 +1,21 @@
+--- a/src/common/memory_view.h	2026-12-20 14:47:57.390271138 -0500
++++ b/src/common/memory_view.h	2026-12-20 14:47:57.394846248 -0500
+@@ -5,6 +5,7 @@
+ #pragma once
+ 
+ #include <cstddef>
++#include <vector>
+ #include "common/common_types.h"
+ 
+ namespace Common {
+--- a/src/common/memory_view.cpp	2026-12-20 14:47:57.391774228 -0500
++++ b/src/common/memory_view.cpp	2026-12-20 14:47:57.396651910 -0500
+@@ -2,6 +2,8 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
++#include <cstring>
++
+ #include "common/memory_view.h"
+ 
+ #if defined(__linux__) || defined(__ANDROID__)

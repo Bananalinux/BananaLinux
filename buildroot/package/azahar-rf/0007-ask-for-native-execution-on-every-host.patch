@@ -1,0 +1,15 @@
+--- a/src/core/core.cpp	2026-12-20 15:11:04.767096198 -0500
++++ b/src/core/core.cpp	2026-12-20 15:11:04.868148588 -0500
+@@ -30,10 +30,11 @@
+ #include "core/hle/service/cfg/cfg.h"
+ #include "core/hle/service/hid/hid.h"
+ #include "core/hle/service/ir/ir_user.h"
++// Whether native code execution is wanted is asked for on every host (as memory.cpp does)
++#include "core/arm/nce/nce_support.h"
+ #ifdef CITRA_NCE
+ #include "core/arm/nce/arm_nce.h"
+ #include "core/arm/nce/nce_session.h"
+-#include "core/arm/nce/nce_support.h"
+ #endif
+ #if CITRA_ARCH(x86_64) || CITRA_ARCH(arm64)
+ #include "core/arm/dynarmic/arm_dynarmic.h"

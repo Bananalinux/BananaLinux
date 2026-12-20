@@ -21,4 +21,5 @@ source "$BR2_EXTERNAL_BANANA_PATH/package/mame-gnw/Config.in"
 source "$BR2_EXTERNAL_BANANA_PATH/package/pocket-native/Config.in"
 source "$BR2_EXTERNAL_BANANA_PATH/package/pokedaisy/Config.in"
 source "$BR2_EXTERNAL_BANANA_PATH/package/ppsspp/Config.in"
+source "$BR2_EXTERNAL_BANANA_PATH/package/azahar-rf/Config.in"
 endmenu

@@ -1,0 +1,37 @@
+GLES: keep vertex and geometry blocks identical and depth uniforms stage-specific.
+
+--- a/src/video_core/shader/generator/glsl_shader_gen.cpp
++++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
+@@ -35,8 +35,8 @@
+ #endif
+     bool enable_clip1;
+     bool flip_viewport;
+-    float depth_scale;
+-    float depth_offset;
++    float vs_depth_scale;
++    float vs_depth_offset;
+     vec4 clip_coef;
+ )"
+ #ifdef ENABLE_FREECAM
+@@ -95,9 +95,9 @@
+ /// another shape is as if there were none, and those kept from before stay good.
+ static std::string VSUniformBlockDef(bool wide) {
+     std::string out{VSUniformBlockHead};
+-    if (wide) {
+-        out += "    vec4 wide;\n";
+-    }
++    // Geometry shaders always declare this member. Linked stages must agree
++    // on the complete block, even when the vertex shader skips the transform.
++    out += "    vec4 wide;\n";
+     out += VSUniformBlockTail;
+     if (wide) {
+         out += WideFunction;
+@@ -109,7 +109,7 @@
+ /// the PICA has it. Every vertex stage gives it; a fragment shader takes it where the draw has
+ /// W-buffering.
+ constexpr std::string_view WDepthOutput =
+-    "    w_depth = vtx_pos.z * depth_scale + depth_offset * vtx_pos.w;\n";
++    "    w_depth = vtx_pos.z * vs_depth_scale + vs_depth_offset * vtx_pos.w;\n";
+ 
+ static std::string PositionOutput(bool wide) {
+     std::string position = "vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w)";

@@ -1,0 +1,56 @@
+--- a/src/video_core/renderer_opengl/gl_texture_runtime.h	2026-12-20 15:00:19.848306016 -0500
++++ b/src/video_core/renderer_opengl/gl_texture_runtime.h	2026-12-20 15:00:19.849428730 -0500
+@@ -90,6 +90,17 @@
+         blit_helper.ResolveTexture(surface, level, layer);
+     }
+ 
++    /// Half-scale render targets are the Vulkan renderer's; the cache asks before it makes one.
++    bool SupportsHalfScaleTargets() const noexcept {
++        return false;
++    }
++
++    /// A surface went away for good. OpenGL surfaces hold nothing deferred (no pending blits, no
++    /// parts handed over to another surface), so there is nothing to let go of.
++    void NoteSurfaceRemoved(Surface& surface) {
++        static_cast<void>(surface);
++    }
++
+ private:
+     /// Returns the OpenGL driver class
+     const Driver& GetDriver() const {
+@@ -146,7 +157,7 @@
+     void Attach(GLenum target, u32 level, u32 layer, u32 handle = 1);
+ 
+     /// Scales up the surface to match the new resolution scale and sample-count.
+-    void ScaleUp(u32 new_scale, u8 new_sample_count);
++    void ScaleUp(Common::ResolutionScale new_scale, u8 new_sample_count);
+ 
+     /// Returns the bpp of the internal surface format
+     u32 GetInternalBytesPerPixel() const;
+@@ -179,10 +190,16 @@
+     Framebuffer(Framebuffer&& o) noexcept = default;
+     Framebuffer& operator=(Framebuffer&& o) noexcept = default;
+ 
+-    [[nodiscard]] u32 Scale() const noexcept {
++    [[nodiscard]] Common::ResolutionScale Scale() const noexcept {
+         return res_scale;
+     }
+ 
++    /// Host pixels per guest pixel of the attachments, along each axis. OpenGL has no half-scale
++    /// render targets (TextureRuntime::SupportsHalfScaleTargets), so neither axis is halved here.
++    [[nodiscard]] VideoCore::SurfaceScale Scaling() const noexcept {
++        return {res_scale, false, false};
++    }
++
+     [[nodiscard]] u32 Samples() const noexcept {
+         return sample_count;
+     }
+@@ -200,7 +217,7 @@
+     }
+ 
+ private:
+-    u32 res_scale{1};
++    Common::ResolutionScale res_scale;
+     u32 sample_count{1};
+     std::array<GLuint, 4> attachments{};
+     OGLFramebuffer framebuffer;

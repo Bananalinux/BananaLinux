@@ -1,0 +1,40 @@
+config BR2_PACKAGE_AZAHAR_RF
+	bool "azahar-rf"
+	depends on BR2_aarch64
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_PACKAGE_QT6BASE_GUI
+	depends on BR2_PACKAGE_QT6BASE_WIDGETS
+	depends on BR2_PACKAGE_QT6BASE_CONCURRENT
+	depends on BR2_PACKAGE_QT6BASE_DBUS
+	depends on BR2_PACKAGE_QT6BASE_EGLFS
+	depends on BR2_PACKAGE_QT6BASE_OPENGL_ES2
+	depends on BR2_PACKAGE_QT6MULTIMEDIA
+	depends on BR2_PACKAGE_SDL2
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	help
+	  Azahar RF, the Adreno-only experimental fork of the Azahar Nintendo 3DS
+	  emulator (github.com/rfandango/azahar-rf, branch experimental).
+
+	  The fork has no Linux binaries: its releases are Android APKs, but its CI
+	  builds linux-arm64 from source with the Qt frontend, and citra_meta
+	  refuses to build without ENABLE_QT (citra_cli is only a compression
+	  tool). So this package builds the Qt frontend for EGLFS on DRM with
+	  OpenGL ES, and leaves the libretro core alone: BananaFront answers
+	  RETRO_ENVIRONMENT_SET_HW_RENDER with a weak stub that returns false, so
+	  it cannot run a hardware-rendered core.
+
+	  This package does not provide games, keys or firmware.
+
+# BR2_INSTALL_LIBSTDCPP, not BR2_INSTALL_LIBSTDCXX: this Buildroot has no such symbol, and a depends on an
+# undefined symbol is false, so the package vanished from .config without a word (2026-12-20).
+comment "azahar-rf needs Qt6 (gui, widgets, concurrent, dbus, eglfs, OpenGL ES), qt6multimedia and SDL2"
+	depends on BR2_aarch64
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on !BR2_STATIC_LIBS
+	depends on !(BR2_PACKAGE_QT6BASE_GUI && BR2_PACKAGE_QT6BASE_WIDGETS && \
+		BR2_PACKAGE_QT6BASE_CONCURRENT && BR2_PACKAGE_QT6BASE_DBUS && \
+		BR2_PACKAGE_QT6BASE_EGLFS && BR2_PACKAGE_QT6BASE_OPENGL_ES2 && \
+		BR2_PACKAGE_QT6MULTIMEDIA && BR2_PACKAGE_SDL2 && \
+		BR2_PACKAGE_HAS_LIBEGL && BR2_PACKAGE_HAS_LIBGLES)

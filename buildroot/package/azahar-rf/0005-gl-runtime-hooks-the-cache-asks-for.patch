@@ -1,0 +1,82 @@
+--- a/src/video_core/renderer_opengl/gl_texture_runtime.h	2026-12-20 15:08:06.417872755 -0500
++++ b/src/video_core/renderer_opengl/gl_texture_runtime.h	2026-12-20 15:08:20.791477370 -0500
+@@ -11,6 +11,7 @@
+ 
+ namespace VideoCore {
+ struct Material;
++struct TextureRelayout;
+ class RendererBase;
+ } // namespace VideoCore
+ 
+@@ -101,6 +102,47 @@
+         static_cast<void>(surface);
+     }
+ 
++    /// Makes what a download wrote into staging memory visible to the processor. OpenGL's
++    /// staging memory is the processor's own (`staging_buffer`), which `glReadPixels` fills
++    /// before it returns, so there is nothing cached to invalidate.
++    void InvalidateStaging(const VideoCore::StagingData& staging) {
++        static_cast<void>(staging);
++    }
++
++    /// Whether the images of a surface the cache is done with are still read. OpenGL issues
++    /// every command in order on one context, so nothing of a surface is read behind the
++    /// cache's back once it is done with it.
++    bool StillNeeded(Surface& surface) {
++        static_cast<void>(surface);
++        return false;
++    }
++
++    /// Whether a surface the cache is done with may be used for another one although the GPU is
++    /// not through with it. OpenGL keeps no record of what is still to be read from an image,
++    /// so the cache is told no and recycles a surface only once its tick says the GPU is done.
++    bool MayTakeOverNow(const Surface& surface) const {
++        static_cast<void>(surface);
++        return false;
++    }
++
++    /// The Vulkan renderer rewrites one layout into another with a compute shader. OpenGL has
++    /// no such shader here, so the cache is told no and copies the pixels its ordinary way.
++    bool CanRelayoutTextures(const Surface& source, const Surface& dest) const noexcept {
++        static_cast<void>(source);
++        static_cast<void>(dest);
++        return false;
++    }
++
++    /// Not reached: CanRelayoutTextures always says no. Kept so that the cache's call compiles,
++    /// and so that a future caller gets a plain `false` rather than a wrong picture.
++    bool RelayoutTextures(Surface& source, Surface& dest,
++                          const VideoCore::TextureRelayout& relayout) {
++        static_cast<void>(source);
++        static_cast<void>(dest);
++        static_cast<void>(relayout);
++        return false;
++    }
++
+ private:
+     /// Returns the OpenGL driver class
+     const Driver& GetDriver() const {
+@@ -149,9 +191,10 @@
+     /// Uploads the custom material to the surface allocation.
+     void UploadCustom(const VideoCore::Material* material, u32 level);
+ 
+-    /// Downloads pixel data to staging from a rectangle region of the surface texture
++    /// Downloads pixel data to staging from a rectangle region of the surface texture.
++    /// OpenGL reads the pixels out before it returns, so `wait` has nothing left to do here.
+     void Download(const VideoCore::BufferTextureCopy& download,
+-                  const VideoCore::StagingData& staging);
++                  const VideoCore::StagingData& staging, bool wait = true);
+ 
+     /// Attaches a handle of surface to the specified framebuffer target
+     void Attach(GLenum target, u32 level, u32 layer, u32 handle = 1);
+--- a/src/video_core/renderer_opengl/gl_blit_helper.cpp	2026-12-20 15:08:06.429033729 -0500
++++ b/src/video_core/renderer_opengl/gl_blit_helper.cpp	2026-12-20 15:08:20.792458830 -0500
+@@ -332,7 +332,7 @@
+     SCOPE_EXIT({ prev_state.Apply(); });
+     state.texture_units[0].texture_2d = surface.Handle(0);
+     state.texture_units[0].target = GL_TEXTURE_2D;
+-    glProgramUniform1f(xbrz_program.handle, 2, static_cast<GLfloat>(surface.res_scale));
++    glProgramUniform1f(xbrz_program.handle, 2, static_cast<GLfloat>(surface.res_scale.Factor()));
+     SetParams(xbrz_program, surface.RealExtent(false), blit.src_rect);
+     Draw(xbrz_program, surface.Handle(), draw_fbo.handle, blit.dst_level, blit.dst_rect);
+ }

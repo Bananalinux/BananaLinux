@@ -1,0 +1,342 @@
+RG DDS: present one native GL surface per EGLFS screen, without a raster shell.
+
+--- a/src/core/frontend/emu_window.h
++++ b/src/core/frontend/emu_window.h
+@@ -29,6 +29,7 @@
+     X11,
+     Wayland,
+     LibRetro,
++    EGLFS,
+ };
+ 
+ struct Frame;
+--- a/src/citra_qt/bootmanager.cpp
++++ b/src/citra_qt/bootmanager.cpp
+@@ -5,6 +5,7 @@
+ #include <chrono>
+ #include <thread>
+ #include <QApplication>
++#include <QScreen>
+ #include <QHBoxLayout>
+ #include <QKeyEvent>
+ #include <QMessageBox>
+@@ -280,14 +281,37 @@
+ public:
+     explicit OpenGLRenderWidget(GRenderWindow* parent, Core::System& system_, bool is_secondary)
+         : RenderWidget(parent), system(system_), is_secondary(is_secondary) {
++        if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
++            // A native child would also create its raster ancestors. Give each screen
++            // one top-level OpenGL widget and keep the frontend itself hidden.
++            setParent(nullptr);
++            auto* screen = QGuiApplication::screens().at(is_secondary ? 1 : 0);
++            setScreen(screen);
++            setGeometry(screen->geometry());
++            setAttribute(Qt::WA_AcceptTouchEvents);
++            input_window = parent;
++        }
+         setAttribute(Qt::WA_NativeWindow);
+         setAttribute(Qt::WA_PaintOnScreen);
+         if (GetWindowSystemType() == Frontend::WindowSystemType::Wayland) {
+             setAttribute(Qt::WA_DontCreateNativeAncestors);
+         }
+         windowHandle()->setSurfaceType(QWindow::OpenGLSurface);
++        if (input_window) {
++            windowHandle()->setScreen(QGuiApplication::screens().at(is_secondary ? 1 : 0));
++        }
+     }
+ 
++    bool event(QEvent* event) override {
++        if (input_window && (event->type() == QEvent::TouchBegin ||
++                             event->type() == QEvent::TouchUpdate ||
++                             event->type() == QEvent::TouchEnd ||
++                             event->type() == QEvent::TouchCancel)) {
++            return QCoreApplication::sendEvent(input_window, event);
++        }
++        return RenderWidget::event(event);
++    }
++
+     ~OpenGLRenderWidget() override {
+         StopPresenting();
+     }
+@@ -344,7 +368,9 @@
+     }
+ 
+     void paintEvent(QPaintEvent* event) override {
+-        if (present_thread) {
++        // EGLFS exposes synchronously in showFullScreen(). Only the presentation
++        // thread may bind this surface, including during the initial expose.
++        if (input_window || present_thread) {
+             return;
+         }
+         Present();
+@@ -358,6 +384,7 @@
+ private:
+     std::unique_ptr<Frontend::GraphicsContext> context{};
+     std::unique_ptr<QThread> present_thread;
++    GRenderWindow* input_window = nullptr;
+     std::atomic<bool> stop_presenting{false};
+     Core::System& system;
+     bool is_secondary;
+@@ -444,6 +471,8 @@
+ static Frontend::WindowSystemType GetWindowSystemType() {
+     // Determine WSI type based on Qt platform.
+     const QString platform_name = QGuiApplication::platformName();
++    if (platform_name == QStringLiteral("eglfs"))
++        return Frontend::WindowSystemType::EGLFS;
+     if (platform_name == QStringLiteral("windows"))
+         return Frontend::WindowSystemType::Windows;
+     else if (platform_name == QStringLiteral("xcb"))
+@@ -497,7 +526,8 @@
+     setLayout(layout);
+ 
+     this->setMouseTracking(true);
+-    strict_context_required = QGuiApplication::platformName() == QStringLiteral("wayland") ||
++    strict_context_required = QGuiApplication::platformName() == QStringLiteral("eglfs") ||
++                              QGuiApplication::platformName() == QStringLiteral("wayland") ||
+                               QGuiApplication::platformName() == QStringLiteral("wayland-egl");
+ 
+     GMainWindow* parent = GetMainWindow();
+@@ -527,6 +557,11 @@
+ // and hence, do not support DPI scaling ("retina" displays).
+ // The result will be a viewport that is smaller than the extent of the window.
+ void GRenderWindow::OnFramebufferSizeChanged() {
++    if (child_widget && child_widget->isWindow()) {
++        const QSize size = child_widget->screen()->size();
++        UpdateCurrentFramebufferLayout(size.width(), size.height());
++        return;
++    }
+     // Screen changes potentially incur a change in screen DPI, hence we should update the
+     // framebuffer size
+     const qreal pixel_ratio = windowPixelRatio();
+@@ -565,6 +600,12 @@
+ }
+ 
+ std::pair<u32, u32> GRenderWindow::ScaleTouch(const QPointF pos) const {
++    if (window_info.type == Frontend::WindowSystemType::EGLFS) {
++        // Invert the final scanout blit before Azahar applies its upright layout.
++        const auto& layout = GetFramebufferLayout();
++        return {layout.width - 1 - std::clamp(qRound(pos.x()), 0, int(layout.width) - 1),
++                layout.height - 1 - std::clamp(qRound(pos.y()), 0, int(layout.height) - 1)};
++    }
+     const qreal pixel_ratio = windowPixelRatio();
+     return {static_cast<u32>(std::max(std::round(pos.x() * pixel_ratio), qreal{0.0})),
+             static_cast<u32>(std::max(std::round(pos.y() * pixel_ratio), qreal{0.0}))};
+@@ -742,6 +783,11 @@
+     // Update the Window System information with the new render target
+     window_info = GetWindowSystemInfo(child_widget->windowHandle());
+ 
++    if (child_widget->isWindow()) {
++        OnFramebufferSizeChanged();
++        return true;
++    }
++
+     child_widget->resize(Core::kScreenTopWidth, Core::kScreenTopHeight + Core::kScreenBottomHeight);
+ 
+     layout()->addWidget(child_widget);
+@@ -878,6 +924,9 @@
+     this->emu_thread = emu_thread;
+ #ifdef ENABLE_OPENGL
+     if (auto* gl_widget = dynamic_cast<OpenGLRenderWidget*>(child_widget)) {
++        if (gl_widget->isWindow()) {
++            gl_widget->showFullScreen();
++        }
+         gl_widget->StartPresenting();
+     }
+ #endif
+--- a/src/citra_qt/citra_qt.cpp
++++ b/src/citra_qt/citra_qt.cpp
+@@ -3,6 +3,8 @@
+ // Refer to the LICENSE.txt file included.
+ 
+ #include <clocale>
++#include <csignal>
++#include <QScreen>
+ #include <format>
+ #include <iostream>
+ #include <memory>
+@@ -116,6 +118,7 @@
+ #include "core/movie.h"
+ #include "core/savestate.h"
+ #include "core/system_titles.h"
++#include "common/param_package.h"
+ #include "input_common/main.h"
+ #include "ui_main.h"
+ #include "video_core/gpu.h"
+@@ -455,8 +458,14 @@
+     InitializeSaveStateMenuActions();
+     InitializeHotkeys();
+ 
+-    SetDefaultUIGeometry();
+-    RestoreUIState();
++    // Restoring a saved QWidget geometry creates a native raster window even before show().
++    if (QGuiApplication::platformName() != QStringLiteral("eglfs")) {
++        SetDefaultUIGeometry();
++        RestoreUIState();
++    } else {
++        ui->action_Single_Window_Mode->setChecked(true);
++        ui->action_Fullscreen->setChecked(false);
++    }
+ 
+     ui->action_Dump_Video->setChecked(video_dumping_on_start);
+     if (fullscreen_override) {
+@@ -502,7 +511,9 @@
+     render_window->setWindowIcon(azahar_icon);
+     secondary_window->setWindowIcon(azahar_icon);
+ 
+-    show();
++    if (QGuiApplication::platformName() != QStringLiteral("eglfs")) {
++        show();
++    }
+ 
+     // If the theme is updated before show() it doesn't apply properly, so do it again here.
+     // We still need the earlier call to make sure that the icons are set up correctly in the
+@@ -1129,6 +1140,12 @@
+ }
+ 
+ bool GApplicationEventFilter::eventFilter(QObject* object, QEvent* event) {
++    if (event->type() == QEvent::KeyPress &&
++        static_cast<QKeyEvent*>(event)->key() == Qt::Key_F11 &&
++        QGuiApplication::platformName() == QStringLiteral("eglfs")) {
++        std::raise(SIGTERM); // DDS menu key: use the normal game shutdown path.
++        return true;
++    }
+     if (event->type() == QEvent::FileOpen) {
+         emit FileOpen(static_cast<QFileOpenEvent*>(event));
+         return true;
+@@ -1447,7 +1464,7 @@
+ #elif defined(HAVE_SDL2)
+     SDL_DisableScreenSaver();
+ #if defined(__unix__) && !defined(__APPLE__)
+-    auto reply = HoldWakeLockLinux(winId());
++    auto reply = HoldWakeLockLinux(internalWinId());
+     if (reply) {
+         wake_lock = std::move(reply.value());
+     }
+@@ -1474,7 +1491,46 @@
+         ShutdownGame();
+     }
+ 
+-    if (!render_window->InitRenderTarget() || !secondary_window->InitRenderTarget()) {
++    const bool eglfs = QGuiApplication::platformName() == QStringLiteral("eglfs");
++    const bool dual = !eglfs || QGuiApplication::screens().size() > 1;
++    if (eglfs) {
++        Settings::values.use_gles = true;
++        Settings::values.upright_screen = true;
++        Settings::values.swap_screen = false;
++        Settings::values.layout_option = dual ? Settings::LayoutOption::SeparateWindows
++                                              : Settings::LayoutOption::Default;
++#ifdef HAVE_SDL2
++        // Reuse the frontend's positional controller mapping for keyboard defaults.
++        auto& profile = Settings::values.current_input_profile;
++        for (int i = 0; i < SDL_NumJoysticks(); ++i) {
++            if (QString::fromUtf8(SDL_JoystickNameForIndex(i)) !=
++                QStringLiteral("Anbernic RG DDS Gamepad")) {
++                continue;
++            }
++            char guid[33];
++            SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), guid, sizeof(guid));
++            const Common::ParamPackage pad{{"engine", "sdl"}, {"guid", guid}, {"port", "0"}};
++            for (int b = 0; b < Settings::NativeButton::BUTTON_NS_BEGIN; ++b) {
++                const auto key = InputCommon::GenerateKeyboardParam(QtConfig::default_buttons[b]);
++                if (profile.buttons[b] == key) {
++                    auto binding = InputCommon::GetControllerButtonBinds(pad, b);
++                    if (binding.Has("engine")) {
++                        profile.buttons[b] = binding.Serialize();
++                    }
++                }
++            }
++            for (int a = 0; a < Settings::NativeAnalog::NumAnalogs; ++a) {
++                const auto& k = QtConfig::default_analogs[a];
++                if (profile.analogs[a] == InputCommon::GenerateAnalogParamFromKeys(
++                                              k[0], k[1], k[2], k[3], k[4], 0.5f)) {
++                    profile.analogs[a] = InputCommon::GetControllerAnalogBinds(pad, a).Serialize();
++                }
++            }
++            break;
++        }
++#endif
++    }
++    if (!render_window->InitRenderTarget() || (dual && !secondary_window->InitRenderTarget())) {
+         LOG_CRITICAL(Frontend, "Failed to initialize render targets!");
+         return false;
+     }
+@@ -1486,7 +1542,7 @@
+     }
+ 
+     const Core::System::ResultStatus result{
+-        system.Load(*render_window, filename.toStdString(), secondary_window)};
++        system.Load(*render_window, filename.toStdString(), dual ? secondary_window : nullptr)};
+ 
+     if (result != Core::System::ResultStatus::Success) {
+         QString invalid_format = tr("Invalid application format");
+@@ -2940,6 +2996,9 @@
+ }
+ 
+ void GMainWindow::UpdateSecondaryWindowVisibility() {
++    if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
++        return; // Only the OpenGL widgets, never their raster hosts, own EGLFS surfaces.
++    }
+     if (!emulation_running) {
+         return;
+     }
+@@ -4875,20 +4934,38 @@
+     // Register Qt image interface
+     system.RegisterImageInterface(std::make_shared<QtImageInterface>());
+ 
++    // The constructor can boot a command-line title immediately. On EGLFS
++    // use Azahar's non-windowed applets, not hidden modal raster dialogs.
++    Frontend::RegisterDefaultApplets(system);
+     GMainWindow main_window(system);
++    if (QGuiApplication::platformName() != QStringLiteral("eglfs")) {
++        system.RegisterMiiSelector(std::make_shared<QtMiiSelector>(main_window));
++        system.RegisterSoftwareKeyboard(std::make_shared<QtKeyboard>(main_window));
++    }
+ 
+-    // Register frontend applets
+-    Frontend::RegisterDefaultApplets(system);
+-
+-    system.RegisterMiiSelector(std::make_shared<QtMiiSelector>(main_window));
+-    system.RegisterSoftwareKeyboard(std::make_shared<QtKeyboard>(main_window));
+-
+ #ifdef __APPLE__
+     // Register microphone permission check.
+     system.RegisterMicPermissionCheck(&AppleAuthorization::CheckAuthorizationForMicrophone);
+ #endif
+ 
+-    main_window.show();
++    QTimer exit_timer;
++    if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
++        if (!system.IsPoweredOn()) {
++            return 1;
++        }
++        static volatile std::sig_atomic_t stopping = 0;
++        std::signal(SIGTERM, [](int) { stopping = 1; });
++        QObject::connect(&exit_timer, &QTimer::timeout, &app, [&] {
++            if (stopping || !system.IsPoweredOn()) {
++                UISettings::values.confirm_before_closing = false;
++                main_window.close();
++                app.quit();
++            }
++        });
++        exit_timer.start(100);
++    } else {
++        main_window.show();
++    }
+ 
+     QObject::connect(&app, &QGuiApplication::applicationStateChanged, &main_window,
+                      &GMainWindow::OnAppFocusStateChanged);
+--- a/src/video_core/renderer_opengl/renderer_opengl.cpp
++++ b/src/video_core/renderer_opengl/renderer_opengl.cpp
+@@ -910,7 +910,11 @@
+     // frame.render_sync = 0;
+ 
+     glBindFramebuffer(GL_READ_FRAMEBUFFER, frame->present.handle);
+-    glBlitFramebuffer(0, 0, frame->width, frame->height, 0, 0, layout.width, layout.height,
++    // DDS scanout is clockwise; Azahar's upright layout is counterclockwise.
++    // Reverse both destination axes in the existing blit, without another pass.
++    const bool flip = window.GetWindowInfo().type == Frontend::WindowSystemType::EGLFS;
++    glBlitFramebuffer(0, 0, frame->width, frame->height, flip ? layout.width : 0,
++                      flip ? layout.height : 0, flip ? 0 : layout.width, flip ? 0 : layout.height,
+                       GL_COLOR_BUFFER_BIT, GL_LINEAR);
+ 
+     // Delete the fence if we're re-presenting to avoid leaking fences

@@ -98,6 +98,28 @@ BR2_PACKAGE_MESA3D_FREEDRENO=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y
+# 3DS: Azahar RF (rfandango's Adreno-only fork), Qt6 on EGLFS with OpenGL ES. The fork publishes Android APKs
+# only, so it is built from source; its Linux build has no non-Qt frontend (citra_meta refuses to build
+# without ENABLE_QT, and citra_cli is only a compression tool).
+# BR2_PACKAGE_QT6 is the umbrella: every module below is inside `if BR2_PACKAGE_QT6`, and without it Kconfig
+# drops the module lines silently (seen on 2026-12-20: a build that configured with none of them set).
+BR2_PACKAGE_QT6=y
+BR2_PACKAGE_QT6BASE=y
+BR2_PACKAGE_QT6BASE_GUI=y
+BR2_PACKAGE_QT6BASE_WIDGETS=y
+BR2_PACKAGE_QT6BASE_CONCURRENT=y
+BR2_PACKAGE_QT6BASE_DBUS=y
+BR2_PACKAGE_QT6BASE_EGLFS=y
+BR2_PACKAGE_QT6BASE_OPENGL=y
+BR2_PACKAGE_QT6BASE_OPENGL_ES2=y
+BR2_PACKAGE_QT6BASE_FONTCONFIG=y
+BR2_PACKAGE_QT6BASE_PNG=y
+BR2_PACKAGE_QT6BASE_JPEG=y
+BR2_PACKAGE_QT6BASE_DEFAULT_QPA="eglfs"
+BR2_PACKAGE_QT6MULTIMEDIA=y
+BR2_PACKAGE_QT6MULTIMEDIA_ALSA=y
+BR2_PACKAGE_DEJAVU=y
+BR2_PACKAGE_AZAHAR_RF=y
 # iw: the Wi-Fi link's power save and state. On 2026-12-20 the DDS's link showed 60-200 ms round trips on the LAN,
 # roaming between two APs of one SSID and AP-side DISASSOC_LOW_ACK drops; power save is the first thing to read.
 BR2_PACKAGE_IW=y
