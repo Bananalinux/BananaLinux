@@ -15,6 +15,16 @@ L=$1
 ID=$(sed -n 's/.*pocket-native\/run\.sh"* *\([0-9A-Fa-f]\{16\}\).*/\1/p' "$L" | head -n 1)
 K=$(cd "$(dirname "$L")" && pwd)/pocket-native
 G=$K/games/$ID
+MEM=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo)
+# Keep the allocator settings local to Pocket Native, including 0.7 kits
+# that dispatch through engine/run before the legacy launcher setup.
+# Fixed thresholds trade glibc's adaptive sizing for earlier heap release.
+if [ "${MEM:-0}" -gt 0 ] && [ "$MEM" -lt 2000000 ] &&
+    { { [ -n "$ID" ] && [ -f "$G/title.so" ]; } || [ -f "$(dirname "$L")/engine/run" ]; }; then
+    export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+    export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
+    export MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-131072}"
+fi
 # a launcher this doesn't read, or a game not where it says: started as the ports folder starts it, the kit's own
 # launcher as it is (a kit's game that ran from ports but not from the shelf, 0.6.0)
 if [ -z "$ID" ] || [ ! -f "$G/title.so" ]; then
@@ -39,7 +49,6 @@ mkdir -p $MESA_SHADER_CACHE_DIR
 # the kit's "Precache shaders" list (vertex/precache.txt) builds every listed shader at the first start: on the Plus's
 # 1 GB, Pokémon X's 1437 filled the memory after ~220 and the handheld froze until a restart (2026-11-28). Set aside
 # (renamed, not deleted), the shaders build as the game draws them, as without that box ticked
-MEM=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo)
 if [ -f "$G/vertex/precache.txt" ] && [ "${MEM:-0}" -lt 2000000 ] && [ -z "$POCKET_NATIVE_PRECACHE" ]; then
     mv -f "$G/vertex/precache.txt" "$G/vertex/precache.txt.off" &&
         echo "run-3ds: the precache list set aside (precache.txt.off): too many shaders at once for ${MEM} kB" >&2

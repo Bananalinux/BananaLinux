@@ -1133,6 +1133,33 @@ check "$(grep -c "$P3" "$P3/run-3ds")" "9" "(the test's copy of run-3ds has the 
 r3() { rm -f "$P3/ran"; sh "$P3/run-3ds" "$1" >/dev/null 2>&1; echo "$?:$(tr '\n' ' ' < "$P3/ran" 2>/dev/null)"; }
 printf '#!/bin/sh\nexec "$(dirname "$0")/pocket-native/run.sh" %s\n' "$ID3" > "$K3/Game.sh"
 check "$(r3 "$K3/Game.sh")" "0:builtin " "the kit's launcher: BananaOS's program, as before"
+# Test both layouts with a synthetic memory size, independent of the test host.
+(
+    unset MALLOC_ARENA_MAX MALLOC_MMAP_THRESHOLD_ MALLOC_TRIM_THRESHOLD_ GLIBC_TUNABLES
+    sed "s|/proc/meminfo|$P3/meminfo|g" "$P3/run-3ds" > "$P3/allocator"
+    mkdir -p "$K3/engine"
+    printf '#!/bin/sh\necho "$MALLOC_ARENA_MAX/$MALLOC_MMAP_THRESHOLD_/$MALLOC_TRIM_THRESHOLD_/$GLIBC_TUNABLES" > "%s/alloc"\n' "$P3" > "$K3/engine/run"
+    printf '#!/bin/sh\nexec sh "$(dirname "$0")/engine/run"\n' > "$K3/New.sh"
+    cp "$K3/engine/run" "$P3/probe"
+    chmod +x "$P3/probe"
+    mkdir -p "$P3/alloc-bin"
+    cp "$P3/probe" "$P3/alloc-bin/pocket-native"
+    sed "s|$P3/builtin|$P3/alloc-bin|g" "$P3/allocator" > "$P3/test-launch"
+    alloc3() {
+        printf 'MemTotal: %s kB\n' "$1" > "$P3/meminfo"
+        : > "$P3/alloc"
+        sh "$P3/test-launch" "$K3/$2.sh" >/dev/null 2>&1
+        cat "$P3/alloc"
+    }
+    [ "$(alloc3 1004968 Game)" = "2/131072/131072/" ] || exit 1
+    [ "$(alloc3 1004968 New)" = "2/131072/131072/" ] || exit 1
+    [ "$(alloc3 2000000 New)" = "///" ] || exit 1
+    [ "$(alloc3 0 New)" = "///" ] || exit 1
+    export MALLOC_ARENA_MAX=3 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=262144 GLIBC_TUNABLES=glibc.malloc.arena_max=4
+    [ "$(alloc3 1004968 Game)" = "3/262144/65536/glibc.malloc.arena_max=4" ] || exit 1
+    [ "$(alloc3 1004968 New)" = "3/262144/65536/glibc.malloc.arena_max=4" ] || exit 1
+)
+check "$?" "0" "Pocket Native allocator defaults, memory boundary and inherited settings"
 # upstream Store binary (no titles/ or power.sh in store dir): falls back to kit's titles/ and built-in power.sh
 mkdir -p "$P3/store" "$K3/pocket-native/titles"
 printf '#!/bin/sh\necho "store|$POCKET_NATIVE_TITLES|$POCKET_NATIVE_POWER" >> "%s/ran"; exit 0\n' "$P3" > "$P3/store/pocket-native"
