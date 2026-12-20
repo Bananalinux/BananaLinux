@@ -43,6 +43,14 @@ down)
     ;;
 esac
 running() { $W ping 2>/dev/null | grep -q PONG; }	# whether one answers, pid file or not
+# Power save off: with it on, 100 pings from the PC to the handheld averaged 84 ms (worst 444 ms); with it off,
+# 39 ms (worst 306 ms). Set whenever the link comes up, and again on every connection (a resume can put it back).
+# Only on a radio with a device behind it: the tests' stand-in wlan0 has none, and a test run on a PC must not
+# change that PC's own Wi-Fi.
+powersave() {
+    [ -e /sys/class/net/wlan0/device ] && command -v iw >/dev/null 2>&1 && iw dev wlan0 set power_save off 2>/dev/null
+    return 0
+}
 # the wpa_cli running this script on events (also one whose pid file wasn't written yet when a down came)
 actions() { for p in $(pidof wpa_cli); do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q " -a /usr/libexec/banana/wifi " && echo $p; done; }
 up() {
@@ -64,6 +72,7 @@ up() {
     if running; then
         [ -f "$DOWN_REQ" ] && return 0
         pidof wpa_supplicant > /run/banana/wpa.pid
+        powersave
         [ -n "$(actions)" ] || $W -a /usr/libexec/banana/wifi -B -P /run/banana/wpa_cli.pid 9>&-
         [ -f "$DOWN_REQ" ] && { down; return 0; }
         return 0
@@ -75,6 +84,7 @@ up() {
     [ -f "$DOWN_REQ" ] && { ip link set wlan0 down 2>/dev/null; return 0; }
     wpa_supplicant -B -i wlan0 -c /run/banana/wpa.conf -P /run/banana/wpa.pid 9>&- || return 1
     [ -f "$DOWN_REQ" ] && { down; return 0; }
+    powersave
     $W -a /usr/libexec/banana/wifi -B -P /run/banana/wpa_cli.pid 9>&-
     [ -f "$DOWN_REQ" ] && { down; return 0; }
     return 0
@@ -150,6 +160,7 @@ wlan0)
     # wpa_cli's events
     case $2 in
     CONNECTED)
+        powersave
         stop /run/banana/udhcpc.pid
         # (time-synced: the clock came from the network this boot, for wifi test)
         udhcpc -b -t 5 -i wlan0 -p /run/banana/udhcpc.pid -s /usr/share/udhcpc/default.script >/dev/null 2>&1 &&
