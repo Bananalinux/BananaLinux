@@ -41,8 +41,8 @@ namespace banana
 		case BTN_TR: case BTN_TR2: case KEY_PAGEDOWN: return Key::R;
 		case BTN_START: case KEY_S: return Key::START;
 		case BTN_SELECT: case KEY_TAB: return Key::SELECT;
-		case BTN_MODE: case KEY_F1: return Key::MENU;
-		case BTN_Z: case BTN_THUMBL: case BTN_THUMBR: return Key::OTHER;
+		case BTN_MODE: case KEY_F1: case KEY_F11: return Key::MENU;	// (the RG DDS pad has no BTN_MODE: its F11 is the menu key)
+		case BTN_Z: case BTN_THUMBL: case BTN_THUMBR: case KEY_BACK: case KEY_F10: case KEY_F12: return Key::OTHER;	// (the RG DDS's back and spare F keys)
 		default: return Key::NONE;
 		}
 	}
@@ -56,10 +56,13 @@ namespace banana
 		return real;
 	}
 
-	void Input::open(const std::string& bottomTouch, int panelW, int panelH)
+	void Input::open(const std::string& bottomTouch, int panelW, int panelH,
+		const PanelTouchTransform* transforms, bool ddsAxes)
 	{
 		close();
-		pw = panelW; ph = panelH;
+		pw = panelW; ph = panelH; ddsTouchAxes = ddsAxes;
+		for (int s = 0; s < 2; s++)
+			touchTransforms[s] = transforms ? transforms[s] : PanelTouchTransform{ panelW, panelH, panelW, panelH, 0, 0, 0 };
 		watch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 		if (watch >= 0) inotify_add_watch(watch, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
 		DIR* d = opendir("/dev/input");
@@ -188,9 +191,8 @@ namespace banana
 					{
 						InputEvent o;
 						o.screen = dv->screen;
-						float sx = dv->maxX > dv->minX ? (float)pw / (dv->maxX - dv->minX + 1) : 1;
-						float sy = dv->maxY > dv->minY ? (float)ph / (dv->maxY - dv->minY + 1) : 1;
-						o.x = (dv->x - dv->minX) * sx; o.y = (dv->y - dv->minY) * sy;
+						mapTouch((float)dv->x, (float)dv->y, dv->minX, dv->maxX, dv->minY, dv->maxY,
+							touchTransforms[dv->screen], ddsTouchAxes, o.x, o.y);
 						if (dv->down && !dv->wasDown) { o.type = InputEvent::TOUCH_DOWN; sink1(o, e); }
 						else if (dv->down && dv->moved) { o.type = InputEvent::TOUCH_MOVE; sink1(o, e); }
 						else if (!dv->down && dv->wasDown) { o.type = InputEvent::TOUCH_UP; sink1(o, e); }

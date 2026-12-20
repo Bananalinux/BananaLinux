@@ -522,7 +522,18 @@ namespace banana
 		return sig;
 	}
 
-	static const char* BACKLIGHT[2] = { "backlight1", "backlight0" };
+	// the panels' backlights: the RG DS names them by panel index, the RG DDS by screen (backlight-top/-bottom)
+	static const char* backlightName(const std::string& dir, int i)
+	{
+		static std::string names[2];
+		if (names[0].empty())
+		{
+			const bool dds = access((dir + "/backlight-top").c_str(), F_OK) == 0;
+			names[0] = dds ? "backlight-top" : "backlight1";
+			names[1] = dds ? "backlight-bottom" : "backlight0";
+		}
+		return names[i].c_str();
+	}
 	static int backlightPair(const std::string& path, int i)
 	{
 		int t = 0, b = 0;
@@ -1355,7 +1366,7 @@ namespace banana
 			int i = it.key == "bottom" ? 1 : 0, pm = backlightPair(runDir + "/dim", i);	// (dimmed now: the level before)
 			if (pm <= 0)
 			{
-				std::string b = backlightDir + "/" + BACKLIGHT[i];
+				std::string b = backlightDir + "/" + backlightName(backlightDir, i);
 				int max = atoi(readLine(b + "/max_brightness").c_str()), cur = atoi(readLine(b + "/brightness").c_str());
 				if (max > 0 && cur > 0) pm = (cur * 1000 + max / 2) / max;
 			}
@@ -1631,14 +1642,14 @@ namespace banana
 		if (it.kind == Item::BRIGHTNESS)
 		{
 			int pm = atoi(v.c_str()), i = it.key == "bottom" ? 1 : 0;
-			std::string b = backlightDir + "/" + BACKLIGHT[i];
+			std::string b = backlightDir + "/" + backlightName(backlightDir, i);
 			int max = atoi(readLine(b + "/max_brightness").c_str());
 			if (max > 0) std::ofstream(b + "/brightness") << std::max(1, (max * pm + 500) / 1000) << "\n";
 			// both panels' levels kept for bananad to restore at boot: this one changed, the other as it was
 			int other = backlightPair(data + "/backlight", 1 - i);
 			if (other <= 0)
 			{
-				std::string o = backlightDir + "/" + BACKLIGHT[1 - i];
+				std::string o = backlightDir + "/" + backlightName(backlightDir, 1 - i);
 				int omax = atoi(readLine(o + "/max_brightness").c_str());
 				other = omax > 0 ? (atoi(readLine(o + "/brightness").c_str()) * 1000 + omax / 2) / omax : pm;
 			}
@@ -4602,7 +4613,7 @@ namespace banana
 	bool Settings::pkgOld(const Pkg& k) const
 	{
 		// (only this handheld's: a card shared with the other handheld keeps that one's packages)
-		return !version.empty() && !k.version.empty() && !board.empty() && (k.board == board || k.board == "universal") &&
+		return !version.empty() && !k.version.empty() && !board.empty() && (k.board == board || (board != "rgdds" && k.board == "universal")) &&
 			versionCmp(k.version, version) <= 0;
 	}
 
@@ -5535,7 +5546,7 @@ namespace banana
 		if (installView) { renderInstall(); return; }
 		SPal p = pal(light);
 		const std::string& bd = board.empty() ? online.board : board;	// (/etc/banana/board, or the check's)
-		const std::string handheld = bd == "rgds-plus" ? "RG DS Plus" : bd == "rgds" ? "RG DS" : "handheld";
+		const std::string handheld = bd == "rgds-plus" ? "RG DS Plus" : bd == "rgds" ? "RG DS" : bd == "rgdds" ? "RG DDS" : "handheld";
 		auto mb = [](long long b) { return std::to_string((b + 524288) / 1048576); };
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
@@ -5634,7 +5645,7 @@ namespace banana
 				const Pkg& k = pkgs[i - 2];
 				name = "Banana " + k.version;
 				hot = armed == 1000 + i - 2 || armed == 4000 + i - 2 || (armed == 5000 && pkgOld(k));
-				tag = armed == 1000 + i - 2 ? "Press A again" : armed == 4000 + i - 2 ? "Press Y again: delete" : armed == 5000 && pkgOld(k) ? "Press X again: remove" : (k.board == board || board.empty() || k.board == "universal" ? (k.board == "universal" ? std::string("for both handhelds") : "for the " + k.board) : "not for this handheld");
+				tag = armed == 1000 + i - 2 ? "Press A again" : armed == 4000 + i - 2 ? "Press Y again: delete" : armed == 5000 && pkgOld(k) ? "Press X again: remove" : (k.board == board || board.empty() || (board != "rgdds" && k.board == "universal") ? (k.board == "universal" ? std::string("for both handhelds") : "for the " + k.board) : "not for this handheld");
 			}
 			float tw = tag.empty() ? 0 : text(tag, true, 17, 0, 0, c, false, 0, true);
 			text(fit(name, true, 20, 560 - tw - 24), true, 20, 38, y + 16, c);

@@ -2969,7 +2969,14 @@ int main(int argc, char** argv)
 	const bool setupNow = firstSetup || !setupAt.empty();
 
 	Input input;
-	input.open(o.touch, disp.width(), disp.height());
+	std::ifstream boardFile("/etc/banana/board");
+	std::string board; boardFile >> board;
+	auto openTouch = [&]
+	{
+		const PanelTouchTransform transforms[2] = { disp.touchTransform(0), disp.touchTransform(1) };
+		input.open(o.touch, disp.width(), disp.height(), transforms, board == "rgdds");
+	};
+	openTouch();
 	float scale = disp.height() / 480.0f;
 	Settings settingsView(&be, o.assets, o.data, scale, variant);
 	settingsView.thumbArgs = "--assets " + shellQuote(o.assets) + " --splash " + shellQuote(o.splash) + " --banana " + shellQuote(o.banana) +
@@ -3220,7 +3227,7 @@ int main(int argc, char** argv)
 	{
 		// (the bottom screen's idle dim is a game-panel thing only, so its touch handling is in gamePanel's own sink)
 		// the back button: B in the menu and on every page (Settings, Files, Bshare...), in every theme
-		if (ev.key == Key::OTHER && ev.code == BTN_Z && (ev.type == InputEvent::PRESS || ev.type == InputEvent::RELEASE) && handleAgain)
+		if (ev.key == Key::OTHER && (ev.code == BTN_Z || ev.code == KEY_BACK) && (ev.type == InputEvent::PRESS || ev.type == InputEvent::RELEASE) && handleAgain)
 		{
 			InputEvent b = ev;
 			b.key = Key::B;
@@ -4043,7 +4050,7 @@ int main(int argc, char** argv)
 		if (settingsView.colorsOpen()) disp.setColors(ScreenColors());
 		else applyColors("after the game");
 		be.invalidate();
-		input.open(o.touch, disp.width(), disp.height());
+		openTouch();
 		bottomIdle.setOwned(false, nowMs());	// the game session is over: the menu keeps the bottom screen awake
 		std::lock_guard<std::mutex> l(worker.uiLock);
 		{
@@ -4149,7 +4156,7 @@ int main(int argc, char** argv)
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			if (rearrange(lib, *ui)) dirty = true;
 		}
-		if (input.rescanDue()) input.open(o.touch, disp.width(), disp.height());	// a pad came or went
+		if (input.rescanDue()) openTouch();	// a pad came or went
 		{
 			// the display controller's interrupt storm, looked at every 10 s without waiting: over 20000 a second on
 			// average since the last look, the full check (it measures again and switches the panels off and on)

@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "kms_transform.h"
 
 namespace banana
 {
@@ -30,7 +31,8 @@ namespace banana
 	public:
 		~Input() { close(); }
 		// bottomTouch: a fragment of the bottom touchscreen's device path ("fe5e0000.i2c")
-		void open(const std::string& bottomTouch, int panelW, int panelH);
+		void open(const std::string& bottomTouch, int panelW, int panelH,
+			const PanelTouchTransform* transforms = nullptr, bool ddsTouchAxes = false);
 		void close();
 		// a device came or went in /dev/input (watched with inotify): open() again to take it
 		bool rescanDue() { bool r = rescan; rescan = false; return r; }
@@ -57,6 +59,8 @@ namespace banana
 		};
 		std::vector<Dev> devs;
 		int pw = 640, ph = 480;
+		PanelTouchTransform touchTransforms[2];
+		bool ddsTouchAxes = false;
 		int watch = -1;
 		bool rescan = false;
 	};

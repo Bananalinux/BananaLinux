@@ -1,5 +1,6 @@
 #include "kms.h"
 #include "kms_retry.h"
+#include "kms_transform.h"
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
@@ -124,14 +125,14 @@ namespace banana
 		return plane;
 	}
 
-	bool Display::makeBuf(Buf& b)
+	bool Display::makeBuf(Buf& b, int w, int h)
 	{
 		drm_mode_create_dumb c = {};
-		c.width = W; c.height = H; c.bpp = 32;
+		c.width = w; c.height = h; c.bpp = 32;
 		if (drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &c)) return false;
 		b.handle = c.handle; b.pitch = c.pitch; b.size = c.size;
 		uint32_t handles[4] = { b.handle }, pitches[4] = { b.pitch }, offsets[4] = { 0 };
-		if (drmModeAddFB2(fd, W, H, 0x34325258 /* XR24 */, handles, pitches, offsets, &b.fb, 0)) return false;
+		if (drmModeAddFB2(fd, w, h, 0x34325258 /* XR24 */, handles, pitches, offsets, &b.fb, 0)) return false;
 		drm_mode_map_dumb m = {};
 		m.handle = b.handle;
 		if (drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &m)) return false;
@@ -170,7 +171,7 @@ namespace banana
 			if (f < 0) continue;
 			drmModeRes* res = drmModeGetResources(f);
 			if (!res) { ::close(f); continue; }
-			struct Found { uint32_t conn, crtc; drmModeModeInfo mode; bool top; std::vector<drmModeModeInfo> modes; std::string name; };
+			struct Found { uint32_t conn, crtc; drmModeModeInfo mode; bool top; std::string name; int orient = 0; };
 			std::vector<Found> found;
 			std::vector<uint32_t> used;
 			for (int i = 0; i < res->count_connectors && found.size() < 2; i++)
@@ -186,7 +187,18 @@ namespace banana
 						if (c->modes[m].type & DRM_MODE_TYPE_PREFERRED) { mode = c->modes[m]; break; }
 					for (int m = 0; m < c->count_modes; m++)
 						if (c->modes[m].type & DRM_MODE_TYPE_USERDEF) { mode = c->modes[m]; break; }
-					std::vector<drmModeModeInfo> modes(c->modes, c->modes + c->count_modes);
+					// DRM_MODE_PANEL_ORIENTATION_*: normal 0, bottom up 1, left up 2, right up 3.
+					int orient = 0;
+					if (drmModeObjectProperties* pp = drmModeObjectGetProperties(f, c->connector_id, DRM_MODE_OBJECT_CONNECTOR))
+					{
+						for (uint32_t k = 0; k < pp->count_props; k++)
+							if (drmModePropertyRes* q = drmModeGetProperty(f, pp->props[k]))
+							{
+								if (!strcmp(q->name, "panel orientation")) orient = (int)pp->prop_values[k];
+								drmModeFreeProperty(q);
+							}
+						drmModeFreeObjectProperties(pp);
+					}
 					// a CRTC this connector's encoders can drive and the other panel doesn't have
 					uint32_t crtc = 0;
 					for (int e = 0; e < c->count_encoders && !crtc; e++)
@@ -203,7 +215,7 @@ namespace banana
 						char name[32];
 						snprintf(name, sizeof name, "%s-%u", tn, c->connector_type_id);
 						used.push_back(crtc);
-						found.push_back({ c->connector_id, crtc, mode, top == name, modes, name });
+						found.push_back({ c->connector_id, crtc, mode, top == name, name, orient });
 					}
 				}
 				drmModeFreeConnector(c);
@@ -213,30 +225,28 @@ namespace banana
 			// screen 0 is the top panel: the named connector, else the second one
 			if (!found[0].top && !found[1].top) std::swap(found[0], found[1]);
 			if (found[1].top) std::swap(found[0], found[1]);
-			// the panels' preferred modes differ (a display that isn't the RG DS's pair): the bottom one takes the top's
-			// size when it has it
-			if (found[0].mode.hdisplay != found[1].mode.hdisplay || found[0].mode.vdisplay != found[1].mode.vdisplay)
-				for (auto& m : found[1].modes)
-					if (m.hdisplay == found[0].mode.hdisplay && m.vdisplay == found[0].mode.vdisplay) { found[1].mode = m; break; }
-			if (found[0].mode.hdisplay != found[1].mode.hdisplay || found[0].mode.vdisplay != found[1].mode.vdisplay)
-			{
-				err = "the two panels have different modes";
-				::close(f);
-				continue;
-			}
+			// each panel keeps its own preferred mode (the RG DDS's differ: 720x1200 the top, 720x960 the bottom); the
+			// logical frame is the largest rectangle both can show upright
 			fd = f;
 			// the master: the boot's early light-up (--panels-on) may still hold it for a moment; it gives it up as soon
 			// as its modesets are queued (a second at most)
 			masterAtOpen = handOver;
 			for (int t = 0; !handOver && t < 100; t++) { if (drmSetMaster(fd) == 0) { masterAtOpen = true; break; } usleep(10000); }
-			W = found[0].mode.hdisplay; H = found[0].mode.vdisplay;
+			W = 0; H = 0;
 			for (int s = 0; s < 2; s++)
 			{
 				p[s] = Panel();
 				p[s].conn = found[s].conn; p[s].crtc = found[s].crtc;
 				p[s].connName = found[s].name;
 				memcpy(p[s].mode, &found[s].mode, sizeof p[s].mode);
-				if (!makeBuf(p[s].buf[0]) || !makeBuf(p[s].buf[1])) { err = "can't make scanout buffers"; close(); return false; }
+				p[s].mw = found[s].mode.hdisplay; p[s].mh = found[s].mode.vdisplay;
+				// DRM orientation is panel mount direction; rotate its image back to upright.
+				p[s].rot = panelRotation(found[s].orient);
+				// the panel's size as the user sees it (turned 90/270, the mode is sideways)
+				int uw = p[s].rot == 90 || p[s].rot == 270 ? p[s].mh : p[s].mw;
+				int uh = p[s].rot == 90 || p[s].rot == 270 ? p[s].mw : p[s].mh;
+				W = s ? std::min(W, uw) : uw; H = s ? std::min(H, uh) : uh;
+				if (!makeBuf(p[s].buf[0], p[s].mw, p[s].mh) || !makeBuf(p[s].buf[1], p[s].mw, p[s].mh)) { err = "can't make scanout buffers"; close(); return false; }
 			}
 			// panels still dark (the boot): both lit at once; else (lit, or the driver won't) as always
 			if (!lightBoth() && !handOver) restore();
@@ -266,7 +276,7 @@ namespace banana
 			uint32_t active = propId(fd, p[s].crtc, DRM_MODE_OBJECT_CRTC, "ACTIVE");
 			uint32_t connCrtc = propId(fd, p[s].conn, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID");
 			const char* names[] = { "FB_ID", "CRTC_ID", "SRC_X", "SRC_Y", "SRC_W", "SRC_H", "CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H" };
-			const uint64_t values[] = { p[s].buf[p[s].front].fb, p[s].crtc, 0, 0, (uint64_t)W << 16, (uint64_t)H << 16, 0, 0, (uint64_t)W, (uint64_t)H };
+			const uint64_t values[] = { p[s].buf[p[s].front].fb, p[s].crtc, 0, 0, (uint64_t)p[s].mw << 16, (uint64_t)p[s].mh << 16, 0, 0, (uint64_t)p[s].mw, (uint64_t)p[s].mh };
 			ok = plane && modeId && active && connCrtc && !drmModeCreatePropertyBlob(fd, p[s].mode, sizeof p[s].mode, &blob[s]);
 			req[s] = drmModeAtomicAlloc();
 			ok = ok && req[s] && drmModeAtomicAddProperty(req[s], p[s].crtc, modeId, blob[s]) >= 0 &&
@@ -513,7 +523,27 @@ namespace banana
 			Buf& bf = pn.buf[back];
 			// only the columns that changed: the scanout buffer is uncached, every byte written costs
 			size_t n = (size_t)(d.x1 - d.x0) * 4;
-			if (s == softScreen)
+			// the logical frame in the panel's buffer: centred, and turned the way the panel is mounted
+			const int turned = pn.rot == 90 || pn.rot == 270;
+			const int ox = (pn.mw - (turned ? H : W)) / 2, oy = (pn.mh - (turned ? W : H)) / 2;
+			if (pn.rot)
+			{
+				// a turned panel: the logical damage one row at a time, each pixel placed where the turn puts it
+				static thread_local std::vector<uint32_t> row;
+				if (s == softScreen) row.resize((size_t)W);
+				for (int y = d.y0; y < d.y1; y++)
+				{
+					const uint32_t* src = screens[s] + (size_t)y * W;
+					if (s == softScreen) { softTable.row(row.data(), src, W); src = row.data(); }
+					for (int x = d.x0; x < d.x1; x++)
+					{
+						const RotatedPixel q = rotatePixel(pn.rot, x, y, W, H);
+						int nx = q.x, ny = q.y;
+						*reinterpret_cast<uint32_t*>(bf.map + (size_t)(ny + oy) * bf.pitch + (size_t)(nx + ox) * 4) = src[x];
+					}
+				}
+			}
+			else if (s == softScreen)
 			{
 				// (the screen without the colour table, corrected here: a row at a time into cached memory, then copied out
 				// as before, the scanout buffer being uncached)
@@ -522,12 +552,12 @@ namespace banana
 				for (int y = d.y0; y < d.y1; y++)
 				{
 					softTable.row(row.data(), screens[s] + (size_t)y * W + d.x0, d.x1 - d.x0);
-					memcpy(bf.map + (size_t)y * bf.pitch + (size_t)d.x0 * 4, row.data(), n);
+					memcpy(bf.map + (size_t)(y + oy) * bf.pitch + (size_t)(d.x0 + ox) * 4, row.data(), n);
 				}
 			}
 			else
 				for (int y = d.y0; y < d.y1; y++)
-					memcpy(bf.map + (size_t)y * bf.pitch + (size_t)d.x0 * 4, screens[s] + (size_t)y * W + d.x0, n);
+					memcpy(bf.map + (size_t)(y + oy) * bf.pitch + (size_t)(d.x0 + ox) * 4, screens[s] + (size_t)y * W + d.x0, n);
 			pn.missed[pn.front].add(dmg[s]);	// the buffer going hidden misses this frame (and a repaint asked for: colours)
 			if (drmModePageFlip(fd, pn.crtc, bf.fb, DRM_MODE_PAGE_FLIP_EVENT, &pending) == 0)
 			{

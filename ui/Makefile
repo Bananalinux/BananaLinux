@@ -176,6 +176,8 @@ tests/away-test: tests/away-test.cpp src/away.h
 # (tests/run.sh runs it)
 tests/kms-retry-test: tests/kms-retry-test.cpp src/kms_retry.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/kms-retry-test.cpp
+tests/kms-transform-test: tests/kms-transform-test.cpp src/kms_transform.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/kms-transform-test.cpp
 
 # (the three below link library.cpp, which reads the parental controls and writes the date: parental.cpp and lang.cpp come with it)
 # second SD card racing the first library scan (tests/run.sh runs it)
@@ -223,7 +225,7 @@ install:
 
 clean:
 	rm -rf rc-obj
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test
+	rm -f tests/kms-retry-test tests/kms-transform-test tests/sd2-race-test tests/arcade-tile-test
 	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test

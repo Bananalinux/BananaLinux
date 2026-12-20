@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include "colors.h"
+#include "kms_transform.h"
 
 namespace banana
 {
@@ -36,6 +37,13 @@ namespace banana
 		bool isOpen() const { return fd >= 0; }
 		int width() const { return W; }
 		int height() const { return H; }
+		PanelTouchTransform touchTransform(int screen) const
+		{
+			const Panel& pn = p[screen];
+			const bool turned = pn.rot == 90 || pn.rot == 270;
+			return { pn.mw, pn.mh, W, H, pn.rot,
+				(pn.mw - (turned ? H : W)) / 2, (pn.mh - (turned ? W : H)) / 2 };
+		}
 		int pollFd() const { return fd; }
 		bool flipPending() const { return pending > 0; }
 		bool masterAtOpen = false;	// the master was had at open() (else another program still held it after the wait)
@@ -67,7 +75,9 @@ namespace banana
 
 	private:
 		struct Buf { uint32_t handle = 0, fb = 0, pitch = 0; uint64_t size = 0; uint8_t* map = nullptr; };
-		struct Panel { uint32_t conn = 0, crtc = 0; std::string connName; uint8_t mode[68]; Buf buf[2]; int front = 0; Damage missed[2]; int setFails = 0; };
+		// mw, mh: the panel's own mode (its scanout buffer's size); rot: the clockwise rotation (0, 90, 180, 270) the
+		// logical frame is written with, from the connector's panel orientation (a panel mounted turned in the device)
+		struct Panel { uint32_t conn = 0, crtc = 0; std::string connName; uint8_t mode[68]; int mw = 0, mh = 0, rot = 0; Buf buf[2]; int front = 0; Damage missed[2]; int setFails = 0; };
 		int fd = -1, W = 0, H = 0, pending = 0, leased = -1;
 		// the screen colours asked for, and the screen whose frames present() corrects (the second one corrected: #74)
 		ScreenColors colors;
@@ -76,7 +86,7 @@ namespace banana
 		std::string applyColors(int prefer);
 		int lightWaiting = 0;	// lightBoth's flips still to come (a member: an event late past its wait lands here)
 		Panel p[2];
-		bool makeBuf(Buf& b);
+		bool makeBuf(Buf& b, int w, int h);
 		bool lightBoth();
 		bool setCrtc(int s, uint32_t fb, const char* op);
 		void freeBuf(Buf& b);
