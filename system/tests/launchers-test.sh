@@ -599,6 +599,20 @@ check "$(grep -cE '^[0-9a-f]{32}$' "$T/mid/card") $(cmp -s "$T/mid/card" "$T/mid
 printf '%s' "$id1" > "$T/mid/card"; rm -f "$T/mid/run"; machine_id "$T/mid/card" "$T/mid/run"
 check "$(cat "$T/mid/card") $(cat "$T/mid/run" 2>/dev/null)" "$id1 $id1" "an id without its line end is that id still"
 
+echo "rcS: the clock never starts earlier than the system's build"
+fn "$R/system/rootfs/etc/init.d/rcS" clock_floor
+# a stand-in date: NOW is the clock, and date -s @N sets it
+date() { case $1 in +%s) echo "$NOW";; -s) NOW=${2#@};; esac; }
+echo 1765000000 > "$T/built"
+NOW=0; clock_floor "$T/built"; check "$NOW" "1765000000" "a clock chip that lost its time (1970): the build's time"
+NOW=1700000000; clock_floor "$T/built"; check "$NOW" "1765000000" "a clock years behind the build: the build's time"
+NOW=1800000000; clock_floor "$T/built"; check "$NOW" "1800000000" "a clock after the build: left alone"
+NOW=0; clock_floor "$T/no-built"; check "$NOW" "0" "no built file (an older image): left alone"
+: > "$T/built"; NOW=0; clock_floor "$T/built"; check "$NOW" "0" "an empty built file: left alone"
+echo invalid > "$T/built"; NOW=0; clock_floor "$T/built"; check "$NOW" "0" "a malformed time is ignored"
+NOW=1765000000; echo 1765000000 > "$T/built"; clock_floor "$T/built"; check "$NOW" "1765000000" "the build's time is current"
+unset -f date
+
 echo "ra-secrets: RetroAchievements' login leaves retroarch.cfg only once accounts.conf has it on the card"
 RS=$T/ras; mkdir -p "$RS/retroarch" "$RS/banana" "$RS/bin"
 sed -e "s|/data/retroarch/|$RS/retroarch/|g" -e "s|/data/banana/|$RS/banana/|g" -e "s|/usr/libexec/banana/|$RS/libexec/|g" \
