@@ -1460,6 +1460,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (settings.takeLibraryChanged()) logf("box art: done, the library again");
 		}
 		// wifi online|coming|none: what wlan0 says from now on, as the sync before a game reads it
+		// (tests) the keyboard's text, the cursor shown as "|"
+		else if (op == "kbstate") logf("keyboard: %s", settings.keyboardState().c_str());
 		else if (op == "wifi")
 		{
 			std::string w; cs >> w;
@@ -1515,6 +1517,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				logf("press %s: %s, view %d sys %d game %d", b.c_str(), namedUsed ? "used" : "unused", (int)ui.view(), ui.systemIndex(), ui.gameIndex());
 				continue;
 			}
+			// (as the handheld's: L2 and R2 come as L and R, told apart by their codes: the keyboard's symbols)
+			settings.pressCode = b == "l2" ? BTN_TL2 : b == "r2" ? BTN_TR2 : b == "l" ? BTN_TL : b == "r" ? BTN_TR : 0;
 			if (b == "l2" || b == "r2") b.resize(1);
 			auto it = keys.find(b);
 			if (it == keys.end()) { logf("unknown button %s", b.c_str()); return 2; }
@@ -1752,7 +1756,14 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			int scr = 1; float x = 0, y = 0;
 			cs >> scr >> x >> y;
 			float k = o.h / 480.0f;
-			if (op == "touchdown")
+			if (settings.isOpen() && scr == 1)
+			{
+				// (Settings open: the device's touches go to it, a slide included)
+				if (op == "touchdown") { settings.touch(x * k, y * k, true); logf("touchdown %.0f %.0f: settings", x, y); }
+				else if (op == "touchmove") logf("touchmove %.0f %.0f: settings %s", x, y, settings.touchMove(x * k, y * k) ? "used" : "unused");
+				else logf("touchup %.0f %.0f: settings result %d", x, y, (int)settings.touch(x * k, y * k, false));
+			}
+			else if (op == "touchdown")
 			{
 				settle(); ui.render();
 				logf("touchdown %.0f %.0f: %s", x, y, ui.touch(scr, x * k, y * k, true) ? "used" : "unused");
@@ -3250,11 +3261,13 @@ int main(int argc, char** argv)
 		if (settingsView.isOpen())
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) settingsView.touch(ev.x, ev.y, true);
+			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) { settingsView.touch(ev.x, ev.y, true); dirty = true; }
+			else if (ev.type == InputEvent::TOUCH_MOVE && ev.screen == 1) dirty |= settingsView.touchMove(ev.x, ev.y);
 			else if (ev.type == InputEvent::TOUCH_UP && ev.screen == 1) applySettings(settingsView.touch(ev.x, ev.y, false));
 			else if (ev.type == InputEvent::RELEASE) { if (rep.key == ev.key) rep.key = Key::NONE; }
 			else if (ev.type == InputEvent::PRESS)
 			{
+				settingsView.pressCode = ev.code;	// (L2 and R2: the keyboard's symbols, L and R its cursor)
 				applySettings(settingsView.press(ev.key));
 				if (ev.key == Key::UP || ev.key == Key::DOWN || ev.key == Key::LEFT || ev.key == Key::RIGHT)
 				{

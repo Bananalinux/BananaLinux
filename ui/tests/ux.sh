@@ -724,3 +724,21 @@ ux_check ra-tile "homeid retroarch: app"
 ra_c=$(convert "$OUT/$size-ux-ra-tile-top.png" -crop "$(awk -v k=$ux_k 'BEGIN { printf "%dx%d+%d+%d", 20 * k, 20 * k, 70 * k, 165 * k }')" -format '%[fx:mean]' info: 2>/dev/null)
 ux_lt "${ra_c:-1}" 0.3 || { echo "FAIL $size: the RetroArch tile isn't RetroArch's dark icon (mean $ra_c)"; fail=1; }
 
+
+# the keyboard's text cursor: L and R move it a character, what is typed goes in there, B deletes the character before
+# it, a tap on the text puts it there (the start of "xqz" at x 39), and it stops at the ends
+ux_run kbcursor "home nds; press start; row Nintendo DS ds_name; press a; kbstate; type xyz; kbstate; press l; press l; kbstate; press a; kbstate; press r; kbstate; press b; kbstate; touch 1 39 40; kbstate; press r; press r; press r; press r; press r; press r; kbstate; press l2; press a; kbstate; press r2; press a; kbstate"
+ux_check kbcursor 'keyboard: "xyz|"'
+ux_check kbcursor 'keyboard: "x|yz"'
+ux_check kbcursor 'keyboard: "xq|yz"'
+ux_check kbcursor 'keyboard: "xqy|z"'
+ux_check kbcursor 'keyboard: "xq|z"'
+ux_check kbcursor 'keyboard: "|xqz"'
+ux_check kbcursor 'keyboard: "xqz|"'
+# L2 and R2 (as L and R to the menu): the symbols, the cursor stays
+ux_check kbcursor 'keyboard: "xqz\[|"'
+ux_check kbcursor 'keyboard: "xqz\[q|"'
+# a slide along the text: the cursor follows the finger (to the start, then back to the end), and stays where it let go
+ux_run kbslide "home nds; press start; row Nintendo DS ds_name; press a; type abcdef; touchdown 1 300 40; kbstate; touchmove 1 200 40; touchmove 1 39 40; kbstate; touchmove 1 300 40; touchup 1 300 40; kbstate"
+ux_check kbslide 'keyboard: "|abcdef"'
+[ "$(grep -c 'keyboard: "abcdef|"' "$OUT/$size-kbslide.log")" = 2 ] || { echo "FAIL $size: the cursor didn't follow the finger along the text: $(grep 'keyboard:' "$OUT/$size-kbslide.log" | tr '\n' ' ')"; fail=1; }

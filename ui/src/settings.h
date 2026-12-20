@@ -213,8 +213,10 @@ namespace banana
 		// wakes the host's loop from another thread (a Files job finished: update() takes it); unset, the pages look
 		// for it on their own wake instead
 		std::function<void()> wakeHost;
+		int pressCode = 0;	// the evdev code of the button press() is given (L2 and R2 come as L and R: the keyboard's symbols)
 		Result press(Key k);
 		Result touch(float x, float y, bool down);	// bottom panel, device px
+		bool touchMove(float x, float y);			// a finger sliding (the keyboard's text: the cursor follows it); true: redraw
 		void render();
 		// the textures the pages keep (the headless test's mem): their entries, the bytes they hold, the byte budget
 		struct CacheStats { size_t entries = 0, bytes = 0, budget = 0; };
@@ -571,6 +573,20 @@ namespace banana
 		wifi::Network target;			// the network the keyboard is for
 		std::string pw;
 		int kcol = 0, krow = 1, layer = 0;	// the keyboard's selection (column 0..9, row 0..4), lower / upper / symbols
+		bool caretDrag = false;	// the finger went down on the text: the cursor follows it until it lets go
+		size_t pwAt = std::string::npos;	// the text cursor in pw, a byte offset on a character's start (npos: at the end)
+		size_t caret() const { return std::min(pwAt, pw.size()); }
+		void typeAtCaret(const std::string& s);	// s typed at the cursor (as much of it as entryMax leaves room for)
+		void deleteBack();					// the character before the cursor off
+		void caretStep(int d);				// the cursor a character left (-1) or right (1)
+		// the text as the field shows it around the cursor: left of it (from the byte from, "..." first when cut), right
+		// of it (cut with "..." at its end)
+		struct KbView { std::string left, right; size_t from = 0; bool dots = false; };
+		KbView kbView(float size, float room);
+		float kbRoom();						// the bottom screen field's room for the text (the count at its right)
+		std::string kbCount();				// that count: the length, or for a search the games found
+		size_t caretAt(float size, float room, float x);	// the cursor's place for a tap x px into the field
+		float layoutWidth(const std::string& s, float size);	// s's width, medium font, as typed (no translation)
 
 		// the updates page: the packages in banana/updates on the card, one being applied (settings-update)
 		struct Pkg { std::string path, version, board; };
@@ -641,7 +657,8 @@ namespace banana
 		Result pressBeta();
 	public:
 		std::string updateState() const;	// the page as text (the headless test's "upstate")
-		void typeText(const std::string& t) { if (page == KEYBOARD) pw += t; }	// (the headless test: text typed at once)
+		std::string keyboardState() const { return "\"" + pw.substr(0, caret()) + "|" + pw.substr(caret()) + "\""; }	// (tests: kbstate)
+		void typeText(const std::string& t) { if (page == KEYBOARD) { size_t c = caret(); pw.insert(c, t); pwAt = c + t.size(); } }	// (the headless test: text typed at once, at the cursor)
 	private:
 
 		// Bluetooth (Settings > Network > Bluetooth > Bluetooth devices): the devices known and found, paired, connected, through

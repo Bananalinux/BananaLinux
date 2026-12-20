@@ -1068,17 +1068,17 @@ if [ -x "$HERE/banana-ui" ]; then
             --roms "$FX/roms" --data "$FX/data" --script "$HS; $sc" 2> "$OUT/ui-$n.log" || bad "banana-ui (RomM, $n) exited $?"
     }
     rlog() { grep -q "$2" "$OUT/ui-$1.log" || bad "RomM ($1): no \"$2\" in the menu's log: $(grep 'home server' "$OUT/ui-$1.log")"; }
-    # RomM, A: the form, on Address; its URL keyboard's https:// key (L, the symbols' first row), the rest typed with a
+    # RomM, A: the form, on Address; its URL keyboard's https:// key (L2, the symbols' first row), the rest typed with a
     # port and a folder: they go to their rows. START connects: the stand-in's RomM, then its code and QR code, approved
     # 2 s later; A then goes to Sync now on the paired page, with RomM's rows
     sed -i '/^homesync_auto/d; /^homesync_launch/d' "$FX/data/settings.conf"; printf 'homesync_auto = off\nhomesync_launch = off\n' >> "$FX/data/settings.conf"
-    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after"
+    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l2; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after"
     grep -q 'probe --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the form's address not asked as one URL: $(cat "$SL")"
     grep -q 'pair --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the device flow not started at the address checked: $(cat "$SL")"
     grep -q 'discover' "$SL" && bad "RomM: looked on the LAN for Romhost"
-    # (the URL keyboard's L chip, tapped, opens the address keys as L does: http:// typed from them, over the form's https)
+    # (the URL keyboard's L2 chip, tapped, opens the address keys as L2 does: http:// typed from them, over the form's https)
     ur urlchip "press a; press a; touch 1 345 442; wait 100; shot hs-urlchip; press up; press right; press a; type romm.example.com; press start; press start; sleep 300; wait 300" FAKE_SYNC_PAIR=hang
-    grep -q 'probe --romm http://romm.example.com$' "$SL" || bad "RomM: the L chip's keys didn't type http://: $(cat "$SL")"
+    grep -q 'probe --romm http://romm.example.com$' "$SL" || bad "RomM: the L2 chip's keys didn't type http://: $(cat "$SL")"
     rlog romm "home server: RomM 5.4.1 at https://romm.example.com:8443/romm"
     rlog romm "home server: code ABCD-EFGH, approve at https://romm.example.com:8443/romm/pair/device?user_code=ABCD-EFGH"
     rlog romm "home server: QR code"
