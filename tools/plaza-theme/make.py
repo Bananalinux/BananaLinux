@@ -35,6 +35,9 @@ COLOURS = {
     'storeapps': '#2eae62', 'rocknixdsstore': '#2ea0d8', 'activity': '#e8a33d', 'favorites': '#e23d52',
     'recently-played': '#3d8ec4', 'search': '#5c86e0', 'together': '#9b6cff', 'files': '#d9a03f',
     'downloads': '#34b0a0',
+    # the collections (Settings > Look & sound > Home row > Collections)
+    'collections': '#5c86e0', 'custom-collections': '#5c86e0', 'auto-allgames': '#3d8ec4', 'auto-neverplayed': '#34b0a0',
+    'auto-mostplayed': '#e8743d', 'auto-at2players': '#9b6cff', 'auto-retroachievements': '#d9a431',
     # Settings' groups and signs (by the names Settings asks for: "phone" is Network's)
     'gamepad': '#e25a5a', 'picture': '#e8a33d', 'phone': '#2ea0d8', 'moon': '#6a5ad8', 'gear': '#7a8090',
     'music': '#e0457b', 'level-volume': '#3d8ec4', 'level-mute': '#7a8090', 'level-brightness': '#e8a33d',
@@ -68,9 +71,30 @@ OURS = {
                 '<circle cx="43" cy="22" r="8"/><path d="M40.5 52c0-6-2-11-5.5-14.5A14.5 14.5 0 0 1 58 52z"/>',
     # Files: a folder
     'files': '<path d="M8 18a5 5 0 0 1 5-5h12l6 6h20a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z"/>',
+    # Collections, and one of your own: three cards fanned out, the front one with a star
+    'collections': '<path d="M14 14h28a4 4 0 0 1 4 4v2H18a6 6 0 0 0-6 6v22h-2a4 4 0 0 1-4-4V22a8 8 0 0 1 8-8z" opacity=".55"/>'
+                   '<path fill-rule="evenodd" d="M20 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z'
+                   'M37 28l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>',
+    # All games: six cartridges in a grid
+    'auto-allgames': '<rect x="8" y="12" width="13" height="17" rx="3"/><rect x="25.5" y="12" width="13" height="17" rx="3"/>'
+                     '<rect x="43" y="12" width="13" height="17" rx="3"/><rect x="8" y="35" width="13" height="17" rx="3"/>'
+                     '<rect x="25.5" y="35" width="13" height="17" rx="3"/><rect x="43" y="35" width="13" height="17" rx="3"/>',
+    # Never played: a sparkle, new
+    'auto-neverplayed': '<path d="M28 6l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/><path d="M48 36l2.5 7.5L58 46l-7.5 2.5L48 56l-2.5-7.5L38 46l7.5-2.5z"/>',
+    # Most played: a flame
+    'auto-mostplayed': '<path fill-rule="evenodd" d="M33 4c2 10 14 16 14 31a15 15 0 0 1-30 0c0-7 3-11 6-14 0 5 2 8 5 9-2-10 2-19 5-26z'
+                       'M32 38c-4 4-6 7-6 10a6 6 0 0 0 12 0c0-3-2-6-6-10z"/>',
+    # Multiplayer: two players
+    'auto-at2players': '<circle cx="22" cy="20" r="9"/><path d="M6 52c0-10 7-17 16-17s16 7 16 17z"/>'
+                       '<circle cx="43" cy="22" r="8"/><path d="M40.5 52c0-6-2-11-5.5-14.5A14.5 14.5 0 0 1 58 52z"/>',
+    # Achievements: a trophy
+    'auto-retroachievements': '<path fill-rule="evenodd" d="M18 8h28v4h10v6a12 12 0 0 1-11.5 12A14 14 0 0 1 35 38.5V46h7v6H22v-6h7v-7.5'
+                              'A14 14 0 0 1 19.5 30 12 12 0 0 1 8 18v-6h10zM14 18a6 6 0 0 0 4.5 5.8V18zM50 18h-4.5v5.8A6 6 0 0 0 50 18z"/>',
     # Downloads: an arrow into a tray
     'downloads': '<path d="M28 8h8v22h9L32 44 19 30h9z"/><path d="M8 40h7v8h34v-8h7v10a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z"/>',
 }
+
+OURS['custom-collections'] = OURS['collections']
 
 
 SPEAKER = '<path d="M8 25h9l13-11v36L17 39H8z"/>'
@@ -134,6 +158,15 @@ UI = {
 }
 
 
+def auto_colour(sid):
+    """a system with no colour above (one Banana doesn't run yet): a hue of its own from its id, as strong and as
+    light as the others', so it reads the same on the row"""
+    import colorsys, zlib
+    h = (zlib.crc32(sid.encode()) % 360) / 360
+    r, g, b = colorsys.hls_to_rgb(h, 0.54, 0.52)
+    return '#%02x%02x%02x' % (int(r * 255), int(g * 255), int(b * 255))
+
+
 def rgb(h):
     h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
@@ -155,7 +188,7 @@ def shape_svg(sid):
 def icon(sid):
     """the coloured rounded square with a soft finish, the white shape on it (drawn at 4x, saved at N x N)"""
     S = N * 4
-    c = rgb(COLOURS[sid])
+    c = rgb(COLOURS.get(sid) or auto_colour(sid))
     top, bot = mix(c, (255, 255, 255), 0.16), mix(c, (0, 0, 0), 0.10)
     body = Image.new('RGBA', (S, S))
     d = ImageDraw.Draw(body)
@@ -224,6 +257,9 @@ def backgrounds(v):
         im.filter(ImageFilter.GaussianBlur(14 * K / 2)).save(os.path.join(OUT, '%s-%s-frost.jpg' % (v, name)), quality=88)
 
 
+RATE = 44100                    # the sounds' sample rate (removed with the glow by mistake)
+
+
 def tone(parts, gain=0.5):
     """parts: (start s, length s, frequency from, to, decay rate) -> 16-bit mono samples"""
     n = int(RATE * max(p[0] + p[1] for p in parts)) + 1
@@ -257,6 +293,33 @@ def sounds():
                                  (0.18, 0.62, 1568, 1568, 6)], 0.4))
 
 
+GEN_START = '    // every other system RetroArch has a shape for, and the collections (make.py writes these lines: a new system finds\n    // its icon here)\n'
+GEN_END = '    // (end of make.py\'s lines)\n'
+
+
+def icons_json(sids):
+    """plaza-light.json's "icons": the systems the hand-written lines don't name, written between GEN_START and
+    GEN_END (put first in the block, replaced each run)"""
+    p = os.path.join(THEMES, 'plaza-light.json')
+    src = open(p).read()
+    if GEN_START in src:
+        a = src.index(GEN_START); b = src.index(GEN_END) + len(GEN_END)
+        src = src[:a] + src[b:]
+    named = set(re.findall(r'"([^"]+)": "plaza/icons/', src))
+    rest = [s for s in sids if s not in named]
+    lines, line = [], '   '
+    for s in rest:
+        item = ' "%s": "plaza/icons/%s.png",' % (s, s)
+        if len(line) + len(item) > 118:
+            lines.append(line); line = '   '
+        line += item
+    if rest:
+        lines.append(line)
+    at = src.index('"icons": {\n') + len('"icons": {\n')
+    src = src[:at] + GEN_START + ''.join(l + '\n' for l in lines) + GEN_END + src[at:]
+    open(p, 'w').write(src)
+
+
 def dark_json():
     src = open(os.path.join(THEMES, 'plaza-light.json')).read()
     # the palette: light's colours swapped for dark's, by name (the "vars" block and the Settings colours)
@@ -282,9 +345,10 @@ def dark_json():
 
 if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True)
-    for sid in sorted(COLOURS):
-        if sid in OURS or os.path.exists(os.path.join(HERE, 'ra', sid + '.svg')):
-            icon(sid).save(os.path.join(OUT, 'icons', sid + '.png'), optimize=True)
+    shapes = {f[:-4] for f in os.listdir(os.path.join(HERE, 'ra')) if f.endswith('.svg')}
+    sids = sorted(set(COLOURS) & (set(OURS) | shapes) | shapes)
+    for sid in sids:
+        icon(sid).save(os.path.join(OUT, 'icons', sid + '.png'), optimize=True)
     os.makedirs(os.path.join(OUT, 'ui'), exist_ok=True)
     for name, body in UI.items():
         g = svg_png('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#ffffff">%s</svg>' % body, 96)
@@ -293,5 +357,6 @@ if __name__ == '__main__':
         backgrounds(v)
     sounds()
     if os.path.exists(os.path.join(THEMES, 'plaza-light.json')):
+        icons_json(sorted(shapes | set(OURS)))
         dark_json()
     print('done')
