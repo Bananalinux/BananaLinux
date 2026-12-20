@@ -90,3 +90,14 @@ BR2_PACKAGE_UTIL_LINUX_PARTX=y
 # BR2_PACKAGE_ROCKNIXDS_STORE is not set
 # BR2_PACKAGE_DODAKVARTER is not set
 # BR2_PACKAGE_MAME_GNW is not set
+
+# GPU: Mesa's freedreno for the Adreno 735, with EGL, OpenGL ES, GBM and the Turnip Vulkan driver. The 2026-12-19
+# image had no libEGL at all, so every frontend drew in software and no shader could run.
+BR2_PACKAGE_MESA3D_FREEDRENO=y
+# SDL2 on KMS/DRM with OpenGL ES: what the emulators that are not BananaFront open
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+# iw: the Wi-Fi link's power save and state. On 2026-12-20 the DDS's link showed 60-200 ms round trips on the LAN,
+# roaming between two APs of one SSID and AP-side DISASSOC_LOW_ACK drops; power save is the first thing to read.
+BR2_PACKAGE_IW=y
