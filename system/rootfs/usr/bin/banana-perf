@@ -14,27 +14,37 @@
 # BananaDS's port of it: the lowest clock at which the game drops no frames, per game, through scaling_max_freq,
 # put back when the game ends); the GPU stays on demand.
 # (no programs run, only the shell's builtins: it runs at every game's start and end, and each fork cost ~5 ms)
-CPU=/sys/devices/system/cpu/cpufreq/policy0
-GPU=
-for g in /sys/class/devfreq/*.gpu; do [ -e "$g" ] && { GPU=$g; break; }; done
-[ -d $CPU ] || exit 0
-read -r freqs < $CPU/scaling_available_frequencies 2>/dev/null
-read -r lo < $CPU/cpuinfo_min_freq; read -r hi < $CPU/cpuinfo_max_freq
-# the highest available frequency at or under $1 kHz
-cap() { best=$lo; for f in $freqs; do [ $f -le $1 ] && [ $f -gt $best ] && best=$f; done; }
-cpu() {   # cpu <governor> <max kHz> [min kHz]
-    echo ${3:-$lo} > $CPU/scaling_min_freq
-    echo $2 > $CPU/scaling_max_freq
-    echo $1 > $CPU/scaling_governor
-}
-gpu() { [ -n "$GPU" ] && echo $1 > $GPU/governor 2>/dev/null; }
+gov=schedutil
+gpu=simple_ondemand
 case $1 in
-ui)           cpu schedutil $hi; gpu powersave ;;   # (schedutil: the top clock only while an animation draws)
-powersave)    cap 1416000; cpu schedutil $best; gpu simple_ondemand ;;
-balanced)     cpu schedutil $hi; gpu simple_ondemand ;;
-steady)       cap 1104000; cpu schedutil $hi $best; gpu simple_ondemand ;;
-performance)  cpu performance $hi; gpu performance ;;
-superdrastic) cpu performance $hi; gpu simple_ondemand ;;
+ui)           gpu=powersave ;;
+powersave|balanced|steady) ;;
+performance)  gov=performance; gpu=performance ;;
+superdrastic) gov=performance ;;
 *) echo "usage: banana-perf ui|powersave|balanced|steady|performance|superdrastic" >&2; exit 1 ;;
 esac
+
+# SM7675 has independent clusters. Never apply one cluster's frequency table to another.
+for cpu in /sys/devices/system/cpu/cpufreq/policy*; do
+    [ -d "$cpu" ] || continue
+    read -r governors < "$cpu/scaling_available_governors" || continue
+    case " $governors " in *" $gov "*) ;; *) continue ;; esac
+    read -r lo < "$cpu/cpuinfo_min_freq" && read -r hi < "$cpu/cpuinfo_max_freq" || continue
+    if [ "$1" = powersave ] || [ "$1" = steady ]; then
+        limit=1416000
+        [ "$1" = steady ] && limit=1104000
+        if [ -r "$cpu/scaling_available_frequencies" ] && read -r freqs < "$cpu/scaling_available_frequencies"; then
+            best=$lo
+            for f in $freqs; do [ "$f" -le "$limit" ] && [ "$f" -gt "$best" ] && best=$f; done
+            if [ "$1" = powersave ]; then hi=$best; else lo=$best; fi
+        fi
+    fi
+    echo "$lo" > "$cpu/scaling_min_freq"
+    echo "$hi" > "$cpu/scaling_max_freq"
+    echo "$gov" > "$cpu/scaling_governor"
+done
+for g in /sys/class/devfreq/*.gpu; do
+    [ -r "$g/available_governors" ] && read -r governors < "$g/available_governors" || continue
+    case " $governors " in *" $gpu "*) echo "$gpu" > "$g/governor" ;; esac
+done
 exit 0

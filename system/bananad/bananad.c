@@ -543,7 +543,7 @@ static const char *key_name(int code)
 	case KEY_POWER: return "power"; case KEY_VOLUMEUP: return "volume-up"; case KEY_VOLUMEDOWN: return "volume-down";
 	case BTN_SOUTH: return "b"; case BTN_EAST: return "a";	/* (the RG DS pad: A is BTN_EAST, B BTN_SOUTH, as banana-ui reads them) */ case BTN_NORTH: return "x"; case BTN_WEST: return "y";
 	case BTN_TL: return "l"; case BTN_TR: return "r"; case BTN_TL2: return "l2"; case BTN_TR2: return "r2";
-	case BTN_SELECT: return "select"; case BTN_START: return "start"; case BTN_MODE: return "f"; case BTN_Z: return "back";
+	case BTN_SELECT: return "select"; case BTN_START: return "start"; case BTN_MODE: case KEY_F11: return "f"; case BTN_Z: return "back";
 	case BTN_THUMBL: return "l3"; case BTN_THUMBR: return "r3";
 	case BTN_DPAD_UP: return "up"; case BTN_DPAD_DOWN: return "down"; case BTN_DPAD_LEFT: return "left"; case BTN_DPAD_RIGHT: return "right";
 	}
@@ -670,7 +670,21 @@ static int connector_drawn(const char *name)
 {
 	const char *test = getenv("BANANAD_TEST_PANEL_DRAWN");
 	if (test) return read_int(test, -1);
-	int fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+	/* A firmware framebuffer can own card0. Follow the card exposing this DSI connector. */
+	DIR *cards = opendir("/sys/class/drm");
+	if (!cards) return -1;
+	int fd = -1;
+	struct dirent *entry;
+	while ((entry = readdir(cards))) {
+		unsigned int index;
+		int start = 0;
+		if (sscanf(entry->d_name, "card%u-%n", &index, &start) != 1 || !start || strcmp(entry->d_name + start, name)) continue;
+		char path[48];
+		snprintf(path, sizeof path, "/dev/dri/card%u", index);
+		fd = open(path, O_RDWR | O_CLOEXEC);
+		break;
+	}
+	closedir(cards);
 	if (fd < 0) return -1;
 	ioctl(fd, DRM_IOCTL_DROP_MASTER, 0);	/* (EINVAL when it wasn't master: nothing to drop) */
 	int r = -1;
@@ -678,7 +692,7 @@ static int connector_drawn(const char *name)
 	struct drm_mode_card_res res = { 0 };
 	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0 && res.count_connectors <= 16) {
 		struct drm_mode_card_res list = { .connector_id_ptr = (uintptr_t)ids, .count_connectors = res.count_connectors };
-		if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &list) == 0)
+		if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &list) == 0 && list.count_connectors <= res.count_connectors)
 			for (uint32_t i = 0; i < list.count_connectors && r < 0; i++) {
 				/* (no modes asked for: a client that isn't master gets no forced probe) */
 				struct drm_mode_get_connector c = { .connector_id = ids[i] };
@@ -1413,7 +1427,9 @@ static void shutdown_now(const char *why)
 static double save_volume_at, save_backlight_at;	/* debounced: written a moment after the last key */
 
 /* ---- sound: which card plays ----------------------------------------------------------------------------------- */
-static int card_codec = -1, card_speaker = -1, card_play = 0;	/* rk817; aw88166 (RG DS Plus only); the one playing */
+static int card_codec = -1, card_speaker = -1, card_play = 0, card_dds;	/* card_codec: RK codec (or single unknown card); card_speaker: Plus amps */
+static int dds_route_device = -1;
+
 #define BT_AUDIO_DIR "/run/banana/bt"
 static char bt_mac[18], bt_pcm[160];	/* Bluetooth headphones playing now ("" none): their address, bluez-alsa's PCM */
 
@@ -1447,7 +1463,10 @@ static void audio_find_cards(void)
 		if (sscanf(ln, " %d [", &n) != 1) continue;
 		for (char *c = ln; *c; c++) *c = (char)tolower((unsigned char)*c);
 		if (strstr(ln, "aw88166")) card_speaker = n;
-		else if (strstr(ln, "rk817") && card_codec < 0) card_codec = n;
+		else if (strstr(ln, "anbernicrgdds")) {
+			card_dds = 1;
+			card_codec = card_speaker = n;
+		} else if (strstr(ln, "rk817") && card_codec < 0) card_codec = n;
 	}
 	fclose(f);
 	/* a card that isn't the rk817 or the aw88166 (a USB sound card alone): the first one; none at all stays -1 */
@@ -1467,11 +1486,24 @@ static void audio_route(void)
 	 * not back yet: the codec with no speaker on it (the RG DS's amplifier switched off; on the Plus the rk817 drives
 	 * only the jack), so a game plays on at its pace, through a real device's clock, and nothing comes out loud */
 	int hold = !bt && access(BT_AUDIO_DIR "/hold", F_OK) == 0;
-	card_play = card_speaker >= 0 && !headphones && !hold ? card_speaker : card_codec;
-	rec("audio", "sound to the %s", card_play < 0 ? "null device (no card)" : card_play == card_speaker ? "speakers" : headphones ? "headphones" : "codec");
+	card_play = card_speaker >= 0 && (!headphones || card_dds) && !hold ? card_speaker : card_codec;
+	rec("audio", "sound to the %s", card_play < 0 ? "null device (no card)" : card_dds ? headphones ? "headphones" : "speakers" : card_play == card_speaker ? "speakers" : headphones ? "headphones" : "codec");
+	int play_device = card_dds && (headphones || hold) ? 1 : 0;
+	int capture_device = card_dds ? 2 : 0;
+	const char *dds_mixer = (headphones || hold) ? "HPHL|HPHR" : "Left PCM|Right PCM";
+	if (card_dds && dds_route_device != play_device) {
+		char *route = play_device ? "Headphones" : "Speaker";
+		char *argv[] = { "alsaucm", "-c", "AnbernicRGDDS", "set", "_verb", "HiFi",
+			"set", "_enadev", "Mic", "set", "_enadev", route, NULL };
+		if (run(argv) == 0) dds_route_device = play_device;
+		else {
+			dds_route_device = -1;
+			say("DDS: cannot activate the %s UCM route", route);
+		}
+	}
 	/* the RG DS: one card, whose HP output feeds both the jack and the speaker amplifier; the amplifier is the card's
 	 * "Internal Speakers Switch" (a pin switch), off while headphones are in, or the speakers play along (#13) */
-	if (card_speaker < 0 && card_codec >= 0) {
+	if (!card_dds && card_speaker < 0 && card_codec >= 0) {
 		char c[16];
 		snprintf(c, sizeof c, "%d", card_codec);
 		char *argv[] = { "amixer", "-q", "-c", c, "cset", "name=Internal Speakers Switch", headphones || hold ? "off" : "on", NULL };
@@ -1498,16 +1530,17 @@ static void audio_route(void)
 	 * path in the config, so a program with its own libasound (a port's, whose plugin folder may be elsewhere) finds
 	 * it too instead of failing to open the speakers. */
 	static const char eq_lib[] = "/usr/lib/alsa-lib/libasound_module_pcm_banana_eq.so";
-	const int speakers = !bt && !hold && card_play >= 0 && (card_play == card_speaker || (card_speaker < 0 && !headphones));
+	const int speakers = !bt && !hold && card_play >= 0 &&
+		(card_dds ? !headphones : card_play == card_speaker || (card_speaker < 0 && !headphones));
 	const int eq = speakers && access(eq_lib, R_OK) == 0;
 	/* Bluetooth headphones first: bluez-alsa's PCM plugin (A2DP), plug converting the rest; the microphone stays the
 	 * rk817's */
 	if (bt)
 		snprintf(play, sizeof play, "{ type plug slave.pcm { type bluealsa device \"%s\" profile \"a2dp\" } }", bt_mac);
 	else if (eq)
-		snprintf(play, sizeof play, "{ type plug slave { pcm { type banana_eq slave.pcm \"hw:%d\" } format S16_LE channels 2 rate 48000 } }", card_play);
+		snprintf(play, sizeof play, "{ type plug slave { pcm { type banana_eq slave.pcm \"hw:%d,%d\" } format S16_LE channels 2 rate 48000 } }", card_play, play_device);
 	else if (card_play >= 0)
-		snprintf(play, sizeof play, "{ type plug slave { pcm \"hw:%d\" format S16_LE channels 2 rate 48000 } }", card_play);
+		snprintf(play, sizeof play, "{ type plug slave { pcm \"hw:%d,%d\" format S16_LE channels 2 rate 48000 } }", card_play, play_device);
 	else
 		snprintf(play, sizeof play, "\"null\"");
 	if (card_codec >= 0)
@@ -1515,7 +1548,7 @@ static void audio_route(void)
 		 * where the microphone is, as it is. The plug's own way is the two channels' average: half the level when the
 		 * right one is silent, and nothing at all when it is the left one's mirror, as a differential input's can
 		 * be: "the game only hears me when I shout", #14) */
-		snprintf(cap, sizeof cap, "{ type plug route_policy copy slave { pcm \"hw:%d\" format S16_LE channels 2 rate 48000 } }", card_codec);
+		snprintf(cap, sizeof cap, "{ type plug route_policy copy slave { pcm \"hw:%d,%d\" format S16_LE channels 2 rate 48000 } }", card_codec, capture_device);
 	else
 		snprintf(cap, sizeof cap, "\"null\"");
 	const char *where = bt ? "Bluetooth headphones" : hold ? "nowhere: Bluetooth headphones being called back"
@@ -1544,7 +1577,7 @@ static void audio_route(void)
 	f = fopen("/run/banana/mixer.new", "w");
 	if (f) {
 		if (bt) fprintf(f, "bluealsa %s\n", bt_pcm);	/* (the volume script: the headphones' own volume) */
-		else fprintf(f, "%d %s\n", card_play, strcmp(cfg.mixer, "auto") ? cfg.mixer : card_play == card_speaker ? "PCM" : "Master");
+		else fprintf(f, "%d %s\n", card_play, strcmp(cfg.mixer, "auto") ? cfg.mixer : card_dds ? dds_mixer : card_play == card_speaker ? "PCM" : "Master");
 		fclose(f);
 		rename("/run/banana/mixer.new", "/run/banana/mixer");
 	}
@@ -1564,7 +1597,7 @@ static void audio_route(void)
 static void audio_setup(void)
 {
 	audio_find_cards();
-	if (card_codec < 0) { audio_route(); return; }	/* no sound card at all (QEMU): nothing to set */
+	if (card_codec < 0 || card_dds) { audio_route(); return; }	/* DDS uses its WCD/MI2S PCM devices, not RK817 mixer controls */
 	char c[16];
 	snprintf(c, sizeof c, "%d", card_codec);
 	/* the rk817's output path: HP drives both its jack and (on the RG DS) the speaker amplifier */
@@ -1593,6 +1626,8 @@ static void audio_setup(void)
  * pressed meanwhile wait for it (a restore after a press would undo the press). (Closed PR #86's, without its wait
  * for the sound in rcS.) */
 static int sound_ready, volume_pending;
+static int sound_card_known;
+static double sound_retry_at;
 
 /* a boot milestone in /run/banana/boot-times, as rcS's mark() writes them (logs/boot.txt) */
 static void boot_mark(const char *what)
@@ -1616,9 +1651,15 @@ static void sound_setup(void)
 
 static void sound_start(void)
 {
+	sound_card_known = card_codec >= 0;
 	pid_t p = fork();
 	if (p == 0) { sound_setup(); _exit(0); }
-	if (p < 0) { sound_setup(); sound_ready = 1; return; }	/* (no fork: in line, as before) */
+	if (p < 0) {
+		sound_setup();
+		sound_ready = 1;
+		sound_retry_at = card_codec < 0 ? mono() + 5.0 : 0;
+		return;	/* (no fork: in line, as before) */
+	}
 	sound_child = p;
 }
 
@@ -1627,16 +1668,36 @@ static void volume(int dir);
  * knows them, whatever changed while it ran), then the volume steps that waited */
 static void sound_poll(void)
 {
-	if (sound_child <= 0) return;
-	pid_t r = waitpid(sound_child, NULL, WNOHANG);
-	if (r == 0 || (r < 0 && errno == EINTR)) return;	/* still running (any other answer: it is gone, go on) */
-	sound_child = 0;
-	sound_ready = 1;
-	audio_find_cards();
-	audio_route();
-	boot_mark("bananad: sound ready");
-	for (; volume_pending > 0; volume_pending--) volume(1);
-	for (; volume_pending < 0; volume_pending++) volume(-1);
+	if (sound_child > 0) {
+		pid_t r = waitpid(sound_child, NULL, WNOHANG);
+		if (r == 0 || (r < 0 && errno == EINTR)) return;	/* still running (any other answer: it is gone, go on) */
+		sound_child = 0;
+		sound_ready = 1;
+		audio_find_cards();
+		/* The DSP can register its card after initial sound setup. Re-run setup once the parent discovers it. */
+		if (card_codec >= 0 && !sound_card_known) {
+			sound_retry_at = 0;
+			sound_ready = 0;
+			sound_start();
+			return;
+		}
+		audio_route();
+		sound_retry_at = card_codec < 0 ? mono() + 5.0 : 0;
+		boot_mark("bananad: sound ready");
+		for (; volume_pending > 0; volume_pending--) volume(1);
+		for (; volume_pending < 0; volume_pending++) volume(-1);
+		return;
+	}
+	if (sound_retry_at > 0 && mono() >= sound_retry_at) {
+		sound_retry_at = mono() + 5.0;
+		int had_card = card_codec >= 0;
+		audio_find_cards();
+		if (!had_card && card_codec >= 0) {
+			sound_retry_at = 0;
+			sound_ready = 0;
+			sound_start();
+		}
+	}
 }
 
 static void volume(int dir)
@@ -1687,10 +1748,18 @@ static void brightness(int dir)
 /* The two panels' backlights, each its own level (N2): backlight1 lights the top panel (dsi1, DSI-2), backlight0 the
  * bottom one (dsi0, DSI-1), as the device trees of both handhelds have it. The level kept in /data/banana/backlight is
  * "<top> <bottom>" in thousandths of the maximum; a file with one number (before 0.4.2) is both. */
-static const char *BL[2] = { "backlight1", "backlight0" };	/* top, bottom */
+static const char *BL[2];	/* top, bottom: the RG DS's backlight1/backlight0, the RG DDS's backlight-top/backlight-bottom */
+static void bl_names(void)
+{
+	if (BL[0]) return;
+	const int dds = access("/sys/class/backlight/backlight-top", F_OK) == 0;
+	BL[0] = dds ? "backlight-top" : "backlight1";
+	BL[1] = dds ? "backlight-bottom" : "backlight0";
+}
 static void backlight_set_one(int i, int pm)
 {
 	char p[96], v[32];
+	bl_names();
 	snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", BL[i]);
 	int max = read_int(p, 0);
 	if (max <= 0) return;
@@ -1722,6 +1791,7 @@ static int read_pair(const char *path, int *top, int *bottom)
 static int backlight_permille(int i)
 {
 	char p[96];
+	bl_names();
 	snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", BL[i]);
 	int max = read_int(p, 0);
 	snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", BL[i]);
@@ -1734,6 +1804,7 @@ static int backlight_permille(int i)
 static void find_bottom_bl(void)
 {
 	char path[96];
+	bl_names();
 	snprintf(path, sizeof path, "/sys/class/backlight/%s", BL[1]);
 	if (access(path, F_OK)) return;
 	snprintf(bottom_bl, sizeof bottom_bl, "%s", BL[1]);
@@ -2168,14 +2239,14 @@ static void read_held(void)
 		FILE *f = fopen(test_keys, "r");
 		if (!f) return;
 		known = 1;
-		for (int c; fscanf(f, "%d", &c) == 1; ) { power |= c == KEY_POWER; fn |= c == BTN_MODE; sel |= c == BTN_SELECT; }
+		for (int c; fscanf(f, "%d", &c) == 1; ) { power |= c == KEY_POWER; fn |= c == BTN_MODE || c == KEY_F11; sel |= c == BTN_SELECT; }
 		fclose(f);
 	}
 	for (int i = 0; i < ndev && !test_keys; i++) {
 		unsigned long keys[(KEY_CNT + 8 * sizeof(long) - 1) / (8 * sizeof(long))] = { 0 };
 		if (ioctl(devfd[i], EVIOCGKEY(sizeof keys), keys) < 0) continue;
 		known = 1;
-		power |= test_bit(keys, KEY_POWER); fn |= test_bit(keys, BTN_MODE); sel |= test_bit(keys, BTN_SELECT);
+		power |= test_bit(keys, KEY_POWER); fn |= test_bit(keys, BTN_MODE) || test_bit(keys, KEY_F11); sel |= test_bit(keys, BTN_SELECT);
 	}
 	if (!known) return;
 	if (power_down && !power) { power_down = 0; say("the power button's release was lost while the input devices were opened again: not held"); }
@@ -2296,7 +2367,7 @@ static void handle(const struct input_event *e)
 		last_repeat = now;
 	}
 	switch (e->code) {
-	case BTN_MODE: fn_held = e->value; break;
+	case BTN_MODE: case KEY_F11: fn_held = e->value; break;
 	/* (with F held they are RetroArch's own hotkeys: F + L2 rewinds) */
 	case BTN_TL2: if (e->value == 1 && !fn_held) ra_button("l2"); break;
 	case BTN_TR2: if (e->value == 1 && !fn_held) ra_button("r2"); break;

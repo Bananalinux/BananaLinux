@@ -15,6 +15,23 @@ sleepbin() { local s; s=$(command -v sleep); case $s in /*) echo "$s";; *) for d
 # fn <file> <name>...: those shell functions out of a launcher, defined here
 fn() { f=$1; shift; for n; do eval "$(sed -n "/^$n() {/,/^}/p" "$f")"; done; }
 
+mkdir -p "$T/panels/backlight-top" "$T/panels/backlight-bottom"
+echo rgdds > "$T/panels/board"
+sed -e "s|/etc/banana/board|$T/panels/board|g" -e "s|/sys/class/backlight|$T/panels|g" \
+    -e "s|/run/banana/panel-off|$T/panels/off|g" "$L/one-panel" > "$T/one-panel"
+. "$T/one-panel"
+for screen in top bottom; do
+    case $screen in top) dark=bottom connector=DSI-2 ;; bottom) dark=top connector=DSI-1 ;; esac
+    echo 0 > "$T/panels/backlight-$screen/bl_power"
+    echo 0 > "$T/panels/backlight-$dark/bl_power"
+    one_panel_dark "$screen" follow
+    check "$(cat "$T/panels/backlight-$screen/bl_power")" 0 "DDS game on $screen stays lit"
+    check "$(cat "$T/panels/backlight-$dark/bl_power")" 4 "DDS unused $dark is dark"
+    check "$(tail -1 "$T/panels/off")" "$connector" "DDS follow watches $dark"
+    one_panel_restore
+    check "$(cat "$T/panels/backlight-$dark/bl_power")" 0 "DDS restores $dark"
+done
+
 echo "run-bananads: the dsi timing and Settings' DS CPU speed"
 fn "$L/run-bananads" dsi_arm9
 ARM9T=$(mktemp)
@@ -566,6 +583,40 @@ check "$(mi '1 0 0:2 / / rw - rootfs rootfs rw' '15 1 179:34 / / ro - squashfs /
 check "[$(mi '1 0 179:32 / / ro - squashfs /dev/root ro')]" "[]" "a root on a whole disk: nothing (rcS then looks for banana-root-a)"
 check "[$(mi '1 0 0:17 / / rw - tmpfs tmpfs rw')]" "[]" "a root that is no block device: nothing"
 check "[$(root_disk "$T/none" "$S")]" "[]" "no mountinfo: nothing"
+dds_root() { printf '1 0 %s / / ro - squashfs /dev/root ro\n' "$1" > "$T/mountinfo"; root_disk "$T/mountinfo" "$S" rgdds; }
+mkdir -p "$S/class/block/mmcblk1/device"
+echo SD > "$S/class/block/mmcblk1/device/type"
+check "$(dds_root 179:34)" "/dev/mmcblk1 a" "DDS derives slot A from the mounted SD partition"
+check "$(dds_root 179:35)" "/dev/mmcblk1 b" "DDS derives slot B from the mounted SD partition"
+check "$(dds_root 179:36)" "" "DDS rejects the data partition as root"
+echo MMC > "$S/class/block/mmcblk1/device/type"
+check "$(dds_root 179:34)" "" "DDS refuses non-SD storage"
+
+sed "s|/sys/|$T/perf/|g" "$R/system/rootfs/usr/bin/banana-perf" > "$T/perf.sh"
+cpu=$T/perf/devices/system/cpu/cpufreq
+gpu=$T/perf/class/devfreq/test.gpu
+mkdir -p "$gpu"
+echo msm-adreno-tz > "$gpu/available_governors"
+echo msm-adreno-tz > "$gpu/governor"
+for p in 0 4 7; do
+    mkdir -p "$cpu/policy$p"
+    echo 'performance schedutil' > "$cpu/policy$p/scaling_available_governors"
+    echo 300000 > "$cpu/policy$p/cpuinfo_min_freq"
+    echo 2400000 > "$cpu/policy$p/cpuinfo_max_freq"
+done
+echo '300000 1104000 1416000 2400000' > "$cpu/policy0/scaling_available_frequencies"
+echo '2400000 1300000 900000 300000' > "$cpu/policy4/scaling_available_frequencies"
+sh "$T/perf.sh" performance
+sh "$T/perf.sh" powersave
+check "$(cat "$cpu/policy0/scaling_max_freq")" 1416000 "little cluster uses its own cap"
+check "$(cat "$cpu/policy4/scaling_max_freq")" 1300000 "big cluster uses its own cap"
+check "$(cat "$cpu/policy7/scaling_max_freq")" 2400000 "no frequency table: don't pin to minimum"
+check "$(cat "$cpu/policy7/scaling_governor")" schedutil "all clusters leave performance mode"
+check "$(cat "$gpu/governor")" msm-adreno-tz "leave an unsupported GPU governor alone"
+sh "$T/perf.sh" steady
+check "$(cat "$cpu/policy4/scaling_min_freq")" 900000 "steady uses this cluster's floor"
+sh "$T/perf.sh" ui
+check "$(cat "$cpu/policy4/scaling_min_freq")" 300000 "menu restores idle range"
 
 echo "rcS: a machine id of the card's own (#174), made once"
 fn "$R/system/rootfs/etc/init.d/rcS" machine_id

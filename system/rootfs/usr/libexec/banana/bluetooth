@@ -1,6 +1,7 @@
 #!/bin/sh
-# Bluetooth: the RTL8821CS's Bluetooth half on uart1 (hci_uart's H5 with Realtek's setup, firmware
-# rtl_bt/rtl8821cs_fw.bin and its config), BlueZ's bluetoothd for controllers, bluez-alsa for headphones and
+# Bluetooth: the RG DS's RTL8821CS Bluetooth half on uart1 (hci_uart's H5 with Realtek's setup, firmware
+# rtl_bt/rtl8821cs_fw.bin and its config), or RG DDS's WCN6750 on uart10 (hci_qca, firmware qca/msbtfw12.mbn
+# and qca/msnv12.bin). BlueZ's bluetoothd handles either controller; bluez-alsa handles headphones and
 # speakers. Off at first (Settings > Network > Bluetooth, settings.conf bluetooth = on|off): while it is off the
 # modules aren't loaded, so the chip's Bluetooth is unpowered (hci_uart's close drops its BT_REG_ON), and no daemon runs.
 #   bluetooth up | down              the modules, D-Bus's system bus, bluetoothd and bluealsa; down saves the pairings
@@ -20,6 +21,12 @@
 # default device at them (/run/banana/asound.conf), and back at the speakers or the jack when it goes. While
 # /run/banana/bt/hold is there (headphones being called back after a wake, or a codec change) and they aren't yet,
 # bananad plays nowhere audible instead (the codec, its speaker amplifier off): a game waits quietly, at its pace.
+BOARD=$(/usr/libexec/banana/board 2>/dev/null)
+HCI=/sys/class/bluetooth/hci0
+case $BOARD in
+rgdds) BT_DRIVER=hci_uart; BT_FIRMWARE=btqca ;;
+*) BT_DRIVER=hci_uart; BT_FIRMWARE=btrtl ;;
+esac
 RUN=/run/banana
 STORE=/data/banana/bluetooth.tar
 LAST=/data/banana/bluetooth-audio	# the headphones played last: called back after a wake or a boot
@@ -112,12 +119,12 @@ callback() {
 
 up() {
     running && return 0
-    modprobe -a hci_uart hidp 2>/dev/null
+    modprobe -a "$BT_DRIVER" "$BT_FIRMWARE" hidp 2>/dev/null
     # hci0 once hci_uart has bound the serdev device (the firmware is loaded when bluetoothd powers it)
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -d /sys/class/bluetooth/hci0 ] && break; sleep 0.25; done
-    [ -d /sys/class/bluetooth/hci0 ] || {
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -d "$HCI" ] && break; sleep 0.25; done
+    [ -d "$HCI" ] || {
         echo "no Bluetooth controller (hci0)" >&2
-        modprobe -r hci_uart 2>/dev/null
+        modprobe -r "$BT_DRIVER" 2>/dev/null
         rm -f $RUN/bt/audio $HOLD	# (held through a sleep: the speakers again)
         return 1
     }
@@ -172,9 +179,11 @@ down() {
     killall -9 bluetoothd bluealsa 2>/dev/null
     stop /run/dbus-daemon.pid
     rm -f /run/dbus/system_bus_socket
-    # the chip's Bluetooth off (hci_uart's remove drops its enable GPIO), and the stack out of memory
-    modprobe -r hci_uart hidp 2>/dev/null
-    modprobe -r btrtl bluetooth 2>/dev/null
+    # remove the board's controller driver and firmware loader, then the shared stack
+    modprobe -r "$BT_DRIVER" 2>/dev/null
+    modprobe -r hidp 2>/dev/null
+    modprobe -r "$BT_FIRMWARE" 2>/dev/null
+    modprobe -r bluetooth 2>/dev/null
     return 0
 }
 

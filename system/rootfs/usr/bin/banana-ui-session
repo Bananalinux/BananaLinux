@@ -1,8 +1,13 @@
 #!/bin/sh
 # The menu, with its log on the data partition (the last two runs) so a problem can be read on a computer.
 # Kernel parameters (extlinux.conf's APPEND, or tools/qemu-boot.sh): banana.console=1 sends the log to the console
-# (the RG DS's UART, QEMU's serial) instead; banana.top=<connector> names the top panel's connector (DSI-2) and
+# (the RG DS's UART, QEMU's serial) instead; banana.top=<connector> names the top panel's connector and
 # banana.touch=<device> the bottom panel's touchscreen (part of its sysfs path), for a display other than the RG DS's.
+# The RG DDS names its own (top DSI-1, bottom touch on a8c000.i2c); every launcher under the menu inherits these.
+case $(/usr/libexec/banana/board 2>/dev/null) in
+rgdds) : "${BANANA_TOP:=DSI-1}" "${BANANA_TOUCH:=a8c000.i2c}" ;;
+esac
+export BANANA_TOP BANANA_TOUCH
 LOG=/data/banana/logs/banana-ui.log
 mkdir -p /data/banana/logs 2>/dev/null && touch $LOG.w 2>/dev/null && rm -f $LOG.w || LOG=/run/banana/banana-ui.log
 for a in $(cat /proc/cmdline); do

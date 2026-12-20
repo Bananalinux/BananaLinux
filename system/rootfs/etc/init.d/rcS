@@ -1,6 +1,5 @@
 #!/bin/sh
-# Banana's whole boot. Everything the menu needs is built into the kernel (panels, buttons, touch, sound), so
-# there is nothing to wait for here but the data partition; Wi-Fi and the clock come up in the background.
+# Banana's whole boot. Wi-Fi and the clock come up in the background.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
@@ -8,6 +7,12 @@ mount -t sysfs sysfs /sys
 # with no pstore or no ramoops node (QEMU) has nothing to fill it, and the empty mount is harmless
 mount -t pstore pstore /sys/fs/pstore 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
+BOARD=$(/usr/libexec/banana/board)
+if [ "$BOARD" = rgdds ]; then
+    # msm needs the firmware on the mounted root before the first modeset.
+    modprobe msm
+    export BANANA_TOP=DSI-1
+fi
 # both panels powered up now, beside the rest of the boot: the menu waited for that at its start (the RG DS Plus's
 # panels ~1.2 s, the RG DS's ~0.3 s); its own start then finds them lit. Only the display, nothing on the card
 # Its lines go to the kernel log, kept by boot-log as logs/dmesg.txt (banana.console=1 puts them on the console too):
@@ -73,18 +78,37 @@ root_disk() {
     [ -n "$_d" ] || return 0
     _p=$(readlink "$2/dev/block/$_d" 2>/dev/null)                      # (.../block/mmcblk1/mmcblk1p2)
     _n=${_p##*/}; _p=${_p%/*}; _p=${_p##*/}
-    case $_n in "$_p"p[0-9]*) [ -n "$_p" ] && echo "/dev/$_p" ;; esac
+    if [ "$3" = rgdds ]; then
+        case $_p in mmcblk[0-9]*) ;; *) return 1 ;; esac
+        [ "$(cat "$2/class/block/$_p/device/type")" = SD ] || return 1
+        case $_n in
+            "${_p}p2") echo "/dev/$_p a" ;;
+            "${_p}p3") echo "/dev/$_p b" ;;
+            *) return 1 ;;
+        esac
+    else
+        case $_n in "$_p"p[0-9]*) [ -n "$_p" ] && echo "/dev/$_p" ;; esac
+    fi
     return 0
 }
-DISK=$(root_disk /proc/self/mountinfo /sys)
-# (a root the kernel can't name that way: the card with a banana-root-a, as before)
-[ -n "$DISK" ] || for u in /sys/class/block/*p2/uevent; do
-    grep -q '^PARTNAME=banana-root-a$' "$u" 2>/dev/null || continue
-    p=${u%/uevent}; DISK=/dev/${p##*/}; DISK=${DISK%p2}
-done
-[ -n "$DISK" ] || DISK=/dev/mmcblk0
+if [ "$BOARD" = rgdds ]; then
+    # Never guess either disk or slot. Keep init in sysinit on failure: no session or updater.
+    root=$(root_disk /proc/self/mountinfo /sys rgdds)
+    if [ -z "$root" ]; then
+        echo "Banana: cannot identify SD root; refusing storage setup" > /dev/kmsg
+        while :; do sleep 3600; done
+    fi
+    DISK=${root% *}; SLOT=${root#* }
+else
+    DISK=$(root_disk /proc/self/mountinfo /sys)
+    [ -n "$DISK" ] || for u in /sys/class/block/*p2/uevent; do
+        grep -q '^PARTNAME=banana-root-a$' "$u" 2>/dev/null || continue
+        p=${u%/uevent}; DISK=/dev/${p##*/}; DISK=${DISK%p2}
+    done
+    [ -n "$DISK" ] || DISK=/dev/mmcblk0
+    SLOT=a; grep -q 'root=PARTLABEL=banana-root-b' /proc/cmdline && SLOT=b
+fi
 echo "$DISK" > /run/banana/disk
-SLOT=a; grep -q 'root=PARTLABEL=banana-root-b' /proc/cmdline && SLOT=b
 echo "$SLOT" > /run/banana/slot
 mark "rcS: slot $SLOT booted"
 if [ ! -b ${DISK}p4 ]; then
@@ -99,12 +123,18 @@ mount -t vfat -o ro,noatime ${DISK}p1 /boot 2>/dev/null
 /usr/libexec/banana/boot-guard early
 # exFAT, so the card can be read and filled on any computer
 data() { mount -t exfat -o noatime,uid=0,gid=0,fmask=0000,dmask=0000,iocharset=utf8,errors=remount-ro ${DISK}p4 /data 2>/dev/null; }
-data || {
+mount_data() {
+    # firstboot changes the GPT name without notifying the kernel. The sysfs name can still
+    # be banana-new: check the on-disk entry before allowing *any* writable DDS mount or repair.
+    if [ "$BOARD" = rgdds ]; then
+        [ "$(partx -gr --nr 4 -o START,NAME "$DISK")" = "1212416 banana-data" ] || return 1
+    fi
+    data && return 0
     fsck.exfat -y ${DISK}p4 >/dev/null 2>&1
-    data
-} ||
     # formatted another way on a computer (FAT32...): whatever the kernel can mount
-    mount -o noatime ${DISK}p4 /data 2>/dev/null || {
+    data || mount -o noatime ${DISK}p4 /data 2>/dev/null
+}
+mount_data || {
     # nothing readable: the menu still comes up (and says so), with nothing kept until the next boot
     mount -t tmpfs -o mode=0755 tmpfs /data
     echo "${DISK}p4 could not be mounted" > /run/banana/data-failed
@@ -132,6 +162,12 @@ mark "rcS: data partition ready"
 # the boot's breadcrumbs on the card while it runs (#90): logs/boot-progress.txt, the boot before in .1.txt
 /usr/libexec/banana/boot-guard progress &
 
+if [ "$BOARD" = rgdds ]; then
+    # No udev: bind the remote processors, power and sound devices before bananad opens ALSA.
+    modprobe -a pwm_fan pinctrl_palawan_lpass_lpi q6apm_dai q6apm_lpass_dais q6prm_clocks \
+        qcom_q6v5_pas qcom_battmgr snd_soc_sc8280xp snd_soc_wcd939x_sdw snd_soc_wcd939x \
+        snd_soc_lpass_rx_macro snd_soc_lpass_tx_macro snd_soc_lpass_wsa_macro snd_soc_lpass_va_macro soundwire_qcom
+fi
 bananad &
 # the power and volume keys live before the menu's boot animation (#87): bananad creates bananad-ready once its loop
 # hears them (a few ms: the sound's slow setup runs beside it, a volume step waits for it); at most 1 s, so a bananad
@@ -143,9 +179,11 @@ mark "rcS: bananad ready"
 # not needed for the menu's first frame
 (
     hwclock -s 2>/dev/null
-    # the GPU (SuperDrastic's shaders, RetroArch's GLES) and the Wi-Fi: modules, and with no udev nothing loads a
-    # module by itself (bananad loads USB devices' drivers as they come)
-    modprobe -a panfrost rtw88_8821cs 2>/dev/null
+    # On DDS the GPU was loaded before panels-on.
+    case "$BOARD" in
+    rgdds) modprobe ath11k_ahb ;;
+    *) modprobe -a panfrost rtw88_8821cs 2>/dev/null ;;
+    esac
     # Wi-Fi when there is a network to join and the settings screen didn't switch it off (Settings > Network
     # starts it to search when there is none yet)
     if [ -f /data/banana/wifi.conf ] && ! grep -q '^ *wifi *= *off' /data/banana/settings.conf 2>/dev/null; then

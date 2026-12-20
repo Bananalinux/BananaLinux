@@ -8,12 +8,20 @@
 ONE_PANEL_BL=
 one_panel_dark() {
     local DT=/proc/device-tree DSI CONN PH b
-    case $1 in top) DSI=fe060000 CONN=DSI-1 ;; *) DSI=fe070000 CONN=DSI-2 ;; esac
-    PH=$(od -An -tx1 $DT/dsi@$DSI/panel@0/backlight 2>/dev/null | tr -d ' \n')
     ONE_PANEL_BL=
-    for b in $DT/backlight*; do
-        [ -n "$PH" ] && [ "$(od -An -tx1 $b/phandle 2>/dev/null | tr -d ' \n')" = "$PH" ] && ONE_PANEL_BL=/sys/class/backlight/$(basename $b)
-    done
+    if [ "$(cat /etc/banana/board 2>/dev/null)" = rgdds ]; then
+        # The argument names the lit screen. DDS numbers the connectors in reverse order.
+        case $1 in
+            top) CONN=DSI-2 ONE_PANEL_BL=/sys/class/backlight/backlight-bottom ;;
+            *)   CONN=DSI-1 ONE_PANEL_BL=/sys/class/backlight/backlight-top ;;
+        esac
+    else
+        case $1 in top) DSI=fe060000 CONN=DSI-1 ;; *) DSI=fe070000 CONN=DSI-2 ;; esac
+        PH=$(od -An -tx1 $DT/dsi@$DSI/panel@0/backlight 2>/dev/null | tr -d ' \n')
+        for b in $DT/backlight*; do
+            [ -n "$PH" ] && [ "$(od -An -tx1 $b/phandle 2>/dev/null | tr -d ' \n')" = "$PH" ] && ONE_PANEL_BL=/sys/class/backlight/$(basename $b)
+        done
+    fi
     [ -n "$ONE_PANEL_BL" ] && [ -w $ONE_PANEL_BL/bl_power ] || { ONE_PANEL_BL=; return 0; }
     echo 4 > $ONE_PANEL_BL/bl_power
     if [ "$2" = follow ]; then

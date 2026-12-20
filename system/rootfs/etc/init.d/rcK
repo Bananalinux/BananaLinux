@@ -55,6 +55,13 @@ hwclock -w 2>/dev/null
 # before the shutdown, or a file never written at all) came back as the kernel's 50%. Idle-dimmed: the levels from
 # before (/run/banana/dim); a panel at 0 (the game panel's idle "off") keeps the level saved before. (A panel switched
 # off with bl_power, by a one-panel program or the menu's display going away, still has its level in brightness.)
+# the panels' backlight names: the RG DS's by index, the RG DDS's by screen
+bl_name() {
+    case "$1" in
+    top) [ -d /sys/class/backlight/backlight-top ] && echo backlight-top || echo backlight1 ;;
+    *) [ -d /sys/class/backlight/backlight-bottom ] && echo backlight-bottom || echo backlight0 ;;
+    esac
+}
 bl_pm() {
     local b=/sys/class/backlight/$1 m v
     m=$(cat $b/max_brightness 2>/dev/null); v=$(cat $b/brightness 2>/dev/null)
@@ -65,7 +72,7 @@ if [ -f /run/banana/dim ] && read dt db < /run/banana/dim && [ "${dt:-0}" -ge 50
     cp /run/banana/dim /data/banana/backlight 2>/dev/null
 else
     read old_t old_b 2>/dev/null < /data/banana/backlight
-    t=$(bl_pm backlight1); b=$(bl_pm backlight0)
+    t=$(bl_pm "$(bl_name top)"); b=$(bl_pm "$(bl_name bottom)")
     t=${t:-$old_t}; b=${b:-${old_b:-$old_t}}
     [ -n "$t" ] || t=$b; [ -n "$b" ] || b=$t
     [ -n "$t" ] && [ "$t $b" != "$old_t $old_b" ] && echo "$t $b" > /data/banana/backlight

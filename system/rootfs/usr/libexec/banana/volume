@@ -28,10 +28,13 @@ if [ "$CARD" = bluealsa ]; then
     esac
     exit 0
 fi
-AW=
-if [ "$(cat /proc/asound/card$CARD/id 2>/dev/null)" = aw88166 ]; then
+AW= PAIR=
+CARDID=$(cat /proc/asound/card$CARD/id 2>/dev/null)
+if [ "$CARDID" = aw88166 ]; then
     AW="$CONTROL"
     amixer -c $CARD sget "$CONTROL" >/dev/null 2>&1 || AW="Left $CONTROL|Right $CONTROL"
+elif [ "$CARDID" = AnbernicRGDDS ]; then
+    PAIR="$CONTROL"
 fi
 
 # the aw88166's attenuation for 0..100% (python: ALSA's volume_mapping.c with -95.8..0 dB, 1022 the quietest step)
@@ -41,7 +44,10 @@ raw() {   # raw <control>: the amplifier's attenuation now
     amixer -c $CARD sget "$1" 2>/dev/null | sed -n 's/.*Playback \([0-9]*\) \[.*/\1/p' | head -n 1
 }
 get() {
-    if [ -n "$AW" ]; then
+    if [ -n "$PAIR" ]; then
+        # HPHL is a joined gain: its percentage precedes "Playback [on]".
+        amixer -M -c $CARD sget "${PAIR%%|*}" 2>/dev/null | sed -n 's/.*\[\([0-9]*\)%\].*/\1/p' | head -n 1
+    elif [ -n "$AW" ]; then
         v=$(raw "${AW%%|*}"); [ -n "$v" ] || exit 1
         [ $v -ge 1023 ] && echo 0 && return
         # the percent whose step is nearest (a level set by hand between two)
@@ -59,7 +65,10 @@ get() {
 }
 set_to() {
     p=$1; [ $p -lt 0 ] && p=0; [ $p -gt 100 ] && p=100
-    if [ -n "$AW" ]; then
+    if [ -n "$PAIR" ]; then
+        ifs=$IFS; IFS='|'; set -f; set -- $PAIR; IFS=$ifs; set +f
+        for c in "$@"; do amixer -q -M -c $CARD sset "$c" playback $p% || exit 1; done
+    elif [ -n "$AW" ]; then
         set -- $AW_TABLE; shift $p; v=$1
         ifs=$IFS; IFS='|'; for c in $AW; do amixer -q -c $CARD sset "$c" $v || exit 1; done; IFS=$ifs	# (get splits the table after it)
     else
