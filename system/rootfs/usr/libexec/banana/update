@@ -1,6 +1,8 @@
 #!/bin/sh
 # Updates. The card has two root slots (partitions 2 and 3, banana-root-a and banana-root-b) and a kernel for each
-# in the boot partition (a/, b/); extlinux.conf's DEFAULT names the one that boots. An update package (the
+# in the boot partition (a/, b/); the boot menu's default names the one that boots: extlinux.conf's DEFAULT on the
+# RK3568 RG DS (U-Boot), loader.conf's default entry on the SM7675 RG DDS (OpenABL, Boot Loader Specification
+# entries in loader/entries/banana-<slot>.conf). An update package (the
 # banana-<board>-<version>.update.tar the build makes: Image, the device tree (both, for the universal board: U-Boot
 # picks one, extlinux.conf's FDTDIR), rootfs.squashfs, VERSION, board, sha256sums) is written to the slot not in use, checked against its hashes as written, and only then made the
 # default: the running system is never touched, and a failure leaves everything as it was. Settings > System >
@@ -40,8 +42,8 @@
 # BANANA_BOOT (the boot partition, for the test: the host has no /boot to mount).)
 RUN=${BANANA_RUN:-/run/banana}
 DATA=${BANANA_DATA:-/data/banana}
-DISK=$(cat $RUN/disk 2>/dev/null || echo /dev/mmcblk0)
-SLOT=$(cat $RUN/slot 2>/dev/null || echo a)
+DISK=$(cat "$RUN/disk" 2>/dev/null)
+SLOT=$(cat "$RUN/slot" 2>/dev/null)
 BOOT=${BANANA_BOOT:-/boot}
 TEST_BOOT=
 [ -n "${BANANA_BOOT:-}" ] && TEST_BOOT=1
@@ -73,7 +75,79 @@ fail() {
 uncache() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; }
 boot_rw() { [ -n "$TEST_BOOT" ] || mount -o remount,rw "$BOOT" || fail "the boot partition can't be written"; }
 boot_ro() { sync; [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null; }
-default_slot() { sed -n 's/^DEFAULT *//p' "$BOOT/extlinux/extlinux.conf" 2>/dev/null | head -n 1; }
+# the boot partition's layout, read from what is on the card: extlinux.conf (U-Boot) or OpenABL's BLS entries
+# (loader/loader.conf names the default entry, loader/entries/banana-<slot>.conf the slot's kernel, tree and root).
+# BANANA_BOOT_SCHEME overrides the guess (the host test).
+SCHEME=${BANANA_BOOT_SCHEME:-}
+if [ -z "$SCHEME" ]; then
+    if [ "$BOARD" = rgdds ]; then SCHEME=bls
+    elif [ -f "$BOOT/extlinux/extlinux.conf" ]; then SCHEME=extlinux
+    elif [ -d "$BOOT/loader/entries" ]; then SCHEME=bls
+    elif [ -n "${BANANA_BOOT:-}" ]; then SCHEME=extlinux
+    else fail "no supported boot menu found"; fi
+fi
+bls_conf=$BOOT/loader/loader.conf
+if [ "$BOARD" = rgdds ]; then
+    [ "$SCHEME" = bls ] || fail "RG DS DDS requires OpenABL BLS"
+    [ -f "$bls_conf" ] && [ -d "$BOOT/loader/entries" ] || fail "OpenABL boot menu is incomplete"
+fi
+bls_entry() { echo "$BOOT/loader/entries/banana-$1.conf"; }
+kernel_of() {   # kernel_of <slot>: the kernel file the boot menu starts (OpenABL inflates a gzipped one)
+    if [ $SCHEME = bls ] && [ -f "$BOOT/$1/Image.gz" ]; then echo Image.gz; else echo Image; fi
+}
+default_slot() {
+    if [ $SCHEME = bls ]; then
+        _d=$(sed -n 's/^default[[:space:]]*//p' "$bls_conf" 2>/dev/null | tail -n 1 | tr -d '\r')
+        _d=${_d##*/}; _d=${_d%%[[:space:]]*}
+        case $_d in banana-a|a) echo a ;; banana-b|b) echo b ;; esac
+    else
+        sed -n 's/^DEFAULT *//p' "$BOOT/extlinux/extlinux.conf" 2>/dev/null | head -n 1
+    fi
+}
+bls_entry_ok() {   # bls_entry_ok <slot>: the slot's entry starts its own kernel, root and an existing device tree
+    _e=$(bls_entry "$1")
+    [ -f "$_e" ] || return 1
+    [ -s "$BOOT/$1/Image.gz" ] && [ -s "$BOOT/$1/sm7675-anbernic-rg-dds.dtb" ] || return 1
+    awk -v slot="$1" '
+        $1 == "linux" { kernels++; kernel = $2 }
+        $1 == "devicetree" { trees++; dtb = $2 }
+        $1 == "options" {
+            for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                roots++
+                if ($i == "root=PARTLABEL=banana-root-" slot) goodroot = 1
+            }
+        }
+        END {
+            sub(/^\//, "", kernel); sub(/^\//, "", dtb)
+            exit !(kernels == 1 && kernel == slot "/Image.gz" &&
+                trees == 1 && dtb == slot "/sm7675-anbernic-rg-dds.dtb" &&
+                roots == 1 && goodroot)
+        }
+    ' "$_e"
+}
+bls_loader_ok() {   # bls_loader_ok <slot> <loader.conf>: its default names the slot's entry, which is whole
+    awk -v slot="$1" '
+        $1 == "default" { ok = ($2 == "banana-" slot) }
+        END { exit !ok }
+    ' "$2" || return 1
+    bls_entry_ok "$1"
+}
+bls_write_entry() {   # bls_write_entry <slot> <dtb>: its entry, the options taken from the entry running now
+    _e=$(bls_entry "$1"); _k=$(kernel_of "$1"); _opt=
+    for _s in "$SLOT" "$1" a b; do
+        _o=$(awk '$1 == "options" { sub(/^options[[:space:]]+/, ""); print; exit }' "$(bls_entry "$_s")" 2>/dev/null)
+        [ -n "$_o" ] && { _opt=$_o; break; }
+    done
+    _opt=$(printf '%s\n' "$_opt" | sed "s/root=PARTLABEL=banana-root-[ab]/root=PARTLABEL=banana-root-$1/")
+    case $_opt in
+    *root=*) ;;
+    *) _opt="root=PARTLABEL=banana-root-$1 rootfstype=squashfs ro rootwait quiet $_opt" ;;
+    esac
+    mkdir -p "$BOOT/loader/entries" || return 1
+    { printf 'title BananaOS (slot %s)\nsort-key banana-%s\nversion %s\nlinux /%s/%s\ndevicetree /%s/%s\noptions %s\n' \
+        "$1" "$1" "${PV:-$VERSION}" "$1" "$_k" "$1" "$2" "$_opt" > "$_e.new" && sync && mv -f "$_e.new" "$_e"; } || return 1
+    sync
+}
 # extlinux.conf with <slot> the default, on stdout. The kernel options for a faster boot (0.4.2: RCU grace periods
 # expedited, the CPU's top clock until the menu sets its own, the touchscreens probed beside the rest) added to every
 # APPEND line that lacks them: a card made before 0.4.2 never had them, as an update only changed DEFAULT
@@ -131,6 +205,11 @@ extlinux_fdt_ok() {   # extlinux_fdt_ok <slot> <file>: the device tree U-Boot lo
 # only at the switch, after the slot's root, kernel and device trees were already overwritten, so a package whose
 # device tree had another name was refused with Previous version (that slot's system) gone
 label_fits() {
+    if [ $SCHEME = bls ]; then
+        # the slot's BLS entry is generated from the exact DDS kernel and tree validated above
+        _fdt=sm7675-anbernic-rg-dds.dtb
+        return 0
+    fi
     _fdt=$(awk -v slot="$1" '
         $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
         inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
@@ -148,18 +227,24 @@ label_fits() {
     ' "$BOOT/extlinux/extlinux.conf") || return 1
     [ -z "$_fdt" ] || [ -f "$2/$_fdt" ] || return 2
 }
-set_default() {   # set_default <slot>: extlinux.conf rewritten, the small file renamed over the old one
+set_default() {   # set_default <slot>: the menu's default rewritten, the small file renamed over the old one
     boot_rw
+    if [ $SCHEME = bls ]; then
+        E=$bls_conf
+        { grep -v '^default[[:space:]]' "$E" 2>/dev/null; echo "default banana-$1"; } > "$E.new" && sync &&
+            bls_loader_ok "$1" "$E.new" || { rm -f "$E.new"; fail "can't write loader.conf"; }
+    else
     E=$BOOT/extlinux/extlinux.conf
     extlinux_for "$1" "$E" > "$E.new" && sync && extlinux_ok "$1" "$E.new" "$E" || {
         # (the options' edit is what could go wrong: DEFAULT alone as before)
         sed "s/^DEFAULT .*/DEFAULT $1/" "$E" > "$E.new" && sync && extlinux_ok "$1" "$E.new" "$E"
     } || { rm -f "$E.new"; fail "can't write extlinux.conf"; }
+    fi
     # a slot the build marked as able to confirm its own boot (boot-confirm, #90) starts on trial: the guard waits
     # for its menu and goes back to this one otherwise. A slot without the mark is what it is, as before. The trial
     # goes down before the switch, so a cut-off write leaves the trial on the slot that was running, which the guard
     # clears as another slot's; and no old trial can meet a slot that doesn't confirm.
-    if [ "$1" != "$SLOT" ] && [ -s "$BOOT/$1/Image" ] &&
+    if [ "$1" != "$SLOT" ] && [ -s "$BOOT/$1/$(kernel_of "$1")" ] &&
         [ "$(cat "$BOOT/$1/boot-confirm" 2>/dev/null)" = 1 ]; then
         { printf '%s %s 0\n' "$1" "$SLOT" > "$BOOT/trial.new" && sync &&
             mv -f "$BOOT/trial.new" "$BOOT/trial" &&
@@ -168,9 +253,9 @@ set_default() {   # set_default <slot>: extlinux.conf rewritten, the small file 
     else
         { rm -f "$BOOT/trial" && sync; } || { rm -f "$E.new"; fail "can't clear the old trial mark"; }
     fi
-    mv -f "$E.new" "$E" || fail "can't write extlinux.conf"
+    mv -f "$E.new" "$E" || fail "can't write the boot menu's default"
     sync
-    [ "$(default_slot)" = "$1" ] || fail "extlinux.conf reads back wrong"
+    [ "$(default_slot)" = "$1" ] || fail "the boot menu's default reads back wrong"
     boot_ro
 }
 hash_of() { sha256sum "$1" | cut -d' ' -f1; }
@@ -256,6 +341,12 @@ net_error() {
     esac
 }
 
+case $SCHEME in bls|extlinux) ;; *) fail "unsupported boot scheme: $SCHEME" ;; esac
+if [ "$SCHEME" = bls ]; then
+    [ -n "$DISK" ] || fail "can't determine the running card"
+    case $SLOT in a|b) ;; *) fail "can't determine the running slot" ;; esac
+fi
+
 case $1 in
 list)
     mkdir -p $UPDATES 2>/dev/null
@@ -264,6 +355,7 @@ list)
         n=$(basename "$p" .tar); n=${n%.update}; n=${n#banana-}
         # banana-<board>-<version>: the board is the part up to the first "-" (rgds, rgds-plus comes with "-")
         case $n in
+        rgdds-*) b=rgdds; v=${n#rgdds-} ;;
         rgds-plus-*) b=rgds-plus; v=${n#rgds-plus-} ;;
         universal-*) b=universal; v=${n#universal-} ;;
         rgds-*) b=rgds; v=${n#rgds-} ;;
@@ -275,14 +367,15 @@ list)
 status)
     echo "running: $SLOT, default: $(default_slot)"
     for s in a b; do
-        if [ -f "$BOOT/$s/Image" ]; then echo "slot $s: a system (kernel $(wc -c < "$BOOT/$s/Image") bytes)"; else echo "slot $s: empty"; fi
+        k=$(kernel_of "$s")
+        if [ -f "$BOOT/$s/$k" ]; then echo "slot $s: a system (kernel $k, $(wc -c < "$BOOT/$s/$k") bytes)"; else echo "slot $s: empty"; fi
     done
     ;;
 switch)
     install_lock
     one_card
     to=${2:-$(other $SLOT)}
-    [ -f "$BOOT/$to/Image" ] || fail "slot $to holds no system"
+    [ -f "$BOOT/$to/$(kernel_of "$to")" ] || fail "slot $to holds no system"
     set_default $to
     status "switched $to"
     echo "the next boot runs slot $to"
@@ -304,9 +397,22 @@ apply)
     for f in Image rootfs.squashfs VERSION board sha256sums; do [ -f "$DIR/$f" ] || fail "the package has no $f"; done
     DTB=$(ls "$DIR"/*.dtb 2>/dev/null | head -n 1); [ -n "$DTB" ] || fail "the package has no device tree"
     PB=$(cat "$DIR/board"); PV=$(cat "$DIR/VERSION")
-    # a universal package fits any card (it has this handheld's device tree too; a card made for one handheld names
-    # its device tree in extlinux.conf, which the package keeps the name of)
-    [ -z "$BOARD" ] || [ "$PB" = "$BOARD" ] || [ "$PB" = universal ] || fail "that is a package for the $PB, this is the $BOARD"
+    # OpenABL entries are board-specific: unlike U-Boot's universal FDTDIR, each names one device tree.
+    if [ "$SCHEME" = bls ]; then
+        [ "$PB" = rgdds ] || fail "that is a package for the $PB, this is rgdds"
+        [ "$(ls "$DIR"/*.dtb 2>/dev/null | wc -l)" -eq 1 ] &&
+            [ -f "$DIR/sm7675-anbernic-rg-dds.dtb" ] ||
+            fail "the DDS package must contain only sm7675-anbernic-rg-dds.dtb"
+        gzip -t "$DIR/Image" 2>/dev/null || fail "the DDS package's Image isn't a valid gzip kernel"
+        command -v fdtget >/dev/null 2>&1 || fail "fdtget is required to check the DDS device tree"
+        for node in ufshc@1d84000 phy@1d80000 crypto@1d88000; do
+            [ "$(fdtget "$DIR/sm7675-anbernic-rg-dds.dtb" "/soc@0/$node" status 2>/dev/null)" = disabled ] ||
+                fail "the DDS device tree doesn't disable $node"
+        done
+    else
+        # a universal package fits any card (it has this handheld's device tree too; U-Boot's FDTDIR chooses one)
+        [ -z "$BOARD" ] || [ "$PB" = "$BOARD" ] || [ "$PB" = universal ] || fail "that is a package for the $PB, this is the $BOARD"
+    fi
     # every file as the build hashed it. A wrong one: unpacked again once (a write the card got wrong while unpacking
     # comes out right the second time); still wrong, the package itself is damaged (#36: a download or a copy to the
     # card cut short or changed), and its own checksum is shown to compare with the release's SHA256SUMS
@@ -337,6 +443,8 @@ apply)
     # 64 MB and a root is bigger than that, so copying it there filled the partition, the copy failed, and the
     # update stopped with the slot's kernel and device tree unwritten
     BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v '^rootfs.squashfs$')
+    # OpenABL starts a gzipped EFI-stub kernel supplied as the package's Image payload.
+    [ "$SCHEME" = bls ] && BOOT_FILES=$(printf '%s\n' $BOOT_FILES | grep -v '^Image$')
     for f in $PKG_FILES; do
         grep -q "^[0-9a-f]\{64\} [ *]$f\$" "$DIR/sha256sums" || fail "the package's sha256sums doesn't list $f: download it again"
     done
@@ -360,7 +468,7 @@ apply)
     # boot ran half a system, with no menu to pick another) and no kernel (Previous version, update switch, only goes to
     # a slot with one: after a cut-off write it went to the half-written root)
     [ "$(default_slot)" = "$TO" ] && set_default $SLOT
-    boot_rw; rm -f "$BOOT/$TO/Image"; boot_ro
+    boot_rw; rm -f "$BOOT/$TO/$(kernel_of "$TO")"; boot_ro
     # the root, in 16 MB pieces so the progress can be told
     CHUNK=16
     pieces=$(( (SIZE + CHUNK * 1048576 - 1) / (CHUNK * 1048576) ))
@@ -376,6 +484,13 @@ apply)
     # the kernel and device tree beside it, then the switch
     boot_rw
     mkdir -p "$BOOT/$TO"
+    if [ $SCHEME = bls ]; then
+        cp "$DIR/Image" "$BOOT/$TO/Image.gz.new" && mv -f "$BOOT/$TO/Image.gz.new" "$BOOT/$TO/Image.gz" ||
+            fail "can't write $BOOT/$TO/Image.gz"
+        uncache
+        [ "$(hash_of "$BOOT/$TO/Image.gz")" = "$(hash_of "$DIR/Image")" ] ||
+            fail "$BOOT/$TO/Image.gz reads back wrong"
+    fi
     for f in $BOOT_FILES; do
         cp "$DIR/$f" "$BOOT/$TO/$f.new" && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
         uncache
@@ -384,8 +499,11 @@ apply)
     # a package from before boot confirmation (no boot-confirm) mustn't inherit the mark: the guard would wait on a
     # system that can't create boot-ok
     [ -f "$DIR/boot-confirm" ] || rm -f "$BOOT/$TO/boot-confirm"
-    # device trees the package doesn't have would be old ones: they go
+    # device trees the package doesn't have would be old ones: they go, and so does a kernel of the other name
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
+    if [ $SCHEME = bls ]; then rm -f "$BOOT/$TO/Image"; else rm -f "$BOOT/$TO/Image.gz"; fi
+    # the slot's BLS entry, naming what was just written (OpenABL reads it before the switch)
+    if [ $SCHEME = bls ]; then bls_write_entry $TO "$(basename "$DTB")" || fail "can't write slot $TO's boot entry"; fi
     boot_ro
     set_default $TO
     rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot

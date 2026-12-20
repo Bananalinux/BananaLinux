@@ -1,11 +1,8 @@
-# BananaOS on the Anbernic RG DDS (SM7675 "palawan"): port survey and plan
+# BananaOS on the Anbernic RG DDS (SM7675 “palawan”)
 
-Status: first-turn survey, scaffolding and smoke tests. Working branch: `rg-dds-dev` in `/home/dev/bananaos`,
-branched from official `main` commit `4323ca9d7caeda0cf92d28e6c52359a2d1a19ada` (2026-12-18). Nothing was pushed;
-no device partition, Android, OpenABL or boot/recovery area was written.
-
-Labels: **[verified]** = observed in this session (repo, source, or live read-only `/sys`); **[inference]** =
-reasoning not yet tested on hardware; **[blocked]** = needs a tool/access we do not have in this sandbox.
+**SD development target, not hardware-qualified.** Build and recovery instructions are in §3–6.
+Sections 1, 2 and 7 preserve the original `4323ca9d` survey and earlier device evidence. Paths,
+version numbers and observations there are historical, not verification of this image.
 
 ## 1. Repository survey (commit `4323ca9d`)
 
@@ -134,183 +131,67 @@ board DTS patch disabling UFS host/PHY and crypto on the SD DTB before first boo
 the compiled DTB with `fdtget`); do not let Banana claim internal UFS/Android storage. This is a release blocker for
 any SD image used alongside Android [inference based on ROCKNIX DTS + matrix/c4c5].
 
-## 3. Minimal path to a bootable microSD dev image
+## 3. Build and inspect
 
-1. **Use OpenABL as the bootloader** (already on device `abl_a`; never write it or shared boot/recovery partitions).
-   Banana card GPT: p1 FAT (64 MiB at 16 MiB) with `loader/entries/banana.conf` + `a/Image.gz` +
-   `a/sm7675-anbernic-rg-dds.dtb`; p2/p3 squashfs root slots (`banana-root-a/b`, 256 MiB each); p4 exFAT data made
-   by existing `firstboot`. No U-Boot region needed; keep the same partition-start layout so `firstboot`'s hard-coded
-   GPT checks and `/boot` mount logic continue to work (verify `firstboot`'s backup GPT check on the produced image).
-2. **Kernel**: OHC `66fca582` + 54 ROCKNIX patches + 7 upstream backports + board DTS + `linux-rocknix.config` +
-   `linux-banana.fragment` (already added). `CONFIG_EFI_STUB=y` (from ROCKNIX config) lets OpenABL load `Image.gz`;
-   fragment sets no initramfs, squashfs root, no VT/fbdev, `DRM_MSM=m` so firmware on rootfs is present when it
-   probes, `rcS` modprobes `msm` before `banana-ui --panels-on`.
-3. **Firmware**: new Buildroot package `rocknix-extra-firmware-rgdds` (pinned ROCKNIX commit, proprietary blobs
-   downloaded, not committed) installs `/lib/firmware/{qcom,ath11k,qca}/...`. Needed from first boot: GPU
-   `gen71100_*` + `qcom/sm7675/anbernic/rgdds/gen71100_zap.mbn`; later audio/ADSP/WPSS and WiFi/BT.
-4. **Rootfs**: existing Banana Buildroot userland/overlay; first milestone can use existing `system/rootfs/rcS`
-   plus a minimal init/serial check, then the full Banana UI. Existing `post-build.sh` reuses board name `rgdds`.
-5. **Kernel cmdline** in BLS: `root=PARTLABEL=banana-root-a rootfstype=squashfs ro rootwait quiet
-   console=ttyMSM0,115200n8 init=/sbin/init rcupdate.rcu_expedited=1 cpufreq.default_governor=performance`.
-6. **Do not rely on `extlinux.conf`, U-Boot, `banana-panel-tune`, or boot-guard trial rollback until adapted**:
-   `boot-guard`/`update` check extlinux paths and `DEFAULT`; on first dev image either keep them inert
-   (`boot-confirm`/trial absent) or add a BLS backend (write/copy `loader/entries/banana.conf`, use
-   `linux /<slot>/Image.gz`, `devicetree /<slot>/<dtb>`, `options root=PARTLABEL=banana-root-<slot>`).
+Run `make rgdds` from the BananaOS tree. `output/rgdds/images/` contains `banana-rgdds.img.gz`
+and `banana-rgdds-<version>.update.tar`. Use a fresh output directory after changing board
+configurations; Buildroot does not uninstall old packages. The build needs the pinned kernel,
+hardware patches and firmware in `buildroot/board/rgdds/UPSTREAM-SOURCES.md`, not a ROCKNIX
+installation, boot partition, service or runtime. Observe the separate firmware distribution terms.
 
-## 4. Milestones, exact files, commands and verification
+This image runs BananaOS init, bananad, banana-ui and BananaFront. The included cores are Gambatte
+(GB/GBC) and mGBA (GBA). Shared catalog entries do not imply that every emulator, GPU shader or
+desktop service is installed. The menu and unshaded games use direct DRM/KMS and CPU rendering.
 
-### M0 — build environment + repo build smoke test
+Run `sh system/tests/rgdds-image-test.sh` with host util-linux, coreutils, dtc and the Buildroot host
+tools. It reads the actual ESP and root, checks the update against them and rehearses GPT growth
+on a temporary regular file. Kernel partition notifications and exFAT formatting are simulated.
+`bash ui/tests/update-apply.sh` and `bash ui/tests/boot-guard.sh` exercise file-backed slots,
+failed writes, trial confirmation and rollback. None of these runs OpenABL or qualifies an SD card.
 
-Done in this turn:
+## 4. SD boot and safety boundary
 
-- Cloned official repo to `/home/dev/bananaos`, created branch `rg-dds-dev` at `4323ca9d`.
-- Cloned Buildroot 2026.02.3 into `.buildroot` (gitignored) at commit `679b9ead7620bbf193620d1ebf56f53c1764d37a`
-  [verified].
-- `make -C .buildroot O=/home/dev/br-out-rgds BR2_EXTERNAL=/home/dev/bananaos/buildroot banana_rgds_defconfig`
-  -> **rc 0**, config generated for existing RK3568 target [verified]. Same for new
-  `banana_rgdds_defconfig` -> **rc 0** [verified]. Note: Buildroot drops the two legacy Bootlin lines in both old
-  and new `.config`s (`BR2_TOOLCHAIN_EXTERNAL_BOOTLIN*` — existing repo mismatch); needs checking before a full build.
-- Fetched OHC kernel commit `66fca582...` (git shallow fetch works; GitHub archive/codeload returned HTTP 429 in
-  this sandbox), extracted to `/home/dev/rg-dds-work/linux` (outside repo; `/tmp` only 1 GiB), applied all 54
-  ROCKNIX patches + 7 backports cleanly with `patch -p1 -N`, copied DTS/config, ran `olddefconfig` and built
-  `qcom/sm7675-anbernic-rg-dds.dtb` (107 KiB) in 23 s [verified]. Host cross compiler: `aarch64-linux-gnu-gcc`
-  (GCC 16.1.1, actually `aarch64-unknown-linux-gnu` target) + shared host binutils 2.46 (supports `aarch64linux`);
-  missing `aarch64-linux-gnu-*` binutils names were shimmed under `/home/dev/bin` (not in repo).
-- Host dependency check: missing `wget`, `unzip` and Perl modules (`ExtUtils::MakeMaker`, `Thread::Queue`,
-  `IPC::Cmd`); no sudo (`no new privileges`). For Buildroot full build either install these on a PC or provide local
-  shims / use a Buildroot-supported environment. Buildroot `dl/` cache should be kept outside `/tmp`.
-- Kernel config fragment merge verified with `scripts/kconfig/merge_config.sh` + `olddefconfig`:
-  `CONFIG_EXPERT=y`, `CONFIG_VT` off, `CONFIG_DRM_FBDEV_EMULATION` off, `CONFIG_SWAP`/`ZRAM` off,
-  `CONFIG_DRM_MSM=m`, `CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y` [verified].
-- Built-in built-in? [none]; no full image/kernel build attempted (per instruction no long builds this turn).
-- Added port scaffolding (committed on `rg-dds-dev`): `buildroot/board/rgdds/` (pin, 54+7 patches, DTS, ROCKNIX
-  config, Banana fragment, BLS template, genimage, post-image), `buildroot/configs/banana_rgdds_defconfig`,
-  `tools/sync-rocknix-hw-rgdds.sh`, `buildroot/package/rocknix-extra-firmware-rgdds/`,
-  `buildroot/package/mesa3d-freedreno/` (Mesa 26.2.4 + ROCKNIX A735 patch + ROCKNIX's source SHA-256), external.mk
-  board guard/new hooks, `Config.in` sources, `Makefile` `rgdds` target, `rcS` RG DDS `modprobe msm`.
+Requires an already working OpenABL with BLS and gzip EFI support. This is not an installer for
+OpenABL. Do not flash Android, ABL, recovery, UFS or userdata. Test only with a separate backed-up
+microSD. The EFI system partition begins at 16 MiB and is 64 MiB; `loader/loader.conf` selects
+`banana-a` with timeout zero. `loader/entries/banana-a.conf` names `/a/Image.gz`, the matching
+SM7675 DTB and `root=PARTLABEL=banana-root-a`. Each root slot is 256 MiB; B starts empty.
+First boot adds exFAT data at sector 1212416. Only the exact pending `banana-new` layout can
+resume formatting after interruption. Back up games and saves separately; A/B does not back up data.
 
-Exact next commands for M0 completion on a build host (PC preferred):
+The SD kernel excludes the UFS host driver. Both the image builder and updater require disabled
+UFS host, PHY and ICE nodes in the compiled DTB. Init resolves the running root via mountinfo and
+sysfs and requires an SD partition numbered 2 or 3. Never bypass a storage refusal or substitute
+a guessed disk name. Package checksums detect corruption, not publisher identity; install only
+trusted DDS builds, never RK3568 “universal” packages.
 
-```sh
-cd /home/dev/bananaos
-# verify deps on the build host (Debian/Ubuntu per CONTRIBUTING.md):
-sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev unzip rsync cpio file wget \
-  python3-dev swig libgnutls28-dev libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev
-# keep downloads/build caches on big disk, not /tmp:
-make rgdds            # full image (long); or make -C output/rgdds linux-rebuild for kernel only
-```
+## 5. Update and recovery
 
-### M1 — bootable microSD dev image (kernel + DTB + minimal init)
+Install the matching DDS update in Settings. Keep power connected. The inactive slot gets its
+root, boot files and BLS entry before the default changes. Confirm the menu starts and check
+`/usr/libexec/banana/update status`. Previous version needs a complete other slot. The boot guard
+can revert an unconfirmed trial only if Linux reaches the guard. Firmware failure, a kernel panic
+before init or an unreadable ESP cannot be repaired by that userspace timer.
 
-Files already scaffolded / still to adjust:
-- `buildroot/board/rgdds/linux-patches/900x-*.patch` (done), `dts/qcom/sm7675-anbernic-rg-dds.dts` (done),
-  `linux-banana.fragment` (done), `loader.conf.in`/`genimage.cfg.in`/`post-image.sh` (done; need adapt:
-  `post-image.sh` currently uses `banana.conf` with `/a/...`, matches genimage; add DTS patch to disable
-  UFS/ICE for SD-only; verify `loader.conf` default entry ordering; add update tar/BLS backend later).
-- `buildroot/package/mesa3d-freedreno/mesa3d-freedreno.hash` (added from ROCKNIX's `package.mk` SHA-256; verify
-  download URL/hash on the build host). Build test on PC; until then full defconfig has this package enabled and
-  will try to download Mesa.
-- `system/rootfs/usr/libexec/banana/boot-guard` / `update` / `panel-tune` / `firstboot`: adapt or disable trial
-  paths for BLS; `panel-tune` must exit early for `rgdds` (it assumes RK3568 DSI nodes/debugfs clock); `firstboot`
-  GPT check verify against genimage output without U-Boot loader.
-- `system/rootfs/etc/init.d/rcS`: currently only adds `modprobe msm` for rgdds; add RG DDS module loading
-  (`qcom_q6v5_pas`, `ath11k*`, `qcom_battmgr`, audio stack) once M1/M3 drivers verified. For minimal M1, serial console
-  at `ttyMSM0` and `/data` creation + `banana-ui` launch are the smoke points.
-- Kernel config: verify built-in `CONFIG_EXTRA_FIRMWARE` vs `DRM_MSM=m`; ensure `CONFIG_QCOM_Q6V5_PAS=m` etc are
-  loaded. Optionally add reserved-memory `ramoops` node if PSTORE_RAM/console crash logs wanted.
-- Image risks: 64 MiB FAT holds gz Image + DTB; `firstboot` hard-coded GPT layout; OpenABL boot source/device model
-  selection (set `Device model` to the card's DTB if auto-select doesn't choose `sm7675-anbernic-rg-rds`; DTB root
-  compatible `"anbernic,rg-dds","qcom,lamma","qcom,sm7675"`; OpenABL scans `\dtbs\qcom` and entry devicetree).
-- Verification on hardware (separate microSD; never touch internal partitions):
-  1. Write image to a **separate** SD card, `sync`; leave internal Android/OpenABL/recovery untouched.
-  2. Boot with Vol− menu if needed to select Linux/SD; serial console `ttyMSM0` 115200 (or `banana.console=1` on
-     cmdline; kernel console `ttyMSM0,115200n8`); confirm kernel release `7.4.0-rc3-banana-rgdds`, `/sys/class/drm`
-     has both DSI connected, `/sys/class/backlight/backlight-*`, `/sys/class/input` names; `dmesg` no probe
-     failures; `/data` partition created by firstboot; thermal under 70 °C and fan `pwmfan` responds; `reboot` back
-     to stock works. Keep existing stock ROCKNIX card untouched.
+For an early failure, power off, remove the SD and back it up. On a PC inspect the FAT partition.
+Choose the last known-good slot only if its entry, matching kernel, DTB and intact root are present.
+Set the single `default` line in `loader/loader.conf` to `default banana-a` (or `banana-b` for a
+known-good B), remove the stale `trial` file from the FAT root, eject cleanly and retry. If neither
+slot is good, use a fresh spare card and restore data from backup. Leave the original card and
+internal Android installation intact. Do not use a blank B slot as recovery.
 
-### M2 — both displays, touchscreen, physical controls
+## 6. Hardware acceptance still required
 
-Exact likely files/changes:
-- `ui/src/main.cpp` (Options defaults at ~line 372: board-aware top connector `DSI-1`, bottom touch fragment
-  `a8c000.i2c`; alternatively keep cmdline `banana.top=DSI-1 banana.touch=a8c000.i2c` in BLS; read `/etc/banana/board`
-  or derive from sysfs/DT), `system/rootfs/usr/bin/banana-ui-session`, `system/rootfs/usr/libexec/banana/run-3ds`,
-  `run-bananads`, `run-store`, `run-port`, etc. (all default `BANANA_TOP=DSI-2`, `BANANA_TOUCH=fe5e0000.i2c`).
-- Backlights: `system/bananad/bananad.c` (`BL[2] = {"backlight1","backlight0"}` → resolve `backlight-top`/`bottom` or
-  DT panel backlight phandles as `one-panel` already does), `ui/src/settings.cpp` (`BACKLIGHT[2] = {"backlight1",
-  "backlight0"}`), `system/rootfs/etc/init.d/rcK` (`backlight1/backlight0`), `system/rootfs/usr/libexec/banana/one-panel`
-  (hardcoded RK3568 DSI addresses `fe060000`/`fe070000` and DSI-1/2 mapping; adapt to RG DDS `ae94000/ae96000` or DT
-  phandle lookup).
-- Inputs: `ui/src/input.cpp` (`mapKey` lacks `KEY_BACK`; maps `BTN_MODE`/`KEY_F1` to MENU; RG DDS emits KEY_BACK,
-  KEY_F10/F11/F12, no BTN_MODE/BTN_Z); `system/bananad/bananad.c` (`BTN_MODE` F modifier, `BTN_Z` back double-tap,
-  `read_held` EVIOCGKEY); choose/map RG DDS F-key (likely F11 or F10; verify physical labels on hardware) and Back
-  (`KEY_BACK` to backup/back). Update `run-*`/`nds-buttons`/`retroarch` config assumptions (`retroarch_joypad` map,
-  `settings_defaults.cpp`) for the RG DDS pad (D-pad is `ABS_HAT0X/Y` in singleadc, face buttons BTN_SOUTH/EAST/
-  NORTH/WEST match Nintendo layout already; left stick ABS_X/Y; triggers TL2/TR2; L3/R3 THUMBL/R).
-- Touch: verify FT8201/FT7411 chip IDs (HW open question #1) and DT `touchscreen-inverted-x/y`; `ui/src/input.cpp`
-  uses ABS_MT ranges and bottom path fragment, no udev calibration; test both touchscreens mapped to correct panels.
-- `system/rootfs/usr/libexec/banana/panel-tune`: skip for `rgdds` (RK3568 timing reader).
-- `system/rootfs/usr/libexec/banana/firstboot`/`boot-guard`/`update`: BLS backend or inert trial for dev card; update
-  package layout (`a/Image.gz`, `a/sm7675-anbernic-rg-dds.dtb`) if shipping updates.
-- Verification: `make ui`/`make test` host still pass; hardware: both panels show banana-ui, touch top/bottom land on
-  correct screen, all buttons/axes/sticks/lid/volume/power verified with `evtest`/`banana-ui` logs; `Settings`
-  brightness writes correct backlight; `F+volume`, sleep/wake check (known bottom backlight resume regression exists
-  in stock; not a blocker for M2).
+No RG DDS was attached for the consolidation checks. Earlier observations in §2 are not a pass.
+Before release capture a real cold boot and restart, confirm the mounted root and exFAT growth,
+no internal UFS exposure, independent Android boot, an update in each direction, missed menu
+confirmation and manual recovery. Check both DSI panels, margins, all touch corners, controls,
+a game on each panel and return to menu. Test speaker/headphone transitions and levels, Wi-Fi,
+Bluetooth pairing and audio, battery reporting, fan, thermals, suspend/resume and idle drain.
+Measure frame pacing and input latency on the handheld; host rendering is not timing evidence.
+USB-C display, haptics, microphones, advanced suspend and GPU acceleration remain unqualified.
 
-### M3 — GPU acceleration, audio, Wi-Fi, storage
-
-- GPU: finish `mesa3d-freedreno` package (hash, build test), enable `BR2_PACKAGE_MESA3D_FREEDRENO=y` (already in
-  defconfig), `BR2_PACKAGE_LIBDRM_FREEDRENO=y` selected; remove `mesa3d-panfrost` from defconfig; confirm kernel
-  `DRM_MSM=m` + `gen71100_{sqe.fw,gmu.bin,zap.mbn}` from firmware package; test `drm_info`, `vulkaninfo`/Turnip,
-  SuperDrastic shaders, RetroArch GLES; `glmark2`/frame pacing optional.
-- Audio: port ROCKNIX UCM (`AnbernicRGDDS.conf`, `HiFi.conf`, `conf.d/sm8650/AnbernicRGDDS.conf`, plus required
-  `/codecs/wcd939x/*`, `/codecs/qcom-lpass/*` from alsa-ucm-conf) into rootfs `/usr/share/alsa/ucm2/...` or write
-  minimal direct ALSA setup; adapt `system/bananad/bananad.c`:
-  - `audio_find_cards` recognizes `AnbernicRGDDS` single card (not rk817/aw88166 separate cards),
-  - `audio_route` chooses PCM0 speaker vs PCM1 headphones vs PCM2 capture vs PCM3 DP; current code writes
-    `hw:%d` and assumes two cards / rk817 mux (`amixer Internal Speakers Switch`, Master/Mic gain) — replace with
-    RG DDS controls (`Left/Right PCM Playback Volume`, `RX_RX0/RX_RX1 Digital Volume`, `HPHL/HPHR Volume`,
-    `ADC1_*`, `TX_*` from UCM);
-  - `system/rootfs/usr/libexec/banana/volume` card/control parsing; `run-bananads`/`run-drastic` expect
-    `/run/banana/asound.conf` capture plug format; set `48 kHz`/S16 stereo as needed.
-  - load `snd_soc_qcom`, `snd_soc_qdsp6_*`, `qcom_q6v5_pas` (ADSP firmware), `soundwire_qcom`, wcd939x and lpass
-    macro modules in `rcS` (modules are `=m` in ROCKNIX config); audio topology `qcom/sm8650/AnbernicRGDDS-tplg.bin`
-    from extra firmware; verify speaker, headphones jack, mic (AMIC1/2/3 question), volume keys, no kernel errors;
-    known Campaign 6 issue: PipeWire/audio runtime-PM stays active (not relevant to Banana's no-PipeWire design, but
-    check ALSA playback releases ADSP clocks before suspend).
-- Wi-Fi: `ath11k_ahb`/`ath11k` modules + WCN6750 `board.bin`/`regdb.bin`; add `modprobe ath11k_ahb` to `rcS`; check
-  `wlan0`, `wpa_supplicant` existing `system/rootfs/usr/libexec/banana/wifi`, `sleep.d/10-wifi` (currently checks
-  `rtw88_8821cs`; generalize for ath11k), WPSS kept awake while ath11k loaded (known), test scan/connect/ping.
-- Bluetooth: WCN6750 on `uart10` (`hci_qca`, not `hci_uart`/`btrtl`), `qca/msbtfw12.mbn` + `qca/msnv12.bin`; adapt
-  `system/rootfs/usr/libexec/banana/bluetooth` module/serdev/UART and firmware paths; test BT controllers/audio.
-- Storage: confirm SD (`sdhci-msm`) root/data; keep UFS disabled in SD DTB so internal Android untouched; test
-  `/data` exFAT, second SD slot if hardware has one (`sd2` script), update slot writes; verify firstboot/update GPT.
-- Deferred improvements (do not block functional build): Campaign 4/5 power DT fixes (cx-ret, CDSP off on SD, QCE
-  disable, ICE/UFS GDSC), AOSD/CXSD power goal, backlight resume regression, battery `power_now` scale, fan GP-clock
-  PWM, TEO/schedutil tuning, USB-C DP alt-mode, haptics AW86937/aw86927 ID, amp IRQs, AMIC3, gpio4 LED label,
-  upstreaming NV3051F driver/bindings/joypad binding.
-
-## 5. Risks / release blockers vs deferred
-
-Release blockers for a usable dev image: (1) kernel built from our source without initramfs and EFI-stub PE; (2)
-SD DTB must disable UFS/ICE to preserve Android; (3) OpenABL BLS entry/DTB selection and GPT/firstboot compatibility;
-(4) `DRM_MSM=m` + firmware/`rcS modprobe msm` ordering (or embed firmware in kernel); (5) correct panel connector
-and backlight/touch sysfs names for RG DDS; (6) input mapping for missing `BTN_MODE`/`BTN_Z`; (7) audio card/control
-mapping; (8) firmware package download hash/provenance and Mesa hash/build. Deferred: suspend power efficiency,
-advanced audio/FM/IMU/NFC/DP, upstreaming, full update OTA, fan PWM optimization. [inference for untested items]
-
-## 6. Exact immediate next actions
-
-1. On a PC/build host with deps (or finish host shims), run `make -C /home/dev/bananaos/.buildroot ... banana_rgdds_defconfig`
-   then `make rgdds` (or `make -C output/rgdds`), first with a **minimal** package set if needed; add
-   Mesa `mesa3d-freedreno` download hash (now added) by verifying the tarball once on the build host.
-2. Add SD-only DTS patch disabling `&ufs_mem_hc`, `&ufs_mem_phy`, `crypto@1d88000` and check built DTB; add
-   `loader.conf`/BLS verification and `post-image.sh` output test (`fdtget`/mtools).
-3. Adapt `boot-guard`/`update`/`panel-tune` for BLS/rgdds; test `firstboot` GPT check on a loop-mounted image.
-4. Build kernel + modules + rootfs + `banana-rgdds.img.gz`; write a **separate** SD, boot via OpenABL, capture
-   `ttyMSM0` log, check `/sys` facts vs §2; then M2 UI/touch/controls and M3 GPU/audio/Wi-Fi.
-
-## 7. What was run (exact results)
+## 7. Historical smoke tests (original survey)
 
 - `git clone https://github.com/Bananalinux/BananaLinux /home/dev/bananaos` -> ok, HEAD `4323ca9d...`; branch
   `rg-dds-dev`.

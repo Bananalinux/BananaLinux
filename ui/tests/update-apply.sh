@@ -228,7 +228,7 @@ if run exfail apply "$P"; then bad "exfail: an apply whose switch couldn't be wr
 unset -f mv
 [ "$(dflt exfail)" = a ] || bad "exfail: the default moved to $(dflt exfail) though extlinux couldn't be written"
 [ "$(trial exfail)" = "b a 0" ] || bad "exfail: the trial is '$(trial exfail)', not 'b a 0'"
-grep -q "can't write extlinux.conf" "$OUT/exfail/run/update-status" || bad "exfail: the status doesn't say why: $(cat "$OUT/exfail/run/update-status" 2>/dev/null)"
+grep -q "can't write the boot menu's default" "$OUT/exfail/run/update-status" || bad "exfail: the status doesn't say why: $(cat "$OUT/exfail/run/update-status" 2>/dev/null)"
 mkdir -p "$OUT/exfail/run/banana"; cp "$OUT/exfail/run/slot" "$OUT/exfail/run/banana/slot"
 env BOOTGUARD_ROOT="$OUT/exfail" BOOTGUARD_WAIT=1 sh "$GUARD" early >/dev/null 2>&1 ||
     bad "exfail: the guard failed on the leftover trial"
@@ -257,6 +257,164 @@ grep -q "another BananaOS card is in the handheld (/dev/mmcblk2)" "$OUT/twocards
 [ "$(dflt twocards)" = b ] || bad "twocards: the default moved to $(dflt twocards) with two cards in"
 run twocards switch && bad "twocards: Previous version switched slots with a second Banana card in the handheld"
 [ "$(dflt twocards)" = b ] || bad "twocards: the refused switch moved the default to $(dflt twocards)"
+
+# 12. the RG DDS card: OpenABL's Boot Loader Specification entries (loader/loader.conf's default names
+# loader/entries/banana-<slot>.conf, which names a gzipped EFI-stub kernel) instead of extlinux.conf. An apply
+# compresses the kernel, writes the slot's entry and switches the default; Previous version goes back
+blscard() {
+    F=$OUT/$1; rm -rf "${F:?}"; mkdir -p "$F"/{boot/loader/entries,boot/a,dev,run,data/banana/updates,sys/class/block/mmcblk0p2,sys/class/block/mmcblk0p3,bin}
+    printf 'default banana-a\ntimeout 0\n' > "$F/boot/loader/loader.conf"
+    cat > "$F/dds.dts" <<'EOF'
+/dts-v1/;
+/ {
+    soc@0 {
+        ufshc@1d84000 { status = "disabled"; };
+        phy@1d80000 { status = "disabled"; };
+        crypto@1d88000 { status = "disabled"; };
+    };
+};
+EOF
+    dtc -q -I dts -O dtb -o "$F/boot/a/sm7675-anbernic-rg-dds.dtb" "$F/dds.dts"
+    rm "$F/dds.dts"
+    echo "kernel-a-old" | gzip -9 -n > "$F/boot/a/Image.gz"
+    printf '1\n' > "$F/boot/a/boot-confirm"
+    cat > "$F/boot/loader/entries/banana-a.conf" <<EOF
+title BananaOS (slot a)
+sort-key banana-a
+linux /a/Image.gz
+devicetree /a/sm7675-anbernic-rg-dds.dtb
+options root=PARTLABEL=banana-root-a rootfstype=squashfs ro rootwait quiet
+EOF
+    for p in 2 3; do head -c $((64 * 1048576)) /dev/zero | tr '\0' "$p" > "$F/dev/mmcblk0p$p"; echo $((64 * 2048)) > "$F/sys/class/block/mmcblk0p$p/size"; done
+    echo "$F/dev/mmcblk0" > "$F/run/disk"; echo a > "$F/run/slot"
+    printf '#!/bin/sh\nexit 0\n' > "$F/bin/mount"; chmod +x "$F/bin/mount"
+    sed -e "s#/boot/#$F/boot/#g; s#/proc/sys/vm/drop_caches#/dev/null#; s#/sys/class/block/#$F/sys/class/block/#; s#\[ -b \"\$PART\" \]#[ -f \"\$PART\" ]#" \
+        "$UPD" > "$F/update"
+}
+pkgbls() {   # pkgbls <case> <version> <fill byte>: the DDS's package (SM7675 device tree, board rgdds)
+    d=$OUT/$1/pkgsrc; rm -rf "${d:?}"; U=banana-rgdds-$2.update; mkdir -p "$d/$U"
+    printf 'kernel-%s\n' "$2" | gzip -9 -n > "$d/$U/Image"
+    cat > "$d/$U/dds.dts" <<'EOF'
+/dts-v1/;
+/ {
+    soc@0 {
+        ufshc@1d84000 { status = "disabled"; };
+        phy@1d80000 { status = "disabled"; };
+        crypto@1d88000 { status = "disabled"; };
+    };
+};
+EOF
+    dtc -q -I dts -O dtb -o "$d/$U/sm7675-anbernic-rg-dds.dtb" "$d/$U/dds.dts"
+    rm "$d/$U/dds.dts"
+    head -c $((40 * 1048576)) /dev/zero | tr '\0' "$3" > "$d/$U/rootfs.squashfs"
+    printf '1\n' > "$d/$U/boot-confirm"
+    echo "$2" > "$d/$U/VERSION"; echo rgdds > "$d/$U/board"
+    (cd "$d/$U" && sha256sum Image ./*.dtb rootfs.squashfs boot-confirm | sed 's# \./# #' > sha256sums)
+    tar -cf "$OUT/$1/data/banana/updates/$U.tar" -C "$d" "$U"; rm -rf "${d:?}"
+    echo "$OUT/$1/data/banana/updates/$U.tar"
+}
+runbls() {
+    F=$OUT/$1; shift
+    env PATH="$F/bin:$PATH" BANANA_RUN=$F/run BANANA_DATA=$F/data/banana BANANA_BOOT=$F/boot \
+        BANANA_BOARD=rgdds BANANA_VERSION=0.5.2.2 $SH "$F/update" "$@" >/dev/null 2>&1
+}
+dfltbls() { sed -n 's/^default[[:space:]]*//p' "$OUT/$1/boot/loader/loader.conf" | tail -n 1; }
+blscard bls; P=$(pkgbls bls 0.5.3 x)
+runbls bls apply "$P" || bad "bls: a good apply failed: $(cat "$OUT/bls/run/update-status" 2>/dev/null)"
+[ "$(dfltbls bls)" = banana-b ] || bad "bls: after a good apply the default is $(dfltbls bls), not banana-b"
+[ "$(gzip -dc "$OUT/bls/boot/b/Image.gz" 2>/dev/null)" = kernel-0.5.3 ] || bad "bls: slot b's kernel isn't the package's, gzipped"
+[ -e "$OUT/bls/boot/b/Image" ] && bad "bls: the uncompressed kernel was left in slot b"
+[ "$(fdtget "$OUT/bls/boot/b/sm7675-anbernic-rg-dds.dtb" /soc@0/ufshc@1d84000 status)" = disabled ] || bad "bls: slot b's device tree isn't the package's"
+[ -f "$OUT/bls/boot/loader/entries/banana-b.conf" ] || bad "bls: slot b has no boot entry"
+grep -q '^linux /b/Image.gz$' "$OUT/bls/boot/loader/entries/banana-b.conf" || bad "bls: slot b's entry doesn't name its kernel: $(cat "$OUT/bls/boot/loader/entries/banana-b.conf")"
+grep -q '^devicetree /b/sm7675-anbernic-rg-dds.dtb$' "$OUT/bls/boot/loader/entries/banana-b.conf" || bad "bls: slot b's entry doesn't name its device tree"
+grep -q 'root=PARTLABEL=banana-root-b' "$OUT/bls/boot/loader/entries/banana-b.conf" || bad "bls: slot b's entry doesn't name its root"
+[ "$(trial bls)" = "b a 0" ] || bad "bls: after a good apply the trial is '$(trial bls)', not 'b a 0'"
+echo b > "$OUT/bls/run/slot"    # the restart after the apply
+runbls bls switch a || bad "bls: Previous version back to a refused"
+[ "$(dfltbls bls)" = banana-a ] || bad "bls: back to a didn't happen: $(dfltbls bls)"
+[ "$(trial bls)" = "a b 0" ] || bad "bls: back to a left the trial '$(trial bls)', not 'a b 0'"
+# a package whose device tree isn't the one slot b's entry names: the slot's entry is rewritten from the package,
+# so the old tree's entry never points at a missing file
+runbls bls apply "$(pkgbls bls 0.5.4 y)" || bad "bls: the second apply failed"
+grep -q "^devicetree /a/sm7675-anbernic-rg-dds.dtb$" "$OUT/bls/boot/loader/entries/banana-a.conf" || bad "bls: slot a's entry lost its device tree"
+echo b > "$OUT/bls/run/slot"; runbls bls switch a || bad "bls: couldn't select slot a before rejection checks"
+echo a > "$OUT/bls/run/slot"
+# Invalid DDS payloads are rejected before slot b is touched; BLS cannot use the universal or RG DS package.
+rejectbls() {
+    name=$1; package=$2
+    cp "$OUT/bls/dev/mmcblk0p3" "$OUT/$name.root-before"
+    runbls bls apply "$package" && bad "bls: accepted invalid $name package"
+    cmp -s "$OUT/$name.root-before" "$OUT/bls/dev/mmcblk0p3" || bad "bls: $name package changed the inactive root"
+    [ "$(dfltbls bls)" = banana-a ] || bad "bls: $name package changed the default"
+}
+P=$(pkgbls bls 0.5.5 z)
+TMP=$OUT/bls/bad-gzip; mkdir -p "$TMP"; tar -xf "$P" -C "$TMP"
+U=$(echo "$TMP"/*); printf 'not gzip\n' > "$U/Image"; (cd "$U" && sha256sum Image ./*.dtb rootfs.squashfs boot-confirm | sed 's# \./# #' > sha256sums)
+tar -cf "$OUT/bls/bad-gzip.tar" -C "$TMP" "$(basename "$U")"
+rejectbls "bad-gzip" "$OUT/bls/bad-gzip.tar"
+TMP=$OUT/bls/bad-dtb; mkdir -p "$TMP"; tar -xf "$P" -C "$TMP"
+U=$(echo "$TMP"/*)
+cat > "$TMP/bad.dts" <<'EOF'
+/dts-v1/;
+/ {
+    soc@0 {
+        ufshc@1d84000 { status = "okay"; };
+        phy@1d80000 { status = "disabled"; };
+        crypto@1d88000 { status = "disabled"; };
+    };
+};
+EOF
+dtc -q -I dts -O dtb -o "$U/sm7675-anbernic-rg-dds.dtb" "$TMP/bad.dts"
+(cd "$U" && sha256sum Image ./*.dtb rootfs.squashfs boot-confirm | sed 's# \./# #' > sha256sums)
+tar -cf "$OUT/bls/bad-dtb.tar" -C "$TMP" "$(basename "$U")"
+rejectbls "bad-dtb" "$OUT/bls/bad-dtb.tar"
+TMP=$OUT/bls/foreign; mkdir -p "$TMP"; tar -xf "$P" -C "$TMP"
+U=$(echo "$TMP"/*); echo universal > "$U/board"; (cd "$U" && sha256sum Image ./*.dtb rootfs.squashfs boot-confirm | sed 's# \./# #' > sha256sums)
+tar -cf "$OUT/bls/foreign.tar" -C "$TMP" "$(basename "$U")"
+rejectbls "foreign" "$OUT/bls/foreign.tar"
+TMP=$OUT/bls/extra-dtb; mkdir -p "$TMP"; tar -xf "$P" -C "$TMP"
+U=$(echo "$TMP"/*); cp "$U/sm7675-anbernic-rg-dds.dtb" "$U/unexpected.dtb"; (cd "$U" && sha256sum Image ./*.dtb rootfs.squashfs boot-confirm | sed 's# \./# #' > sha256sums)
+tar -cf "$OUT/bls/extra-dtb.tar" -C "$TMP" "$(basename "$U")"
+rejectbls "extra-dtb" "$OUT/bls/extra-dtb.tar"
+# A BLS operation must have the card/slot identity rcS recorded; it must not guess a target.
+blscard norun; P=$(pkgbls norun 0.5.6 q); rm "$OUT/norun/run/disk"
+runbls norun apply "$P" && bad "bls: applied without the running disk identity"
+[ "$(head -c 1 "$OUT/norun/dev/mmcblk0p3")" = 3 ] || bad "bls: missing disk identity wrote the inactive root"
+blscard noslot; P=$(pkgbls noslot 0.5.7 r); echo invalid > "$OUT/noslot/run/slot"
+runbls noslot apply "$P" && bad "bls: applied without a valid running slot"
+[ "$(head -c 1 "$OUT/noslot/dev/mmcblk0p3")" = 3 ] || bad "bls: invalid slot identity wrote the inactive root"
+listed=$(env PATH="$OUT/bls/bin:$PATH" BANANA_RUN="$OUT/bls/run" BANANA_DATA="$OUT/bls/data/banana" \
+    BANANA_BOOT="$OUT/bls/boot" BANANA_BOARD=rgdds bash --posix "$OUT/bls/update" list)
+echo "$listed" | grep -q 'banana-rgdds-0.5.5.update.tar.*rgdds$' || bad "bls: local package list doesn't identify rgdds names"
+blscard badentry
+mkdir -p "$OUT/badentry/boot/b"
+cp "$OUT/badentry/boot/a/Image.gz" "$OUT/badentry/boot/b/Image.gz"
+cp "$OUT/badentry/boot/a/sm7675-anbernic-rg-dds.dtb" "$OUT/badentry/boot/b/sm7675-anbernic-rg-dds.dtb"
+sed -e 's#/a/#/b/#g' -e 's/banana-root-a/banana-root-b/' \
+    "$OUT/badentry/boot/loader/entries/banana-a.conf" > "$OUT/badentry/boot/loader/entries/banana-b.conf"
+sed -i 's/options root=PARTLABEL=banana-root-b/options root=PARTLABEL=banana-root-b root=PARTLABEL=banana-root-a/' \
+    "$OUT/badentry/boot/loader/entries/banana-b.conf"
+runbls badentry switch b && bad "bls: switched to an entry with duplicate roots"
+[ "$(dfltbls badentry)" = banana-a ] || bad "bls: duplicate-root entry changed the default"
+blscard incomplete
+mkdir -p "$OUT/incomplete/boot/b"
+cp "$OUT/incomplete/boot/a/Image.gz" "$OUT/incomplete/boot/b/Image.gz"
+cp "$OUT/incomplete/boot/a/sm7675-anbernic-rg-dds.dtb" "$OUT/incomplete/boot/b/sm7675-anbernic-rg-dds.dtb"
+sed -e 's#/a/#/b/#g' -e 's/banana-root-a/banana-root-b/' \
+    "$OUT/incomplete/boot/loader/entries/banana-a.conf" > "$OUT/incomplete/boot/loader/entries/banana-b.conf"
+rm "$OUT/incomplete/boot/b/sm7675-anbernic-rg-dds.dtb"
+runbls incomplete switch b && bad "bls: switched to an entry with a missing device tree"
+[ "$(dfltbls incomplete)" = banana-a ] || bad "bls: incomplete target entry changed the default"
+blscard missingloader
+rm "$OUT/missingloader/boot/loader/loader.conf"
+mkdir -p "$OUT/missingloader/boot/extlinux"
+printf 'DEFAULT a\n' > "$OUT/missingloader/boot/extlinux/extlinux.conf"
+P=$(pkgbls missingloader 0.5.8 m)
+runbls missingloader apply "$P" && bad "bls: applied with no OpenABL loader.conf"
+[ ! -e "$OUT/missingloader/boot/extlinux/extlinux.conf.new" ] || bad "bls: DDS wrote an extlinux fallback"
+[ "$(head -c 1 "$OUT/missingloader/dev/mmcblk0p3")" = 3 ] || bad "bls: missing loader.conf changed the inactive root"
+
 
 [ $fails = 0 ] && echo "update-apply: all passed ($SH)"
 exit $((fails > 0))

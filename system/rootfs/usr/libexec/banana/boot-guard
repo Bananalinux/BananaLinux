@@ -18,17 +18,52 @@
 #                         before: boot-progress.1.txt);
 #                         the last reset's pstore records are named at the top.
 # /boot/trial: "<slot on trial> <slot to go back to> <starts so far>". A rollback is noted in /boot/rolled-back, and
-# in banana/logs/updates.log when /data is up. U-Boot boots extlinux.conf's DEFAULT; a kernel that dies before rcS
-# runs, or a broken extlinux.conf, can't be helped from here (docs/BOOT-GUARD.md).
+# in banana/logs/updates.log when /data is up. The boot menu's default decides (extlinux.conf's DEFAULT on the
+# RK3568 RG DS, loader.conf's default entry on the SM7675 RG DDS); a kernel that dies before rcS runs, or a broken
+# menu file, can't be helped from here (docs/BOOT-GUARD.md).
 # BOOTGUARD_ROOT puts another tree in front of /boot, /run and /data, BOOTGUARD_REBOOT replaces the restart (the test).
 R=${BOOTGUARD_ROOT:-}
 BOOT=$R/boot
 RUN=$R/run/banana
 LOGS=$R/data/banana/logs
 TRIAL=$BOOT/trial
+# the boot partition's layout: extlinux.conf (U-Boot) or OpenABL's BLS entries (loader/loader.conf names the default
+# entry, loader/entries/banana-<slot>.conf the slot's kernel, device tree and root)
+BOARD=$(cat "$R/etc/banana/board" 2>/dev/null)
+SCHEME=extlinux
 CONF=$BOOT/extlinux/extlinux.conf
+if [ "$BOARD" = rgdds ] || { [ ! -f "$CONF" ] && [ -d "$BOOT/loader/entries" ]; }; then
+    SCHEME=bls; CONF=$BOOT/loader/loader.conf
+fi
 WAIT=${BOOTGUARD_WAIT:-120}
 MISSES=2
+kernel_of() { [ $SCHEME = bls ] && [ -f "$BOOT/$1/Image.gz" ] && echo Image.gz || echo Image; }
+bls_entry() { echo "$BOOT/loader/entries/banana-$1.conf"; }
+bls_loader_ok() {   # bls_loader_ok <slot> <loader.conf>: its default names the slot's entry, which is whole
+    awk -v slot="$1" '
+        $1 == "default" { ok = ($2 == "banana-" slot) }
+        END { exit !ok }
+    ' "$2" || return 1
+    _e=$(bls_entry "$1")
+    [ -f "$_e" ] || return 1
+    [ -s "$BOOT/$1/Image.gz" ] && [ -s "$BOOT/$1/sm7675-anbernic-rg-dds.dtb" ] || return 1
+    awk -v slot="$1" '
+        $1 == "linux" { kernels++; kernel = $2 }
+        $1 == "devicetree" { trees++; dtb = $2 }
+        $1 == "options" {
+            for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                roots++
+                if ($i == "root=PARTLABEL=banana-root-" slot) goodroot = 1
+            }
+        }
+        END {
+            sub(/^\//, "", kernel); sub(/^\//, "", dtb)
+            exit !(kernels == 1 && kernel == slot "/Image.gz" &&
+                trees == 1 && dtb == slot "/sm7675-anbernic-rg-dds.dtb" &&
+                roots == 1 && goodroot)
+        }
+    ' "$_e"
+}
 
 slot=$(cat "$RUN/slot" 2>/dev/null)
 say() {
@@ -102,17 +137,26 @@ rollback() {   # rollback <now|clean> <why>; exits once the rollback is written
     how=$1; why=$2
     say "slot $new didn't start ($why): back to slot $prev"
     boot_rw || { rollback_failed "the boot partition can't be made writable"; return 1; }
-    # never touch the running slot: only the other slot's kernel and the label it already had are used
-    [ -s "$BOOT/$prev/Image" ] || { rollback_failed "slot $prev has no kernel"; return 1; }
+    # never touch the running slot: only the other slot's kernel and entry it already had are used
+    [ -s "$BOOT/$prev/$(kernel_of "$prev")" ] || { rollback_failed "slot $prev has no kernel"; return 1; }
+    if [ $SCHEME = bls ]; then
+        [ -f "$CONF" ] || { rollback_failed "loader.conf is missing"; return 1; }
+        [ -f "$(bls_entry $prev)" ] || { rollback_failed "slot $prev has no boot entry"; return 1; }
+        { grep -v '^default[[:space:]]' "$CONF" 2>/dev/null; echo "default banana-$prev"; } > "$CONF.new" || {
+            rm -f "$CONF.new"; rollback_failed "the new loader.conf can't be written"; return 1; }
+        bls_loader_ok "$prev" "$CONF.new" || {
+            rm -f "$CONF.new"; rollback_failed "the new loader.conf is not right"; return 1; }
+    else
     grep -qx "LABEL $prev" "$CONF" 2>/dev/null || { rollback_failed "slot $prev has no extlinux label"; return 1; }
     extlinux_fdt_ok "$prev" "$CONF" || { rollback_failed "slot $prev has no device tree"; return 1; }
     sed "s/^DEFAULT .*/DEFAULT $prev/" "$CONF" > "$CONF.new" || {
         rm -f "$CONF.new"; rollback_failed "the new extlinux.conf can't be written"; return 1; }
     extlinux_ok "$prev" "$CONF.new" || {
         rm -f "$CONF.new"; rollback_failed "the new extlinux.conf is not right"; return 1; }
+    fi
     sync
     mv -f "$CONF.new" "$CONF" || {
-        rm -f "$CONF.new"; rollback_failed "the new extlinux.conf can't replace the old one"; return 1; }
+        rm -f "$CONF.new"; rollback_failed "the new boot menu file can't replace the old one"; return 1; }
     sync
     rm -f "$TRIAL"; sync
     put "$BOOT/rolled-back" "$(date '+%Y-%m-%d %H:%M:%S') slot $new didn't start ($why); back to slot $prev" ||

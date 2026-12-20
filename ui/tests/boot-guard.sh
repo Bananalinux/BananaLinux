@@ -247,5 +247,72 @@ wait_line "$OUT/hang/data/banana/logs/boot-progress.txt" "boot complete: the men
     bad "hang: the breadcrumbs don't say the menu is up once it is"
 kill "$HANG" 2>/dev/null; wait "$HANG" 2>/dev/null
 
+# 14. the RG DDS card (OpenABL's BLS entries instead of extlinux.conf): a trial boot of b whose menu never comes up
+# goes back to a in loader.conf's default, b's entry untouched; with the menu up the trial is cleared and b kept
+blscard() {
+    F=$OUT/$1; rm -rf "${F:?}"
+    mkdir -p "$F"/{boot/loader/entries,boot/a,boot/b,run/banana,data/banana/logs,proc,sys/fs/pstore,dev,bin,etc/banana}
+    echo rgdds > "$F/etc/banana/board"
+    printf 'default banana-a\ntimeout 0\n' > "$F/boot/loader/loader.conf"
+    cat > "$F/dds.dts" <<'EOF'
+/dts-v1/;
+/ {
+    soc@0 {
+        ufshc@1d84000 { status = "disabled"; };
+        phy@1d80000 { status = "disabled"; };
+        crypto@1d88000 { status = "disabled"; };
+    };
+};
+EOF
+    for s in a b; do
+        echo "kernel-$s" | gzip -9 -n > "$F/boot/$s/Image.gz"
+        dtc -q -I dts -O dtb -o "$F/boot/$s/sm7675-anbernic-rg-dds.dtb" "$F/dds.dts"
+        printf '1\n' > "$F/boot/$s/boot-confirm"
+        printf 'title BananaOS (slot %s)\nlinux /%s/Image.gz\ndevicetree /%s/sm7675-anbernic-rg-dds.dtb\noptions root=PARTLABEL=banana-root-%s rootfstype=squashfs ro rootwait quiet\n' \
+            "$s" "$s" "$s" "$s" > "$F/boot/loader/entries/banana-$s.conf"
+    done
+    rm "$F/dds.dts"
+    echo a > "$F/run/banana/slot"
+    echo "$F/dev/mmcblk0" > "$F/run/banana/disk"
+    printf '#!/bin/sh\necho "$1" >> %s/rebooted\n' "$F" > "$F/reboot"; chmod +x "$F/reboot"
+}
+blsonb() {   # blsonb <case>: the trial slot b is running, loader.conf's default names it
+    echo b > "$OUT/$1/run/banana/slot"
+    sed -i 's/^default .*/default banana-b/' "$OUT/$1/boot/loader/loader.conf"
+    printf 'b a 0\n' > "$OUT/$1/boot/trial"
+}
+blsdflt() { sed -n 's/^default[[:space:]]*//p' "$OUT/$1/boot/loader/loader.conf" | head -n 1; }
+blscard blstimeout; blsonb blstimeout
+run blstimeout early
+WAIT=1 run blstimeout wait b a
+[ "$(cat "$OUT/blstimeout/rebooted" 2>/dev/null)" = clean ] || bad "blstimeout: no clean restart after the wait"
+[ "$(blsdflt blstimeout)" = banana-a ] || bad "blstimeout: the default is $(blsdflt blstimeout), not banana-a"
+[ -e "$OUT/blstimeout/boot/trial" ] && bad "blstimeout: the trial stayed after the rollback"
+[ "$(gzip -dc "$OUT/blstimeout/boot/b/Image.gz")" = kernel-b ] || bad "blstimeout: the rollback touched slot b's kernel"
+grep -q '^linux /b/Image.gz$' "$OUT/blstimeout/boot/loader/entries/banana-b.conf" || bad "blstimeout: the rollback touched slot b's entry"
+blscard blsup; blsonb blsup
+run blsup early
+touch "$OUT/blsup/run/banana/boot-ok"
+run blsup wait b a
+[ -e "$OUT/blsup/boot/rebooted" ] && bad "blsup: a boot whose menu came up restarted"
+[ -e "$OUT/blsup/boot/trial" ] && bad "blsup: the menu coming up didn't clear the trial"
+[ "$(blsdflt blsup)" = banana-b ] || bad "blsup: the default moved to $(blsdflt blsup) though the menu came up"
+# A malformed previous BLS entry (two root= arguments) must stop rollback rather than leave a bad default.
+blscard blsbadentry; blsonb blsbadentry
+printf 'b a 2\n' > "$OUT/blsbadentry/boot/trial"
+sed -i 's/options root=PARTLABEL=banana-root-a/options root=PARTLABEL=banana-root-a root=PARTLABEL=banana-root-b/' \
+    "$OUT/blsbadentry/boot/loader/entries/banana-a.conf"
+run blsbadentry early
+[ "$(blsdflt blsbadentry)" = banana-b ] || bad "blsbadentry: rollback accepted a duplicate root= entry"
+[ -e "$OUT/blsbadentry/boot/rollback-failed" ] || bad "blsbadentry: refused rollback wasn't recorded"
+[ "$(cat "$OUT/blsbadentry/boot/trial")" = "b a 2" ] || bad "blsbadentry: refused rollback cleared the trial"
+blscard blsmissingconf; blsonb blsmissingconf
+rm "$OUT/blsmissingconf/boot/loader/loader.conf"
+printf 'b a 2\n' > "$OUT/blsmissingconf/boot/trial"
+run blsmissingconf early
+[ ! -e "$OUT/blsmissingconf/boot/extlinux/extlinux.conf" ] || bad "blsmissingconf: DDS fell back to extlinux"
+[ -e "$OUT/blsmissingconf/boot/rollback-failed" ] || bad "blsmissingconf: missing loader.conf wasn't recorded"
+[ "$(cat "$OUT/blsmissingconf/boot/trial")" = "b a 2" ] || bad "blsmissingconf: missing loader.conf cleared the trial"
+
 [ $fails = 0 ] && echo "boot-guard: all passed"
 exit $((fails > 0))
