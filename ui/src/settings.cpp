@@ -19,6 +19,7 @@
 #include "gba/host.h"
 #include "nds/pages.h"
 #include <fcntl.h>
+#include <linux/input.h>
 #include <sys/file.h>
 #include <algorithm>
 #include <thread>
@@ -2282,10 +2283,28 @@ namespace banana
 		}
 	}
 
+	// a finger sliding on the bottom panel: on the keyboard's text, the cursor goes where it is
+	bool Settings::touchMove(float x, float y)
+	{
+		(void)y;
+		if (!caretDrag || !downOnRow || page != KEYBOARD) return false;
+		size_t at = caretAt(24, kbRoom(), x / s - 38);
+		if (at == caret()) return false;
+		pwAt = at;
+		return true;
+	}
+
 	Settings::Result Settings::touch(float x, float y, bool down)
 	{
 		float cx = x / s, cy = y / s;
-		if (down) { downX = cx; downY = cy; downOnRow = true; return NONE; }
+		if (down)
+		{
+			downX = cx; downY = cy; downOnRow = true;
+			// the keyboard's text: the cursor under the finger at once, and following it as it slides (touchMove)
+			caretDrag = page == KEYBOARD && !pw.empty() && cy >= 12 && cy <= 68;
+			if (caretDrag) { pwAt = caretAt(24, kbRoom(), cx - 38); return MOVED; }
+			return NONE;
+		}
 		if (!downOnRow) return NONE;
 		downOnRow = false;
 		if (hotAsk)
@@ -3986,18 +4005,19 @@ namespace banana
 			// (https:// or http:// replaces one typed before it: the protocol is said once)
 			if (k.back() == '/' && k.size() > 1)
 			{
-				size_t at = pw.find("://");
-				if (at != std::string::npos) pw = pw.substr(at + 3);
+				size_t at = pw.find("://"), c = caret();
+				if (at != std::string::npos) { pw = pw.substr(at + 3); c = c > at + 3 ? c - (at + 3) : 0; }
 				pw = k + pw;
+				pwAt = c + k.size();
+				if (pw.size() > entryMax) pw.resize(entryMax);
 			}
-			else pw += k;
-			if (pw.size() > entryMax) pw.resize(entryMax);
+			else typeAtCaret(k);
 			message.clear();
 			return MOVED;
 		}
 		if (row < 4)
 		{
-			if (pw.size() < entryMax) pw += keyChar(urlKeys(), layer, row, col);
+			typeAtCaret(std::string(1, keyChar(urlKeys(), layer, row, col)));
 			message.clear();
 			return MOVED;
 		}
@@ -4005,8 +4025,8 @@ namespace banana
 		{
 		case 0: layer = layer == 1 ? 0 : 1; break;
 		case 1: layer = layer == 2 ? 0 : 2; break;
-		case 2: if (pw.size() < entryMax) pw += ' '; break;
-		case 3: popChar(pw); break;
+		case 2: typeAtCaret(" "); break;
+		case 3: deleteBack(); break;
 		case 4: return finishEntry();
 		}
 		message.clear();
@@ -4019,6 +4039,97 @@ namespace banana
 	{
 		while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80) t.pop_back();
 		if (!t.empty()) t.pop_back();
+	}
+
+	// ---- the keyboard's text cursor: typing and deleting where it is, L and R or a tap on the field to move it ----
+	void Settings::typeAtCaret(const std::string& t)
+	{
+		size_t c = caret();
+		if (pw.size() >= entryMax) return;
+		std::string s = t.substr(0, entryMax - pw.size());
+		pw.insert(c, s);
+		pwAt = c + s.size();
+	}
+
+	void Settings::deleteBack()
+	{
+		size_t c = caret();
+		if (!c) return;
+		size_t b = c - 1;
+		while (b > 0 && ((unsigned char)pw[b] & 0xC0) == 0x80) b--;	// (a whole UTF-8 sequence)
+		pw.erase(b, c - b);
+		pwAt = b;
+	}
+
+	void Settings::caretStep(int d)
+	{
+		size_t c = caret();
+		if (d < 0 && c > 0) { c--; while (c > 0 && ((unsigned char)pw[c] & 0xC0) == 0x80) c--; }
+		else if (d > 0 && c < pw.size()) { c++; while (c < pw.size() && ((unsigned char)pw[c] & 0xC0) == 0x80) c++; }
+		pwAt = c;
+	}
+
+	float Settings::layoutWidth(const std::string& t, float size)
+	{
+		if (t.empty() || !M) return 0;
+		rnds::TextStyle st;
+		st.font = M; st.size = size;
+		return rnds::layoutLine(rnds::utf8to32(t), st).width;
+	}
+
+	Settings::KbView Settings::kbView(float size, float room)
+	{
+		AsNamed named(*this);	// (what was typed, as it is)
+		KbView v;
+		size_t c = caret();
+		std::string pre = pw.substr(0, c), post = pw.substr(c);
+		// what is after the cursor keeps up to half the room, the rest is for what is before it (where the typing is)
+		float lroom = post.empty() ? room : std::max(room / 2, room - layoutWidth(post, size));
+		v.left = pre.empty() ? "" : fitEnd(pre, true, size, lroom);
+		v.dots = v.left != pre;
+		v.from = v.dots ? c - (v.left.size() - 3) : 0;
+		if (!post.empty()) v.right = fit(post, true, size, std::max(0.f, room - layoutWidth(v.left, size)));
+		return v;
+	}
+
+	std::string Settings::kbCount()
+	{
+		// the length of a password; for a search the games it finds (a bare number there read as a match count)
+		std::string n = std::to_string(pw.size());
+		if (entry == ENTRY_SEARCH && searchCount)
+		{
+			int m = pw.empty() ? -1 : searchCount(pw);
+			n = m < 0 ? "" : m == 0 ? "No games" : std::to_string(m) + (m == 1 ? " game" : " games");
+		}
+		return n;
+	}
+
+	float Settings::kbRoom()
+	{
+		float nw = text(kbCount(), true, 17, 0, 0, Color(), false, 0, true);
+		return std::min(500.f, 600 - nw - 16 - 40);	// the text stops short of it
+	}
+
+	size_t Settings::caretAt(float size, float room, float x)
+	{
+		KbView v = kbView(size, room);
+		size_t best = v.from;
+		float bestD = std::fabs(x - (v.dots ? layoutWidth("...", size) : 0));
+		// each character's edge in the shown text: the left part's, then the right part's (its "..." not a place)
+		auto scan = [&](const std::string& part, size_t skip, size_t base, float x0, size_t end)
+		{
+			for (size_t i = skip; i <= end; i++)
+			{
+				if (i < part.size() && ((unsigned char)part[i] & 0xC0) == 0x80) continue;
+				float d = std::fabs(x - (x0 + layoutWidth(part.substr(0, i), size)));
+				if (d < bestD) { bestD = d; best = base + i - skip; }
+			}
+		};
+		AsNamed named(*this);
+		scan(v.left, v.dots ? 3 : 0, v.from, 0, v.left.size());
+		size_t rend = v.right == pw.substr(caret()) ? v.right.size() : v.right.size() - std::min<size_t>(3, v.right.size());	// (cut: "..." at its end)
+		scan(v.right, 0, caret(), layoutWidth(v.left, size), rend);
+		return std::min(best, pw.size());
 	}
 
 	Settings::Result Settings::pressKeyboard(Key k)
@@ -4038,11 +4149,16 @@ namespace banana
 		case Key::B:
 			if (pw.empty() && entry == ENTRY_SEARCH) { close(); return CLOSED; }
 			if (pw.empty()) { page = entryBack; message.clear(); return MOVED; }
-			popChar(pw);
+			deleteBack();
 			return MOVED;
 		case Key::X: layer = layer == 1 ? 0 : 1; return MOVED;
-		case Key::L: layer = layer == 2 ? 0 : 2; return MOVED;	// the symbols
-		case Key::Y: if (pw.size() < entryMax) pw += ' '; return MOVED;
+		case Key::L: case Key::R:
+			// L2 and R2 (which come as L and R): the symbols; L and R: the text cursor
+			if (pressCode == BTN_TL2 || pressCode == BTN_TR2) { layer = layer == 2 ? 0 : 2; return MOVED; }
+			caretStep(k == Key::L ? -1 : 1);
+			return MOVED;
+		case Key::OTHER: layer = layer == 2 ? 0 : 2; return MOVED;	// (the address keyboard's L2 chip, tapped)
+		case Key::Y: typeAtCaret(" "); return MOVED;
 		case Key::START: return keyboardKey(4, FKEYS[4].c0);
 		case Key::SELECT:
 			// Files' names and its servers' fields: back with nothing changed (B takes a character off, and Rename starts with
@@ -4084,6 +4200,8 @@ namespace banana
 	{
 		(void)cx; (void)cy;
 		if (downY >= 418 && downY <= 466) return pressKeyboard(chipAt(keyboardChips(), downX));
+		// a tap on the text: the cursor went there as the finger touched it (and followed a slide along it); it stays
+		if (caretDrag) { caretDrag = false; return MOVED; }
 		int row = (int)std::floor((downY - KY) / KROW);
 		if (row < 0 || row > 4 || downY - KY - row * KROW > KH) return NONE;
 		int col = (int)std::floor((downX - KX) / KPITCH);
@@ -4449,14 +4567,16 @@ namespace banana
 		box("slot", true, 50, 150, 540, 56);
 		// the end of the password when it is longer than the field
 		float w = 0;
+		bool atEnd = caret() == pw.size();
 		if (!pw.empty())	// (what was typed, as it is)
 		{
 			AsNamed named(*this);
-			std::string shown = fitEnd(pw, true, 22, 480);
-			w = text(shown, true, 22, 0, 0, p.ink, false, 0, true);
-			text(shown, true, 22, 70, 165, p.ink);
+			KbView v = kbView(22, 480);
+			w = layoutWidth(v.left, 22);
+			text(v.left + v.right, true, 22, 70, 165, p.ink);
 		}
-		be->fill(std::round(X(72 + w)), std::round(X(166)), std::round(X(10)), std::round(X(24)), p.accent);	// the cursor
+		// the cursor: a block after the text, a bar between two characters
+		be->fill(std::round(X(atEnd ? 72 + w : 70 + w)), std::round(X(166)), std::round(X(atEnd ? 10 : 3)), std::round(X(24)), p.accent);
 		std::string n = std::to_string(pw.size()) + (pw.size() == 1 ? " character" : " characters");
 		if (entry == ENTRY_SEARCH && searchCount)
 		{
@@ -4467,20 +4587,20 @@ namespace banana
 		std::string help = !message.empty() ? message
 			: !entryHelp.empty() ? entryHelp
 			: entry == ENTRY_SEARCH ? "A types the key, B deletes, X capitals, Y a space, START searches: the games found open as a shelf of their own, first on the shelf. Part of a name is enough; an empty search takes the shelf away."
-			: entry == ENTRY_WIFI ? "A types the key, B deletes, X capitals, L symbols, Y a space, START joins. Or tap the keys. The password is kept in banana/wifi.conf on the card."
-			: entry == ENTRY_HS_ADDR ? "Romhost's address: its name or IP, and :port when it isn't 8092. A types the key, B deletes, L symbols (the dot and colon), START when it is typed."
-			: entry == ENTRY_HS_URL ? "As in a browser: romm.example.com, 192.168.1.20, or a full URL. L: symbols, and keys for https://, .com and the like. START when it is typed."
+			: entry == ENTRY_WIFI ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START joins. Or tap the keys. The password is kept in banana/wifi.conf on the card."
+			: entry == ENTRY_HS_ADDR ? "Romhost's address: its name or IP, and :port when it isn't 8092. A types the key, B deletes, L2 symbols (the dot and colon), L and R move the cursor, START when it is typed."
+			: entry == ENTRY_HS_URL ? "As in a browser: romm.example.com, 192.168.1.20, or a full URL. L2: symbols, and keys for https://, .com and the like. L and R move the cursor. START when it is typed."
 			: entry == ENTRY_HS_PORT ? "Only if RomM isn't on the usual port (443 for HTTPS, 80 for HTTP); empty for the usual. START when it is typed."
-			: entry == ENTRY_HS_NAME ? "A types the key, B deletes, X capitals, L symbols, Y a space, START renames it in RomM."
+			: entry == ENTRY_HS_NAME ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START renames it in RomM."
 			: entry == ENTRY_HS_SLOT ? "A slot of your own naming: letters, digits, spaces, - and _. Only devices set to the same slot share a game's save; Grout and RomM's page use Autosave. Empty for Autosave. START when it is typed."
-			: entry == ENTRY_BETA_PASS ? "The beta testers' password for BananaOS's test builds. A types the key, B deletes, X capitals, L symbols, Y a space, START checks it with bananaos-cfw.dev. It is kept on the card for the updater only."
+			: entry == ENTRY_BETA_PASS ? "The beta testers' password for BananaOS's test builds. A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START checks it with bananaos-cfw.dev. It is kept on the card for the updater only."
 			: entry == ENTRY_HS_CODE && hsKind == "romm" ? "In RomM: Settings > Client API Tokens > Pair device shows a code like ABCD-1234, good for 60 seconds. A client token (rmm_...) works too. START when it is typed."
 			: entry == ENTRY_HS_CODE ? "The code Homeport shows under ROMs > Pair a device. START when it is typed."
-			: entry == ENTRY_DS_NAME ? "A types the key, B deletes, X capitals, L symbols, Y a space, START when it is typed. Kept in both emulators' settings (DraStic's drastic.cfg, BananaDS's bananads.conf)."
-			: entry == ENTRY_GAME_NAME || entry == ENTRY_GAME_SORT ? "A types the key, B deletes, X capitals, L symbols, Y a space, START when it is typed. Kept in banana/game-titles.tsv on the card."
-			: entry == ENTRY_ART_SEARCH ? "A types the key, B deletes, X capitals, L symbols, Y a space, START looks. A few words of the name are enough: the closest names come first."
-			: entry == ENTRY_GET_SEARCH ? "A types the key, B deletes, X capitals, L symbols, Y a space, START searches the server's games: part of a title or a file name is enough. Nothing typed: every game again."
-			: "A types the key, B deletes, X capitals, L symbols, Y a space, START when it is typed. Or tap the keys. Accounts are kept in banana/accounts.conf on the card.";
+			: entry == ENTRY_DS_NAME ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START when it is typed. Kept in both emulators' settings (DraStic's drastic.cfg, BananaDS's bananads.conf)."
+			: entry == ENTRY_GAME_NAME || entry == ENTRY_GAME_SORT ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START when it is typed. Kept in banana/game-titles.tsv on the card."
+			: entry == ENTRY_ART_SEARCH ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START looks. A few words of the name are enough: the closest names come first."
+			: entry == ENTRY_GET_SEARCH ? "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START searches the server's games: part of a title or a file name is enough. Nothing typed: every game again."
+			: "A types the key, B deletes, X capitals, L2 symbols, L and R move the cursor, Y a space, START when it is typed. Or tap the keys. Accounts are kept in banana/accounts.conf on the card.";
 		wrapped(help, 20, 50, 252, 540, 6, message.empty() ? p.muted : p.accent);
 		be->endScreen();
 
@@ -4489,27 +4609,23 @@ namespace banana
 		// the text being typed, here too, so the keys and what they make are seen together
 		box("slot", true, 18, 12, 604, 56);
 		{
-			// at the right: the length of a password; for a search the games it finds (a bare number there read as a
-			// match count)
-			std::string n = std::to_string(pw.size());
-			if (entry == ENTRY_SEARCH && searchCount)
-			{
-				int m = pw.empty() ? -1 : searchCount(pw);
-				n = m < 0 ? "" : m == 0 ? "No games" : std::to_string(m) + (m == 1 ? " game" : " games");
-			}
+			// at the right: the length of a password; for a search the games it finds (kbCount)
+			std::string n = kbCount();
 			float nw = text(n, true, 17, 0, 0, p.muted, false, 0, true);
-			const float room = std::min(500.f, 600 - nw - 16 - 40);	// the text stops short of it
+			const float room = kbRoom();	// the text stops short of it
 			float tw = 0;
+			bool atEnd = caret() == pw.size();
 			// (empty: the hint after the cursor, which is drawn at 40..50 and hid its first letter: "0 characters at most")
 			if (pw.empty()) text(entrySub.empty() ? "Type here" : entrySub, true, 22, 58, 28, p.muted);
 			else
 			{
 				AsNamed named(*this);	// (what was typed, as it is)
-				std::string t = fitEnd(pw, true, 24, room);
-				tw = text(t, true, 24, 0, 0, p.ink, false, 0, true);
-				text(t, true, 24, 38, 27, p.ink);
+				KbView v = kbView(24, room);
+				tw = layoutWidth(v.left, 24);
+				text(v.left + v.right, true, 24, 38, 27, p.ink);
 			}
-			be->fill(std::round(X(40 + tw)), std::round(X(26)), std::round(X(10)), std::round(X(28)), p.accent);	// the cursor
+			// the cursor: a block after the text, a bar between two characters (L and R or a tap move it)
+			be->fill(std::round(X(atEnd ? 40 + tw : 38 + tw)), std::round(X(26)), std::round(X(atEnd ? 10 : 3)), std::round(X(28)), p.accent);
 			text(n, true, 17, 600 - nw, 31, p.muted);
 		}
 		// the keys: the selected one in the menu's yellow, the others light on dark
@@ -4560,9 +4676,9 @@ namespace banana
 		// Files' names: SELECT leaves it as it was, in Y Space's place (five chips don't fit the 640 px row; Y still types
 		// a space, as the Space key and the help say)
 		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
-		// a server's address: L's keys that type a piece of an address, named where the buttons are, since only the help
+		// a server's address: L2's keys that type a piece of an address, named where the buttons are, since only the help
 		// said where they were, in Y Space's place (an address has no spaces)
-		else if (entry == ENTRY_HS_URL) cs.push_back({ Key::L, "L", layer == 2 ? "abc" : ".com, https://" });
+		else if (entry == ENTRY_HS_URL) cs.push_back({ Key::OTHER, "L2", layer == 2 ? "abc" : ".com, https://" });
 		else cs.push_back({ Key::Y, "Y", "Space" });
 		cs.push_back({ Key::START, "START", entry == ENTRY_WIFI ? "Join" : "Done", true });
 		return cs;
@@ -7712,6 +7828,7 @@ namespace banana
 		// (a server's address, a start folder, a password: up to 255)
 		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : 63;
 		pw = start;
+		pwAt = std::string::npos; caretDrag = false;
 		layer = 0; krow = 1; kcol = 0;
 		message.clear();
 		page = KEYBOARD;
