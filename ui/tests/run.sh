@@ -1433,12 +1433,13 @@ for qn in "sed:1" "sedcs:1" "szd dx:1" "sedx:0" "rpg:2"; do
 done
 # Settings' Infinite scroll off: every theme's home row stops at its first system (left there moves nothing), the
 # older built-in themes' (Light, Dark, Carts: no file; Ocean, Sakura, Sunset, Terminal) as the layout ones'
+# (sleep 300: Glass and Plaza decode their pictures on a thread of their own, which an exit at once can cut short)
 IS=$OUT/infinite-data
 for th in light dark carts "$HERE/../system/rootfs/usr/share/banana/themes/"*.json; do
     rm -rf "$IS"; cp -r "$FX/data" "$IS"; grep -v '^theme' "$FX/data/settings.conf" > "$IS/settings.conf"; printf 'home_endless = off\n' >> "$IS/settings.conf"
     case $th in /*) tf="--theme $th" ;; *) tf=; printf 'theme = %s\n' "$th" >> "$IS/settings.conf" ;; esac
     "$HERE/banana-ui" --headless "$OUT/infinite-" --size 640x480 --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$IS" $tf --script "home; press left" 2> "$OUT/infinite.log" || { echo "FAIL: banana-ui (infinite scroll, $(basename "$th")) exited $?"; fail=1; }
+        --roms "$FX/roms" --data "$IS" $tf --script "home; press left; sleep 300" 2> "$OUT/infinite.log" || { echo "FAIL: banana-ui (infinite scroll, $(basename "$th")) exited $?"; fail=1; }
     grep -q "press left: [a-z]*, view 0 sys 0 " "$OUT/infinite.log" || { echo "FAIL: $(basename "$th"): Infinite scroll off, left on the first system went round: $(grep 'press left' "$OUT/infinite.log")"; fail=1; }
 done
 rm -rf "$IS"
