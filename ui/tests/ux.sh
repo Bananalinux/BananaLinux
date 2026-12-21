@@ -19,8 +19,12 @@ ux_diff() { compare -metric AE "$1" "$2" null: 2>&1 | cut -d' ' -f1; }
 # ux_lt <value> <limit>: true when value < limit
 ux_lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
 
-# the home row goes round (Pixel, as in 0.4.1): Recently played starts it and the Apps tile ends it; left on the first
-# goes to the last, and the last is drawn left of the first (and the first right of the last)
+# Infinite scroll is off by default: left on the first system stays there
+ux_run rowends "home recently-played; press left"
+ux_check rowends "press left: unused, view 0 sys 0 "
+# with it on, the home row goes round (Pixel, as in 0.4.1): Recently played starts it and the Apps tile ends it; left
+# on the first goes to the last, and the last is drawn left of the first (and the first right of the last)
+printf 'home_endless = on\n' >> "$UXFX/data/settings.conf"
 ux_run row "home recently-played; wait 2400; shot ux-row-first; press left; wait 2400; shot ux-row-last"
 ux_check row "press left: used, view 0 sys 6"     # (Recently played, Favorites, four systems, Apps: Ports with PortMaster alone is off the row)
 ux_lt "$(ux_std "$OUT/$size-ux-row-first-bot.png" 210 80 30 200)" 0.08 && { echo "FAIL $size: nothing drawn left of the first tile (the row doesn't go round)"; fail=1; }
@@ -219,6 +223,7 @@ rm -f "$OUT/ux-wifi-move.n"
 # roms/ports that is a broken link the same
 NPFX=$OUT/ux-noports-fixture-$size
 rm -rf "$NPFX"; "$HERE/tests/fixture.sh" "$NPFX" >/dev/null
+printf 'home_endless = on\n' >> "$NPFX/data/settings.conf"	# (left on the first tile goes to the last: the tiles counted)
 UXFX_SAVE=$UXFX; UXFX=$NPFX
 ux_run noports "home recently-played; wait 2400; shot ux-noports; press left"
 ux_check noports "press left: used, view 0 sys 6"

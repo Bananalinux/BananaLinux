@@ -734,7 +734,10 @@ EOF
     grep -q "touchmove 100 200: unused" "$OUT/$size-drag-free-none.log" && grep -q "touchup 100 200: unused, view 0 sys 0" "$OUT/$size-drag-free-none.log" ||
         { echo "FAIL $size: free list with scrollMode none dragged: $(cat "$OUT/$size-drag-free-none.log")"; fail=1; }
     drag_theme free edge true 160
+    # (a looped list of systems: Infinite scroll on, as the theme's loop needs it on the home row)
+    printf 'home_endless = on\n' >> "$FX/data/settings.conf"
     drag_run free-edge-loop "home 0; touchdown 1 600 200; touchmove 1 100 200; touchup 1 100 200"
+    sed -i '/^home_endless = on$/d' "$FX/data/settings.conf"
     grep -q "touchmove 100 200: unused" "$OUT/$size-drag-free-edge-loop.log" && grep -q "touchup 100 200: unused, view 0 sys 0" "$OUT/$size-drag-free-edge-loop.log" ||
         { echo "FAIL $size: free list with scrollMode edge + loop dragged: $(cat "$OUT/$size-drag-free-edge-loop.log")"; fail=1; }
     drag_theme column edge false 640
@@ -1428,6 +1431,18 @@ for qn in "sed:1" "sedcs:1" "szd dx:1" "sedx:0" "rpg:2"; do
         --roms "$SX/roms" --data "$SX/data" --script "home 0; search $q; press start" 2> "$OUT/search.log" || { echo "FAIL: banana-ui (search $q) exited $?"; fail=1; }
     grep -q "search \"$q\": shelf 0, ${qn##*:} games" "$OUT/search.log" || { echo "FAIL: search \"$q\" by pinyin (wanted ${qn##*:}): $(grep 'search "' "$OUT/search.log")"; fail=1; }
 done
+# Settings' Infinite scroll off: every theme's home row stops at its first system (left there moves nothing), the
+# older built-in themes' (Light, Dark, Carts: no file; Ocean, Sakura, Sunset, Terminal) as the layout ones'
+# (sleep 300: Glass and Plaza decode their pictures on a thread of their own, which an exit at once can cut short)
+IS=$OUT/infinite-data
+for th in light dark carts "$HERE/../system/rootfs/usr/share/banana/themes/"*.json; do
+    rm -rf "$IS"; cp -r "$FX/data" "$IS"; grep -v '^theme' "$FX/data/settings.conf" > "$IS/settings.conf"; printf 'home_endless = off\n' >> "$IS/settings.conf"
+    case $th in /*) tf="--theme $th" ;; *) tf=; printf 'theme = %s\n' "$th" >> "$IS/settings.conf" ;; esac
+    "$HERE/banana-ui" --headless "$OUT/infinite-" --size 640x480 --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+        --roms "$FX/roms" --data "$IS" $tf --script "home; press left; sleep 300" 2> "$OUT/infinite.log" || { echo "FAIL: banana-ui (infinite scroll, $(basename "$th")) exited $?"; fail=1; }
+    grep -q "press left: [a-z]*, view 0 sys 0 " "$OUT/infinite.log" || { echo "FAIL: $(basename "$th"): Infinite scroll off, left on the first system went round: $(grep 'press left' "$OUT/infinite.log")"; fail=1; }
+done
+rm -rf "$IS"
 # a DS game's icon, cached per file: two games of one name in two folders each show their own, and a ROM replaced
 # under its name gets its own again
 IX=$OUT/icons-fx; "$HERE/tests/fixture.sh" "$IX" >/dev/null
