@@ -734,7 +734,10 @@ EOF
     grep -q "touchmove 100 200: unused" "$OUT/$size-drag-free-none.log" && grep -q "touchup 100 200: unused, view 0 sys 0" "$OUT/$size-drag-free-none.log" ||
         { echo "FAIL $size: free list with scrollMode none dragged: $(cat "$OUT/$size-drag-free-none.log")"; fail=1; }
     drag_theme free edge true 160
+    # (a looped list of systems: Infinite scroll on, as the theme's loop needs it on the home row)
+    printf 'home_endless = on\n' >> "$FX/data/settings.conf"
     drag_run free-edge-loop "home 0; touchdown 1 600 200; touchmove 1 100 200; touchup 1 100 200"
+    sed -i '/^home_endless = on$/d' "$FX/data/settings.conf"
     grep -q "touchmove 100 200: unused" "$OUT/$size-drag-free-edge-loop.log" && grep -q "touchup 100 200: unused, view 0 sys 0" "$OUT/$size-drag-free-edge-loop.log" ||
         { echo "FAIL $size: free list with scrollMode edge + loop dragged: $(cat "$OUT/$size-drag-free-edge-loop.log")"; fail=1; }
     drag_theme column edge false 640

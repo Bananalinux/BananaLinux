@@ -25,7 +25,7 @@ namespace rnds
 	ThemeFiles themeFiles;
 	void setAccent(const Accent& a) { accent = a; }
 	int accentTextMode = 0;
-	bool endlessHome = true;
+	bool endlessHome = false;
 	static float relLum(uint32_t c)
 	{
 		auto ch = [](uint32_t v) { float x = v / 255.0f; return x <= 0.03928f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f); };
