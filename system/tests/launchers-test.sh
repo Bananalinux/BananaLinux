@@ -1006,6 +1006,19 @@ RA_CUT=1 rr gba gpsp Zelda.gba >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f1)" "/data/mine" "a save folder of the user's own is the one put back"
 sed -i '/^savefile_directory = /d' "$RR/data/retroarch/retroarch.cfg"; echo "savefile_directory = \"$RR/data/saves/gba\"" >> "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f1)" "/data/saves" "a card cut short before this (saves/gba, nothing kept): saves/ back"
+# Settings > Other systems > Picture & sound > Rewind
+check "$(rcfg rewind_enable)" "false" "Rewind off: RetroArch keeps no buffer"
+echo 'ra_rewind = on' >> "$RR/data/banana/settings.conf"; mkdir -p "$RR/data/roms/psx"; : > "$RR/data/roms/psx/Crash.chd"
+rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "true" "Rewind on: a SNES game has it"
+rr psx snes9x Crash.chd >/dev/null
+check "$(rcfg rewind_enable)" "false" "... a PlayStation game doesn't"
+rr snes snes9x Mario.sfc >/dev/null; rr snes snes9x Mario.sfc >/dev/null
+sed -i 's/^ra_rewind = on/ra_rewind = off/' "$RR/data/banana/settings.conf"; rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "false" "... and off again takes it back, after several games"
+sed -i 's/^rewind_enable = .*/rewind_enable = "true"/' "$RR/data/retroarch/retroarch.cfg"; rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "true" "a rewind turned on in RetroArch's own menu is left alone"
+sed -i 's/^rewind_enable = .*/rewind_enable = "false"/' "$RR/data/retroarch/retroarch.cfg"
 # Power off after sleeping: bananad turns RetroArch's slot down to -1 (its automatic one) to save the resume state
 sed -i '/^state_slot = /d' "$RR/data/retroarch/retroarch.cfg"; echo 'state_slot = "3"' >> "$RR/data/retroarch/retroarch.cfg"
 rr snes snes9x Mario.sfc >/dev/null
@@ -1561,6 +1574,13 @@ rm -f "$RCV/bf_ran"
 BANANA_SYSTEM=gameandwatch BANANA_ROM="$RCV/data/roms/gameandwatch/Ball.mgw" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="" RCV_EXIT=0 \
     PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gw "$RCV/data/roms/gameandwatch/Ball.mgw" 2>"$RCV/err_gw"; rc=$?
 check "$rc $([ -e "$RCV/bf_ran" ] && echo bf || echo ra)" "0 ra" "run-retroarch keeps gameandwatch on RetroArch even when ra_frontend=bananafront"
+
+snesrun() { rm -f "$RCV/bf_ran"; mkdir -p "$RCV/data/roms/snes"; : > "$RCV/data/roms/snes/Mario.sfc"
+    BANANA_SYSTEM=snes BANANA_ROM="$RCV/data/roms/snes/Mario.sfc" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="" RCV_EXIT=0 \
+        PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gw "$RCV/data/roms/snes/Mario.sfc" 2>/dev/null
+    [ -e "$RCV/bf_ran" ] && echo bf || echo ra; }
+printf 'ra_frontend = auto\nra_rewind = off\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "bf" "Frontend Auto: a SNES game in BananaFront"
+printf 'ra_frontend = auto\nra_rewind = on\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "ra" "... with Rewind on in RetroArch, which has it"
 
 echo "run-gw: Game & Watch routes .mgw and zipped/7z .mgw to gw core, keeps MAME for MAME sets"
 sysext() { sed -n "/^\[$1\]/,/^\[/{s/^ext = //p}" "$SC"; }

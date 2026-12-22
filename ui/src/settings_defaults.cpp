@@ -109,6 +109,7 @@ namespace banana
 			{ "ra_screen", "", ENUM, TOP_BOTTOM, 0, 0, true, true, false },
 			{ "ra_audio_latency", "64", ENUM, LATENCY, 0, 0, true },
 			{ "ra_vsync", "on", ENUM, ON_OFF, 0, 0, true },
+			{ "ra_rewind", "off", ENUM, ON_OFF, 0, 0, true },
 			// (only as <key>.<system>, a system's own: these are their values; the template has R2's fast-forward)
 			{ "ra_btn_l2", "game", ENUM, RA_BTN, 0, 0, true, true, false },
 			{ "ra_btn_r2", "game", ENUM, RA_BTN, 0, 0, true, true, false },
