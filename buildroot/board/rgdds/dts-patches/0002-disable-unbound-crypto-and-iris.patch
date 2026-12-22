@@ -1,0 +1,22 @@
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
+@@ -1087,10 +1087,18 @@
+ 	};
+ };
+ 
++/*
++ * The kernel has no driver for either block. An enabled node that never probes holds back sync_state for its
++ * interconnect, clock and power-domain providers, which then keep their maximum boot votes.
++ */
++&crypto {
++	status = "disabled";
++};
++
+ &iris {
+ 	firmware-name = "qcom/sm7675/anbernic/rgdds/vpu33_4v.mbn";
+ 
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &mdss_dp0 {
