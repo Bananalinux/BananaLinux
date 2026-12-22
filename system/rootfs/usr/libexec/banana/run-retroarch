@@ -8,6 +8,8 @@ MENU=0
 [ "$1" = --menu ] && { MENU=1; unset BANANA_SYSTEM; }
 ROM=$2
 CORE=/usr/lib/libretro/$1_libretro.so
+# (a core the image hasn't, downloaded to the card: ScummVM's, run-scummvm)
+[ -f "$CORE" ] || [ ! -f "/data/retroarch/cores/$1_libretro.so" ] || CORE=/data/retroarch/cores/$1_libretro.so
 # setting <key>: the card's value, else the image's template (a card from an older Banana, or a line taken out)
 setting() {
     v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)

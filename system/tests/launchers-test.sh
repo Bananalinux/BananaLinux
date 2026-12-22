@@ -1582,6 +1582,36 @@ snesrun() { rm -f "$RCV/bf_ran"; mkdir -p "$RCV/data/roms/snes"; : > "$RCV/data/
 printf 'ra_frontend = auto\nra_rewind = off\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "bf" "Frontend Auto: a SNES game in BananaFront"
 printf 'ra_frontend = auto\nra_rewind = on\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "ra" "... with Rewind on in RetroArch, which has it"
 
+echo "run-scummvm: the core fetched once behind the menu, an empty .scummvm file finds the game itself"
+SV=$T/scummvm; mkdir -p "$SV/bin" "$SV/run" "$SV/srv" "$SV/cores" "$SV/img" "$SV/roms/Sky" "$SV/roms/Lost"
+printf '#!/bin/sh\necho "ra $*"\n' > "$SV/ra"; chmod +x "$SV/ra"
+# curl's stand-in: the made-up server's file, held back until "go" is there; none on the server is a failed download
+cat > "$SV/bin/curl" <<EOS
+#!/bin/sh
+for a; do [ "\$p" = -o ] && o=\$a; p=\$a; done
+i=0; while [ ! -e "$SV/go" ] && [ \$i -lt 100 ]; do sleep 0.1; i=\$((i + 1)); done
+cp "$SV/srv/\${p##*/}" "\$o" 2>/dev/null
+EOS
+chmod +x "$SV/bin/curl"
+sv() { PATH="$SV/bin:$PATH" RUN_SCUMMVM_CORES="$SV/cores" RUN_SCUMMVM_IMAGE="$SV/img" RUN_SCUMMVM_RUN="$SV/run" \
+    RUN_SCUMMVM_URL=https://example.invalid RUN_SCUMMVM_RETROARCH="$SV/ra" sh "$L/run-scummvm" "$1" 2>&1; echo $?; }
+svdone() { i=0; while [ -e "$SV/run/scummvm-get.pid" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done; }
+echo sky > "$SV/roms/Sky/Sky.scummvm"; : > "$SV/roms/Sky/sky.dsk"; : > "$SV/roms/Sky/Empty.scummvm"; : > "$SV/roms/Lost/Lost.scummvm"
+( cd "$SV" && echo core > scummvm_libretro.so && python3 -c 'import zipfile; zipfile.ZipFile("srv/scummvm_libretro.so.zip", "w").write("scummvm_libretro.so")' && rm scummvm_libretro.so )
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | tr '\n' ' ')" "ScummVM is being downloaded (54 MB, only this once). Start the game again in a few minutes. 1 " "the first game: the download starts, the game doesn't"
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-34 | tr '\n' ' ')" "ScummVM is still being downloaded  1 " "started again too soon: said, no second download"
+: > "$SV/go"; svdone
+check "$(cat "$SV/cores/scummvm_libretro.so" 2>/dev/null) $(ls -A "$SV/cores")" "core scummvm_libretro.so" "the core on the card, nothing left beside it"
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | tr '\n' ' ')" "ra scummvm $SV/roms/Sky/Sky.scummvm 0 " "then it runs, the id's file given to the core"
+check "$(sv "$SV/roms/Sky/Empty.scummvm" | tr '\n' ' ')" "ra scummvm $SV/roms/Sky/sky.dsk 0 " "an empty one: a file of the game's instead"
+check "$(sv "$SV/roms/Lost/Lost.scummvm" | tr '\n' ' ')" "No game files beside Lost.scummvm: it belongs in the game's own folder. 1 " "an empty one with no game beside it"
+rm "$SV/cores/scummvm_libretro.so"; echo broken > "$SV/srv/scummvm_libretro.so.zip"
+sv "$SV/roms/Sky/Sky.scummvm" >/dev/null; svdone
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-32 | tr '\n' ' ') $(ls -A "$SV/cores")" "ScummVM's download was damaged,  1  " "a damaged download: said at the next start, nothing kept"
+rm "$SV/srv/scummvm_libretro.so.zip"
+sv "$SV/roms/Sky/Sky.scummvm" >/dev/null; svdone
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-32 | tr '\n' ' ')" "ScummVM couldn't be downloaded:  1 " "no network: said, and tried again at the start after"
+
 echo "run-gw: Game & Watch routes .mgw and zipped/7z .mgw to gw core, keeps MAME for MAME sets"
 sysext() { sed -n "/^\[$1\]/,/^\[/{s/^ext = //p}" "$SC"; }
 check "$(sysext gameandwatch)" "zip mgw 7z" "systems.conf: gameandwatch recognizes zip, mgw, and 7z"

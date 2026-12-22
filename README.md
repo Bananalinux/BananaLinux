@@ -311,6 +311,9 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus, downloaded at the first game; PPSSPP on the RG DS |
 | Dreamcast (RG DS Plus) | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7, downloaded at the first game |
 | Amstrad CPC | Caprice32 |
+| Amiga | PUAE |
+| Sega Pico | PicoDrive |
+| ScummVM | ScummVM, its core downloaded at the first game |
 | DOS | DOSBox Pure |
 | Nintendo 3DS (RG DS Plus) | [Pocket Native](https://github.com/whovian64/pocket-native): games rebuilt on a PC with its kit from your own dumps, copied as its "Pocket Native" folder into roms/3ds |
 | Master System, Game Gear, SG-1000 | PicoDrive, Genesis Plus GX or Gearsystem |

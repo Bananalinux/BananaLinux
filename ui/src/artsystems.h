@@ -13,6 +13,7 @@ namespace banana
 			{ "nds", "Nintendo - Nintendo DS" }, { "gba", "Nintendo - Game Boy Advance" }, { "gbc", "Nintendo - Game Boy Color" },
 			{ "gb", "Nintendo - Game Boy" }, { "nes", "Nintendo - Nintendo Entertainment System" },
 			{ "snes", "Nintendo - Super Nintendo Entertainment System" }, { "megadrive", "Sega - Mega Drive - Genesis" },
+			{ "amiga", "Commodore - Amiga" }, { "segapico", "Sega - PICO" }, { "scummvm", "ScummVM" },
 			{ "c64", "Commodore - 64" }, { "zxspectrum", "Sinclair - ZX Spectrum" },
 			{ "psx", "Sony - PlayStation" }, { "n64", "Nintendo - Nintendo 64" }, { "psp", "Sony - PlayStation Portable" },
 			{ "arcade", "FBNeo - Arcade Games" }, { "neogeo", "FBNeo - Arcade Games" }, { "cps1", "FBNeo - Arcade Games" },

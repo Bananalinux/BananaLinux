@@ -366,6 +366,36 @@ fallback, as for the rest):
   B closes). The panel's keyboard needs the panel to be the bottom screen (the one with the touchscreen: on the RG DS
   Plus the top screen has none, so put the game on the top — Settings > Other systems > Screen > Top).
 
+## Amiga
+
+`[amiga]` in `systems.conf` runs in RetroArch with **PUAE** (`puae`, package `buildroot/package/libretro-puae`): the
+Amiga 500 to 4000. It takes `.adf`, `.adz`, `.dms` and `.ipf` disks, `.hdf` and `.hdz` hard disks, WHDLoad's `.lha`, `.m3u`
+lists for games on several disks and archives of these, from `roms/amiga`.
+
+- **Kickstart:** AROS's free replacement is in the core and starts many disk games. The others, and WHDLoad's, want the
+  Amiga's own ROMs in `bios/`, by PUAE's names: `kick34005.A500` for the 500, `kick40068.A1200` for the 1200.
+- **Buttons:** the pad is the joystick, B fires, A is the second button, X the space bar; the left stick is the mouse,
+  L2 and R2 its buttons. SELECT opens the on-screen keyboard. A USB or Bluetooth keyboard is the Amiga's.
+
+## Sega Pico
+
+`[segapico]` runs on PicoDrive, which tells a Pico cartridge by its header: `.md`, `.bin`, `.gen` or `.pco` in
+`roms/segapico`. L and R turn the storybook's pages; Y puts the pen on the book, X on the pad below it, and the
+direction pad then moves it (the same button again gives the direction pad back); START lifts the pen or puts it down.
+Pictures of the pages, `<game>_1.png` and on beside the game, are shown where the core finds them.
+
+## ScummVM
+
+Point-and-click adventures from their own data files. Each game gets a folder in `roms/scummvm` with its files and one
+text file named `<the name to show>.scummvm`, which holds the game's ScummVM id (`monkey`, `sky`, `queen`...) or nothing:
+ScummVM then finds out what the folder holds.
+
+- **The core is not in the image:** with its engines it is 150 MB, and the system's slot is 256 MB. The first game
+  started fetches it (54 MB, Wi-Fi) from libretro's builds, where RetroArch's Core Downloader gets its cores too, into
+  `retroarch/cores` on the card. That goes on behind the menu, which says how far it is when the game is started
+  again. (`run-scummvm`)
+- **Buttons:** ScummVM's own for a pad: the left stick or the direction pad moves the pointer.
+
 ## Amstrad CPC
 
 `[amstradcpc]` in `systems.conf` runs in RetroArch with **Caprice32** (`cap32`, package

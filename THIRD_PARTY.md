@@ -53,6 +53,10 @@ GPL-2.0, its libretro port a non-commercial licence (in its source files' header
 The CPC's firmware is built into it, under Amstrad's long-standing permission for emulators to include the CPC's ROMs
 as long as their copyright messages stay (the CPC's start-up screen shows them). No CPC software is in the image.
 
+PUAE, the Amiga's core (`buildroot/package/libretro-puae`), is GPL-2.0 and downloaded at build time. The Kickstart
+replacement in it is AROS's (the AROS Public License); no Amiga ROM or software is in the image. ScummVM (GPL-3.0) is
+not in the image either: libretro's build of it is downloaded to the card when the first ScummVM game is started.
+
 RetroArch's joypad map for the RG DS (`buildroot/package/retroarch/retrogame_joypad.cfg`) is ROCKNIX's (GPL-2.0).
 
 TIC-80, the fantasy console by Vadim Grigoruk (Nesbox) and its contributors (`buildroot/package/libretro-tic80`, MIT),
