@@ -16,6 +16,8 @@ below; no ROCKNIX userspace is required at runtime.
   not be stripped when a patch is rebased or dropped.
 - The `9001-*` .. `9007-*` patches are not from ROCKNIX: they are upstream Linux
   backports, with the upstream commit named in each header.
+- `0107-*` is not from ROCKNIX: it is Shantil Khadatkar's WCN6750 fix from
+  <https://github.com/MCC45TR/senemos-uke-kernel-mainline/pull/74> (its first commit).
 
 ## Kernel
 
