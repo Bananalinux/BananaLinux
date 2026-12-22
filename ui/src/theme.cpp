@@ -49,7 +49,7 @@ namespace banana
 			if (i >= s.size()) { ok = false; return; }
 			if (s[i] == '"') { out[key] = str(); return; }
 			if (s[i] == '{') { object(key, out); return; }
-			if (s[i] == '[') { int d = 0; do { if (s[i] == '[') d++; else if (s[i] == ']') d--; else if (s[i] == '"') { str(); continue; } i++; } while (i < s.size() && d > 0); return; }
+			if (s[i] == '[') { int d = 0; do { if (s[i] == '[') d++; else if (s[i] == ']') d--; else if (s[i] == '"') { str(); continue; } else if (s[i] == '/') { skipComment(); continue; } i++; } while (i < s.size() && d > 0); return; }
 			size_t b = i;
 			while (i < s.size() && (isalnum((unsigned char)s[i]) || s[i] == '.' || s[i] == '-' || s[i] == '+')) i++;
 			if (b == i) { ok = false; return; }
