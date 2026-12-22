@@ -1,0 +1,449 @@
+Gengis Engine: outlines and line polygons keep their weight at 3x and 4x
+
+The DS draws both one pixel wide. At 4x a pixel is a quarter of a DS pixel, so the outlines games ask for (edge
+marking) nearly vanished, and a level line polygon was not drawn at all. render.wide_lines (on by default): outlines
+two pixels wide, line polygons one DS pixel wide. 1x and 2x are as before.
+
+---
+diff --git a/bananads/CMakeLists.txt b/bananads/CMakeLists.txt
+index 7c9eed3..7cacc86 100644
+--- a/bananads/CMakeLists.txt
++++ b/bananads/CMakeLists.txt
+@@ -187,7 +187,7 @@ endif()
+ option(BANANADS_GENGIS "Gengis Engine 3D renderer (aarch64)" ${BANANADS_GENGIS_DEFAULT})
+ if(BANANADS_GENGIS)
+     set(GX ${CMAKE_CURRENT_SOURCE_DIR}/gengis)
+-    add_library(gengis STATIC ${GX}/gx.c ${GX}/gx2.c ${GX}/gx3.c ${GX}/gx4.c ${GX}/gx4q.c ${GX}/gx4e.c ${GX}/gx3q.c ${GX}/gx3e.c ${GX}/gx2q.c ${GX}/gx2e.c ${GX}/fused.c ${GX}/fused_neon.c ${GX}/fused_asm.c ${GX}/hrneon.c ${GX}/defer.c ${GX}/rast_kern.S)
++    add_library(gengis STATIC ${GX}/gx.c ${GX}/gx2.c ${GX}/gx3.c ${GX}/gx4.c ${GX}/gx4q.c ${GX}/gx4e.c ${GX}/gx3q.c ${GX}/gx3e.c ${GX}/gx2q.c ${GX}/gx2e.c ${GX}/fused.c ${GX}/fused_neon.c ${GX}/fused_asm.c ${GX}/hrneon.c ${GX}/defer.c ${GX}/wide.c ${GX}/rast_kern.S)
+     target_include_directories(gengis PUBLIC ${GX})
+     # the rasterizer's float steps are exact only without contraction (its sources say so with a clang pragma)
+     target_compile_options(gengis PRIVATE $<$<COMPILE_LANGUAGE:C>:-O2 -ffp-contract=off -Wno-unused-function>)
+@@ -335,6 +335,13 @@ target_link_libraries(bananads-menu-cjk-test PRIVATE pthread m)
+ add_test(NAME menu-cjk COMMAND bananads-menu-cjk-test)
+ set_tests_properties(menu-cjk PROPERTIES SKIP_RETURN_CODE 77)
+ 
++if(BANANADS_GENGIS)
++    # Gengis Engine's outlines and line polygons at 3x and 4x (tests/widelines_test.c, render.wide_lines)
++    add_executable(bananads-widelines-test tests/widelines_test.c)
++    target_link_libraries(bananads-widelines-test PRIVATE gengis m)
++    add_test(NAME wide-lines COMMAND bananads-widelines-test)
++endif()
++
+ # BananaJIT's encoder against LLVM's assembler (runs on any host: it only encodes).
+ add_executable(bananads-jit-encodings tests/jit_encodings.cpp)
+ target_include_directories(bananads-jit-encodings PRIVATE jit)
+diff --git a/bananads/docs/SETTINGS.md b/bananads/docs/SETTINGS.md
+index 0b08723..b83c850 100644
+--- a/bananads/docs/SETTINGS.md
++++ b/bananads/docs/SETTINGS.md
+@@ -85,6 +85,7 @@ key can also come from the environment as `BANANADS_<KEY>` (dots become undersco
+ | `render.vramtrack_skip` | `on` | VRAM tracking's per-line walk (the Banana 2D engine asks it every line) returns at once when no VRAM mapping changed and its banks have no dirty bit, as the full walk would (patches/melonds/0010). Exact. Bit 4 of `MELONDS_MEMFAST` |
+ | `render.renderer` | `gengis` | the 3D renderer: `gengis` (Gengis Engine, SuperDrastic's rasterizer, on several threads; aarch64 builds) or `soft` (melonDS's software renderer) |
+ | `render.scale` | `1` | `2` renders the 3D layer at 2x and gives 512x384 screens (`render.renderer=gengis` with `render.2d=banana`; otherwise 1x, with a warning). Gengis Engine renders 512x384 from melonDS's sub-pixel vertex positions; the Banana 2D engine draws its layers at 1x and, on lines where BG0 shows the 3D layer, composites them once for each of the 2x frame's four 256-pixel lines (rows 2y and 2y + 1, even and odd pixels: DraStic's quarters), with blending, windows and brightness; other lines and the bottom screen are doubled. Display capture reads quarter 0. HeartGold, RG DS Plus at 1992 MHz: 65.7 fps against 75.9 at 1x. `3` (experimental, branch bdnight/x3): 768x576 the same way (Gengis gx3.c, 48-line bins; nine composites of a 3D line: rows 3y..3y+2, pixels 3k, 3k+1, 3k+2), the display plane (or the shader) scales 768x576 to the panel; ds-grid-2x's fast twin 2 is the 3x one. `4` (experimental): 1024x768, the RG DS Plus panels' own size, shown 1:1 (each frame bin rendered as two 32-line bins: a 66-line context overruns the 64-line span arrays); sixteen composites a 3D line |
++| `render.wide_lines` | `on` | (3x, 4x) the outlines games ask for (edge marking) are two pixels wide and line polygons one DS pixel wide (gengis/wide.c). The DS draws both a pixel wide, a quarter of a DS pixel at 4x, where they nearly vanished and level lines were not drawn at all. `off`: one pixel, as before |
+ | `render.edge_marking` | `on` | Gengis Engine draws the outlines games ask for round their 3D models (DISP3DCNT's edge marking). `off` leaves them out |
+ | `render.fog` | `on` | Gengis Engine draws the distance fog games ask for (DISP3DCNT's fog). `off` leaves it out |
+ | `render.gengis_threads` | `3` | Gengis Engine's render threads (the emulator's thread also renders a bin when it has to wait for one) |
+diff --git a/bananads/gengis/gx.c b/bananads/gengis/gx.c
+index 31d9a12..963e45e 100644
+--- a/bananads/gengis/gx.c
++++ b/bananads/gengis/gx.c
+@@ -355,6 +355,13 @@ static const uint32_t *gx_resolve(gx_t *H, const gx_frame *f) {
+ #define COL(l) ((uint32_t *)(H->ctx + (l) * GX_LSTRIDE))
+ #define ATT(l) ((uint32_t *)(H->ctx + GX_ATTR + (l) * GX_LSTRIDE))
+     _Static_assert(GX_BL % 2 == 0, "the resolve takes the bin's lines in pairs");
++    /* render.wide_lines: the outer half of the outlines first, so that a pixel with an outline of its own keeps that */
++#if GX_SCALE >= 3
++#define EDGE_OUTER(l) do { if (gx_wide) for (int k_ = (l); k_ <= (l) + 1; k_++) \
++        gx_edge_outer(COL(k_), ATT(k_ - 1), ATT(k_), ATT(k_ + 1), H->tp + (k_ - 1) * GX_W, f->edge, GX_W); } while (0)
++#else
++#define EDGE_OUTER(l) ((void)0)
++#endif
+     if (edges && fog) {
+         edge_tplanes(H->tp, ATT(0), 1); edge_tplanes(H->tp + (GX_CL - 1) * GX_W, ATT(GX_CL - 1), 1);
+         for (int k = 1; k <= 2; k++) fog_line_zbp(COL(k), ATT(k), f->fog_table, params, f->fog_color, zb, H->tp + k * GX_W, fog == 1);
+@@ -362,6 +369,7 @@ static const uint32_t *gx_resolve(gx_t *H, const gx_frame *f) {
+             if (l + 2 <= GX_BL)
+                 for (int k = l + 2; k <= l + 3; k++)
+                     fog_line_zbp(COL(k), ATT(k), f->fog_table, params, f->fog_color, zb, H->tp + k * GX_W, fog == 1);
++            EDGE_OUTER(l);
+             edge_lines(COL(l), COL(l + 1), ATT(l - 1), ATT(l), ATT(l + 1), ATT(l + 2), H->tp + (l - 1) * GX_W, f->clear_attr, f->edge);
+         }
+         return COL(1);
+@@ -369,9 +377,13 @@ static const uint32_t *gx_resolve(gx_t *H, const gx_frame *f) {
+     if (edges) edge_tplanes(H->tp, ATT(0), GX_CL);
+     for (int l = 1; l <= GX_BL; l += 2) {
+         if (fog) for (int k = l; k <= l + 1; k++) fog_line_zb(COL(k), ATT(k), f->fog_table, params, f->fog_color, zb, fog == 1);
+-        if (edges) edge_lines(COL(l), COL(l + 1), ATT(l - 1), ATT(l), ATT(l + 1), ATT(l + 2), H->tp + (l - 1) * GX_W, f->clear_attr, f->edge);
++        if (edges) {
++            EDGE_OUTER(l);
++            edge_lines(COL(l), COL(l + 1), ATT(l - 1), ATT(l), ATT(l + 1), ATT(l + 2), H->tp + (l - 1) * GX_W, f->clear_attr, f->edge);
++        }
+     }
+     return COL(1);
++#undef EDGE_OUTER
+ #undef COL
+ #undef ATT
+ }
+diff --git a/bananads/gengis/gx.h b/bananads/gengis/gx.h
+index 495adc0..d0f5eaf 100644
+--- a/bananads/gengis/gx.h
++++ b/bananads/gengis/gx.h
+@@ -95,6 +95,9 @@ extern int gx_brk3;            /* render.gengis_units_low's unit lines at 3x (0:
+ extern __thread unsigned gx_brk; extern __thread int gx_brk_lb;
+ extern int gx_hrneon;                   /* render.gengis_hrneon: decal/toon/highlight polygons on NEON batches (hrneon.c) */
+ extern __thread int gx_ref;             /* render.gengis_verify's reference render (this thread): the paths before the 4x changes */
++extern int gx_wide;                     /* render.wide_lines (3x, 4x; wide.c): the outlines' outer half is marked too */
++void gx_edge_outer(uint32_t *col, const uint32_t *a, const uint32_t *c, const uint32_t *b, const uint8_t *tp, const uint8_t *ec, int w);
++void gx_widen_line(gx_poly *g, int scale, int width);
+ extern int gx_zva;                      /* render.gengis_zva: the clear and the 2x output allocate lines with dc zva */
+ 
+ #ifdef __cplusplus
+diff --git a/bananads/gengis/wide.c b/bananads/gengis/wide.c
+new file mode 100644
+index 0000000..3fd7f17
+--- /dev/null
++++ b/bananads/gengis/wide.c
+@@ -0,0 +1,119 @@
++/* wide.c: render.wide_lines, the outlines and lines at 3x and 4x with the weight they have on a DS.
++ *
++ * The DS draws both one pixel wide, and at 4x a pixel is a quarter of a DS pixel: the outlines games ask for round
++ * their models (edge marking) and their line polygons (wires, strokes, drawn frames) all but vanish there. The
++ * outlines get their outer half too (two pixels), a line polygon becomes a quad one DS pixel wide.
++ *
++ * A file of its own: the profiles in pgo/ name a file's functions by their number, so a function added in gx.c or
++ * gengis_renderer.cpp before others takes the others' profiles away. */
++#include <arm_neon.h>
++#include <stdlib.h>
++#include <string.h>
++#include "gx.h"
++
++int gx_wide;
++
++/* the outer half of the outlines, one line of w pixels in place, before edge_lines (gx_resolve.h) marks the line's own:
++ * a pixel P takes the edge colour of a neighbour N (left, right, above, below) with bit 30 set, a smaller key and
++ * another polygon id, which is when edge_lines marks N against P; so it needs no more context lines than that. P is
++ * opaque then: behind the outline there may be only the 2D layers (alpha 0). a, c, b: the attribute lines above, here
++ * and below; tp: their top-byte planes (edge_tplanes), w bytes each. Most blocks of 16 pixels have no flagged
++ * neighbour of another id and end at one test on the planes. */
++void gx_edge_outer(uint32_t *col, const uint32_t *a, const uint32_t *c, const uint32_t *b, const uint8_t *tp,
++                   const uint8_t *ec, int w) {
++    const uint8x16_t er = vcombine_u8(vld1_u8(ec), vdup_n_u8(0)), eg = vcombine_u8(vld1_u8(ec + 8), vdup_n_u8(0));
++    const uint8x16_t eb = vcombine_u8(vld1_u8(ec + 16), vdup_n_u8(0));
++    const uint8x16_t m3f = vdupq_n_u8(0x3f), m40 = vdupq_n_u8(0x40);
++    const uint32x4_t key = vdupq_n_u32(0xffffff);
++    const uint8_t *tc = tp + w, *tb = tp + 2 * w;
++    for (int x = 0; x < w; x += 16) {
++        const int first = x == 0, last = x == w - 16;
++        const uint8x16_t t = vld1q_u8(tc + x);
++        /* the four neighbours' top bytes; beyond the line's ends the pixel itself (no edge) */
++        const uint8x16_t n[4] = { vld1q_u8(tp + x), vld1q_u8(tb + x),
++                                  first ? vextq_u8(vdupq_laneq_u8(t, 0), t, 15) : vld1q_u8(tc + x - 1),
++                                  last ? vextq_u8(t, vdupq_laneq_u8(t, 15), 1) : vld1q_u8(tc + x + 1) };
++        uint8x16_t can[4], any = vdupq_n_u8(0);
++        for (int k = 0; k < 4; k++) {
++            can[k] = vandq_u8(vtstq_u8(veorq_u8(n[k], t), m3f), vtstq_u8(n[k], m40));
++            any = vorrq_u8(any, can[k]);
++        }
++        if (__builtin_expect(!vmaxvq_u8(any), 1)) continue;
++        const uint32_t *at[4] = { a + x, b + x, c + x - 1, c + x + 1 };
++        uint8x16_t e = vdupq_n_u8(0);               /* the edge colour's index (id >> 3) + 16, 0 without one */
++        for (int k = 3; k >= 0; k--) {              /* (the one above wins, then below, left, right) */
++            if (!vmaxvq_u8(can[k])) continue;
++            uint32x4_t gt[4];                       /* P's key > N's */
++            for (int j = 0; j < 4; j++) {
++                const uint32x4_t cw = vld1q_u32(c + x + 4 * j);
++                uint32x4_t nw;
++                if (k == 2 && first && j == 0) nw = vextq_u32(vdupq_laneq_u32(cw, 0), cw, 3);
++                else if (k == 3 && last && j == 3) nw = vextq_u32(cw, vdupq_laneq_u32(cw, 3), 1);
++                else nw = vld1q_u32(at[k] + 4 * j);
++                gt[j] = vcgtq_u32(vandq_u32(cw, key), vandq_u32(nw, key));
++            }
++            const uint8x16_t g = vuzp1q_u8(vreinterpretq_u8_u16(vuzp1q_u16(vreinterpretq_u16_u32(gt[0]), vreinterpretq_u16_u32(gt[1]))),
++                                           vreinterpretq_u8_u16(vuzp1q_u16(vreinterpretq_u16_u32(gt[2]), vreinterpretq_u16_u32(gt[3]))));
++            const uint8x16_t m = vandq_u8(can[k], g);
++            const uint8x16_t v = vorrq_u8(vshrq_n_u8(vandq_u8(n[k], m3f), 3), vdupq_n_u8(16));
++            e = vorrq_u8(vandq_u8(m, v), vbicq_u8(e, m));
++        }
++        if (!vmaxvq_u8(e)) continue;
++        const uint8x16_t idx = vsubq_u8(e, vdupq_n_u8(16));     /* (240 without an edge: tbx keeps the colour) */
++        uint8x16x4_t p = vld4q_u8((const uint8_t *)(col + x));
++        p.val[0] = vqtbx1q_u8(p.val[0], er, idx); p.val[1] = vqtbx1q_u8(p.val[1], eg, idx); p.val[2] = vqtbx1q_u8(p.val[2], eb, idx);
++        p.val[3] = vorrq_u8(p.val[3], vandq_u8(vtstq_u8(e, e), vdupq_n_u8(0x1f)));
++        vst4q_u8((uint8_t *)(col + x), p);
++    }
++}
++
++static int vget(const gx_poly *g, unsigned k, int o) { uint16_t v; memcpy(&v, g->vtx[k] + o, 2); return v; }
++static void vput(gx_poly *g, unsigned k, const uint8_t *v, int x, int y, int scale) {
++    const int w = GX_W * scale, h = GX_H * scale;
++    const uint16_t xy[2] = { (uint16_t)(x < 0 ? 0 : x > w ? w : x), (uint16_t)(y < 0 ? 0 : y > h ? h : y) };
++    memcpy(g->vtx[k], v, 16);
++    memcpy(g->vtx[k] + 4, xy, 4);
++}
++
++/* a line polygon (a triangle with two equal vertices), its positions already at the scale, as a quad width pixels
++ * wide round the line, vertex 0 on top (the walker starts there). Its ends reach half the width further, so that the
++ * corners of a frame made of lines close. As it was, a level line (its top and bottom on one row) had no row at all */
++void gx_widen_line(gx_poly *g, int scale, int width) {
++    unsigned a = 0, b = 0;
++    int far = -1;
++    for (unsigned i = 0; i < g->count; i++)
++        for (unsigned j = i + 1; j < g->count; j++) {
++            const int dx = vget(g, j, 4) - vget(g, i, 4), dy = vget(g, j, 6) - vget(g, i, 6), d = dx * dx + dy * dy;
++            if (d > far) { far = d; a = i; b = j; }
++        }
++    if (far < 0) return;
++    const int level = abs(vget(g, b, 4) - vget(g, a, 4)) >= abs(vget(g, b, 6) - vget(g, a, 6)), o = level ? 4 : 6;
++    if (vget(g, a, o) > vget(g, b, o)) { const unsigned t = a; a = b; b = t; }     /* a: the left, or the upper, end */
++    int x0 = vget(g, a, 4), y0 = vget(g, a, 6), x1 = vget(g, b, 4), y1 = vget(g, b, 6);
++    const int lo = width / 2, hi = width - lo;
++    uint8_t va[16], vb[16];
++    memcpy(va, g->vtx[a], 16); memcpy(vb, g->vtx[b], 16);
++    if (level) {
++        x0 -= lo; x1 += hi;
++        if (y0 <= y1) {
++            vput(g, 0, va, x0, y0 - lo, scale); vput(g, 1, vb, x1, y1 - lo, scale);
++            vput(g, 2, vb, x1, y1 + hi, scale); vput(g, 3, va, x0, y0 + hi, scale);
++        } else {
++            vput(g, 0, vb, x1, y1 - lo, scale); vput(g, 1, vb, x1, y1 + hi, scale);
++            vput(g, 2, va, x0, y0 + hi, scale); vput(g, 3, va, x0, y0 - lo, scale);
++        }
++    } else {
++        y0 -= lo; y1 += hi;
++        vput(g, 0, va, x0 - lo, y0, scale); vput(g, 1, va, x0 + hi, y0, scale);
++        vput(g, 2, vb, x1 + hi, y1, scale); vput(g, 3, vb, x1 - lo, y1, scale);
++    }
++    unsigned top = 0xffff, bot = 0;
++    for (unsigned k = 0; k < 4; k++) {
++        const unsigned y = (unsigned)vget(g, k, 6);
++        if (y < top) top = y;
++        if (y > bot) bot = y;
++    }
++    g->count = 4; g->ytop = (uint16_t)top; g->ybot = (uint16_t)bot;
++    const uint32_t a8 = 4u | (uint32_t)g->flags << 8 | (bot & 0x1ff) << 23;         /* the record's copy of them */
++    memcpy(g->rec + 8, &a8, 4);
++}
+diff --git a/bananads/src/emu.cpp b/bananads/src/emu.cpp
+index 0dfcfad..954c01c 100644
+--- a/bananads/src/emu.cpp
++++ b/bananads/src/emu.cpp
+@@ -1239,6 +1239,7 @@ bool Emu::load_rom(const std::string& path) {
+         GengisRenderer3D::Crc = (int)cfg_.num("render.gengis_crc", 0);
+         GengisRenderer3D::TexInval = (int)cfg_.num("render.gengis_texinval", 1);
+         GengisRenderer3D::Zva = (int)cfg_.num("render.gengis_zva", 1);
++        GengisRenderer3D::Wide = cfg_.flag("render.wide_lines", true);
+         GengisRenderer3D::Trim = (int)cfg_.num("render.gengis_trim", 1);
+         GengisRenderer3D::Reuse = (int)cfg_.num("render.gengis_reuse", 1);
+         // render.edge_marking, render.fog: off leaves the effect out even where the game turns it on (outlines
+diff --git a/bananads/src/gengis_renderer.cpp b/bananads/src/gengis_renderer.cpp
+index b1f84ba..24e1d70 100644
+--- a/bananads/src/gengis_renderer.cpp
++++ b/bananads/src/gengis_renderer.cpp
+@@ -33,6 +33,7 @@ GengisRenderer3D::GengisRenderer3D(melonDS::GPU3D& gpu3D, int threads, bool defe
+     gx_zva = Zva;
+     gx_stats = Stats != 0;
+     gx_trim = Trim;
++    gx_wide = Wide && Scale_ >= 3;
+     gx_hrneon = HrNeon < 0 ? Scale_ >= 2 : HrNeon != 0;   // (2x too since 2026-11-01: dsreal v3's shadow volumes, -16% Gengis)
+     gx_lazy = Lazy < 0 ? Scale_ >= 3 : Lazy != 0;
+     // render.gengis_units: 4x 1 = 32-line halves, 2 = units of 4 DS lines, 3 = of 2 DS lines; at 3x (UnitsLow,
+@@ -341,6 +342,8 @@ void GengisRenderer3D::Convert() {
+         g.ybot = (uint16_t)ybot;
+         g.count = (uint8_t)n;
+         g.flags = (uint8_t)flags;
++        g.pad[0] = (uint8_t)p->Type;   // (1: a line, a triangle with two equal vertices)
++        Lines |= p->Type;
+         const uint16_t wrap = (uint16_t)((p->TexParam >> 16) & 0xF);
+         const uint32_t a8 = n | flags << 8 | (ybot & 0x1FF) << 23;   // (2x: ybot <= 384)
+         const gx_texture* tex = (flags & GXF_TEXTURED) ? GetTexture(p->TexParam, p->TexPalette) : nullptr;
+@@ -350,6 +353,7 @@ void GengisRenderer3D::Convert() {
+         memcpy(g.rec + 0x10, &tex, sizeof tex);
+         (p->Translucent ? trl : Polys).push_back(g);
+     }
++    WidenLines();
+     Frame.ntranslucent = (unsigned)trl.size();
+     if (Stats) { StOpa += Polys.size(); StTrl += trl.size(); }
+     Polys.insert(Polys.end(), trl.begin(), trl.end());
+@@ -489,6 +493,7 @@ int GengisRenderer3D::Crc = 0;
+ int GengisRenderer3D::TexInval = 1;
+ int GengisRenderer3D::Zva = 1;
+ int GengisRenderer3D::Trim = 1;
++int GengisRenderer3D::Wide = 1;
+ int GengisRenderer3D::Reuse = 1;
+ 
+ 
+@@ -788,6 +793,18 @@ void GengisRenderer3D::StatsLine() {
+     StClears = 0; StWaitNs = 0; StFrames = 0;
+ }
+ 
++// render.wide_lines: the frame's line polygons as quads a DS pixel wide, before the bins' keys and ranges are taken from
++// them (at the end of the file and without exceptions: Convert and the functions before keep their profiles, pgo/)
++void GengisRenderer3D::WidenLines() noexcept {
++    // (with edge marking on, the line's own outline adds a pixel on each side)
++    const int width = (GPU3D.RenderDispCnt & DispMask) >> 5 & 1 ? Scale_ - 2 : Scale_;
++    if (gx_wide && Lines)
++        for (auto* v : {&Polys, &Trl})
++            for (gx_poly& g : *v)
++                if (g.pad[0] == 1) gx_widen_line(&g, Scale_, width);
++    Lines = 0;
++}
++
+ u32* GengisRenderer3D::GetLine(int line) { return const_cast<u32*>(GetQuarter(line, 0)); }
+ 
+ const u32* GengisRenderer3D::GetQuarter(int line, int q) {
+diff --git a/bananads/src/gengis_renderer.h b/bananads/src/gengis_renderer.h
+index 5dc92bc..1d6e377 100644
+--- a/bananads/src/gengis_renderer.h
++++ b/bananads/src/gengis_renderer.h
+@@ -48,6 +48,9 @@ public:
+     static int Help;
+     static int Reuse;  // render.gengis_reuse: a bin with the last rendered frame's inputs is copied (BinKeys); 2: rendered
+                        // and compared with the copy (a check: [gengis] lines and the stats' "checked bad")
++    static int Wide;  // render.wide_lines (3x, 4x): outlines two pixels wide, line polygons a DS pixel wide (wide.c)
++    int Lines = 0;    // the frame has line polygons (their gx_poly's pad[0])
++    void WidenLines() noexcept;
+     static int Trim;  // render.gengis_trim: opaque polygons skip the bins' context lines when edge marking is off
+     static int Zva;  // render.gengis_zva: dc zva before the clear's and the 2x output's stores (same bytes)
+     static int TexInval;  // render.gengis_texinval: 1 (blocks) drops only the textures whose VRAM changed, 0 all
+diff --git a/bananads/tests/widelines_test.c b/bananads/tests/widelines_test.c
+new file mode 100644
+index 0000000..28dce5d
+--- /dev/null
++++ b/bananads/tests/widelines_test.c
+@@ -0,0 +1,135 @@
++/* widelines_test.c: render.wide_lines (gengis/wide.c) on scenes made here, through Gengis Engine's 3x and 4x units:
++ * an outline is two pixels wide (one without the setting), a line polygon a DS pixel wide, level ones too, and
++ * nothing else of the picture changes. aarch64 only, as the engine. With a file name, the 4x scene is written there
++ * without and with the setting, side by side (PPM). */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "gx.h"
++
++static gx_poly polys[16];
++static uint32_t yr[16];
++static unsigned np;
++static int fails, linew;
++#define CHECK(c, ...) do { if (!(c)) { printf("FAIL " __VA_ARGS__); printf(" (line %d)\n", __LINE__); fails++; } } while (0)
++
++static void poly(int scale, const int (*xy)[2], unsigned n, int z, unsigned id, unsigned col) {
++    gx_poly *g = &polys[np];
++    memset(g, 0, sizeof *g);
++    unsigned top = 0xffff, bot = 0;
++    for (unsigned k = 0; k < n; k++) {      /* (vertex 0 on top: the callers') */
++        const int32_t w = 4096;
++        const uint16_t v[6] = { (uint16_t)(xy[k][0]), (uint16_t)(xy[k][1]), (uint16_t)z, (uint16_t)col, 0, 0 };
++        memcpy(g->vtx[k], &w, 4); memcpy(g->vtx[k] + 4, v, 12);
++        if ((unsigned)xy[k][1] < top) top = (unsigned)xy[k][1];
++        if ((unsigned)xy[k][1] > bot) bot = (unsigned)xy[k][1];
++    }
++    g->count = (uint8_t)n; g->flags = GXF_FLAT | GXF_CONSTDEPTH | GXF_AFFINE; g->ytop = (uint16_t)top; g->ybot = (uint16_t)bot;
++    const uint32_t attr = 0xC0 | 31u << 16 | id << 24, a8 = n | (uint32_t)g->flags << 8 | (bot & 0x1ff) << 23;
++    memcpy(g->rec + 4, &attr, 4); memcpy(g->rec + 8, &a8, 4);
++    if (n == 3 && !memcmp(xy[1], xy[2], sizeof xy[1]) && gx_wide) gx_widen_line(g, scale, linew);
++    yr[np++] = (uint32_t)g->ytop | (uint32_t)g->ybot << 16;
++}
++
++static unsigned gen;
++static uint32_t *render(int scale, int edges) {
++    static gx_frame f;
++    memset(&f, 0, sizeof f);
++    f.d3 = 1 | (edges ? 1u << 5 : 0);
++    f.clear_color = 0; f.clear_attr = 63u << 24 | 0xffffff;
++    for (int i = 0; i < 8; i++) { f.edge[i] = 1; f.edge[8 + i] = 2; f.edge[16 + i] = (uint8_t)(10 + i); }
++    f.polys = polys; f.yr = yr; f.npolys = np; f.gen = ++gen;
++    gx_begin_frame(&f);
++    const int W = GX_W * scale, H = GX_H * scale, units = 96, rows = H / units;
++    uint32_t *raw = NULL, *out = malloc((size_t)W * H * 4);
++    if (posix_memalign((void **)&raw, 64, (size_t)W * H * 4) || !out) exit(2);
++    for (int u = 0; u < units; u++) (scale == 4 ? gx4e_render_unit : gx3e_render_unit)(&f, (unsigned)u, raw + (size_t)u * rows * W);
++    /* the rows' quarters (thirds) back into pixels */
++    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) out[y * W + x] = raw[y * W + x % scale * GX_W + x / scale];
++    free(raw);
++    return out;
++}
++
++static int is_edge(uint32_t p) { return (p & 0xffff) == 0x0201 && p >> 24 == 31; }
++
++static void outlines(int s) {
++    const int W = GX_W * s, sq[4][2] = { { 60 * s, 60 * s }, { 120 * s, 60 * s }, { 120 * s, 130 * s }, { 60 * s, 130 * s } };
++    uint32_t *o[2];
++    for (gx_wide = 0; gx_wide < 2; gx_wide++) { np = 0; poly(s, sq, 4, 0x3000, 8, 0x7fff); o[gx_wide] = render(s, 1); }
++    for (int w = 0; w < 2; w++) {
++        int l = 0, r = 0, b = 0, row = 0;           /* the marked pixels on the middle row and column */
++        for (int x = 0; x < W; x++) if (is_edge(o[w][95 * s * W + x])) { if (x < 90 * s) l++; else r++; }
++        for (int y = 0; y < GX_H * s; y++) if (y >= 95 * s && is_edge(o[w][y * W + 90 * s])) b++;   /* (a level top edge
++                                                               * has no outline: the walker's markers, at every scale) */
++        CHECK(l == 1 + w && r == 1 + w && b == 1 + w, "%dx, wide %d: outline %d %d %d", s, w, l, r, b);
++        for (int y = 61 * s; y < 129 * s; y++) row += is_edge(o[w][y * W + 60 * s]);
++        CHECK(row == 68 * s, "%dx, wide %d: the left outline has %d of %d rows", s, w, row, 68 * s);    /* (every unit) */
++    }
++    int bad = 0;
++    for (int i = 0; i < W * GX_H * s; i++) bad += o[0][i] != o[1][i] && !(is_edge(o[1][i]) && o[0][i] == 0);
++    CHECK(!bad, "%dx: %d pixels changed that are not the outline's outer half", s, bad);
++    CHECK((o[1][95 * s * W + 60 * s] >> 16 & 63) == 11, "%dx: the outline's colour is not its polygon's", s);
++    /* the setting changes nothing without edge marking */
++    free(o[0]); free(o[1]);
++    for (gx_wide = 0; gx_wide < 2; gx_wide++) { np = 0; poly(s, sq, 4, 0x3000, 8, 0x7fff); o[gx_wide] = render(s, 0); }
++    CHECK(!memcmp(o[0], o[1], (size_t)W * GX_H * s * 4), "%dx: a scene without outlines or lines changed", s);
++    free(o[0]); free(o[1]);
++}
++
++static void lines(int s) {
++    const int W = GX_W * s;
++    linew = s;
++    const int level[3][2] = { { 20 * s, 40 * s }, { 200 * s, 40 * s }, { 200 * s, 40 * s } };
++    const int up[3][2] = { { 30 * s, 50 * s }, { 30 * s, 170 * s }, { 30 * s, 170 * s } };
++    const int slope[3][2] = { { 60 * s, 60 * s }, { 180 * s, 160 * s }, { 180 * s, 160 * s } };
++    const int corner[3][2] = { { 0, 0 }, { 0, 20 * s }, { 0, 20 * s } };
++    for (gx_wide = 0; gx_wide < 2; gx_wide++) {
++        np = 0;
++        poly(s, level, 3, 0x3000, 1, 0x7fff); poly(s, up, 3, 0x3000, 1, 0x7fff); poly(s, slope, 3, 0x3000, 1, 0x7fff); poly(s, corner, 3, 0x3000, 1, 0x7fff);
++        uint32_t *o = render(s, 0);
++        int l = 0, u = 0, d = 0;
++        for (int y = 20 * s; y < 55 * s; y++) l += o[y * W + 100 * s] >> 24 == 31;
++        for (int x = 10 * s; x < 50 * s; x++) u += o[100 * s * W + x] >> 24 == 31;
++        for (int y = 45 * s; y < 180 * s; y++) d += o[y * W + 120 * s] >> 24 == 31;
++        if (gx_wide) CHECK(l == s && u >= s && u <= s + 1 && d >= s && d <= s + 2, "%dx: lines %d %d %d pixels wide", s, l, u, d);
++        else CHECK(l == 0 && u <= 1 && d <= 2, "%dx: lines %d %d %d pixels wide without the setting", s, l, u, d);
++        free(o);
++    }
++}
++
++static void picture(const char *path) {
++    const int s = 4, W = GX_W * s, H = GX_H * s, w = 400, h = 400, x0 = 180, y0 = 180;
++    FILE *fp = fopen(path, "wb");
++    linew = s - 2;
++    if (!fp) { perror(path); fails++; return; }
++    uint32_t *o[2];
++    const int body[4][2] = { { 280, 260 }, { 480, 300 }, { 440, 500 }, { 260, 470 } }, head[4][2] = { { 380, 200 }, { 450, 260 }, { 380, 330 }, { 320, 260 } };
++    const int l1[3][2] = { { 200, 540 }, { 560, 540 }, { 560, 540 } }, l2[3][2] = { { 520, 200 }, { 540, 540 }, { 540, 540 } }, l3[3][2] = { { 200, 200 }, { 270, 540 }, { 270, 540 } };
++    for (gx_wide = 0; gx_wide < 2; gx_wide++) {
++        np = 0;
++        poly(s, body, 4, 0x4000, 8, 0x7e0c); poly(s, head, 4, 0x3000, 16, 0x1ff);
++        poly(s, l1, 3, 0x2000, 1, 0); poly(s, l2, 3, 0x2000, 1, 0); poly(s, l3, 3, 0x2000, 1, 0);
++        o[gx_wide] = render(s, 1);
++    }
++    (void)H;
++    fprintf(fp, "P6\n%d %d\n255\n", 2 * w + 16, h);
++    for (int y = 0; y < h; y++) for (int x = 0; x < 2 * w + 16; x++) {
++        uint8_t c[3] = { 255, 255, 255 };
++        if (x < w || x >= w + 16) {
++            uint32_t p = o[x >= w][(y + y0) * W + x0 + (x < w ? x : x - w - 16)];
++            if (!(p >> 24)) p = 0x343028;
++            else if (is_edge(p)) p = 0;
++            for (int k = 0; k < 3; k++) c[k] = (uint8_t)((p >> 8 * k & 63) * 255 / 63);
++        }
++        fwrite(c, 1, 3, fp);
++    }
++    fclose(fp); free(o[0]); free(o[1]);
++}
++
++int main(int argc, char **argv) {
++    gx_init();
++    for (int s = 3; s <= 4; s++) { outlines(s); lines(s); }
++    if (argc > 1) picture(argv[1]);
++    puts(fails ? "wide lines: FAILED" : "wide lines: ok");
++    return fails != 0;
++}
