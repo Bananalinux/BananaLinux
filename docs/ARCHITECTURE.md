@@ -712,8 +712,10 @@ above against a made-up `/sys` in its own namespaces (a FIFO for `/sys/power/sta
 Two idle minutes in the menu dim both panels to 30% (`dim_minutes`, `dim_percent`); the first press brings them
 back, and a game is never dimmed. bananad itself sleeps in `poll()` until something is due (the battery look once a
 minute, the dim or sleep deadline, a pending save), so an idle handheld wakes it about once a minute. Hold power
-2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at 3% and discharging shuts
-down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
+2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at 0% on the gauge (3.4 V),
+or under 3.3 V at two looks 10 s apart (`battery_shutdown_mv`; full brightness and a 3D game pull a worn cell down with
+charge still on the gauge), shuts down cleanly. `logs/power.log` has the battery's voltage while a panel is at 90%
+brightness or more, and says when the run before ended with no shutdown. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
 (the settings screen writes it and sends SIGHUP).
 
 ## What it costs

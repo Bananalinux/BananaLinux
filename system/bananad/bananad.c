@@ -71,6 +71,7 @@ static struct {
 	int power_long_ms;		/* holding power this long shuts down */
 	int battery_off_pct;	/* at or under this, discharging: shut down (0, a phone's: the gauge's 0% is 3.4 V, the cell's
 							 * reserve kept, rk817 patch 011) */
+	int battery_off_mv;		/* discharging and under this at two looks 10 s apart: shut down too, whatever the gauge says (0: never) */
 	char mem_sleep[16];		/* deep (suspend to RAM) or s2idle */
 	int led_brightness;		/* 0..255; 0: the LEDs stay off */
 	int led_low, led_critical;	/* percent: red, blinking red */
@@ -82,7 +83,7 @@ static struct {
 	int mic_gain;			/* the rk817's microphone preamp, 0..15 (-1: left as it is) */
 	double poweroff_after_min;	/* asleep this long on the battery: the game saved, then a clean shutdown (0: never) */
 	int recorder;			/* the flight recorder (Developer options): everything bananad sees, written to banana/logs/sessions */
-} cfg = { "auto", 5, 8, 10, 1, 2000, 3, "deep", 128, 20, 5, 1, 4, 5, 2, 30, 12, 0, 0 };
+} cfg = { "auto", 5, 8, 10, 1, 2000, 3, 3300, "deep", 128, 20, 5, 1, 4, 5, 2, 30, 12, 0, 0 };
 
 static int devfd[MAXDEV], ndev;
 static void leds_update(void);
@@ -157,6 +158,7 @@ static void load_conf(const char *path)
 		else if (!strcmp(k, "mic_gain")) cfg.mic_gain = atoi(v);
 		else if (!strcmp(k, "power_long_ms")) cfg.power_long_ms = atoi(v);
 		else if (!strcmp(k, "battery_shutdown_percent")) cfg.battery_off_pct = atoi(v);
+		else if (!strcmp(k, "battery_shutdown_mv")) cfg.battery_off_mv = atoi(v);
 		else if (!strcmp(k, "mem_sleep")) snprintf(cfg.mem_sleep, sizeof cfg.mem_sleep, "%s", v);
 		else if (!strcmp(k, "led_brightness")) cfg.led_brightness = atoi(v);
 		else if (!strcmp(k, "led_low_percent")) cfg.led_low = atoi(v);
@@ -2381,6 +2383,90 @@ static int battery_discharging_pct(void)
 	return r;
 }
 
+/* the battery's voltage (mV) and current (mA) as its gauge has them; 0 when it doesn't say */
+static void battery_volts(int *mv, int *ma)
+{
+	*mv = *ma = 0;
+	DIR *d = opendir("/sys/class/power_supply");
+	if (!d) return;
+	struct dirent *e;
+	while ((e = readdir(d))) {
+		if (e->d_name[0] == '.') continue;
+		char p[320], s[32] = "";
+		snprintf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
+		read_str(p, s, sizeof s);
+		if (strcmp(s, "Battery")) continue;
+		/* (the rk817 has only the averages) */
+		snprintf(p, sizeof p, "/sys/class/power_supply/%s/voltage_avg", e->d_name);
+		int v = read_int(p, 0);
+		snprintf(p, sizeof p, "/sys/class/power_supply/%s/voltage_now", e->d_name);
+		*mv = read_int(p, v) / 1000;
+		snprintf(p, sizeof p, "/sys/class/power_supply/%s/current_avg", e->d_name);
+		v = read_int(p, 0);
+		snprintf(p, sizeof p, "/sys/class/power_supply/%s/current_now", e->d_name);
+		*ma = read_int(p, v) / 1000;
+		break;
+	}
+	closedir(d);
+}
+
+/* banana/logs/power.log: the battery while the panels are near full brightness, where they draw the most, and a start
+ * after a run that ended with no shutdown. A handheld that goes off at 100% brightness left nothing to say whether its
+ * battery gave way or something hung: a line on the card (written through, there may be no later) as a panel goes to
+ * 90% or more, and one each time the voltage has fallen 50 mV more; none at lower levels */
+#define BRIGHT_PM 900
+static void power_line(const char *fmt, ...)
+{
+	const char *path = "/data/banana/logs/power.log";
+	struct stat st;
+	if (!stat(path, &st) && st.st_size > 64 * 1024) rename(path, "/data/banana/logs/power.log.1");
+	FILE *f = fopen(path, "a");
+	if (!f) return;
+	time_t now = time(NULL);
+	char when[32];
+	strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", localtime(&now));
+	fprintf(f, "%s ", when);
+	va_list ap;
+	va_start(ap, fmt);
+	vfprintf(f, fmt, ap);
+	va_end(ap);
+	fputc('\n', f);
+	fflush(f);
+	fsync(fileno(f));
+	fclose(f);
+}
+static double power_look_at;	/* a brightness just set: looked at a second later, not at the minute's look */
+static void power_look(void)
+{
+	static int bright, last_mv;
+	int t = backlight_permille(0), b = backlight_permille(1), mv, ma;
+	if (t < BRIGHT_PM && b < BRIGHT_PM) {
+		if (bright && !dimmed) power_line("brightness down to %d%% and %d%%", (t + 5) / 10, (b + 5) / 10);
+		if (!dimmed) bright = 0;
+		return;
+	}
+	battery_volts(&mv, &ma);
+	if (bright && (mv <= 0 || mv > last_mv - 50)) return;
+	int pct = battery_discharging_pct();
+	char left[24] = "on the charger";
+	if (pct >= 0) snprintf(left, sizeof left, "%d%% left", pct);
+	power_line("brightness %d%% and %d%%, battery %d mV, %d mA, %s", (t + 5) / 10, (b + 5) / 10, mv, ma, left);
+	bright = 1;
+	last_mv = mv;
+}
+/* the first start of this boot: rcK notes the battery at every shutdown (battery-off.txt, taken away by boot-log once
+ * this boot is up), so without that note the last run was cut off. (battery-while-off.txt: there has been one before) */
+static void power_started(void)
+{
+	int fd = open("/run/banana/power-started", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+	if (fd < 0) return;
+	close(fd);
+	if (access("/data/banana/logs/battery-off.txt", F_OK) == 0 || access("/data/banana/logs/battery-while-off.txt", F_OK) != 0) return;
+	int mv, ma;
+	battery_volts(&mv, &ma);
+	power_line("started, and the run before ended with no shutdown (the power gone, or a hang); battery %d mV now", mv);
+}
+
 /* the recorder's events from banana-ui (ui/src/recorder.cpp): datagrams "<source>\t<what>" on
  * /run/banana/recorder.sock, copied in as they come (banana-ui sends only while it records, and never waits) */
 static int rec_sock_open(void)
@@ -2504,6 +2590,8 @@ int main(int argc, char **argv)
 		/* Bluetooth headphones coming and going (its own folder: nothing else written in /run/banana wakes us) */
 		wd_bt = inotify_add_watch(ino, BT_AUDIO_DIR, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE);
 	}
+	/* the brightness set in Settings (F + volume's comes through brightness(), and is saved here too) */
+	int wd_bl = ino >= 0 ? inotify_add_watch(ino, "/data/banana/backlight", IN_CLOSE_WRITE) : -1;
 	unlink("/run/banana/bananad-ready");
 	open_inputs();
 	headphones = headphones_in();
@@ -2516,8 +2604,9 @@ int main(int argc, char **argv)
 	load_drivers_present();
 	leds_update();
 	last_input = mono();
+	power_started();
 	double next_battery = 0, pt_due = -1;	/* pt_due: when Parental controls' play time wants a look (playtime_step) */
-	int low_count = 0;
+	int low_count = 0, low_mv_count = 0;
 	say("running: lid %s, auto-sleep %g min, %s", cfg.lid_sleep ? "sleeps" : "ignored", cfg.autosleep_min, cfg.mem_sleep);
 	/* the power and volume keys heard from here: rcS waits for this before the menu (and its boot animation) starts */
 	boot_mark("bananad: buttons live");
@@ -2555,6 +2644,7 @@ int main(int argc, char **argv)
 		if ((recst.on || dimmed) && nquiet && wait > 0.2) wait = 0.2;
 		if (lid_closed && cfg.lid_sleep && !lid_retry_off) { double d = 5.0 - (tnow - last_input); if (d > 0 && d < wait) wait = d; }
 		if ((save_volume_at > 0 || save_backlight_at > 0) && wait > 0.5) wait = 0.5;
+		if (power_look_at > 0 && power_look_at - tnow < wait) wait = power_look_at > tnow ? power_look_at - tnow : 0;
 		if (power_down && wait > 0.1) wait = 0.1;
 		if (recst.on && sel_down && !sel_marked && wait > 0.1) wait = 0.1;	/* (Select held: the marker at 2 s) */
 		if (sound_child > 0 && wait > 0.05) wait = 0.05;	/* the sound's setup running: its end looked for (the first second or so) */
@@ -2614,6 +2704,7 @@ int main(int argc, char **argv)
 				for (char *p = buf; p < buf + len; p += sizeof(struct inotify_event) + ((struct inotify_event *)p)->len) {
 					struct inotify_event *ev = (struct inotify_event *)p;
 					if (ev->wd == wd_input) inputs = 1;
+					else if (wd_bl >= 0 && ev->wd == wd_bl) power_look_at = now + 1;
 					else if (ev->wd == wd_bt && ev->len && (!strcmp(ev->name, "audio") || !strcmp(ev->name, "hold"))) bt = 1;
 				}
 			if (bt && !sound_child) audio_route();
@@ -2658,6 +2749,7 @@ int main(int argc, char **argv)
 
 		pt_due = playtime_step(now);
 		panel_follow(now);
+		if (power_look_at > 0 && now >= power_look_at) { power_look_at = 0; power_look(); }
 		if (now >= next_battery) {
 			next_battery = now + 60;
 			leds_update();	/* a capacity change has no uevent on every gauge */
@@ -2665,6 +2757,19 @@ int main(int argc, char **argv)
 			int pct = battery_discharging_pct();
 			low_count = pct >= 0 && pct <= cfg.battery_off_pct ? low_count + 1 : 0;
 			if (low_count >= 2) shutdown_now("battery empty");	/* two readings in a row: not a load spike */
+			/* the voltage itself: the gauge counts charge, and a worn cell under a heavy load (both panels at 100% and a
+			 * 3D game) falls under the 3.3 V that the card, the panels and Wi-Fi need with charge still on the gauge: off at once, the game's
+			 * save lost. Near it the looks are 10 s apart */
+			int mv, ma;
+			battery_volts(&mv, &ma);
+			int low_mv = pct >= 0 && mv > 0 && cfg.battery_off_mv > 0;
+			if (low_mv && mv < cfg.battery_off_mv + 100) next_battery = now + 10;
+			low_mv_count = low_mv && mv < cfg.battery_off_mv ? low_mv_count + 1 : 0;
+			if (low_mv_count >= 2) {
+				power_line("shutting down: battery %d mV, %d mA, %d%% on the gauge", mv, ma, pct);
+				shutdown_now("battery voltage low");
+			}
+			power_look();
 		}
 	}
 }

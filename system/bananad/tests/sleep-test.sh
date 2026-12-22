@@ -686,6 +686,28 @@ read d s < /data/banana/playtime.txt
 rm -f /data/banana/parental.conf /data/banana/playtime.txt /data/banana/settings.conf
 [ -f /run/test/settings.kept ] && mv /run/test/settings.kept /data/banana/settings.conf
 
+echo "29. full brightness: the battery's voltage in power.log; a voltage near the hardware's cut-off shuts down cleanly"
+PL=/data/banana/logs/power.log; rm -f $PL /run/banana/power-started /data/banana/logs/battery-off.txt
+BL=/sys/class/backlight; echo 128 > $BL/backlight0/brightness; echo 128 > $BL/backlight1/brightness
+echo 60 > $BAT/capacity; echo 3800000 > $BAT/voltage_avg; echo 500 500 > /data/banana/backlight
+: > /data/banana/logs/battery-while-off.txt
+start
+grep -q "the run before ended with no shutdown.*3800 mV" $PL && ok "a start with no shutdown before it is said" || bad "power.log: $(cat $PL 2>/dev/null)"
+sleep 1; grep -q "brightness" $PL && bad "a line at half brightness: $(cat $PL)" || ok "nothing at half brightness"
+echo 255 > $BL/backlight0/brightness; echo 255 > $BL/backlight1/brightness; echo 1000 1000 > /data/banana/backlight   # (as Settings does)
+soon grep -q "brightness 100% and 100%, battery 3800 mV, 0 mA, 60% left" $PL && ok "100%: the battery's voltage and charge" || bad "power.log: $(cat $PL)"
+stop
+echo x > /data/banana/logs/battery-off.txt; rm -f $PL /run/banana/power-started; start "battery_shutdown_mv = 3300"
+grep -q "no shutdown" $PL 2>/dev/null && bad "a clean shutdown called none" || ok "nothing said after a clean shutdown"
+[ $POWEROFF = 0 ] && ok "on at 3800 mV" || bad "shut down at 3800 mV"
+stop; POWEROFF=0
+echo 3250000 > $BAT/voltage_avg; start "battery_shutdown_mv = 3300"; sleep 2
+[ $POWEROFF = 0 ] && ok "one low look is not enough" || bad "shut down at the first look"
+for i in $(seq 120); do [ $POWEROFF = 1 ] && break; sleep 0.1; done
+[ $POWEROFF = 1 ] && ok "3250 mV at two looks, 60% on the gauge: a clean shutdown" || bad "still on at 3250 mV"
+grep -q "shutting down: battery 3250 mV, 0 mA, 60% on the gauge" $PL && ok "and power.log says why" || bad "power.log: $(cat $PL)"
+stop; POWEROFF=0; rm -f $BAT/voltage_avg $PL /data/banana/logs/battery-off.txt /data/banana/logs/battery-while-off.txt
+
 kill $UI $GAME 2>/dev/null || true
 echo "sleep test: $pass passed, $fail failed"
 [ $fail = 0 ]
