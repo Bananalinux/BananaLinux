@@ -1,0 +1,526 @@
+# BananaOS translation: Polski
+# A first round: the menu's and Settings' names, buttons and values; the longer help texts are still in English.
+# Made with an AI and not read by a native speaker yet: corrections are welcome. Columns: part, context, English, translation.
+#: language = Polski
+#: language-en = Polish
+#: translated-by = Claude (AI)
+menu		Apr	kwi
+menu		Aug	sie
+menu		Back	Wstecz
+menu		Battery low: {percent}%	Słaba bateria: {percent}%
+menu		Brightness	Jasność
+menu		Charging	Ładowanie
+menu		Collection	Kolekcja
+menu		Dec	gru
+menu		Fav	Ulub.
+menu		Favorite	Ulubiona
+menu		Favorites	Ulubione
+menu		Favourite	Ulubiona
+menu		Feb	lut
+menu		Friday	piątek
+menu		Full	Pełna
+menu		Game	Gra
+menu		Games	Gry
+menu		In banana/received.	W banana/received.
+menu		Jan	sty
+menu		Jul	lip
+menu		Jun	cze
+menu		Last played	Ostatnio
+menu		Last played: {game}	Ostatnio grane: {game}
+menu		Last week	W zeszłym tygodniu
+menu		Library	Biblioteka
+menu		Looking for games	Szukanie gier
+menu		Mar	mar
+menu		May	maj
+menu		Monday	poniedziałek
+menu		Never	Nigdy
+menu		No games	Brak gier
+menu		No games match	Brak pasujących gier
+menu		No games yet	Nie ma jeszcze gier
+menu		Not played yet	Jeszcze nie grane
+menu		Nothing here yet	Nic tu jeszcze nie ma
+menu		Nothing was sent.	Nic nie wysłano.
+menu		Nov	lis
+menu		Oct	paź
+menu		Open	Otwórz
+menu		Open Bshare to accept.	Otwórz Bshare, aby przyjąć.
+menu		Options	Opcje
+menu		Play	Graj
+menu		Played	Czas gry
+menu		Plays	Gry
+menu		Ready	Gotowe
+menu		Recently played	Ostatnio grane
+menu		Resume	Wznów
+menu		Saturday	sobota
+menu		Search	Szukaj
+menu		SELECT searches again	SELECT szuka ponownie
+menu		Sep	wrz
+menu		Start	Start
+menu		Starting	Uruchamianie
+menu		Starting...	Uruchamianie...
+menu		Sunday	niedziela
+menu		Systems	Systemy
+menu		Thursday	czwartek
+menu		Time	Czas
+menu		Today	Dzisiaj
+menu		Tuesday	wtorek
+menu		Unfavourite	Usuń z ulub.
+menu		Volume	Głośność
+menu		Wednesday	środa
+menu		Y on a game adds it here	Y na grze dodaje ją tutaj
+menu		Yesterday	Wczoraj
+menu		{n} game	Gry: {n}
+menu		{n} games	Gry: {n}
+settings		%.1f GB free of %.1f GB	Wolne %.1f GB z %.1f GB
+settings		%d settings	Ustawienia: %d
+settings		%lld min ago	%lld min temu
+settings		1 hour	1 godzina
+settings		1 minute	1 minuta
+settings		1 package	1 pakiet
+settings		1 package, {value}	1 pakiet, {value}
+settings		10 characters at most	Najwyżej 10 znaków
+settings		10 minutes	10 minut
+settings		15 minutes	15 minut
+settings		2 hours	2 godziny
+settings		2 minutes	2 minuty
+settings		30 minutes	30 minut
+settings		3D resolution	Rozdzielczość 3D
+settings		4x runs hot	4x mocno grzeje
+settings		5 minutes	5 minut
+settings		A and B as printed.	A i B jak na przyciskach.
+settings		A page	Strona
+settings		A uses it	A używa
+settings		About	Informacje
+settings		About Bshare	O Bshare
+settings		Accent colour	Kolor akcentu
+settings		Accept	Przyjmij
+settings		Account name	Nazwa konta
+settings		Accurate	Dokładny
+settings		Achievements	Osiągnięcia
+settings		After 1 minute	Po 1 minucie
+settings		After 10 s	Po 10 s
+settings		After 30 s	Po 30 s
+settings		All set	Wszystko gotowe
+settings		Always	Zawsze
+settings		Always full	Zawsze pełna
+settings		An empty folder.	Pusty folder.
+settings		And on Wi-Fi	I przez Wi-Fi
+settings		Apps in play time	Aplikacje w czasie gry
+settings		As in Settings: {shader}	Jak w Ustawieniach: {shader}
+settings		Audio latency	Opóźnienie dźwięku
+settings		Auto sync	Automatyczna synchronizacja
+settings		Back	Wstecz
+settings		Badges	Odznaki
+settings		Bag	Plecak
+settings		Battery	Bateria
+settings		Battery {percent}%.	Bateria {percent}%.
+settings		Battle	Walka
+settings		Berries	Jagody
+settings		Best quality	Najlepsza jakość
+settings		Beta channel	Kanał beta
+settings		Beta channel password	Hasło kanału beta
+settings		Black	Czarny
+settings		Blue	Niebieski
+settings		Bluetooth audio	Dźwięk Bluetooth
+settings		Bluetooth devices	Urządzenia Bluetooth
+settings		Bluetooth is off	Bluetooth jest wyłączony
+settings		Boot animation	Animacja startowa
+settings		Bottom	Dół
+settings		Bottom brightness	Jasność dolnego
+settings		Box art	Okładki
+settings		Box art for	Okładki dla
+settings		Box art from	Okładki z
+settings		Bright	Jasny
+settings		Brightness	Jasność
+settings	Pokémon types	Bug	Robak
+settings		By its name	Według nazwy
+settings		Cancel	Anuluj
+settings		Careful	Uwaga
+settings		Caught	Złapane
+settings		Change	Zmień
+settings		Change the name	Zmień nazwę
+settings		Check	Sprawdź
+settings		Check again	Sprawdź ponownie
+settings		Check for updates	Sprawdź aktualizacje
+settings		Check the login	Sprawdź logowanie
+settings		checking	sprawdzanie
+settings		Checking for updates...	Sprawdzanie aktualizacji...
+settings		Checking the download...	Sprawdzanie pobranego pliku...
+settings		Checking the login	Sprawdzanie logowania
+settings		Checking...	Sprawdzanie...
+settings		Choose	Wybierz
+settings		Choose a group	Wybierz grupę
+settings		Choose a network	Wybierz sieć
+settings		Choose another network	Wybierz inną sieć
+settings		Clock	Zegar
+settings		Close	Zamknij
+settings		Closing the lid	Zamknięcie klapki
+settings		Confirm	Potwierdź
+settings		Connect	Połącz
+settings		Connected	Połączono
+settings		Connected to {network}	Połączono z {network}
+settings		Connected: {address}	Połączono: {address}
+settings		Connecting to {name}...	Łączenie z {name}...
+settings		Controller	Kontroler
+settings		Correct the bottom	Koryguj dolny
+settings		Correct the top	Koryguj górny
+settings		Counted	Liczone
+settings		CPU clock	Taktowanie CPU
+settings		Credits	Autorzy
+settings		Crisp	Ostry
+settings		Daily	Codziennie
+settings	Pokémon types	Dark	Mroczny
+settings		Decline	Odrzuć
+settings		Default (64 ms)	Domyślnie (64 ms)
+settings		Del	Usuń
+settings		Delete	Usuń
+settings		Delete game...	Usuń grę...
+settings		Delete this game	Usuń tę grę
+settings		Delete!	Usuń!
+settings		Delete...	Usuń...
+settings		Devices	Urządzenia
+settings		Didn't all work	Nie wszystko się udało
+settings		Didn't work	Nie udało się
+settings		Dim	Przyciemniony
+settings		Dim when idle	Przyciemnianie w bezczynności
+settings		Dims	Przyciemnia
+settings		Disconnect	Rozłącz
+settings		Disconnecting {name}...	Rozłączanie {name}...
+settings		Does nothing	Nic nie robi
+settings		Done	Gotowe
+settings		done {version}	{version} gotowe
+settings		Done, conflicts	Gotowe, są konflikty
+settings		Download	Pobierz
+settings		Downloaded	Pobrano
+settings		Downloading {n}%	Pobieranie {n}%
+settings	Pokémon types	Dragon	Smok
+settings		DS colours	Kolory DS
+settings		DS language	Język DS
+settings		DS name	Nazwa DS
+settings		EGG	JAJO
+settings	Pokémon types	Electric	Elektryczny
+settings		Emulator	Emulator
+settings		Emulator settings reset	Przywrócono ustawienia emulatorów
+settings		English	Angielski
+settings		Every system's games	Gry ze wszystkich systemów
+settings		F + volume	F + głośność
+settings		Failed	Błąd
+settings	Pokémon types	Fairy	Wróżka
+settings		Fast	Szybki
+settings		Fast-forward	Przyspieszenie
+settings		Fetch again	Pobierz ponownie
+settings		Fetch art for new games	Okładki dla nowych gier
+settings		Fetched	Pobrano
+settings	Pokémon types	Fighting	Walczący
+settings		File sharing	Udostępnianie plików
+settings		Find	Znajdź
+settings		Find it by name	Znajdź po nazwie
+settings		Finish	Zakończ
+settings	Pokémon types	Fire	Ognisty
+settings		First-time setup	Pierwsza konfiguracja
+settings		Fishing	Wędkowanie
+settings	Pokémon types	Flying	Latający
+settings		FNT	K.O.
+settings		Fog	Mgła
+settings		for both handhelds	dla obu konsol
+settings		for the {handheld}	dla {handheld}
+settings		Forget this server	Zapomnij ten serwer
+settings		Forgetting {name}...	Zapominanie {name}...
+settings		French	Francuski
+settings		From the theme	Z motywu
+settings		Game panel	Panel gry
+settings		German	Niemiecki
+settings	Pokémon types	Ghost	Duch
+settings	Pokémon types	Grass	Trawiasty
+settings		Green	Zielony
+settings	Pokémon types	Ground	Ziemny
+settings		Guest	Gość
+settings		Guide	Poradnik
+settings		handheld	konsola
+settings		Headphones	Słuchawki
+settings		Hidden	Ukryte
+settings		High	Wysoka
+settings		Hold power	Przytrzymanie zasilania
+settings		Home server	Serwer domowy
+settings		Home server systems	Systemy serwera domowego
+settings		Hotkeys	Skróty
+settings	Pokémon types	Ice	Lodowy
+settings		Icon	Ikona
+settings		Icon and %	Ikona i %
+settings		Immune to	Odporny na
+settings		In use	W użyciu
+settings		Included	W zestawie
+settings		Install	Zainstaluj
+settings		Install Banana {version}	Zainstaluj Banana {version}
+settings		Installing update	Instalowanie aktualizacji
+settings		Italian	Włoski
+settings		Items	Przedmioty
+settings		Its menu	Jej menu
+settings		Japanese	Japoński
+settings		Join	Dołącz
+settings		Joining	Łączenie
+settings		Joining {network}	Łączenie z {network}
+settings		Joining {network}...	Łączenie z {network}...
+settings		just now	przed chwilą
+settings		Keep	Zachowaj
+settings		Keep %s	Zachowaj %s
+settings		Keep it and go on	Zachowaj i kontynuuj
+settings		Keep its saves and art	Zachowaj zapisy i okładki
+settings		Key items	Kluczowe przedmioty
+settings		Keyboard	Klawiatura
+settings		Language	Język
+settings		Latest achievements	Najnowsze osiągnięcia
+settings		Leaving a game	Wyjście z gry
+settings		Left out	Pominięte
+settings		Light	Jasny
+settings		Load	Wczytaj
+settings		Location	Miejsce
+settings		Log in	Zaloguj
+settings		Logged in	Zalogowano
+settings		Logged in as {name}	Zalogowano jako {name}
+settings		Login failed	Logowanie nieudane
+settings		Look & sound	Wygląd i dźwięk
+settings		Looking the game up...	Szukanie gry...
+settings		Looking...	Szukanie...
+settings		Low	Niska
+settings		Low (32 ms)	Niskie (32 ms)
+settings		Low latency	Małe opóźnienie
+settings		Map	Mapa
+settings		Medium	Średnia
+settings		Menu	Menu
+settings		Menu sounds	Dźwięki menu
+settings		Mic sensitivity	Czułość mikrofonu
+settings		Microphone	Mikrofon
+settings		Money {money}	Pieniądze {money}
+settings		Motion	Ruch
+settings		Mouse	Mysz
+settings		Name	Nazwa
+settings		Name and password	Nazwa i hasło
+settings		Network	Sieć
+settings		Networks	Sieci
+settings		Never	Nigdy
+settings		Next	Dalej
+settings		no answer	brak odpowiedzi
+settings		No answer	Brak odpowiedzi
+settings		No connection	Brak połączenia
+settings		no connection	brak połączenia
+settings		No correction	Bez korekcji
+settings		no data	brak danych
+settings		No games match	Brak pasujących gier
+settings		No picture	Brak obrazu
+settings		no reason given	nie podano powodu
+settings		No, keep it	Nie, zachowaj
+settings		None	Brak
+settings		None (smooth)	Brak (gładki)
+settings		None for this handheld	Brak dla tej konsoli
+settings		None right now.	Teraz brak.
+settings		Not connected	Nie połączono
+settings		Not counted	Nieliczone
+settings		Not fetched	Nie pobrano
+settings		Not fetched: {error}.	Nie pobrano: {error}.
+settings		not for this handheld	nie dla tej konsoli
+settings		Not logged in	Nie zalogowano
+settings		Not paired	Nie sparowano
+settings		Not set	Nie ustawiono
+settings		Not yet	Jeszcze nie
+settings		Nothing connected	Nic nie podłączono
+settings		Off	Wył.
+settings		On	Wł.
+settings		Open	Otwórz
+settings		Other systems	Inne systemy
+settings		Pair	Sparuj
+settings		Pair again	Sparuj ponownie
+settings		Paired	Sparowano
+settings		Paired with {n}.	Sparowano z {n}.
+settings		Pairing	Parowanie
+settings		Pairing code for	Kod parowania dla
+settings		Pairing with {name}...	Parowanie z {name}...
+settings		Panels	Ekrany
+settings		Party	Drużyna
+settings		Password	Hasło
+settings		Password for	Hasło do
+settings		Pink	Różowy
+settings	Pokémon types	Poison	Trujący
+settings		Power	Zasilanie
+settings		Power off after sleeping	Wyłącz po uśpieniu
+settings		Press A again	Naciśnij A ponownie
+settings		Press X again: remove	X ponownie: usuń
+settings		Press Y again: delete	Y ponownie: usuń
+settings		Previous version	Poprzednia wersja
+settings		Progress	Postęp
+settings	Pokémon types	Psychic	Psychiczny
+settings		Purple	Fioletowy
+settings		Quick resume	Szybkie wznawianie
+settings		Quick save	Szybki zapis
+settings		Quit	Wyjdź
+settings		Receive	Odbierz
+settings		Red	Czerwony
+settings		Reset BananaDS	Zresetuj BananaDS
+settings		Reset buttons	Zresetuj przyciski
+settings		Reset DraStic	Zresetuj DraStic
+settings		Reset emulator settings	Zresetuj ustawienia emulatorów
+settings		Reset RetroArch	Zresetuj RetroArch
+settings		Reset system settings	Zresetuj ustawienia systemu
+settings		Restart	Uruchom ponownie
+settings		Resume, options	Wznów, opcje
+settings		RetroArch hotkeys	Skróty RetroArch
+settings		Rewind	Przewijanie wstecz
+settings	Pokémon types	Rock	Skalny
+settings		Running	Działa
+settings		Safe (128 ms)	Bezpieczne (128 ms)
+settings		Save	Zapisz
+settings		Save states	Zapisy stanu
+settings		Saved	Zapisano
+settings		Saves battery	Oszczędza baterię
+settings		Saves only	Tylko zapisy
+settings		Screen	Ekran
+settings		Screen border	Ramka ekranu
+settings		Screen colours	Kolory ekranu
+settings		Search	Szukaj
+settings		Search games	Szukaj gier
+settings		Searching...	Szukanie...
+settings		Second screen	Drugi ekran
+settings		Second SD card	Druga karta SD
+settings		Seen	Widziane
+settings		Send files	Wyślij pliki
+settings		Sending	Wysyłanie
+settings		Server	Serwer
+settings		Settings	Ustawienia
+settings		Sharing login	Logowanie do udostępniania
+settings		Sharp pixels	Ostre piksele
+settings		Show its games	Pokaż gry
+settings		Shown systems	Widoczne systemy
+settings		Shut down	Wyłącz
+settings		Skip	Pomiń
+settings		Skip for now	Na razie pomiń
+settings		Skipped	Pominięto
+settings		Sleep	Uśpij
+settings		Sleep & power	Uśpienie i zasilanie
+settings		Sleep when idle	Uśpij w bezczynności
+settings		Sleeps	Usypia
+settings		Sort title	Tytuł do sortowania
+settings		Space	Spacja
+settings		Spanish	Hiszpański
+settings		Start	Start
+settings		Start fetching box art	Zacznij pobierać okładki
+settings		Starting	Uruchamianie
+settings		Status	Stan
+settings		Stays on	Zostaje włączony
+settings	Pokémon types	Steel	Stalowy
+settings		Step {n} of {m}	Krok {n} z {m}
+settings		Swap A and B	Zamień A i B
+settings		Swap the screens	Zamień ekrany
+settings		Swap X and Y	Zamień X i Y
+settings		Sync	Synchronizacja
+settings		Sync now	Synchronizuj teraz
+settings		Syncing	Synchronizowanie
+settings		System	System
+settings		System settings reset	Przywrócono ustawienia systemu
+settings		Tap: back	Dotknij: wstecz
+settings		Test again	Testuj ponownie
+settings		Test the connection	Sprawdź połączenie
+settings		Test versions	Wersje testowe
+settings		Testing	Testowanie
+settings		Testing the connection	Sprawdzanie połączenia
+settings		Thank you	Dziękujemy
+settings		Thanks	Dzięki
+settings		The check failed	Sprawdzanie nie powiodło się
+settings		the file isn't there	nie ma tego pliku
+settings		the server	serwer
+settings		Theme	Motyw
+settings		Themes	Motywy
+settings		This folder	Ten folder
+settings		This game	Ta gra
+settings		This game's box art	Okładka tej gry
+settings		This game's emulator	Emulator tej gry
+settings		This game's microphone	Mikrofon tej gry
+settings		This game's name	Nazwa tej gry
+settings		This game's shader	Shader tej gry
+settings		Time zone	Strefa czasowa
+settings		today %H:%M	dziś %H:%M
+settings		Top	Góra
+settings		Top brightness	Jasność górnego
+settings		translated by	tłumaczenie:
+settings		Translations	Tłumaczenia
+settings		Try again	Spróbuj ponownie
+settings		Turn off	Wyłącz
+settings		Turn on	Włącz
+settings		Turns off	Wyłącza się
+settings		Type	Wpisz
+settings		Type a name	Wpisz nazwę
+settings		Type here	Pisz tutaj
+settings		UNKNOWN	NIEZNANE
+settings		Unknown	Nieznane
+settings		Up to date	Aktualne
+settings		Update	Aktualizacja
+settings		Update check	Sprawdzanie aktualizacji
+settings		Update failed	Aktualizacja nieudana
+settings		Update packages	Pakiety aktualizacji
+settings		Update ready	Aktualizacja gotowa
+settings		Use	Użyj
+settings		Use 4x	Użyj 4x
+settings		Use 4x?	Użyć 4x?
+settings		Usual places	Zwykłe miejsca
+settings		verifying	weryfikacja
+settings		Volume	Głośność
+settings		Volume keys	Przyciski głośności
+settings		Waiting for RetroArch...	Czekanie na RetroArch...
+settings		Waiting for the game...	Czekanie na grę...
+settings		Waking up	Wybudzanie
+settings	Pokémon types	Water	Wodny
+settings		Weak to	Słaby na
+settings		Welcome	Witaj
+settings		Welcome to	Witaj w
+settings		When asked	Na żądanie
+settings		White	Biały
+settings		Wi-Fi is off	Wi-Fi jest wyłączone
+settings		Wi-Fi networks	Sieci Wi-Fi
+settings		With games	Z grami
+settings		Writing the new version	Zapisywanie nowej wersji
+settings		writing {percent}%	zapisywanie {percent}%
+settings		wrong password	złe hasło
+settings		X and Y as printed.	X i Y jak na przyciskach.
+settings		Yellow	Żółty
+settings		Yes, change it	Tak, zmień
+settings		You	Ty
+settings		{found} of {total} found	Znaleziono {found} z {total}
+settings		{network} (no internet)	{network} (brak internetu)
+settings		{n} (card)	{n} (karta)
+settings		{n} character	Znaki: {n}
+settings		{n} characters	Znaki: {n}
+settings		{n} disconnected.	Rozłączono {n}.
+settings		{n} network	Sieci: {n}
+settings		{n} networks	Sieci: {n}
+settings		{n} package	Pakiety: {n}
+settings		{n} packages	Pakiety: {n}
+settings		{on} packages,	Pakiety: {on},
+settings		{value} game matches	Znaleziono: {value}
+settings		Players	Gracze
+settings		Playing now	Teraz gra
+settings		Add a player	Dodaj gracza
+settings		Owner	Właściciel
+settings		Manual	Instrukcja
+settings		Read	Czytaj
+settings		Larger	Większa
+settings		Whole page	Cała strona
+settings		Page	Strona
+settings		Nearby players	Gracze w pobliżu
+settings		In the menu	W menu
+settings		Show what I play	Pokaż, w co gram
+settings		Online play	Gra online
+settings		Tools	Narzędzia
+settings		Calculator	Kalkulator
+settings		Stopwatch	Stoper
+settings		Timer	Minutnik
+settings		Notes	Notatki
+settings		Drawing	Rysunek
+settings		Quick settings	Szybkie ustawienia
+settings		Parental controls	Kontrola rodzicielska
+settings		Buttons	Przyciski
+settings		Quick	Szybkie
+settings		Theme options	Opcje motywu
+settings		Sound	Dźwięk
+settings		Colours	Kolory
+settings		Home row	Rząd główny
+settings		Date	Data
+settings		Accessibility	Dostępność
