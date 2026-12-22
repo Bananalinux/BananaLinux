@@ -544,7 +544,7 @@ namespace
 		}
 		return r;
 	}
-	std::string twilightArt(const std::string& base, const std::string& key, const std::string& path)
+	std::string twilightArt(const std::string& base, const std::string& key, const std::string& path, long& code)
 	{
 		static std::mutex m;
 		static auto last = std::chrono::steady_clock::now() - std::chrono::seconds(1);
@@ -561,7 +561,7 @@ namespace
 		std::this_thread::sleep_until(last + std::chrono::seconds(1));
 		last = std::chrono::steady_clock::now();
 		// its key isn't a secret (its web client and repository carry it): it marks a client written against the API
-		return get(url, { "X-Twilight-Key: " + key, "X-Twilight-Client: BananaOS/banana-scrape" });
+		return request(url, { "X-Twilight-Key: " + key, "X-Twilight-Client: BananaOS/banana-scrape" }, nullptr, &code);
 	}
 
 	// ---- IGDB (api.igdb.com/v4, Twitch's): a game's cover, genre and year ------------------------------------------
@@ -1021,8 +1021,11 @@ int main(int argc, char** argv)
 			{
 				if (!twOk) return "";
 				{ std::lock_guard<std::mutex> l(missMu); if (misses.count(missKey)) return ""; }
-				std::string d = twilightArt(twilight, twilightKey, j.dir + "/" + j.rel);
-				if (d.empty()) { std::lock_guard<std::mutex> l(missMu); misses.insert(missKey); }
+				long code = 0;
+				std::string d = twilightArt(twilight, twilightKey, j.dir + "/" + j.rel, code);
+				// (remembered only when it said it has none: with the Wi-Fi gone or the server busy, every game asked
+				// meanwhile was never asked for again)
+				if (code == 404) { std::lock_guard<std::mutex> l(missMu); misses.insert(missKey); }
 				return d;
 			};
 			auto askIgdb = [&]() -> std::string
