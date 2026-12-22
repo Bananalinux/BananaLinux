@@ -944,6 +944,7 @@ EOF
     # the Tools page and Quick settings
     . "$HERE/tests/tools.sh"
     . "$HERE/tests/players.sh"
+    . "$HERE/tests/manual.sh"
     # each view drew something of its own (not the same frame again)
     # (a ROM not supported: the tiles have no tabs and a battle leaves them be, so pk-game, pk-team and pk-battle match)
     for pair in "pk-party pk-game" "pk-party zh-pk-party"; do

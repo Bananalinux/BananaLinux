@@ -306,7 +306,7 @@ namespace banana
 		std::vector<std::pair<std::string, std::string>> aboutFacts;
 
 		// the Wi-Fi pages: the networks around, and the keyboard for a password (settings-wifi.cpp)
-		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL, TOOLS, QUICK } page = LIST;
+		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL, TOOLS, QUICK, MANUAL } page = LIST;
 		// Home server > Choose games: the server's games (banana-sync games), a system at a time, ticked to sync
 		struct PickGame { std::string sys, key, title, failed; long long bytes = 0; bool on = false, there = false; };	// failed: why its download didn't come (Get games)
 		std::vector<PickGame> pickGames;
@@ -419,7 +419,7 @@ namespace banana
 		std::string pgTitle, pgRom;
 		int pgRow = 0, pgTop = 0, pgEmu = 0, pgShader = 0, pg3d = 0, pgMic = 0, pgRes = 0, pgTiming = 0, pgCpu = 0;	// (pg3d, pgMic, pgRes, pgTiming, pgCpu: 0 as in Settings)
 		bool pgNds = true;
-		enum PgRow { PG_EMU, PG_SHADER, PG_3D, PG_MIC, PG_NAME, PG_SORT, PG_ART, PG_DELETE, PG_RES, PG_TIMING, PG_CPU, PG_ACH, PG_GUIDE, PG_ART_TOP, PG_ART_BOTTOM, PG_GBA, PG_SYNC, PG_RA = 32 };
+		enum PgRow { PG_EMU, PG_SHADER, PG_3D, PG_MIC, PG_NAME, PG_SORT, PG_ART, PG_DELETE, PG_RES, PG_TIMING, PG_CPU, PG_ACH, PG_GUIDE, PG_MANUAL, PG_ART_TOP, PG_ART_BOTTOM, PG_GBA, PG_SYNC, PG_RA = 32 };
 		int pgGba = 0;	// a Game Boy Advance game's own emulator (PG_GBA, with GBA DS on the card): 0 as the list, GBA_EMUS
 		// Save sync (paired with RomM): off keeps this game's saves on this handheld, its line "<system folder>/<ROM file
 		// name>" in banana/homesync-local.txt, which banana-sync reads
@@ -437,7 +437,7 @@ namespace banana
 		std::string pgSystem;	// the game's system id (the Achievements row's console)
 		std::string pgAchValue;	// the Achievements row's value: "12 / 40" from the card's cache, else "Show the list"
 		// the game's guide (#203): a text file beside it with its name (<name>.txt or .md), read in the reader; "" none
-		std::string pgGuide;
+		std::string pgGuide, pgManual;	// (the game's text guide, its manual: "" none)
 		// ---- the Achievements page (settings_achievements.cpp): a game's whole list from RetroAchievements, read-only.
 		// The loader (achievements.h) does the hashing and the network on its threads; the page draws its snapshots
 		std::shared_ptr<ach::Loader> achLoader;
@@ -1130,6 +1130,23 @@ namespace banana
 		Result touchText(float cx, float cy);
 		void renderText();
 		std::vector<Chip> textChips();
+		// a game's manual (settings_manual.cpp): a PDF or a folder of pictures, a page across both panels
+		struct Manual;
+		std::shared_ptr<Manual> man;
+		Page manBack = GAME;
+		static std::string findManual(const std::string& rom);
+		std::string openManual(const std::string& path, Page back);	// "" when it opened, else why not
+		void closeManual();
+		void manualLoad();
+		bool updateManual();
+		void manualSize(float& w, float& h, float& maxX, float& maxY) const;
+		void manualPlaced();
+		Result manualTurn(int d);
+		Result manualMove(float dx, float dy);
+		Result pressManual(Key k);
+		Result touchManual(float cx, float cy);
+		std::vector<Chip> manualChips();
+		void renderManual();
 		int readAt(const std::string& path);
 		void keepReadAt(const std::string& path, int line);
 		static constexpr int ROWS = 5;
