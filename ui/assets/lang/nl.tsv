@@ -3,7 +3,7 @@
 # Made with an AI and not read by a native speaker yet: corrections are welcome. Columns: part, context, English, translation.
 #: language = Nederlands
 #: language-en = Dutch
-#: translated-by = Claude (AI)
+#: draft = yes
 menu		Apr	apr
 menu		Aug	aug
 menu		Back	Terug
@@ -524,3 +524,5 @@ settings		Colours	Kleuren
 settings		Home row	Startrij
 settings		Date	Datum
 settings		Accessibility	Toegankelijkheid
+settings		{name} ({English name}): a machine-made draft.	{name} ({English name}): een automatisch gemaakt concept.
+settings		a machine-made draft	een automatisch gemaakt concept

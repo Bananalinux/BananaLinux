@@ -4,7 +4,7 @@
 # Translation, Notes) as the language file banana-ui and the emulators read, /usr/share/banana/lang/<code>.tsv.
 #
 # The file: comment lines (#), "#: key = value" lines (language: its name in itself, language-en: in English;
-# translated-by: who made it, shown in Settings beside the language), then part<TAB>context<TAB>English<TAB>translation per line. The parts:
+# translated-by: who made it, shown in Settings beside the language; "draft = yes" instead: machine-made, which Settings says, until a person has read it), then part<TAB>context<TAB>English<TAB>translation per line. The parts:
 # menu, settings, systems (banana-ui), bananads, superdrastic. Context is empty for most lines; when one part has the
 # same English line translated two ways, the first is the default and the others carry the document's Where column,
 # for the code to ask for that one (banana::tr(context, text)).

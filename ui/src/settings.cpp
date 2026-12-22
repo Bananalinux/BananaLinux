@@ -1038,9 +1038,9 @@ namespace banana
 			for (auto& l : lang::available(assets + "/../lang"))
 			{
 				names.push_back(l.name); codes.push_back(l.code);
-				if (!l.by.empty())
+				if (!l.by.empty() || l.draft)
 				{
-					std::string t = lang::tr("{name} ({English name}): translated by {translator}.");
+					std::string t = l.draft ? lang::tr("{name} ({English name}): a machine-made draft.") : lang::tr("{name} ({English name}): translated by {translator}.");
 					for (auto [k, v] : { std::pair<std::string, std::string>{ "{name}", l.name }, { "{English name}", l.nameEn }, { "{translator}", l.by } })
 						for (size_t at = t.find(k); at != std::string::npos; at = t.find(k, at + v.size())) t.replace(at, k.size(), v);
 					help += " " + t;
@@ -6910,7 +6910,8 @@ namespace banana
 		text("Language", true, 17, 170, 62, p.muted, true, 1.4f);
 		raw(fit(L.name, true, 30, 420), true, 30, 170, 88, p.ink);
 		if (L.nameEn != L.name) raw(L.nameEn, true, 22, 170, 130, p.accent);
-		if (!L.by.empty()) raw(lang::tr("translated by") + " " + L.by, false, 20, 50, 210, p.ink);
+		if (L.draft) text("a machine-made draft", false, 20, 50, 210, p.ink);
+		else if (!L.by.empty()) raw(lang::tr("translated by") + " " + L.by, false, 20, 50, 210, p.ink);
 		wrapped("The language of the menu and the settings. Lines not yet translated stay in English.", 20, 50, 250, 540, 4, p.muted);
 		be->endScreen();
 
