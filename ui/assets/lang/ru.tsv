@@ -169,7 +169,7 @@ settings		Waking up	Пробуждение
 settings		Fast: the handheld's parts wake up together. Careful: one after the other, slower but the safest. Banana switches to Careful by itself if a sleep ever fails.	Быстрое: все компоненты пробуждаются сразу. Безопасное: по очереди, медленнее, но надежнее. Banana сама перейдет на «Безопасное», если выход из сна даст сбой.
 settings		Fast	Быстрое
 settings		Careful	Безопасное
-settings		LEDs	Светодиоды
+settings		LED brightness	Яркость светодиодов
 settings		Green, red when the battery is low, blinking red when nearly empty, amber while charging.	Зелёный; красный при низком заряде, мигает красным при критическом, оранжевый при зарядке.
 settings		Bright	Яркие
 settings		Dim	Тусклые
@@ -236,6 +236,7 @@ settings		Low	Низкая
 settings		2x draws the DS's 3D at twice its size on these panels, at full speed with SuperDrastic.	2x отрисовывает 3D-графику DS в двойном разрешении на этих экранах с полной скоростью в SuperDrastic.
 settings		Other systems	Другие системы
 settings		Screen	Экран
+settings		Game screen	Игровой экран
 settings		Which panel the systems other than the DS use (RetroArch). The other one shows the game panel (Second screen), or is switched off.	Какой экран используют системы помимо DS (RetroArch). На втором отображается игровая панель (Второй экран) или он отключается.
 settings		Top	Верхний
 settings		Bottom	Нижний
@@ -729,6 +730,8 @@ settings		Keep its saves and art	Оставить сохранения и обл
 settings		Fetched	Загружено
 settings		Find it by name	Найти по названию
 settings		This game's emulator	Эмулятор для этой игры
+settings		Dual screen	Два экрана
+settings		This game's dual screen	Два экрана для этой игры
 settings		This game's shader	Шейдер для этой игры
 settings		This game's 3D	3D для этой игры
 settings		This game's microphone	Микрофон для этой игры

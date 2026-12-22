@@ -171,7 +171,7 @@ settings		Waking up	Herääminen
 settings		Fast: the handheld's parts wake up together. Careful: one after the other, slower but the safest. Banana switches to Careful by itself if a sleep ever fails.	Nopea: käsikonsolin osat heräävät yhtä aikaa. Varovainen: yksi kerrallaan, hitaammin mutta turvallisemmin. Banana vaihtaa Varovaiseen itsestään, jos lepotila joskus epäonnistuu.
 settings		Fast	Nopea
 settings		Careful	Varovainen
-settings		LEDs	LEDit
+settings		LED brightness	LEDien kirkkaus
 settings		Green, red when the battery is low, blinking red when nearly empty, amber while charging.	Vihreä, punainen akun ollessa vähissä, vilkkuva punainen lähes tyhjänä, keltainen ladattaessa.
 settings		Bright	Kirkas
 settings		Dim	Himmennetty
@@ -238,6 +238,7 @@ settings		Low	Matala
 settings		2x draws the DS's 3D at twice its size on these panels, at full speed with SuperDrastic.	2x piirtää DS:n 3D:n kaksinkertaisena näille näytöille, täydellä nopeudella SuperDrasticin kanssa.
 settings		Other systems	Muut järjestelmät
 settings		Screen	Näyttö
+settings		Game screen	Pelinäyttö
 settings		Which panel the systems other than the DS use (RetroArch). The other one shows the game panel (Second screen), or is switched off.	Kumpaa näyttöä muut konsolit kuin DS käyttävät (RetroArch). Toinen näyttää pelipaneelin (Toinen näyttö) tai on sammutettu.
 settings		Top	Ylä
 settings		Bottom	Ala
@@ -734,6 +735,8 @@ settings		Keep its saves and art	Säilytä tallennukset ja kuvat
 settings		Fetched	Haettu
 settings		Find it by name	Etsi se nimellä
 settings		This game's emulator	Tämän pelin emulaattori
+settings		Dual screen	Kaksoisnäyttö
+settings		This game's dual screen	Tämän pelin kaksoisnäyttö
 settings		This game's shader	Tämän pelin varjostin
 settings		This game's 3D	Tämän pelin 3D
 settings		This game's microphone	Tämän pelin mikrofoni
