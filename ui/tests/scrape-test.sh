@@ -124,5 +124,17 @@ GH_API="$U/nothing" ghrun --force
 r=$(GH_API="$U/nothing" ghrun --search gba "Yellow")
 [ "$r" = "ERROR no connection" ] || bad "6: a search with no connection said \"$r\""
 
+# 7: TwilightBoxart busy (503) is no answer: not remembered as a game without a cover, and asked again the next time
+: > "$OUT/roms/gba/Busy Game (USA).gba"
+printf 'boxart_source = twilight\nboxart_twilight_url = %s/twilight\n' "$U" > "$OUT/etc-settings.conf"
+rm -f "$OUT/data/cache/twilight-miss.txt"
+run
+grep -q 'Busy Game' "$OUT/data/cache/twilight-miss.txt" 2>/dev/null && bad "7: a busy TwilightBoxart remembered as no cover"
+# (the second run: the Yellow Planet's cover is there and the Unknown Thing a known miss, so what is asked is the busy one)
+w=$(count 'GET /twilight')
+run
+[ "$(count 'GET /twilight')" -gt "$w" ] || bad "7: TwilightBoxart not asked again after it was busy"
+grep -q 'Unknown Thing' "$OUT/data/cache/twilight-miss.txt" 2>/dev/null || bad "7: a cover it doesn't have (404) not remembered"
+
 [ $fail = 0 ] && echo "scrape-test: all passed" >&2
 exit $fail
