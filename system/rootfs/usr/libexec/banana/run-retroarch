@@ -8,6 +8,8 @@ MENU=0
 [ "$1" = --menu ] && { MENU=1; unset BANANA_SYSTEM; }
 ROM=$2
 CORE=/usr/lib/libretro/$1_libretro.so
+# (a core the image hasn't, downloaded to the card: ScummVM's, run-scummvm)
+[ -f "$CORE" ] || [ ! -f "/data/retroarch/cores/$1_libretro.so" ] || CORE=/data/retroarch/cores/$1_libretro.so
 # setting <key>: the card's value, else the image's template (a card from an older Banana, or a line taken out)
 setting() {
     v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)
@@ -28,6 +30,16 @@ own() {
     [ -n "$o" ] || { [ -n "$BANANA_SYSTEM" ] && o=$(setting "$1.$BANANA_SYSTEM"); }
     [ -n "$o" ] || o=$(setting "$1")
     printf '%s' "$o"
+}
+
+# blueMSX's machines (C-BIOS) and its list of cartridges, from the image into the BIOS folder, where it looks for them;
+# what the card has stays (a real MSX's ROMs). A copy cut short is only a .new
+#   bluemsx_files <from> <bios folder>
+bluemsx_files() {
+    (cd "$1" 2>/dev/null && find . -type f) | while IFS= read -r f; do
+        [ -f "$2/$f" ] && continue
+        mkdir -p "$2/${f%/*}" && cp "$1/$f" "$2/$f.new" && mv "$2/$f.new" "$2/$f"
+    done
 }
 
 # The Commodore 64 (VICE x64sc, both frontends read its .opt): reSID's "fast" sampling, set once per card (marker
@@ -60,6 +72,7 @@ c64_vice_defaults() {
 }
 [ "$BANANA_SYSTEM" = c64 ] && c64_resid_fast "/data/retroarch/config/VICE x64sc/VICE x64sc.opt" /data/banana/.c64-resid-fast &&
     c64_vice_defaults "/data/retroarch/config/VICE x64sc/VICE x64sc.opt" /data/banana/.c64-vice-defaults && sync
+[ "$1" = bluemsx ] && bluemsx_files /usr/share/bluemsx /data/bios
 # Settings > Other systems > Frontend (ra_frontend): BananaOS's own BananaFront instead of RetroArch for the 2D
 # systems (the same cores, saves, states and settings; RetroArch stays as the fallback). Auto: BananaFront only for the
 # systems checked on it (BF_SYSTEMS, both handhelds: stress ROM at least as fast, saves carried over, a game played);
@@ -72,6 +85,8 @@ n64|psx|gameandwatch|"") ;;
     bananafront) bf=1 ;;
     retroarch) bf=0 ;;
     *) case " $BF_SYSTEMS " in *" $BANANA_SYSTEM "*) bf=1 ;; *) bf=0 ;; esac
+        # (Rewind, below, is RetroArch's: BananaFront has none. PICO-8's core keeps no states to go back through)
+        [ "$(setting ra_rewind)" = on ] && [ "$BANANA_SYSTEM" != pico-8 ] && bf=0
         # BananaSNES (Settings > Other systems > Super Nintendo > Emulator) is made for BananaFront: chosen, it runs there in Auto too
         [ "$BANANA_SYSTEM" = snes ] && { c=$(pg core); [ -n "$c" ] || c=$(setting core.snes); [ "$c" = bananasnes ]; } && bf=1
         # (RetroAchievements in Hardcore: RetroArch, which retroachievements.org knows; an unknown client's hardcore
@@ -203,9 +218,9 @@ fi
 [ -d /data/retroarch/cores ] || mkdir -p /data/retroarch/cores
 # RetroArch's menu in the menu's language (Settings > System > Language): its user_language follows Banana's while it
 # is still the one Banana last set (English at first); one picked in RetroArch's own menu is kept. QA #15: the menu in
-# Chinese, RetroArch's still in English. (RetroArch's numbers: 0 English, 3 Spanish, 5 Italian, 7 Brazilian Portuguese, 23 Finnish, 9 Russian, 11 Traditional Chinese, 12 Simplified Chinese.)
+# Chinese, RetroArch's still in English. (RetroArch's numbers: 0 English, 3 Spanish, 5 Italian, 7 Brazilian Portuguese, 23 Finnish, 9 Russian, 6 Dutch, 14 Polish, 11 Traditional Chinese, 12 Simplified Chinese.)
 L=/data/retroarch/.banana-language
-case $(setting language) in es) want=3 ;; fi) want=23 ;; it) want=5 ;; pt-br) want=7 ;; ru) want=9 ;; zh-hant) want=11 ;; zh-cn) want=12 ;; *) want=0 ;; esac
+case $(setting language) in es) want=3 ;; fi) want=23 ;; it) want=5 ;; pt-br) want=7 ;; ru) want=9 ;; nl) want=6 ;; pl) want=14 ;; zh-hant) want=11 ;; zh-cn) want=12 ;; *) want=0 ;; esac
 have=$(sed -n 's/^user_language = "\(.*\)"/\1/p' $CFG | tail -n 1)
 if [ "$have" = "$(cat $L 2>/dev/null || echo 0)" ] || [ -z "$have" ]; then
     [ "$have" = "$want" ] || set_cfg user_language $want
@@ -263,6 +278,21 @@ lat=$(setting ra_audio_latency)
 case $lat in 32|64|128) set_cfg audio_latency $lat ;; esac
 vs=$(setting ra_vsync)
 case $vs in on) set_cfg video_vsync true ;; off) set_cfg video_vsync false ;; esac
+# Rewind (ra_rewind; F + L2 in the pad's profile): RetroArch's own switch follows it. Not for the systems whose state is
+# megabytes to copy each frame (N64, PlayStation, DOS) or slow to make (the C64's VICE). Off only takes back what
+# this wrote (the marker): a rewind turned on in RetroArch's own menu stays on
+RW=/data/retroarch/.banana-rewind
+case $(setting ra_rewind).$BANANA_SYSTEM in
+on.|on.n64|on.psx|on.dos|on.c64) rw=off ;;
+on.*) rw=on ;;
+*) rw=off ;;
+esac
+if [ $rw = on ]; then
+    # (one turned on there before this setting was isn't ours to turn off)
+    grep -qx 'rewind_enable = "true"' $CFG || { : > $RW; set_cfg rewind_enable true; }
+elif [ -f $RW ]; then
+    set_cfg rewind_enable false; rm -f $RW
+fi
 # Quick resume: the setting writes savestate_auto_save; loading the state at the start follows it
 q=$(sed -n '/^savestate_auto_save = "\(.*\)"/{s//\1/;h};${x;p}' $CFG)
 set_cfg savestate_auto_load ${q:-false}

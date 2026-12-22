@@ -92,6 +92,19 @@ config BR2_PACKAGE_LIBRETRO_CAP32
 	  own on-screen keyboard (L3, or SELECT + START) and the CPC's
 	  firmware built in.
 
+config BR2_PACKAGE_LIBRETRO_BLUEMSX
+	bool "libretro-bluemsx"
+	default y
+	help
+	  MSX and MSX2: blueMSX, with the free C-BIOS for cartridges.
+
+config BR2_PACKAGE_LIBRETRO_PUAE
+	bool "libretro-puae"
+	default y
+	help
+	  Amiga (500 to 4000, CDTV and CD32): PUAE, with its own on-screen
+	  keyboard (SELECT) and AROS's free Kickstart replacement built in.
+
 config BR2_PACKAGE_LIBRETRO_PCSX_REARMED
 	bool "libretro-pcsx-rearmed"
 	default y

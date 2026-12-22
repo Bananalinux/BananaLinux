@@ -43,6 +43,7 @@ minutes after that. While working on one thing, run the one suite that covers it
 | `make -C system/bananad CFLAGS="-O2 -Werror"` | bananad and banana-panel-tune build with no warning (CI also cross-builds them: `CC=aarch64-linux-gnu-gcc`) | gcc |
 | `sudo system/bananad/tests/sleep-test.sh` | bananad's sleep, lid and power button against a made-up `/sys`, in namespaces of its own | root |
 | `sh system/tests/launchers-test.sh` | the DS launchers' file work on a made-up card | sh |
+| `sudo sh system/tests/player-test.sh` | Players' saves: the real bind mounts, in a namespace of its own | root |
 | `python3 tools/companions/validate.py` | every game companion the image ships, against the schema in [docs/COMPANIONS.md](docs/COMPANIONS.md) | python3 |
 | `make theme-studio` | the Banana Theme Studio: its expression port against `ui/src/expr.cpp`, the browser's engine against banana-ui, the preview server, the schema | node, g++, `make ui`, ImageMagick; Firefox, Chromium (`CHROME=<path>` when it isn't on PATH) and Python's `jsonschema` for the last parts (skipped without) |
 | `make fuzz` | the readers of the card's files under libFuzzer, ASan and UBSan (`FUZZ_SECONDS` each, 60 by default) | clang |

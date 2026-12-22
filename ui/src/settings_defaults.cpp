@@ -34,6 +34,7 @@ namespace banana
 		const char* const DS_CART_ART[] = { "box", "icon", nullptr };
 		const char* const ALL_CHOSEN[] = { "all", "chosen", nullptr };
 		const char* const BSHARE_RECEIVE[] = { "off", "ask", "auto", nullptr };
+		const char* const PARENTAL_FOR[] = { "all", "players", nullptr };
 		const char* const ACCENT_TEXT[] = { "auto", "dark", "light", nullptr };
 		const char* const ACCENTS[] = { "yellow", "orange", "blue", "red", "green", "purple", "pink", nullptr };
 		const char* const SHADERS[] = { "off", "lcd", "crt", "sharp", "auto", nullptr };
@@ -94,6 +95,7 @@ namespace banana
 			{ "sd2_roms", "on", ENUM, ON_OFF, 0, 0 },
 			{ "parental", "off", ENUM, ON_OFF, 0, 0 },
 			{ "parental_minutes", "0", INTEGER, nullptr, 0, 1440 },
+			{ "parental_for", "all", ENUM, PARENTAL_FOR, 0, 0 },
 			{ "ra_frontend", "auto", ENUM, FRONTEND, 0, 0, true },
 			{ "bananafront_cpugov", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "bananafront_lowlat", "on", ENUM, ON_OFF, 0, 0, true },
@@ -109,6 +111,7 @@ namespace banana
 			{ "ra_screen", "", ENUM, TOP_BOTTOM, 0, 0, true, true, false },
 			{ "ra_audio_latency", "64", ENUM, LATENCY, 0, 0, true },
 			{ "ra_vsync", "on", ENUM, ON_OFF, 0, 0, true },
+			{ "ra_rewind", "off", ENUM, ON_OFF, 0, 0, true },
 			// (only as <key>.<system>, a system's own: these are their values; the template has R2's fast-forward)
 			{ "ra_btn_l2", "game", ENUM, RA_BTN, 0, 0, true, true, false },
 			{ "ra_btn_r2", "game", ENUM, RA_BTN, 0, 0, true, true, false },
@@ -154,6 +157,7 @@ namespace banana
 			{ "boxart_twilight_url", "https://boxart.kirovair.com", TEXT, nullptr, 0, 0 },
 			{ "boxart_twilight_key", "tb2_9f4c1d7a3e8b5062", TEXT, nullptr, 0, 0 },
 			{ "bshare_receive", "off", ENUM, BSHARE_RECEIVE, 0, 0 },
+			{ "bshare_playing", "off", ENUM, ON_OFF, 0, 0 },
 			{ "files_unpack", "ask", ENUM, ASK, 0, 0 },
 			{ "files_delete_archive", "ask", ENUM, ASK, 0, 0 },
 			{ "files_unwrap", "on", ENUM, ON_OFF, 0, 0 },
@@ -311,8 +315,14 @@ namespace banana
 
 	std::string settingDefault(const std::string& key)
 	{
-		std::map<std::string, std::string> t;
-		readConf("/etc/banana/settings.conf", t);
+		// read once: Settings asks for every row's, and the whole file was read again for each, 900 times at every open
+		// (most of the wait, #552). It is on the read-only root: another one comes only with a restart
+		static const std::map<std::string, std::string> t = []
+		{
+			std::map<std::string, std::string> m;
+			readConf("/etc/banana/settings.conf", m);
+			return m;
+		}();
 		auto it = t.find(key);
 		return it == t.end() ? defaultFor(key) : it->second;
 	}

@@ -186,6 +186,26 @@ home row again on the tile; X resumes the group's last game from inside the grou
 system's list. A game started by its path (the resume after a power-off, the launch file) opens its group's row first.
 One system alone in its group is its own tile, a group with none has no tile.
 
+**Tools** (the shelf's tile, `run = banana:tools`: one of the menu's own pages, `src/settings_tools.cpp`): a calculator, a
+stopwatch and a timer, notes, a drawing book of twelve pages that also plays as a flipbook, Snake and the sliding tiles.
+What they work out is in `src/tools.h`, with no drawing or files in it (`tests/tools-test.cpp`). Their files are in
+`/data/banana/tools`, each written whole beside its place and renamed: `notes.txt` (a line a note, `[x] ` first once it is
+done), `drawing.bin` (a line saying what it is, then 150x90 cells a page; a file that isn't one is kept as
+`drawing.unread.bin`), `scores.conf`. SELECT in a drawing saves the page to `/data/screenshots`. The timer rings from
+the menu's loop, whatever page is open; the clocks are the kernel's monotonic one, which stands still in sleep.
+
+**Quick settings** (X on Settings' groups, the same file): the volume, both screens' brightness, Wi-Fi and Bluetooth in one
+list. Each row is the page's own item found by its key, so a change goes through the same `change()`.
+
+**Players** (Settings › System › Players; `usr/libexec/banana/player`): saves and states of their own for everyone who
+plays on the handheld. The owner's are where they always were; another player's are in `/data/players/<name>/`, bind-mounted
+over `saves`, `states`, DraStic's `backup` and `savestates` and `banana/nds-saves` while that player is picked, so no
+launcher knows of it and nothing of the owner's is moved. `/data/banana/player` keeps the choice over a restart (`player
+boot` in rcS), `/run/banana/player` says who is picked now, and rcK uncovers the folders before `/data` is unmounted.
+`banana-sync` moves nothing while it is there. Settings, favourites, play times and the RetroAchievements account are
+everyone's. Parental controls › For (`parental_for = players`) leaves the owner without them: Settings asks for the PIN
+while another player is picked, so only the owner's PIN leads back.
+
 **Files** (the shelf's tile, `run = banana:files` in systems.conf: one of the menu's own pages, not a program; A or
 X on the tile opens it, and so does a launch of its entry, by touch or from the Carts and layout themes; a user's
 `banana/systems.conf` without `[files]` gets it from the library all the same): the cards' folders and files, the
@@ -245,6 +265,12 @@ out; a file with NUL bytes or many control characters isn't text and isn't opene
 are wrapped once, when it opens, to the width of the font's own layout (kerning included) at their spaces, a word
 longer than a line where the line is full, Chinese and Japanese between characters (the CJK pixel font is loaded for a
 file that needs it). Where each file was left is kept for the session in Files' store of folders' places.
+
+**The manual reader** (`src/settings_manual.cpp`): a game's page has a Manual row when there is a PDF with the game's
+name beside it, or in `manuals`, `media/manuals` or `media/manual` of its folder, or a folder there with that name and a
+picture for each page. A page is as wide as the panels and runs from the top one on to the bottom one; A shows it twice
+the size, L and R turn the pages. `pdftoppm` draws one page at a time in the background, as a JPEG in `/run/banana`,
+which goes when the manual closes; the page before stays on the panels meanwhile.
 
 **SSH** (Settings > Network, off by default): dropbear with keys only, as root. The keys are written in
 `banana/ssh/authorized_keys` on the card and copied to `/run/banana/ssh` (mode 0600, which exFAT can't hold;
@@ -701,8 +727,10 @@ above against a made-up `/sys` in its own namespaces (a FIFO for `/sys/power/sta
 Two idle minutes in the menu dim both panels to 30% (`dim_minutes`, `dim_percent`); the first press brings them
 back, and a game is never dimmed. bananad itself sleeps in `poll()` until something is due (the battery look once a
 minute, the dim or sleep deadline, a pending save), so an idle handheld wakes it about once a minute. Hold power
-2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at 3% and discharging shuts
-down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
+2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at 0% on the gauge (3.4 V),
+or under 3.3 V at two looks 10 s apart (`battery_shutdown_mv`; full brightness and a 3D game pull a worn cell down with
+charge still on the gauge), shuts down cleanly. `logs/power.log` has the battery's voltage while a panel is at 90%
+brightness or more, and says when the run before ended with no shutdown. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
 (the settings screen writes it and sends SIGHUP).
 
 ## What it costs
@@ -711,7 +739,11 @@ Measured in the VM (`tools/qemu-boot.sh`, a 1 GB machine, idle in the menu): 95 
 caches included; banana-ui 23.5 MB resident (its scanout buffers and the boot animation's layers in that; 8 MB
 headless at 640x480, 12 MB at 1024x768), bananad 1.6 MB, init, getty and the shells 1.3 MB each; the CPUs 99%
 idle. The menu draws only when something changes and sleeps in `poll()` otherwise; bananad wakes about once a
-minute; no sound server, no udev, no compositor, no shell waiting for input. The kernel is built for these two handhelds
+minute; no sound server, no udev, no compositor, no shell waiting for input. When a game starts the menu gives back
+what it can draw again (`letGoForGame` in main.cpp: decoded covers, the textures its last frames didn't draw, the draw
+lists) and the allocator's free pages; what the list it comes back to needs stays, so the way back is as quick. With
+1900 games at 640x480 in a VM, banana-ui holds 30 MB (PSS) during a game, where it held 40 to 44, and 37 instead of 41
+to 44 while browsing (the allocator's limits are set in `main`: glibc raises them by itself otherwise). The kernel is built for these two handhelds
 only: from ROCKNIX's RK3566 config, shared by many devices, Banana's fragment leaves out what the two device trees
 don't have (other panels, touchscreens and codecs, HDMI, cameras, USB gadget mode, packet filtering, Bluetooth
 adapters other than the RTL8821CS's UART, FUSE, swap, netsched), so the kernel in memory is smaller and boot probes
@@ -719,8 +751,8 @@ fewer drivers; the modules are Wi-Fi, the GPU, xpad, file sharing, Bluetooth (lo
 for QEMU. Wi-Fi's scans back off to one every five minutes when no
 known network is in reach. Buildroot builds everything with `-O2` for the Cortex-A55, without the stack protector
 in every function and without eager symbol binding at start: a single-user game device gets the cycles instead.
-RetroArch runs with two swapchain images and nothing behind the game (no rewind buffer, no run-ahead, no shader
-pass, no save-state thumbnails). `tools/qemu-boot.sh` measures all of this from inside the VM over SSH
+RetroArch runs with two swapchain images and nothing behind the game (no rewind buffer unless Settings > Other systems >
+Picture & sound > Rewind is on, no run-ahead, no shader pass, no save-state thumbnails). `tools/qemu-boot.sh` measures all of this from inside the VM over SSH
 (`resources-*.txt`: memory, each program's own, the CPUs' idle share).
 
 ## The rest of the hardware

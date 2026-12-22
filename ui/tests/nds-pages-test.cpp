@@ -542,6 +542,16 @@ int main(int argc, char** argv)
 	CHECK(expForLevel(3, 100) == 1059860 && expForLevel(4, 100) == 800000 && expForLevel(5, 100) == 1250000, "medium slow, fast, slow");
 	CHECK(expForLevel(3, 1) == 0 && expForLevel(3, 2) == 9, "medium slow's start (%u)", expForLevel(3, 2));
 
+	{
+		// a theme with a comment in a list, a lone bracket and a quote in it: read whole, its accent there
+		std::string t, ocean = c.themes + "/ocean.json", mine = c.out + "/comment.json";
+		if (FILE* f = fopen(ocean.c_str(), "rb")) { char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); }
+		size_t brace = t.find('{');
+		CHECK(brace != std::string::npos, "ocean.json read");
+		if (brace != std::string::npos) t.insert(brace + 1, "\n\"note\": [ \"a\" // the ] bracket and 12\" screen\n, \"b\" /* [ */ ],");
+		if (FILE* f = fopen(mine.c_str(), "wb")) { fwrite(t.data(), 1, t.size(), f); fclose(f); }
+		CHECK(themeSetsAccent("file:" + ocean) && themeSetsAccent("file:" + mine), "a comment in a theme's list lost the theme's accent");
+	}
 	applyTheme("dark", "yellow");
 	touchTests(c, 640, 480);
 	touchTests(c, 1024, 768);

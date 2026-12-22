@@ -5,16 +5,22 @@
 #   run-drastic <rom>
 D=/data/drastic
 SD=/usr/lib/superdrastic
-if [ ! -x $D/drastic ]; then
-    [ -d /usr/share/drastic ] || { echo "DraStic isn't installed" >&2; exit 1; }
-    # each file and folder that isn't there yet (BusyBox's cp -rn <dir>/. copies nothing at all, even into an empty
-    # folder; the settings screen may already have made config/drastic.cfg)
-    mkdir -p $D/config
-    for f in /usr/share/drastic/* /usr/share/drastic/config/*; do
-        t=$D/${f#/usr/share/drastic/}
-        [ -e "$t" ] || cp -a "$f" "$t"
+# each file and folder that isn't there yet (BusyBox's cp -rn <dir>/. copies nothing at all, even into an empty folder;
+# the settings screen may already have made config/drastic.cfg), looked at every time: a first start cut short (the
+# battery out, the card full) left the rest missing for good, as only the program itself was looked for. Each copied
+# beside its place and moved there whole; false when one can't be
+drastic_files() {   # <the image's folder> <the card's>
+    [ -d "$1" ] || return 0
+    mkdir -p "$2/config"
+    for f in "$1"/* "$1"/config/*; do
+        t=$2/${f#"$1"/}
+        [ -e "$t" ] && continue
+        rm -rf "$t.new"
+        cp -a "$f" "$t.new" && mv "$t.new" "$t" || { rm -rf "$t.new"; return 1; }
     done
-fi
+}
+drastic_files /usr/share/drastic $D || { echo "DraStic can't be copied to the card (full?)" >&2; exit 1; }
+[ -x $D/drastic ] || { echo "DraStic isn't installed" >&2; exit 1; }
 # DraStic isn't given a .7z: its game is unpacked first (nds-unpack). Everything keyed by the game's file name below
 # still uses "$1"; a .7z's unpacked game has the same name without the extension, so its saves go by it too
 GAME=$1

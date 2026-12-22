@@ -277,7 +277,7 @@ BY SYSTEM
 | UP / DOWN | move the list | move the list | move the table |
 | X | filter by system | filter by system | — |
 | Y | sort (time, plays, last, next) | — | sort (time, name) |
-| SELECT | → Timeline | → Trends | → Library |
+| SELECT | → Timeline | → Trends | → Year (added later: README) → Library |
 | A | re-read playstats | re-read playstats | re-read playstats |
 | B | — | back to Library | back to Library |
 | START | exit | exit | exit |

@@ -27,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0  # tools/systems-history.sh --check reads every earlier systems.conf from git
       - name: Packages
-        run: sudo apt-get update && sudo apt-get install -y libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev imagemagick g++-aarch64-linux-gnu libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck python3-jsonschema
+        run: sudo apt-get update && sudo apt-get install -y libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev imagemagick g++-aarch64-linux-gnu libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck python3-jsonschema poppler-utils
       # ui/tests/scrape-test.sh and ui/tests/run.sh read a picture to raw rgb with ImageMagick 7's `magick`. Ubuntu
       # 24.04's `imagemagick` package is ImageMagick 6, which has no `magick` binary: the probe raises
       # FileNotFoundError and `make test` fails before any later step runs (main has been red since 2026-11-24).
@@ -95,9 +95,16 @@ jobs:
         run: sudo system/bananad/tests/sleep-test.sh
       - name: Stick calibration (the runtime axis maths, host C99)
         run: cc -std=c99 -Wall -Wextra -Werror -O2 buildroot/board/rgds/kernel/stick-cal-test.c -o /tmp/stick-cal-test && /tmp/stick-cal-test
+      - name: Persistent built-in stick calibration
+        run: |
+          cc -std=c99 -Wall -Wextra -Werror -O2 system/tests/gamepad-calibration-math.c -lm -o /tmp/gamepad-calibration-math
+          /tmp/gamepad-calibration-math
+          python3 -B system/tests/gamepad-calibration-test.py
       - name: DS launchers (run-drastic's drastic.cfg changes, nds-saves, against a made-up card)
         # (as root: run-port's mounts for a port on the second card, in a namespace of their own)
         run: sudo sh system/tests/launchers-test.sh
+      - name: Players' saves
+        run: sudo sh system/tests/player-test.sh
       - name: Crash records (ramoops in both device trees, boot-log's copy of pstore against made-up files)
         run: sh system/tests/pstore-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)

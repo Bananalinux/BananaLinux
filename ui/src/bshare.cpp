@@ -273,17 +273,29 @@ namespace
 		return n.empty() ? m.alias : n;
 	}
 
+	std::string playing()
+	{
+		std::ifstream f(run + "/playing");
+		std::string l;
+		std::getline(f, l);
+		return l.substr(0, 120);
+	}
+
 	std::string infoJson(const Me& m, bool announce, bool withAnnounce)
 	{
 		std::string j = "{\"alias\":\"" + esc(dsName(m)) + "\",\"version\":\"2.0\",\"deviceModel\":\"" + esc(m.model) +
 			"\",\"deviceType\":\"mobile\",\"fingerprint\":\"" + esc(m.fingerprint) + "\",\"port\":" + std::to_string(port) +
 			",\"protocol\":\"http\",\"download\":false";
+		// the game being played, for the other handhelds' Nearby players (the menu writes it, and only with Options' Show
+		// what I play on); LocalSend's own apps don't look at a field they don't know
+		const std::string game = playing();
+		if (!game.empty()) j += ",\"playing\":\"" + esc(game) + "\"";
 		if (withAnnounce) j += std::string(",\"announce\":") + (announce ? "true" : "false");
 		return j + "}";
 	}
 
 	// ---- the devices seen ------------------------------------------------------------------------------------------
-	struct Peer { std::string fingerprint, ip, protocol, alias, model, type; int port = 53317; long long seen = 0; };
+	struct Peer { std::string fingerprint, ip, protocol, alias, model, type, playing; int port = 53317; long long seen = 0; };
 	std::mutex peersMu;
 	std::map<std::string, Peer> peers;
 
@@ -294,7 +306,7 @@ namespace
 		for (auto& p : peers)
 			if (t - p.second.seen < 600)	// (gone 10 minutes: not offered any more)
 				s += p.second.fingerprint + "\t" + p.second.ip + "\t" + std::to_string(p.second.port) + "\t" + p.second.protocol + "\t" +
-					p.second.alias + "\t" + p.second.model + "\t" + p.second.type + "\t" + std::to_string(p.second.seen) + "\n";
+					p.second.alias + "\t" + p.second.model + "\t" + p.second.type + "\t" + std::to_string(p.second.seen) + "\t" + p.second.playing + "\n";
 		writeFile(run + "/bshare-peers", s);
 	}
 
@@ -309,7 +321,8 @@ namespace
 		p.alias = j.str("alias", ip);
 		p.model = j.str("deviceModel");
 		p.type = j.str("deviceType");
-		for (auto* s : { &p.alias, &p.model, &p.type }) for (auto& c : *s) if (c == '\t' || c == '\n') c = ' ';
+		p.playing = j.str("playing").substr(0, 120);
+		for (auto* s : { &p.alias, &p.model, &p.type, &p.playing }) for (auto& c : *s) if ((unsigned char)c < 0x20) c = ' ';
 		p.seen = (long long)time(nullptr);
 		std::lock_guard<std::mutex> l(peersMu);
 		peers[fp] = p;
@@ -339,8 +352,9 @@ namespace
 	// systems.conf's games: an extension that is one system's alone -> its folder under roms
 	std::map<std::string, std::string> gameFolders()
 	{
-		std::string path = data + "/banana/systems.conf";
-		std::ifstream f(path);
+		// (the merged list banana-ui-session made, else the image's; never the card's file alone: it holds only what
+		// somebody changed, and with one line for one system in it no game found its folder)
+		std::ifstream f(run + "/systems.conf");
 		if (!f) f.open("/etc/banana/systems.conf");
 		std::map<std::string, std::vector<std::pair<std::string, bool>>> by;	// ext -> (folder, its first ext)
 		std::string l, id, folder;
@@ -994,6 +1008,7 @@ namespace
 		writeFile(run + "/bshare-peers", "");
 		std::string joinedOn;	// the address the group was joined on: a new one (Wi-Fi back) joins and announces again
 		double lookAt = 0;
+		std::string said = playing();	// (the game last announced)
 		logLine("on, as " + dsName(m) + " (port " + std::to_string(port) + ")");
 		while (!stopping)
 		{
@@ -1019,6 +1034,8 @@ namespace
 					}
 					joinedOn = addr;
 				}
+				// (a game started or ended: the others told)
+				if (std::string g = playing(); g != said) { said = g; if (!addr.empty()) announce(udp, m, false); }
 				std::lock_guard<std::mutex> l(sessMu);
 				if (session && now() - session->last > 60) endSession("stopped");	// (the device went away mid-way)
 			}

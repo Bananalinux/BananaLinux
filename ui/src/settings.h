@@ -19,6 +19,7 @@
 #include "bluetooth.h"
 #include "colors.h"
 #include "speaker_eq.h"
+#include "gamepad_calibration.h"
 #include "pokemon.h"
 #include "gamecomp.h"
 #include "gba/panel.h"
@@ -66,6 +67,12 @@ namespace banana
 		void close();
 		// the shelf's Files tile: the cards' folders and files, copied, moved, renamed and deleted (settings_files.cpp)
 		void openFiles();
+		void openTools();	// the shelf's Tools tile
+		bool playerTool(const std::string& args);	// Players: the image's player script; false with its reason in message
+		void rebuildRows(const std::string& key);	// the rows made again, the one with this key picked
+		// Tools' timer came to its end (once): the host rings and says so, whatever is on the screens
+		bool timerRang(double nowMs);
+		int toolsWake(double nowMs) const;	// ms until the timer rings or the open tool moves, -1 for neither
 		// the headless test's Files jobs on their own thread, as on the handheld (BANANA_FILES_ASYNC; else in sync mode
 		// they are done at once)
 		bool filesAsync = false;
@@ -107,6 +114,10 @@ namespace banana
 		// picks still waiting on it (a game picked after its last look at the list needs the next run started)
 		bool watchesSync() const { return syncGroup > 0 || !pickAsked.empty(); }
 		void setWifiFacts(std::function<gamesync::WifiFacts()> f) { wifiFacts = std::move(f); }
+		// Reset system settings changed what the home row shows too (Apps and arcade tiles, Parental controls): asked once
+		// after CHANGED or THEME, true when the shelves are to be read again
+		bool shelvesReset = false;
+		bool takeShelvesReset() { bool r = shelvesReset; shelvesReset = false; return r; }
 		std::vector<std::string> deletedFiles;	// what the last Delete game removed (DELETED)
 		int gridCount() const;	// the groups with a tile (Power has none)
 		int powerGroup() const;	// -1: none
@@ -203,6 +214,8 @@ namespace banana
 		// the display's colour table (main: Display::setColors), for Screen colours: off while its page is up, the saved
 		// values when it closes
 		std::function<std::string(const ScreenColors&)> setColors;	// "" when it took, else why not
+		// Stick calibration is open: the stick is being tried out there, its directions aren't presses
+		bool stickOnlyShown() const { return mOpen && page == STICKCAL; }
 		bool colorsOpen() const { return mOpen && page == COLORS; }
 		std::string searchText;
 		std::function<int(const std::string&)> searchCount;
@@ -215,6 +228,7 @@ namespace banana
 		std::function<void()> wakeHost;
 		Result press(Key k);
 		Result touch(float x, float y, bool down);	// bottom panel, device px
+		bool touchMove(float x, float y);	// a finger held down and moving (Tools' drawing); true when it wants a frame
 		void render();
 		// the textures the pages keep (the headless test's mem): their entries, the bytes they hold, the byte budget
 		struct CacheStats { size_t entries = 0, bytes = 0, budget = 0; };
@@ -292,7 +306,7 @@ namespace banana
 		std::vector<std::pair<std::string, std::string>> aboutFacts;
 
 		// the Wi-Fi pages: the networks around, and the keyboard for a password (settings-wifi.cpp)
-		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES } page = LIST;
+		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL, TOOLS, QUICK, MANUAL } page = LIST;
 		// Home server > Choose games: the server's games (banana-sync games), a system at a time, ticked to sync
 		struct PickGame { std::string sys, key, title, failed; long long bytes = 0; bool on = false, there = false; };	// failed: why its download didn't come (Get games)
 		std::vector<PickGame> pickGames;
@@ -405,7 +419,7 @@ namespace banana
 		std::string pgTitle, pgRom;
 		int pgRow = 0, pgTop = 0, pgEmu = 0, pgShader = 0, pg3d = 0, pgMic = 0, pgRes = 0, pgTiming = 0, pgCpu = 0;	// (pg3d, pgMic, pgRes, pgTiming, pgCpu: 0 as in Settings)
 		bool pgNds = true;
-		enum PgRow { PG_EMU, PG_SHADER, PG_3D, PG_MIC, PG_NAME, PG_SORT, PG_ART, PG_DELETE, PG_RES, PG_TIMING, PG_CPU, PG_ACH, PG_GUIDE, PG_ART_TOP, PG_ART_BOTTOM, PG_GBA, PG_SYNC, PG_RA = 32 };
+		enum PgRow { PG_EMU, PG_SHADER, PG_3D, PG_MIC, PG_NAME, PG_SORT, PG_ART, PG_DELETE, PG_RES, PG_TIMING, PG_CPU, PG_ACH, PG_GUIDE, PG_MANUAL, PG_ART_TOP, PG_ART_BOTTOM, PG_GBA, PG_SYNC, PG_RA = 32 };
 		int pgGba = 0;	// a Game Boy Advance game's own emulator (PG_GBA, with GBA DS on the card): 0 as the list, GBA_EMUS
 		// Save sync (paired with RomM): off keeps this game's saves on this handheld, its line "<system folder>/<ROM file
 		// name>" in banana/homesync-local.txt, which banana-sync reads
@@ -423,7 +437,7 @@ namespace banana
 		std::string pgSystem;	// the game's system id (the Achievements row's console)
 		std::string pgAchValue;	// the Achievements row's value: "12 / 40" from the card's cache, else "Show the list"
 		// the game's guide (#203): a text file beside it with its name (<name>.txt or .md), read in the reader; "" none
-		std::string pgGuide;
+		std::string pgGuide, pgManual;	// (the game's text guide, its manual: "" none)
 		// ---- the Achievements page (settings_achievements.cpp): a game's whole list from RetroAchievements, read-only.
 		// The loader (achievements.h) does the hashing and the network on its threads; the page draws its snapshots
 		std::shared_ptr<ach::Loader> achLoader;
@@ -461,7 +475,7 @@ namespace banana
 		void renderGame();
 		// the keyboard types a text for a purpose: a Wi-Fi password, or an account's name or password
 		// (banana/accounts.conf: RetroAchievements for DraStic and RetroArch, ScreenScraper for the scraper to come)
-		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER } entry = ENTRY_WIFI;
+		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER, ENTRY_NOTE, ENTRY_PLAYER } entry = ENTRY_WIFI;
 		std::string entryTitle, entrySub;
 		std::string entryHelp;		// what the keyboard is for, when the purpose says it itself (Files' names, Bshare's PINs)
 		size_t entryMax = 63;		// the longest text (Wi-Fi's 63; a path or an address is longer)
@@ -556,6 +570,45 @@ namespace banana
 		// profile's own there (the tick on its track)
 		double eqBand[speakereq::BANDS] = {}, eqBandProfile[speakereq::BANDS] = {};
 		std::string eqShare() const { return speakereq::shareDir(assets); }	// (/usr/share/banana/speaker-eq)
+		// System > Stick calibration. All captures are drafts until confirmed.
+		enum StickPage { SC_OPTIONS, SC_CENTER, SC_RANGE, SC_PICK_DIRECTION, SC_DIRECTION,
+		                 SC_CONFIRM_SAVE, SC_CONFIRM_RESET, SC_WRITING } stickPage = SC_OPTIONS;
+		gamepad::Profile stickProfile;
+		gamepad::Axes stickRaw{}, stickCenter{};
+		gamepad::Capture stickCapture;
+		gamepad::DirectionCapture stickDirection;
+		gamepad::Reach stickReach{};
+		int stickCount = 0, stickRow = 0, stickPick = 0, stickStep = 0;
+		double stickNext = 0;
+		bool stickSaved = false, stickReady = false, stickDirty = false, stickHasRaw = false, stickApplyReset = false;
+		std::string stickNotice;
+		wifi::Job stickJob;
+		void openStickCalibration();
+		void startStickDirections();
+		void applyStickCalibration(bool reset);
+		bool updateStickCalibration(double t);
+		Result pressStickCalibration(Key k);
+		Result touchStickCalibration(float cx, float cy);
+		void renderStickCalibration();
+
+		// the Tools page (settings_tools.cpp): its state is made when it is first opened and kept until the menu ends
+		struct Tools;
+		std::shared_ptr<Tools> tl;
+		void closeTools();
+		Result pressTools(Key k);
+		bool toolsTouchDown(float cx, float cy);
+		Result touchTools(float cx, float cy);
+		void renderTools();
+		bool updateTools(double t);
+		Result finishNote();
+		// Quick settings (settings_tools.cpp): X on the groups
+		int quickSel = 0;
+		int quickItem(int row) const;	// a row's place in items, -1 past the last one
+		void openQuick();
+		Result pressQuick(Key k);
+		Result touchQuick(float cx, float cy);
+		void renderQuick();
+
 		void openEq();
 		void eqLive(const speakereq::State& s);
 		Result pressEq(Key k);
@@ -1059,6 +1112,7 @@ namespace banana
 		// right. Drawn and tapped from the same list, so a tap presses the chip it is on (or the nearest one).
 		struct Chip { Key key; std::string face, label; bool right = false; };
 		void drawChips(const std::vector<Chip>& cs);
+		std::vector<Chip> groupChips();		// the groups' buttons
 		std::vector<Chip> homeChips();		// the Home server pages' buttons
 		Key chipAt(const std::vector<Chip>& cs, float x);	// Key::NONE with no chips
 		std::vector<float> chipXs(const std::vector<Chip>& cs, std::vector<float>& ws);
@@ -1076,6 +1130,23 @@ namespace banana
 		Result touchText(float cx, float cy);
 		void renderText();
 		std::vector<Chip> textChips();
+		// a game's manual (settings_manual.cpp): a PDF or a folder of pictures, a page across both panels
+		struct Manual;
+		std::shared_ptr<Manual> man;
+		Page manBack = GAME;
+		static std::string findManual(const std::string& rom);
+		std::string openManual(const std::string& path, Page back);	// "" when it opened, else why not
+		void closeManual();
+		void manualLoad();
+		bool updateManual();
+		void manualSize(float& w, float& h, float& maxX, float& maxY) const;
+		void manualPlaced();
+		Result manualTurn(int d);
+		Result manualMove(float dx, float dy);
+		Result pressManual(Key k);
+		Result touchManual(float cx, float cy);
+		std::vector<Chip> manualChips();
+		void renderManual();
 		int readAt(const std::string& path);
 		void keepReadAt(const std::string& path, int line);
 		static constexpr int ROWS = 5;

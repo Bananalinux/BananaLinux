@@ -455,13 +455,18 @@ namespace banana
 		{ "pcenginecd", "PC Engine CD", { { "mednafen_pce_fast", "Beetle PCE FAST" }, { "mednafen_pce", "Beetle PCE" }, { "mednafen_supergrafx", "Beetle SuperGrafx" }, { "geargrafx", "Geargrafx" } } },
 		{ "atari2600", "Atari 2600", { { "stella", "Stella" }, { "stella2014", "Stella 2014" } } },
 		{ "atari7800", "Atari 7800", { { "prosystem", "ProSystem" }, { "a7800", "A7800" } } },
-		{ "colecovision", "ColecoVision", { { "gearcoleco", "Gearcoleco" }, { "bluemsx", "blueMSX" } } },
+		// (not blueMSX, which the image has for the MSX: its ColecoVision wants Coleco's ROM in a machine folder of its own)
+		{ "colecovision", "ColecoVision", { { "gearcoleco", "Gearcoleco" } } },
 		{ "intellivision", "Intellivision", { { "freeintv", "FreeIntv" } } },
 		{ "vectrex", "Vectrex", { { "vecx", "vecx" } } },
 		{ "odyssey2", "Odyssey 2", { { "o2em", "O2EM" } } },
 		{ "tic-80", "TIC-80", { { "tic80", "TIC-80" } } },
 		{ "c64", "Commodore 64", { { "vice_x64sc", "VICE x64sc" }, { "vice_x64", "VICE x64" } } },
 		{ "zxspectrum", "ZX Spectrum", { { "fuse", "Fuse" } } },
+		{ "msx", "MSX", { { "bluemsx", "blueMSX" } } },
+		{ "amiga", "Amiga", { { "puae", "PUAE" }, { "puae2021", "PUAE 2021" } } },
+		{ "scummvm", "ScummVM", { { "scummvm", "ScummVM" } } },
+		{ "segapico", "Sega Pico", { { "picodrive", "PicoDrive" } } },
 		{ "atari800", "Atari 800", { { "atari800", "Atari800" } } },
 		{ "atari5200", "Atari 5200", { { "atari800", "Atari800" }, { "a5200", "a5200" } } },
 		{ "psx", "PlayStation", { { "pcsx_rearmed", "PCSX ReARMed" }, { "swanstation", "SwanStation" }, { "mednafen_psx", "Beetle PSX" } } },
@@ -485,6 +490,7 @@ namespace banana
 			{ "cps1", { "Capcom", "CPS-1" } }, { "cps2", { "Capcom", "CPS-2" } }, { "cps3", { "Capcom", "CPS-3" } },
 			{ "colecovision", { "Coleco", "ColecoVision" } }, { "vectrex", { "GCE", "Vectrex" } },
 			{ "atari800", { "Atari", "800, XL and XE" } }, { "atari5200", { "Atari", "5200" } },
+			{ "amiga", { "Commodore", "Amiga" } }, { "msx", { "Microsoft", "MSX" } }, { "segapico", { "Sega", "Pico" } },
 			{ "c64", { "Commodore", "64" } }, { "zxspectrum", { "Sinclair", "ZX Spectrum" } },
 			{ "odyssey2", { "Magnavox", "Odyssey 2" } }, { "intellivision", { "Mattel", "Intellivision" } },
 			{ "pcengine", { "NEC", "PC Engine" } }, { "pcenginecd", { "NEC", "PC Engine CD" } },
@@ -514,6 +520,24 @@ namespace banana
 			if (coreInstalled(c.first)) { names.push_back(c.second); values.push_back(c.first); }
 	}
 	// which cores are installed, for every system: Settings builds its rows again when a download changed it
+	// the players on the card (System > Players): the folders in players/, beside banana/
+	static std::vector<std::string> playerNames(const std::string& data)
+	{
+		std::vector<std::string> v;
+		const std::string dir = data.substr(0, data.find_last_of('/')) + "/players";
+		if (DIR* d = opendir(dir.c_str()))
+		{
+			while (dirent* e = readdir(d))
+			{
+				std::string n = e->d_name;
+				struct stat st;
+				if (n[0] != '.' && n.compare(0, 8, "removed-") != 0 && n.size() <= 12 && stat((dir + "/" + n).c_str(), &st) == 0 && S_ISDIR(st.st_mode)) v.push_back(n);
+			}
+			closedir(d);
+		}
+		std::sort(v.begin(), v.end());
+		return v;
+	}
 	static std::string coreSignature()
 	{
 		std::string sig;
@@ -600,10 +624,13 @@ namespace banana
 		// the Screens page (Look & sound > Screens): each panel its own backlight (N2); F + volume steps both
 		{
 			const char* SC = "Screens";
+			// 10% to 100% in steps of 5, F + volume's own (#390)
+			std::vector<std::string> names, permille;
+			for (int pc = 10; pc <= 100; pc += 5) { names.push_back(std::to_string(pc) + "%"); permille.push_back(std::to_string(pc * 10)); }
 			add(SC, "picture", "Top brightness", "How bright the top screen is. F + volume changes both screens, in games too.", "", "top",
-				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
+				names, permille, Item::BRIGHTNESS);
 			add(SC, "picture", "Bottom brightness", "How bright the bottom screen is. F + volume changes both screens, in games too.", "", "bottom",
-				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
+				names, permille, Item::BRIGHTNESS);
 			add(SC, "picture", "Screen colours", "", "", "colors", {}, {}, Item::PAGE);
 		}
 		add(D, "music", "Sound", "The volume, the menu's sounds and the speakers' EQ.", "", "sound_page", {}, {}, Item::PAGE);
@@ -727,6 +754,11 @@ namespace banana
 			add(BD, "nds", "DS CPU speed", "How fast the DS's own CPU runs. DSi games keep their own.",
 				bds, "core.arm9_mhz", { "67 MHz (DS)", "133 MHz (DSi)", "266 MHz", "533 MHz", "1066 MHz", "2133 MHz" }, { "67", "133", "266", "533", "1066", "2133" });
 			items.back().hints = { "A DS's real speed.", "A DSi's speed.", "Faster than a DS: a game may behave differently.", "Faster than a DS: a game may behave differently.", "Stops a game's own slowdown in busy places (Origin HeartGold's towns). A game may behave differently.", "The fastest. A game may behave differently." };
+			// BananaDS's wifi.dns: Nintendo's own servers closed in 2014, and which fans' server answers in their place is only a
+			// matter of who the DS asks for the address (its three presets; an address of one's own stays a line in the file)
+			add(BD, "nds", "Online play", "Which server Nintendo Wi-Fi Connection games play on. Needs Wi-Fi.",
+				bds, "wifi.dns", { "Kaeru WFC", "WiiLink WFC", "AltWFC", "Off" }, { "kaeru", "wiilink", "altwfc", "off" });
+			items.back().hints = { "Kaeru's server. Friend codes belong to one server: friends must pick the same.", "WiiLink's server. Friend codes belong to one server: friends must pick the same.", "AltWFC's server. Friend codes belong to one server: friends must pick the same.", "Games find no Wi-Fi at all." };
 			add(BD, "nds", "Microphone", "Whether games hear the real microphone.",
 				bds, "mic.source", { "On", "Off" }, { "device", "none" });
 			items.back().hints = { "Games hear the microphone: blow or speak when a game asks.", "Games hear nothing. The in-game menu's Blow still works." };
@@ -837,6 +869,10 @@ namespace banana
 			add(PS, "picture", "VSync", "Whether frames wait for the screen's refresh.",
 				menu, "ra_vsync", { "On", "Off" }, { "on", "off" });
 			items.back().hints = { "Nothing tears.", "Games run as fast as they can. The screen can show a half-drawn frame." };
+			add(PS, "gamepad", "Rewind", "F + L2 held plays a game backwards, to try a jump again.",
+				menu, "ra_rewind", { "Off", "On" }, { "off", "on" });
+			items.back().hints = { "No rewind, nothing extra to do for each frame.",
+				"Games run in RetroArch. Not with Frontend set to BananaFront, not for N64, PlayStation, DOS and Commodore 64, nor with Hardcore achievements. If a game slows down, turn it off." };
 			// (#219: RetroArch's own key, which BananaFront follows too - its in-game switch is forgotten at the next
 			// start, and nothing in the menu set it; Screen border has the picture's size to itself while it is on)
 			add(PS, "picture", "Integer scaling", "Whether the picture is a whole multiple of the game's size.",
@@ -1002,9 +1038,9 @@ namespace banana
 			for (auto& l : lang::available(assets + "/../lang"))
 			{
 				names.push_back(l.name); codes.push_back(l.code);
-				if (!l.by.empty())
+				if (!l.by.empty() || l.draft)
 				{
-					std::string t = lang::tr("{name} ({English name}): translated by {translator}.");
+					std::string t = l.draft ? lang::tr("{name} ({English name}): a machine-made draft.") : lang::tr("{name} ({English name}): translated by {translator}.");
 					for (auto [k, v] : { std::pair<std::string, std::string>{ "{name}", l.name }, { "{English name}", l.nameEn }, { "{translator}", l.by } })
 						for (size_t at = t.find(k); at != std::string::npos; at = t.find(k, at + v.size())) t.replace(at, k.size(), v);
 					help += " " + t;
@@ -1023,6 +1059,7 @@ namespace banana
 		add(S, "gear", "Apps in play time", "Whether the time spent in apps (the Store, Activity, Banana Player, PortMaster and the other Store apps) counts as play time, in the menu and in Activity. Games and ports always count.",
 			menu, "playtime_apps", { "Counted", "Not counted" }, { "on", "off" });
 		items.back().hints = { "Apps count as play time, as games do.", "Only games count. Time already counted stays." };
+		add(S, "gamepad", "Stick calibration", "Set the center, range and deadzone of the built-in sticks. Changes are not applied until saved.", "", "stick_calibration", {}, {}, Item::PAGE);
 		add(S, "gear", "Updates", "New versions of Banana: checking, installing, and going back.", "", "sys_updates", {}, {}, Item::PAGE);
 		add(D, "picture", "Scrape artworks", "Covers, logos and title screens: fetch them, for the systems you pick.", "", "sys_boxart", {}, {}, Item::PAGE);
 		// the account the first-time setup asks for, here too (#56: skipped there, logging in meant the whole setup again):
@@ -1068,12 +1105,29 @@ namespace banana
 		add(S, "gear", "Second SD card", "Games on the card in the second slot.", menu, "sd2_roms", { "Show its games", "Off" }, { "on", "off" });
 		items.back().hints = { "Its games show with the others while it's in. exFAT or FAT32.", "Its games stay hidden." };
 		add(S, "gear", "Parental controls", "Only the games you allow, and Settings locked by a PIN.", "", "sys_parental", {}, {}, Item::PAGE);
+		// the Players page: each has saves and states of their own (the player script, which says how). The owner is the
+		// card as it always was; the names are the folders in players/
+		add(S, "gear", "Players", "Each player keeps their own saves and states.", "", "sys_players", {}, {}, Item::PAGE);
+		{
+			const char* PL = "Players";
+			std::vector<std::string> names = { "Owner" }, values = { "" };
+			for (auto& n : playerNames(data)) { names.push_back(n); values.push_back(n); }
+			add(PL, "gear", "Playing now", names.size() > 1 ? "Whose saves and states the games use. Settings, favourites and play times are everyone's." : "Add a player to give them saves and states of their own.",
+				"", "player", names, values);
+			add(PL, "gear", "Add a player", "A name for someone else who plays here. Nobody's saves are touched.", "", "player_add", {}, {}, Item::PAGE);
+			for (size_t i = 1; i < names.size(); i++)
+				add(PL, "gear", ("Remove " + names[i]).c_str(), "Takes this player off the list. Their saves stay on the card, in the players folder. Press A twice.",
+					"", ("player-remove-" + names[i]).c_str(), { "" }, { "" }, Item::ACTION);
+		}
 		// the Parental controls page (System > Parental controls; settings_parental.cpp)
 		{
 			const char* PC = "Parental controls";
 			add(PC, "gear", "Parental controls", "Shows only the allowed games, and asks for the PIN before Settings open.",
 				menu, "parental", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "Every game shows, and Settings open freely.", "Only the allowed games. Volume and brightness still work." };
+			add(PC, "gear", "For", "Who the controls are for (System > Players).",
+				menu, "parental_for", { "Everyone", "Other players" }, { "all", "players" });
+			items.back().hints = { "Whoever plays.", "Only while another player than the owner is picked. Going back to the owner asks for the PIN." };
 			add(PC, "gear", "PIN", "The PIN that unlocks Settings while the controls are on. A changes it.", "", "parental_pin", {}, {}, Item::PAGE);
 			add(PC, "gear", "Allowed games", "The games shown while the controls are on. A opens the list.", "", "parental_games", {}, {}, Item::PAGE);
 			add(PC, "gear", "Daily play time", "How long games can be played each day. Warnings come 10 minutes and 1 minute before the end; then the game is saved and closed until tomorrow.",
@@ -1310,6 +1364,13 @@ namespace banana
 
 	void Settings::load(Item& it)
 	{
+		if (it.key == "player")
+		{
+			it.at = 0;
+			const std::string now = parental::player();
+			for (size_t i = 0; i < it.values.size(); i++) if (it.values[i] == now) it.at = (int)i;
+			return;
+		}
 		if (it.key == "ds_language")
 		{
 			std::string v = getConfValue("/data/bananads/bananads.conf", "firmware.language", "");
@@ -1349,7 +1410,7 @@ namespace banana
 		{
 			// this panel's level as set (bananad keeps "<top> <bottom>" in banana/backlight; the live one is lower while
 			// the idle menu is dimmed, and the press that opened Settings undims it at the same moment), else its
-			// backlight's now, in tenths
+			// backlight's now, to the nearest step
 			// (the backlight's own level before the saved one: bananad keeps that a moment after a brightness key, and
 			// the keys' change showed here only after it, #362)
 			int i = it.key == "bottom" ? 1 : 0, pm = backlightPair(runDir + "/dim", i);	// (dimmed now: the level before)
@@ -1360,7 +1421,8 @@ namespace banana
 				if (max > 0 && cur > 0) pm = (cur * 1000 + max / 2) / max;
 			}
 			if (pm <= 0) pm = backlightPair(data + "/backlight", i);
-			it.at = pm <= 0 ? 9 : std::min(9, std::max(0, (pm + 50) / 100 - 1));
+			const int last = (int)it.values.size() - 1;	// (the rows: 100 to 1000 thousandths in steps of 50)
+			it.at = pm <= 0 ? last : std::min(last, std::max(0, (pm - 100 + 25) / 50));
 			return;
 		}
 		if (it.kind == Item::VOLUME)
@@ -1573,16 +1635,38 @@ namespace banana
 		page = LIST;
 		wizard = false;
 		closeBshare();
+		closeTools();	// (a drawing not on the card yet)
 		closeServers();	// (banana-fetch's session: its answers wake the loop through the worker's eventfd)
 		if (achLoader) achLoader->stop();	// (the Achievements page's threads end after what they are doing)
 		achLoader.reset();
 		achTex.clear();
 		rd.reset();	// (the reader's lines)
+		closeManual();
 	}
 
 	// the sd2 script again, under bananad's lock (Files: a roms folder made on the second card, offered to the library).
 	// -o, as bananad's: a ksmbd.mountd the scan starts mustn't keep the lock, or every later scan waits forever (#65)
 	void Settings::sd2Scan() { spawn("/bin/sh", "-c", "flock -o /run/banana/sd2.lock /usr/libexec/banana/sd2 scan </dev/null >/dev/null 2>&1"); }
+
+	bool Settings::playerTool(const std::string& args)
+	{
+		const char* t = getenv("BANANA_PLAYER");	// (the test's: the repo's script with stand-ins for mount)
+		FILE* p = popen((std::string(t && *t ? t : "/usr/libexec/banana/player") + " " + args + " 2>/dev/null").c_str(), "r");
+		std::string out;
+		int rc = -1;
+		if (p) { char ln[256]; while (fgets(ln, sizeof ln, p)) out += ln; rc = pclose(p); }
+		message = rc == 0 ? "" : out.empty() ? "That didn't work: the card may be read-only." : trim(out);
+		return rc == 0;
+	}
+	void Settings::rebuildRows(const std::string& key)
+	{
+		items.clear();
+		build();
+		loadAll();
+		for (size_t i = 0; i < items.size(); i++) if (items[i].key == key) sel = (int)i;
+		top = groupStart(groupOf(sel));
+		if (sel > top + ROWS - 1) top = sel - ROWS + 1;
+	}
 
 	// every row's value read, each file once while the memo lives (RetroArch's retroarch.cfg is ~1500 lines)
 	void Settings::loadAll()
@@ -1594,7 +1678,10 @@ namespace banana
 	{
 		returnTo.clear();
 		// a core downloaded (or deleted) in RetroArch since the rows were made: a system's emulator row comes or goes
-		if (coreSignature() != coreSig) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
+		// (and a player whose folder was taken off the card, or put there, over file sharing)
+		size_t players = 1;
+		for (auto& it : items) if (it.key == "player") players = it.values.size();
+		if (coreSignature() != coreSig || players != playerNames(data).size() + 1) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
 		if (groups.empty())
 			for (auto& it : items)
 				if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
@@ -1692,7 +1779,7 @@ namespace banana
 		}
 		if (it.file == data + "/bananad.conf") poke("bananad");
 		if (it.key == "timezone") { setenv("TZ", v.c_str(), 1); tzset(); poke("bananad"); }	// bananad's logs too
-		if (it.key == "parental" || it.key == "parental_minutes") poke("bananad");	// (it counts the play time)
+		if (it.key == "parental" || it.key == "parental_minutes" || it.key == "parental_for") poke("bananad");	// (it counts the play time)
 		if (it.key == "wifi") spawn("/usr/libexec/banana/wifi", v == "on" ? "up" : "down");
 		if (it.key == "bluetooth")
 		{
@@ -1731,11 +1818,12 @@ namespace banana
 				{ "sys_updates", "Updates" },
 				{ "sys_boxart", "Scrape artworks" },
 				{ "art_systems", "Artwork systems" },
+				{ "sys_players", "Players", "player" },
 				{ "sys_parental", "Parental controls", "parental" },
 					{ "boxart_top_sys", "Top screen per system" },
 					{ "boxart_bottom_sys", "Bottom screen per system" },
 				{ "sys_reset", "Reset options" },
-				{ "theme_options", "Theme options", "accent" },
+				{ "theme_options", "Theme options" },	// (no value: the accent's name beside it read as the row's own choice, #618)
 				{ "screens_page", "Screens" },
 				{ "sound_page", "Sound", "sounds" },
 				{ "home_row", "Home row" },
@@ -1785,9 +1873,11 @@ namespace banana
 			if (it.key == "developer") { recordEvent("settings", "Developer options"); openSection("Developer options"); return MOVED; }
 			if (it.key == "scrape") { startScrape(); return MOVED; }
 			if (it.key == "colors") { openColors(); return MOVED; }
+			if (it.key == "stick_calibration") { openStickCalibration(); return MOVED; }
 			if (it.key == "speaker_eq_page") { openEq(); return MOVED; }
 			if (it.key == "share_account") { startEntry(ENTRY_SMB_USER, "File sharing", "Name", LIST, shareUser()); return MOVED; }
 			if (it.key == "igdb_account") { startEntry(ENTRY_IGDB_ID, "IGDB login", "Twitch app's Client ID", LIST, account("igdb_client_id")); return MOVED; }
+			if (it.key == "player_add") { startEntry(ENTRY_PLAYER, "Add a player", "12 characters at most", LIST); entryHelp = "A types the key, B deletes, X capitals, L symbols, Y a space, START when it is typed, SELECT cancels. Letters, digits, spaces, - and _."; return MOVED; }
 			if (it.key == "ds_name") { startEntry(ENTRY_DS_NAME, "The DS's name", "10 characters at most", LIST, dsName()); return MOVED; }
 			if (it.key == "ra_account") { startEntry(ENTRY_RA_USER, "RetroAchievements", "Account name", LIST, account("ra_user")); return MOVED; }
 			if (it.key == "bt_devices") { openBluetooth(); return MOVED; }
@@ -1863,6 +1953,16 @@ namespace banana
 				if (p) { char ln[256]; while (fgets(ln, sizeof ln, p)) out += ln; if (pclose(p) == 0) return REBOOT; }
 				message = out.empty() ? "The other slot holds no system." : out;
 				return MOVED;
+			}
+			if (it.key.compare(0, 14, "player-remove-") == 0)
+			{
+				armed = -1;
+				const std::string n = it.key.substr(14);
+				const bool playing = parental::player() == n;
+				if (!playerTool("remove " + gamesync::shellQuote(n))) return MOVED;
+				rebuildRows("player_add");
+				toast(n + " removed", "Their saves stay on the card, in players.", 0x6ad07a, 1, 4000);
+				return playing ? SHELVES : MOVED;
 			}
 			if (it.key.compare(0, 10, "nds-reset-") == 0)
 			{
@@ -1948,6 +2048,16 @@ namespace banana
 			armed = -1;
 			return MOVED;
 		}
+		if (it.key == "player")
+		{
+			// (the row stays where it was when the script refuses: a game or a sync still has the saves open)
+			const std::string n = it.names[at];
+			if (!playerTool("use " + gamesync::shellQuote(it.values[at]))) return MOVED;
+			it.at = at;
+			recordEvent("settings", "another player picked");
+			toast(at ? n + " is playing" : "The owner is playing", "Games use this player's saves and states from now on.", 0x6ad07a, 1, 3000);
+			return SHELVES;	// (Allowed games may be for the other players only)
+		}
 		if (it.key == "parental" && it.values[at] == "on" && !parental::hasPin(data))
 		{
 			// on, but no PIN yet: one chosen first (typed twice), then it turns on (settings_parental.cpp)
@@ -1957,7 +2067,7 @@ namespace banana
 		}
 		it.at = at;
 		save(it);
-		if (it.key == "parental") return SHELVES;	// (the home row read again: only the allowed games, or all of them)
+		if (it.key == "parental" || it.key == "parental_for") return SHELVES;	// (the home row read again: only the allowed games, or all of them)
 		if (it.key == "language") return LANGUAGE;	// (saved above; the menu starts again in it)
 		if (it.key == "arcade_tile") return SHELVES;	// (the home row read again: the arcade systems in their tile, or not)
 		if (it.key.compare(0, 6, "shelf.") == 0) return SHELVES;	// (the home row read again)
@@ -2014,7 +2124,11 @@ namespace banana
 			spawn("/usr/libexec/banana/ssh", rs["ssh"] == "on" ? "up" : "down");
 			spawn("/usr/libexec/banana/share", rs["share"] == "on" ? "up" : "down");
 			spawn("/usr/libexec/banana/sd2", "scan");
+			btEnabled = rs["bluetooth"] == "on";
+			if (!btEnabled) { btDevs.clear(); btScanned = false; }
+			spawn(btTool.c_str(), btEnabled ? "up" : "down");	// (the row said Off, the radio stayed on)
 			poke("bananad");
+			shelvesReset = true;
 		}
 
 		// the rows again: a reset emulator or theme changes which rows exist and what they show
@@ -2054,6 +2168,9 @@ namespace banana
 		if (page == ARTPICK) return pressArt(k);
 		if (page == COLORS) return pressColors(k);
 		if (page == SPEAKEREQ) return pressEq(k);
+		if (page == STICKCAL) return pressStickCalibration(k);
+		if (page == TOOLS) return pressTools(k);
+		if (page == QUICK) return pressQuick(k);
 		if (page == UPDATES) return pressUpdates(k);
 		if (page == SETUP) return pressSetup(k);
 		if (page == THEMES) return pressThemes(k);
@@ -2064,6 +2181,7 @@ namespace banana
 		if (page == FILES) return pressFiles(k);
 		if (page == SAVES) return pressSaves(k);
 		if (page == TEXT) return pressText(k);
+		if (page == MANUAL) return pressManual(k);
 		if (langAsk >= 0) return pressLangAsk(k);
 		if (page == BSHARE) return pressBshare(k);
 		if (page == SERVERS) return pressServers(k);
@@ -2277,6 +2395,7 @@ namespace banana
 			if (items[sel].kind == Item::INFO) refreshInfo();
 			return MOVED;
 		case Key::Y: openPower(); return MOVED;	// Sleep, Restart, Shut down
+		case Key::X: openQuick(); return MOVED;
 		case Key::B: case Key::START: mOpen = false; return CLOSED;
 		default: return NONE;
 		}
@@ -2285,7 +2404,7 @@ namespace banana
 	Settings::Result Settings::touch(float x, float y, bool down)
 	{
 		float cx = x / s, cy = y / s;
-		if (down) { downX = cx; downY = cy; downOnRow = true; return NONE; }
+		if (down) { downX = cx; downY = cy; downOnRow = true; return toolsTouchDown(cx, cy) ? MOVED : NONE; }
 		if (!downOnRow) return NONE;
 		downOnRow = false;
 		if (hotAsk)
@@ -2315,6 +2434,9 @@ namespace banana
 		if (page == ARTPICK) return touchArt(cx, cy);
 		if (page == COLORS) return touchColors(cx, cy);
 		if (page == SPEAKEREQ) return touchEq(cx, cy);
+		if (page == STICKCAL) return touchStickCalibration(cx, cy);
+		if (page == TOOLS) return touchTools(cx, cy);
+		if (page == QUICK) return touchQuick(cx, cy);
 		if (page == THEMES) return touchThemes(cx, cy);
 		if (page == CREDITS) { if (downY >= 418 && downY <= 466 && downX < 320) return pressCredits(Key::B); return NONE; }
 		if (page == PICKGAMES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressPickGames(Key::B); return NONE; }
@@ -2324,6 +2446,7 @@ namespace banana
 		if (page == SAVES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressSaves(Key::B); return NONE; }
 		if (page == HOMESRV) return touchHome(cx, cy);
 		if (page == TEXT) return touchText(cx, cy);
+		if (page == MANUAL) return touchManual(cx, cy);
 		if (langAsk >= 0 && page == LIST)
 		{
 			// the two buttons (askButtons): No, Yes
@@ -2364,7 +2487,7 @@ namespace banana
 		}
 		if (inGroups)
 		{
-			if (downY >= 418 && downY <= 466) return pressGroups(downX < 220 ? Key::B : downX < 420 ? Key::Y : Key::A);
+			if (downY >= 418 && downY <= 466) return pressGroups(chipAt(groupChips(), downX));
 			for (int g = 0; g < gridCount(); g++)
 			{
 				float x = 18 + (g % 3) * 204, y = 82 + (g / 3) * 166;
@@ -3079,6 +3202,15 @@ namespace banana
 		aMoving = animating();
 	}
 
+	// (Quick settings: the volume, brightness and radios at once; Power: Sleep, Restart, Shut down)
+	std::vector<Settings::Chip> Settings::groupChips()
+	{
+		std::vector<Chip> cs{ { Key::B, "B", "Close" }, { Key::X, "X", "Quick" } };
+		if (powerGroup() >= 0) cs.push_back({ Key::Y, "Y", "Power" });
+		cs.push_back({ Key::A, "A", "Open", true });
+		return cs;
+	}
+
 	void Settings::renderGroups()
 	{
 		SPal p = pal(light);
@@ -3144,15 +3276,7 @@ namespace banana
 			if (text(hint, false, 14, 0, 0, p.muted, false, 0, true) > 176) hint = groupHint(g, 1);
 			centred(hint, false, 14, y + 114, 176, on ? p.onPickAccent : p.muted);
 		}
-		float bw = faceWidth("B", "Close");
-		face("B", "Close", 18, bw);
-		if (powerGroup() >= 0)
-		{
-			float yw = faceWidth("Y", "Power");
-			face("Y", "Power", 320 - yw / 2, yw);	// Sleep, Restart, Shut down
-		}
-		float aw = faceWidth("A", "Open");
-		face("A", "Open", 622 - aw, aw);
+		drawChips(groupChips());
 		be->endScreen();
 	}
 
@@ -3338,6 +3462,9 @@ namespace banana
 		if (page == ARTPICK) { renderArt(); return; }
 		if (page == COLORS) { renderColors(); return; }
 		if (page == SPEAKEREQ) { renderEq(); return; }
+		if (page == STICKCAL) { renderStickCalibration(); return; }
+		if (page == TOOLS) { renderTools(); return; }
+		if (page == QUICK) { renderQuick(); return; }
 		if (page == UPDATES) { renderUpdates(); return; }
 		if (page == SETUP) { renderSetup(); return; }
 		if (page == THEMES) { renderThemes(); return; }
@@ -3348,6 +3475,7 @@ namespace banana
 		if (page == FILES) { renderFiles(); return; }
 		if (page == SAVES) { renderSaves(); return; }
 		if (page == TEXT) { renderText(); return; }
+		if (page == MANUAL) { renderManual(); return; }
 		if (langAsk >= 0) { renderLangAsk(); return; }
 		if (page == BSHARE) { renderBshare(); return; }
 		if (page == SERVERS) { renderServers(); return; }
@@ -3595,6 +3723,7 @@ namespace banana
 	// the rows of the page in view that show the volume or a backlight: the hardware keys change those behind them (#362)
 	bool Settings::levelsShowing() const
 	{
+		if (mOpen && page == QUICK) return true;
 		if (!mOpen || page != LIST || inGroups || sel < 0 || sel >= (int)items.size()) return false;
 		for (const auto& it : items)
 			if (it.section == items[sel].section && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS)) return true;
@@ -3618,7 +3747,9 @@ namespace banana
 		waited |= pollSyncStatus(t, false);
 		waited |= pollGetRestart();
 		if (!mOpen) return false;
-		bool levels = false;
+		bool levels = page == STICKCAL && updateStickCalibration(t);
+		levels |= updateTools(t);
+		levels |= updateManual();
 		if (now >= nextLevels)
 		{
 			// the keys (bananad) move the volume and the backlights while this page is open: read them again each
@@ -3627,7 +3758,7 @@ namespace banana
 			if (levelsShowing())
 			{
 				for (auto& it : items)
-					if (it.section == items[sel].section && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS))
+					if ((page == QUICK || it.section == items[sel].section) && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS))
 					{
 						int was = it.at;
 						load(it);
@@ -3827,6 +3958,8 @@ namespace banana
 		int mine = raCheck ? 200 : toastUntil > t ? std::max(0, (int)(toastUntil - t) + 1) : -1;
 		if (mine >= 0 && (w < 0 || mine < w)) w = mine;
 		if (scraping() && (w < 0 || w > 500)) w = std::max(0, (int)(scrapeNext - t));	// the box art's progress
+		int tw = toolsWake(t);	// Tools' timer, a stopwatch or a game going
+		if (tw >= 0 && (w < 0 || tw < w)) w = tw;
 		int d = fm ? filesWake(t) : -1;	// a Files job's progress
 		if (d >= 0 && (w < 0 || d < w)) w = d;
 		int b = bshareWake(t);	// Bshare's request countdown, a send's progress
@@ -3838,6 +3971,8 @@ namespace banana
 
 	int Settings::pageWake(double t) const
 	{
+		if (page == STICKCAL && (stickCount || stickPage == SC_WRITING))
+			return stickPage == SC_WRITING ? 100 : std::max(0, (int)std::ceil(stickNext - t));
 		// (Home server: a probe's or a pairing's answer, and the pairing screen's countdown)
 		if (hsBusy() || (hsStep && hsJob.running())) return 100;
 		if (hsStep == 3) return page == HOMESRV ? 250 : 500;
@@ -4047,7 +4182,7 @@ namespace banana
 		case Key::SELECT:
 			// Files' names and its servers' fields: back with nothing changed (B takes a character off, and Rename starts with
 			// the whole name)
-			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER) return NONE;
+			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER && entry != ENTRY_NOTE && entry != ENTRY_PLAYER) return NONE;
 			pw.clear();
 			page = entryBack;
 			message.clear();
@@ -4443,7 +4578,7 @@ namespace banana
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
-		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
+		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_NOTE ? "tools" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : entry == ENTRY_PLAYER ? "gear" : "phone", 50, 56, 3);
 		text(entryTitle, true, 17, 170, 62, p.muted, true, 1.4f);
 		text(fit(entrySub, true, 30, 420), true, 30, 170, 88, p.ink);
 		box("slot", true, 50, 150, 540, 56);
@@ -4559,7 +4694,7 @@ namespace banana
 		std::vector<Chip> cs = { { Key::B, "B", pw.empty() ? "Back" : "Delete" }, { Key::X, "X", "Shift" } };
 		// Files' names: SELECT leaves it as it was, in Y Space's place (five chips don't fit the 640 px row; Y still types
 		// a space, as the Space key and the help say)
-		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
+		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_NOTE || entry == ENTRY_PLAYER) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
 		// a server's address: L's keys that type a piece of an address, named where the buttons are, since only the help
 		// said where they were, in Y Space's place (an address has no spaces)
 		else if (entry == ENTRY_HS_URL) cs.push_back({ Key::L, "L", layer == 2 ? "abc" : ".com, https://" });
@@ -6775,7 +6910,8 @@ namespace banana
 		text("Language", true, 17, 170, 62, p.muted, true, 1.4f);
 		raw(fit(L.name, true, 30, 420), true, 30, 170, 88, p.ink);
 		if (L.nameEn != L.name) raw(L.nameEn, true, 22, 170, 130, p.accent);
-		if (!L.by.empty()) raw(lang::tr("translated by") + " " + L.by, false, 20, 50, 210, p.ink);
+		if (L.draft) text("a machine-made draft", false, 20, 50, 210, p.ink);
+		else if (!L.by.empty()) raw(lang::tr("translated by") + " " + L.by, false, 20, 50, 210, p.ink);
 		wrapped("The language of the menu and the settings. Lines not yet translated stay in English.", 20, 50, 250, 540, 4, p.muted);
 		be->endScreen();
 
@@ -7325,6 +7461,7 @@ namespace banana
 		// the game's guide (#203): a walkthrough or a manual beside the game, as <the game's file name>.txt or .md
 		// (Peel Quest.nds, Peel Quest.txt), first when there is one: what the page is opened for then
 		pgGuide.clear();
+		pgManual = path.empty() ? "" : findManual(path);
 		if (!path.empty() && path.find('/') != std::string::npos)
 		{
 			std::string dir = path.substr(0, path.rfind('/')), base = baseOf(path.substr(path.rfind('/') + 1));
@@ -7332,6 +7469,7 @@ namespace banana
 			for (const char* ext : { ".txt", ".md" })
 				if (pgGuide.empty() && stat((dir + "/" + base + ext).c_str(), &st) == 0 && S_ISREG(st.st_mode)) pgGuide = dir + "/" + base + ext;
 		}
+		if (!pgManual.empty()) pgRows.insert(pgRows.begin(), PG_MANUAL);
 		if (!pgGuide.empty()) pgRows.insert(pgRows.begin(), PG_GUIDE);
 		if (!key.empty()) { pgRows.push_back(PG_NAME); pgRows.push_back(PG_SORT); }
 		pgArtTop = pgArtBottom = 0;
@@ -7527,6 +7665,12 @@ namespace banana
 				if (!why.empty()) message = why;
 				return MOVED;
 			}
+			if (k == Key::A && row == PG_MANUAL)
+			{
+				std::string why = openManual(pgManual, GAME);
+				if (!why.empty()) message = why;
+				return MOVED;
+			}
 			if (k == Key::A && (row == PG_NAME || row == PG_SORT))
 			{
 				bool nm = row == PG_NAME;
@@ -7550,7 +7694,7 @@ namespace banana
 			float ry = 82 + (r - pgTop) * 64;
 			if (downY < ry || downY > ry + 56) continue;
 			if (r != pgRow) { pgRow = r; return MOVED; }
-			if (pgRows[r] == PG_NAME || pgRows[r] == PG_SORT || pgRows[r] == PG_ART || pgRows[r] == PG_DELETE || pgRows[r] == PG_ACH || pgRows[r] == PG_GUIDE) return pressGame(Key::A);	// a tap again: the keyboard (Delete: its two steps; Achievements, Guide: its page)
+			if (pgRows[r] == PG_NAME || pgRows[r] == PG_SORT || pgRows[r] == PG_ART || pgRows[r] == PG_DELETE || pgRows[r] == PG_ACH || pgRows[r] == PG_GUIDE || pgRows[r] == PG_MANUAL) return pressGame(Key::A);	// a tap again: the keyboard (Delete: its two steps; Achievements, Guide: its page)
 			return pressGame(downX < 320 ? Key::LEFT : Key::RIGHT);	// the value's left or right half steps it
 		}
 		return NONE;
@@ -7595,6 +7739,7 @@ namespace banana
 				  "game, no BIOS. A asks first; A again deletes.")
 				: row == PG_GUIDE ? (!message.empty() ? message : "A text file beside the game with its name: " + pgGuide.substr(pgGuide.rfind('/') + 1) +
 				  ". A reads it on both panels: L and R turn its pages, B comes back here, and it opens where you left it while the menu runs.")
+				: row == PG_MANUAL ? (!message.empty() ? message : "The game's manual. A opens it on both panels: L and R turn its pages, A shows them larger, B comes back here.")
 				: row == PG_ACH ? lang::tr("Every achievement of this game on RetroAchievements: which are unlocked (when, and softcore or hardcore) and which "
 				  "are still locked, with their points and what each asks for. A shows the list. It is read from the site with the account in "
 				  "Settings > System > First-time setup, and kept on the card for when there is no connection.")
@@ -7646,11 +7791,11 @@ namespace banana
 		const PgRow row = n ? pgRows[std::min(pgRow, n - 1)] : PG_NAME;
 		const std::string nameValue = gameName.empty() ? "As scraped" : gameName, sortValue = gameSort.empty() ? "By its name" : gameSort;
 		auto label = [&](PgRow r) -> std::string { if (r >= PG_RA && r - PG_RA < (int)pgRa.size()) return pgRa[r - PG_RA].label; return r == PG_EMU || r == PG_GBA ? "Emulator" : r == PG_SHADER ? "Shader" : r == PG_3D ? "Threaded 3D" : r == PG_RES ? "3D resolution" : r == PG_MIC ? "Microphone" : r == PG_TIMING ? "Timing" : r == PG_CPU ? "DS CPU speed"
-			: r == PG_NAME ? "Name" : r == PG_SORT ? "Sort title" : r == PG_DELETE ? "Delete game..." : r == PG_SYNC ? "Save sync" : r == PG_ACH ? "Achievements" : r == PG_GUIDE ? "Guide"
+			: r == PG_NAME ? "Name" : r == PG_SORT ? "Sort title" : r == PG_DELETE ? "Delete game..." : r == PG_SYNC ? "Save sync" : r == PG_ACH ? "Achievements" : r == PG_GUIDE ? "Guide" : r == PG_MANUAL ? "Manual"
 			: r == PG_ART_TOP ? "Box art, top screen" : r == PG_ART_BOTTOM ? "Box art, bottom screen" : "Box art"; };
 		auto artValue = [&](int at, const std::string& of) { return at ? lang::tr(GAME_ART_NAMES[at]) : lang::tr("System") + ": " + lang::tr(of); };
 		auto value = [&](PgRow r) -> std::string { if (r >= PG_RA && r - PG_RA < (int)pgRa.size()) return pgRa[r - PG_RA].names[pgRa[r - PG_RA].at]; return r == PG_GBA ? gbaValue : r == PG_EMU ? emuValue : r == PG_SHADER ? shValue : r == PG_3D ? v3d : r == PG_RES ? vres : r == PG_MIC ? vmic : r == PG_TIMING ? vtiming : r == PG_CPU ? vcpu
-			: r == PG_NAME ? nameValue : r == PG_SORT ? sortValue : r == PG_SYNC ? std::string(pgLocal ? "Off: saves stay here" : "On") : r == PG_ACH ? pgAchValue : r == PG_GUIDE ? pgGuide.substr(pgGuide.rfind('/') + 1)
+			: r == PG_NAME ? nameValue : r == PG_SORT ? sortValue : r == PG_SYNC ? std::string(pgLocal ? "Off: saves stay here" : "On") : r == PG_ACH ? pgAchValue : r == PG_GUIDE ? pgGuide.substr(pgGuide.rfind('/') + 1) : r == PG_MANUAL ? pgManual.substr(pgManual.rfind('/') + 1)
 			: r == PG_ART_TOP ? artValue(pgArtTop, pgArtTopOf) : r == PG_ART_BOTTOM ? artValue(pgArtBottom, pgArtBottomOf)
 			: r == PG_DELETE ? std::string(pgDelArmed ? (pgDelAll ? "A again: the game, saves and art" : "A again: the game (saves kept)") : pgDelAll ? "With its saves, states and art" : "Keep its saves and art")
 			: std::string(pgArtDone ? "Fetched" : "Find it by name"); };
@@ -7659,7 +7804,7 @@ namespace banana
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
 		icon(pgNds ? "nds" : "gamepad", 50, HEAD_ICON_Y, 3);
-		text(row >= PG_RA && row - PG_RA < (int)pgRa.size() ? pgRa[row - PG_RA].head : row == PG_EMU || row == PG_GBA ? "This game's emulator" : row == PG_SHADER ? "This game's shader" : row == PG_3D ? "This game's 3D" : row == PG_RES ? "This game's 3D resolution" : row == PG_MIC ? "This game's microphone" : row == PG_TIMING ? "This game's timing" : row == PG_CPU ? "This game's DS CPU speed" : row == PG_NAME ? "This game's name" : row == PG_SORT ? "This game's sort title" : row == PG_DELETE ? "Delete this game" : row == PG_SYNC ? "This game's saves" : row == PG_ACH ? "This game's achievements" : row == PG_GUIDE ? "This game's guide" : row == PG_ART_TOP ? "This game's top screen cover" : row == PG_ART_BOTTOM ? "This game's bottom screen cover" : "This game's box art",
+		text(row >= PG_RA && row - PG_RA < (int)pgRa.size() ? pgRa[row - PG_RA].head : row == PG_EMU || row == PG_GBA ? "This game's emulator" : row == PG_SHADER ? "This game's shader" : row == PG_3D ? "This game's 3D" : row == PG_RES ? "This game's 3D resolution" : row == PG_MIC ? "This game's microphone" : row == PG_TIMING ? "This game's timing" : row == PG_CPU ? "This game's DS CPU speed" : row == PG_NAME ? "This game's name" : row == PG_SORT ? "This game's sort title" : row == PG_DELETE ? "Delete this game" : row == PG_SYNC ? "This game's saves" : row == PG_ACH ? "This game's achievements" : row == PG_GUIDE ? "This game's guide" : row == PG_MANUAL ? "This game's manual" : row == PG_ART_TOP ? "This game's top screen cover" : row == PG_ART_BOTTOM ? "This game's bottom screen cover" : "This game's box art",
 			true, 17, 170, HEAD_SECTION_Y, p.muted, true, 1.4f);
 		{ AsNamed named(*this); textFit(pgTitle, true, 30, 170, HEAD_LABEL_Y, 420, p.ink, true); }
 		textFit(value(row), true, 22, 170, HEAD_VALUE_Y, 420, row == PG_DELETE && pgDelArmed ? Color::hex(0xff8a96) : p.accent, true);
@@ -7685,7 +7830,7 @@ namespace banana
 			box(on ? "pick" : "slot", on, 18, y, 604, 56);
 			Color c = on ? p.onPick : p.muted;
 			float lw = text(label(pgRows[r]), true, 20, 38, y + 16, c);
-			bool typed = pgRows[r] == PG_NAME || pgRows[r] == PG_SORT || pgRows[r] == PG_ART || pgRows[r] == PG_ACH || pgRows[r] == PG_GUIDE || (pgRows[r] == PG_DELETE && pgDelArmed);
+			bool typed = pgRows[r] == PG_NAME || pgRows[r] == PG_SORT || pgRows[r] == PG_ART || pgRows[r] == PG_ACH || pgRows[r] == PG_GUIDE || pgRows[r] == PG_MANUAL || (pgRows[r] == PG_DELETE && pgDelArmed);
 			// (the value no wider than the room the label leaves: a long one, "System: TwilightBoxart", ran into a long label)
 			const float room = (typed ? 586.0f : 556.0f - std::round(13 / 2.0f + 1) - 2) - (38 + lw + 16);
 			std::string v = fit(value(pgRows[r]), true, 19, std::max(60.0f, std::min(typed ? 400.0f : 380.0f, room)));
@@ -7697,7 +7842,7 @@ namespace banana
 		}
 		float bw = faceWidth("B", "Back");
 		face("B", "Back", 18, bw);
-		const char* act = row == PG_NAME || row == PG_SORT ? "Type" : row == PG_ART ? "Find" : row == PG_ACH ? "Show" : row == PG_GUIDE ? "Read" : row == PG_DELETE ? (pgDelArmed ? "Delete" : "Delete...") : "Done";
+		const char* act = row == PG_NAME || row == PG_SORT ? "Type" : row == PG_ART ? "Find" : row == PG_ACH ? "Show" : row == PG_GUIDE || row == PG_MANUAL ? "Read" : row == PG_DELETE ? (pgDelArmed ? "Delete" : "Delete...") : "Done";
 		float aw = faceWidth("A", act);
 		face("A", act, 622 - aw, aw);
 		be->endScreen();
@@ -7710,7 +7855,7 @@ namespace banana
 		entryHelp.clear();
 		// (a name on the card: 255 characters on exFAT and FAT32, up to 3 bytes each; files::nameProblem says what it takes)
 		// (a server's address, a start folder, a password: up to 255)
-		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : 63;
+		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : e == ENTRY_NOTE ? 200 : e == ENTRY_PLAYER ? 12 : 63;
 		pw = start;
 		layer = 0; krow = 1; kcol = 0;
 		message.clear();
@@ -8018,6 +8163,19 @@ namespace banana
 			return finishBshareEntry();
 		case ENTRY_SERVER:
 			return finishServersEntry();
+		case ENTRY_NOTE:
+			return finishNote();
+		case ENTRY_PLAYER:
+		{
+			const std::string n = trim(pw);
+			if (n.empty()) { page = entryBack; message.clear(); return MOVED; }
+			if (!playerTool("add " + gamesync::shellQuote(n))) return MOVED;	// (the script says which names it takes)
+			pw.clear();
+			page = entryBack;
+			rebuildRows("player");
+			toast(n + " added", "Playing now picks who plays.", 0x6ad07a, 1, 4000);
+			return MOVED;
+		}
 		}
 		return NONE;
 	}

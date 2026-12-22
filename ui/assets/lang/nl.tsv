@@ -1,0 +1,528 @@
+# BananaOS translation: Nederlands
+# A first round: the menu's and Settings' names, buttons and values; the longer help texts are still in English.
+# Made with an AI and not read by a native speaker yet: corrections are welcome. Columns: part, context, English, translation.
+#: language = Nederlands
+#: language-en = Dutch
+#: draft = yes
+menu		Apr	apr
+menu		Aug	aug
+menu		Back	Terug
+menu		Battery low: {percent}%	Batterij bijna leeg: {percent}%
+menu		Brightness	Helderheid
+menu		Charging	Laadt op
+menu		Collection	Collectie
+menu		Dec	dec
+menu		Fav	Fav.
+menu		Favorite	Favoriet
+menu		Favorites	Favorieten
+menu		Favourite	Favoriet
+menu		Feb	feb
+menu		Friday	vrijdag
+menu		Full	Vol
+menu		Game	Game
+menu		Games	Games
+menu		In banana/received.	In banana/received.
+menu		Jan	jan
+menu		Jul	jul
+menu		Jun	jun
+menu		Last played	Laatst
+menu		Last played: {game}	Laatst gespeeld: {game}
+menu		Last week	Vorige week
+menu		Library	Bibliotheek
+menu		Looking for games	Games zoeken
+menu		Mar	mrt
+menu		May	mei
+menu		Monday	maandag
+menu		Never	Nooit
+menu		No games	Geen games
+menu		No games match	Geen games gevonden
+menu		No games yet	Nog geen games
+menu		Not played yet	Nog niet gespeeld
+menu		Nothing here yet	Hier is nog niets
+menu		Nothing was sent.	Er is niets verzonden.
+menu		Nov	nov
+menu		Oct	okt
+menu		Open	Openen
+menu		Open Bshare to accept.	Open Bshare om te accepteren.
+menu		Options	Opties
+menu		Play	Spelen
+menu		Played	Gespeeld
+menu		Plays	Keer
+menu		Ready	Klaar
+menu		Recently played	Onlangs gespeeld
+menu		Resume	Hervatten
+menu		Saturday	zaterdag
+menu		Search	Zoeken
+menu		SELECT searches again	SELECT zoekt opnieuw
+menu		Sep	sep
+menu		Start	Start
+menu		Starting	Starten
+menu		Starting...	Starten...
+menu		Sunday	zondag
+menu		Systems	Systemen
+menu		Thursday	donderdag
+menu		Time	Tijd
+menu		Today	Vandaag
+menu		Tuesday	dinsdag
+menu		Unfavourite	Geen favoriet
+menu		Volume	Volume
+menu		Wednesday	woensdag
+menu		Y on a game adds it here	Y op een game zet hem hier
+menu		Yesterday	Gisteren
+menu		{n} game	{n} game
+menu		{n} games	{n} games
+settings		%.1f GB free of %.1f GB	%.1f GB vrij van %.1f GB
+settings		%d settings	%d instellingen
+settings		%lld min ago	%lld min geleden
+settings		1 hour	1 uur
+settings		1 minute	1 minuut
+settings		1 package	1 pakket
+settings		1 package, {value}	1 pakket, {value}
+settings		10 characters at most	Hoogstens 10 tekens
+settings		10 minutes	10 minuten
+settings		15 minutes	15 minuten
+settings		2 hours	2 uur
+settings		2 minutes	2 minuten
+settings		30 minutes	30 minuten
+settings		3D resolution	3D-resolutie
+settings		4x runs hot	4x wordt warm
+settings		5 minutes	5 minuten
+settings		A and B as printed.	A en B zoals op de knoppen.
+settings		A page	Een pagina
+settings		A uses it	A gebruikt het
+settings		About	Over
+settings		About Bshare	Over Bshare
+settings		Accent colour	Accentkleur
+settings		Accept	Accepteren
+settings		Account name	Accountnaam
+settings		Accurate	Nauwkeurig
+settings		Achievements	Prestaties
+settings		After 1 minute	Na 1 minuut
+settings		After 10 s	Na 10 s
+settings		After 30 s	Na 30 s
+settings		All set	Alles klaar
+settings		Always	Altijd
+settings		Always full	Altijd vol
+settings		An empty folder.	Een lege map.
+settings		And on Wi-Fi	En via wifi
+settings		Apps in play time	Apps in speeltijd
+settings		As in Settings: {shader}	Als in Instellingen: {shader}
+settings		Audio latency	Geluidsvertraging
+settings		Auto sync	Automatisch synchroniseren
+settings		Back	Terug
+settings		Badges	Badges
+settings		Bag	Tas
+settings		Battery	Batterij
+settings		Battery {percent}%.	Batterij {percent}%.
+settings		Battle	Gevecht
+settings		Berries	Bessen
+settings		Best quality	Beste kwaliteit
+settings		Beta channel	Bètakanaal
+settings		Beta channel password	Wachtwoord bètakanaal
+settings		Black	Zwart
+settings		Blue	Blauw
+settings		Bluetooth audio	Bluetooth-geluid
+settings		Bluetooth devices	Bluetooth-apparaten
+settings		Bluetooth is off	Bluetooth staat uit
+settings		Boot animation	Opstartanimatie
+settings		Bottom	Onder
+settings		Bottom brightness	Helderheid onder
+settings		Box art	Hoesafbeeldingen
+settings		Box art for	Hoes voor
+settings		Box art from	Hoezen van
+settings		Bright	Helder
+settings		Brightness	Helderheid
+settings	Pokémon types	Bug	Insect
+settings		By its name	Op naam
+settings		Cancel	Annuleren
+settings		Careful	Let op
+settings		Caught	Gevangen
+settings		Change	Wijzigen
+settings		Change the name	Naam wijzigen
+settings		Check	Controleren
+settings		Check again	Opnieuw controleren
+settings		Check for updates	Zoeken naar updates
+settings		Check the login	Inloggegevens controleren
+settings		checking	controleren
+settings		Checking for updates...	Zoeken naar updates...
+settings		Checking the download...	Download controleren...
+settings		Checking the login	Inloggegevens controleren
+settings		Checking...	Controleren...
+settings		Choose	Kiezen
+settings		Choose a group	Kies een groep
+settings		Choose a network	Kies een netwerk
+settings		Choose another network	Kies een ander netwerk
+settings		Clock	Klok
+settings		Close	Sluiten
+settings		Closing the lid	Klep sluiten
+settings		Confirm	Bevestigen
+settings		Connect	Verbinden
+settings		Connected	Verbonden
+settings		Connected to {network}	Verbonden met {network}
+settings		Connected: {address}	Verbonden: {address}
+settings		Connecting to {name}...	Verbinden met {name}...
+settings		Controller	Controller
+settings		Correct the bottom	Onderste corrigeren
+settings		Correct the top	Bovenste corrigeren
+settings		Counted	Meegeteld
+settings		CPU clock	CPU-snelheid
+settings		Credits	Met dank aan
+settings		Crisp	Scherp
+settings		Daily	Dagelijks
+settings	Pokémon types	Dark	Duister
+settings		Decline	Weigeren
+settings		Default (64 ms)	Standaard (64 ms)
+settings		Del	Wis
+settings		Delete	Verwijderen
+settings		Delete game...	Game verwijderen...
+settings		Delete this game	Deze game verwijderen
+settings		Delete!	Verwijderen!
+settings		Delete...	Verwijderen...
+settings		Devices	Apparaten
+settings		Didn't all work	Niet alles is gelukt
+settings		Didn't work	Mislukt
+settings		Dim	Gedimd
+settings		Dim when idle	Dimmen bij inactiviteit
+settings		Dims	Dimt
+settings		Disconnect	Verbinding verbreken
+settings		Disconnecting {name}...	{name} loskoppelen...
+settings		Does nothing	Doet niets
+settings		Done	Klaar
+settings		done {version}	{version} klaar
+settings		Done, conflicts	Klaar, met conflicten
+settings		Download	Downloaden
+settings		Downloaded	Gedownload
+settings		Downloading {n}%	Downloaden {n}%
+settings	Pokémon types	Dragon	Draak
+settings		DS colours	DS-kleuren
+settings		DS language	DS-taal
+settings		DS name	DS-naam
+settings		EGG	EI
+settings	Pokémon types	Electric	Elektrisch
+settings		Emulator	Emulator
+settings		Emulator settings reset	Emulatorinstellingen hersteld
+settings		English	Engels
+settings		Every system's games	Games van elk systeem
+settings		F + volume	F + volume
+settings		Failed	Mislukt
+settings	Pokémon types	Fairy	Fee
+settings		Fast	Snel
+settings		Fast-forward	Vooruitspoelen
+settings		Fetch again	Opnieuw ophalen
+settings		Fetch art for new games	Hoezen voor nieuwe games
+settings		Fetched	Opgehaald
+settings	Pokémon types	Fighting	Vecht
+settings		File sharing	Bestanden delen
+settings		Find	Zoeken
+settings		Find it by name	Op naam zoeken
+settings		Finish	Voltooien
+settings	Pokémon types	Fire	Vuur
+settings		First-time setup	Eerste installatie
+settings		Fishing	Vissen
+settings	Pokémon types	Flying	Vlieg
+settings		FNT	K.O.
+settings		Fog	Mist
+settings		for both handhelds	voor beide handhelds
+settings		for the {handheld}	voor de {handheld}
+settings		Forget this server	Deze server vergeten
+settings		Forgetting {name}...	{name} vergeten...
+settings		French	Frans
+settings		From the theme	Van het thema
+settings		Game panel	Gamepaneel
+settings		German	Duits
+settings	Pokémon types	Ghost	Geest
+settings	Pokémon types	Grass	Gras
+settings		Green	Groen
+settings	Pokémon types	Ground	Grond
+settings		Guest	Gast
+settings		Guide	Gids
+settings		handheld	handheld
+settings		Headphones	Koptelefoon
+settings		Hidden	Verborgen
+settings		High	Hoog
+settings		Hold power	Aan-uitknop vasthouden
+settings		Home server	Thuisserver
+settings		Home server systems	Systemen thuisserver
+settings		Hotkeys	Sneltoetsen
+settings	Pokémon types	Ice	IJs
+settings		Icon	Pictogram
+settings		Icon and %	Pictogram en %
+settings		Immune to	Immuun voor
+settings		In use	In gebruik
+settings		Included	Inbegrepen
+settings		Install	Installeren
+settings		Install Banana {version}	Banana {version} installeren
+settings		Installing update	Update installeren
+settings		Italian	Italiaans
+settings		Items	Voorwerpen
+settings		Its menu	Het eigen menu
+settings		Japanese	Japans
+settings		Join	Verbinden
+settings		Joining	Verbinden
+settings		Joining {network}	Verbinden met {network}
+settings		Joining {network}...	Verbinden met {network}...
+settings		just now	zojuist
+settings		Keep	Behouden
+settings		Keep %s	%s behouden
+settings		Keep it and go on	Behouden en doorgaan
+settings		Keep its saves and art	Saves en hoezen behouden
+settings		Key items	Sleutelvoorwerpen
+settings		Keyboard	Toetsenbord
+settings		Language	Taal
+settings		Latest achievements	Nieuwste prestaties
+settings		Leaving a game	Een game verlaten
+settings		Left out	Weggelaten
+settings		Light	Licht
+settings		Load	Laden
+settings		Location	Locatie
+settings		Log in	Inloggen
+settings		Logged in	Ingelogd
+settings		Logged in as {name}	Ingelogd als {name}
+settings		Login failed	Inloggen mislukt
+settings		Look & sound	Beeld en geluid
+settings		Looking the game up...	Game opzoeken...
+settings		Looking...	Zoeken...
+settings		Low	Laag
+settings		Low (32 ms)	Laag (32 ms)
+settings		Low latency	Lage vertraging
+settings		Map	Kaart
+settings		Medium	Gemiddeld
+settings		Menu	Menu
+settings		Menu sounds	Menugeluiden
+settings		Mic sensitivity	Microfoongevoeligheid
+settings		Microphone	Microfoon
+settings		Money {money}	Geld {money}
+settings		Motion	Beweging
+settings		Mouse	Muis
+settings		Name	Naam
+settings		Name and password	Naam en wachtwoord
+settings		Network	Netwerk
+settings		Networks	Netwerken
+settings		Never	Nooit
+settings		Next	Volgende
+settings		no answer	geen antwoord
+settings		No answer	Geen antwoord
+settings		No connection	Geen verbinding
+settings		no connection	geen verbinding
+settings		No correction	Geen correctie
+settings		no data	geen gegevens
+settings		No games match	Geen games gevonden
+settings		No picture	Geen afbeelding
+settings		no reason given	geen reden opgegeven
+settings		No, keep it	Nee, behouden
+settings		None	Geen
+settings		None (smooth)	Geen (vloeiend)
+settings		None for this handheld	Geen voor deze handheld
+settings		None right now.	Nu geen.
+settings		Not connected	Niet verbonden
+settings		Not counted	Niet meegeteld
+settings		Not fetched	Niet opgehaald
+settings		Not fetched: {error}.	Niet opgehaald: {error}.
+settings		not for this handheld	niet voor deze handheld
+settings		Not logged in	Niet ingelogd
+settings		Not paired	Niet gekoppeld
+settings		Not set	Niet ingesteld
+settings		Not yet	Nog niet
+settings		Nothing connected	Niets verbonden
+settings		Off	Uit
+settings		On	Aan
+settings		Open	Openen
+settings		Other systems	Andere systemen
+settings		Pair	Koppelen
+settings		Pair again	Opnieuw koppelen
+settings		Paired	Gekoppeld
+settings		Paired with {n}.	Gekoppeld met {n}.
+settings		Pairing	Koppelen
+settings		Pairing code for	Koppelcode voor
+settings		Pairing with {name}...	Koppelen met {name}...
+settings		Panels	Schermen
+settings		Party	Team
+settings		Password	Wachtwoord
+settings		Password for	Wachtwoord voor
+settings		Pink	Roze
+settings	Pokémon types	Poison	Gif
+settings		Power	Energie
+settings		Power off after sleeping	Uitschakelen na slaapstand
+settings		Press A again	Druk nogmaals op A
+settings		Press X again: remove	Nogmaals X: verwijderen
+settings		Press Y again: delete	Nogmaals Y: verwijderen
+settings		Previous version	Vorige versie
+settings		Progress	Voortgang
+settings	Pokémon types	Psychic	Psychisch
+settings		Purple	Paars
+settings		Quick resume	Snel hervatten
+settings		Quick save	Snel opslaan
+settings		Quit	Afsluiten
+settings		Receive	Ontvangen
+settings		Red	Rood
+settings		Reset BananaDS	BananaDS herstellen
+settings		Reset buttons	Knoppen herstellen
+settings		Reset DraStic	DraStic herstellen
+settings		Reset emulator settings	Emulatorinstellingen herstellen
+settings		Reset RetroArch	RetroArch herstellen
+settings		Reset system settings	Systeeminstellingen herstellen
+settings		Restart	Opnieuw starten
+settings		Resume, options	Hervatten, opties
+settings		RetroArch hotkeys	RetroArch-sneltoetsen
+settings		Rewind	Terugspoelen
+settings	Pokémon types	Rock	Steen
+settings		Running	Actief
+settings		Safe (128 ms)	Veilig (128 ms)
+settings		Save	Opslaan
+settings		Save states	Save states
+settings		Saved	Opgeslagen
+settings		Saves battery	Spaart de batterij
+settings		Saves only	Alleen saves
+settings		Screen	Scherm
+settings		Screen border	Schermrand
+settings		Screen colours	Schermkleuren
+settings		Search	Zoeken
+settings		Search games	Games zoeken
+settings		Searching...	Zoeken...
+settings		Second screen	Tweede scherm
+settings		Second SD card	Tweede SD-kaart
+settings		Seen	Gezien
+settings		Send files	Bestanden verzenden
+settings		Sending	Verzenden
+settings		Server	Server
+settings		Settings	Instellingen
+settings		Sharing login	Inloggegevens voor delen
+settings		Sharp pixels	Scherpe pixels
+settings		Show its games	Games tonen
+settings		Shown systems	Getoonde systemen
+settings		Shut down	Uitschakelen
+settings		Skip	Overslaan
+settings		Skip for now	Nu overslaan
+settings		Skipped	Overgeslagen
+settings		Sleep	Slaapstand
+settings		Sleep & power	Slaap en energie
+settings		Sleep when idle	Slaap na inactiviteit
+settings		Sleeps	Gaat slapen
+settings		Sort title	Sorteertitel
+settings		Space	Spatie
+settings		Spanish	Spaans
+settings		Start	Start
+settings		Start fetching box art	Hoezen ophalen
+settings		Starting	Starten
+settings		Status	Status
+settings		Stays on	Blijft aan
+settings	Pokémon types	Steel	Staal
+settings		Step {n} of {m}	Stap {n} van {m}
+settings		Swap A and B	A en B omwisselen
+settings		Swap the screens	Schermen omwisselen
+settings		Swap X and Y	X en Y omwisselen
+settings		Sync	Synchroniseren
+settings		Sync now	Nu synchroniseren
+settings		Syncing	Synchroniseren
+settings		System	Systeem
+settings		System settings reset	Systeeminstellingen hersteld
+settings		Tap: back	Tik: terug
+settings		Test again	Opnieuw testen
+settings		Test the connection	Verbinding testen
+settings		Test versions	Testversies
+settings		Testing	Testen
+settings		Testing the connection	Verbinding testen
+settings		Thank you	Bedankt
+settings		Thanks	Bedankt
+settings		The check failed	De controle is mislukt
+settings		the file isn't there	het bestand is er niet
+settings		the server	de server
+settings		Theme	Thema
+settings		Themes	Thema's
+settings		This folder	Deze map
+settings		This game	Deze game
+settings		This game's box art	Hoes van deze game
+settings		This game's emulator	Emulator van deze game
+settings		This game's microphone	Microfoon van deze game
+settings		This game's name	Naam van deze game
+settings		This game's shader	Shader van deze game
+settings		Time zone	Tijdzone
+settings		today %H:%M	vandaag %H:%M
+settings		Top	Boven
+settings		Top brightness	Helderheid boven
+settings		translated by	vertaald door
+settings		Translations	Vertalingen
+settings		Try again	Opnieuw proberen
+settings		Turn off	Uitzetten
+settings		Turn on	Aanzetten
+settings		Turns off	Gaat uit
+settings		Type	Typen
+settings		Type a name	Typ een naam
+settings		Type here	Typ hier
+settings		UNKNOWN	ONBEKEND
+settings		Unknown	Onbekend
+settings		Up to date	Bijgewerkt
+settings		Update	Update
+settings		Update check	Updatecontrole
+settings		Update failed	Update mislukt
+settings		Update packages	Updatepakketten
+settings		Update ready	Update klaar
+settings		Use	Gebruiken
+settings		Use 4x	4x gebruiken
+settings		Use 4x?	4x gebruiken?
+settings		Usual places	Gebruikelijke plaatsen
+settings		verifying	controleren
+settings		Volume	Volume
+settings		Volume keys	Volumeknoppen
+settings		Waiting for RetroArch...	Wachten op RetroArch...
+settings		Waiting for the game...	Wachten op de game...
+settings		Waking up	Ontwaken
+settings	Pokémon types	Water	Water
+settings		Weak to	Zwak tegen
+settings		Welcome	Welkom
+settings		Welcome to	Welkom bij
+settings		When asked	Op verzoek
+settings		White	Wit
+settings		Wi-Fi is off	Wifi staat uit
+settings		Wi-Fi networks	Wifi-netwerken
+settings		With games	Met games
+settings		Writing the new version	Nieuwe versie schrijven
+settings		writing {percent}%	schrijven {percent}%
+settings		wrong password	verkeerd wachtwoord
+settings		X and Y as printed.	X en Y zoals op de knoppen.
+settings		Yellow	Geel
+settings		Yes, change it	Ja, wijzigen
+settings		You	Jij
+settings		{found} of {total} found	{found} van {total} gevonden
+settings		{network} (no internet)	{network} (geen internet)
+settings		{n} (card)	{n} (kaart)
+settings		{n} character	{n} teken
+settings		{n} characters	{n} tekens
+settings		{n} disconnected.	{n} losgekoppeld.
+settings		{n} network	{n} netwerk
+settings		{n} networks	{n} netwerken
+settings		{n} package	{n} pakket
+settings		{n} packages	{n} pakketten
+settings		{on} packages,	{on} pakketten,
+settings		{value} game matches	{value} game gevonden
+settings		Players	Spelers
+settings		Playing now	Speelt nu
+settings		Add a player	Speler toevoegen
+settings		Owner	Eigenaar
+settings		Manual	Handleiding
+settings		Read	Lezen
+settings		Larger	Groter
+settings		Whole page	Hele pagina
+settings		Page	Pagina
+settings		Nearby players	Spelers in de buurt
+settings		In the menu	In het menu
+settings		Show what I play	Tonen wat ik speel
+settings		Online play	Online spelen
+settings		Tools	Hulpmiddelen
+settings		Calculator	Rekenmachine
+settings		Stopwatch	Stopwatch
+settings		Timer	Timer
+settings		Notes	Notities
+settings		Drawing	Tekening
+settings		Quick settings	Snelle instellingen
+settings		Parental controls	Ouderlijk toezicht
+settings		Buttons	Knoppen
+settings		Quick	Snel
+settings		Theme options	Themaopties
+settings		Sound	Geluid
+settings		Colours	Kleuren
+settings		Home row	Startrij
+settings		Date	Datum
+settings		Accessibility	Toegankelijkheid
+settings		{name} ({English name}): a machine-made draft.	{name} ({English name}): een automatisch gemaakt concept.
+settings		a machine-made draft	een automatisch gemaakt concept

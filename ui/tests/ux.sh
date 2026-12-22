@@ -233,9 +233,9 @@ UXFX=$UXFX_SAVE
 
 # the home row: a system with nothing to start is left off, Ports with PortMaster's own entry alone is on it (PortMaster
 # gets ports: deleting the last port must not take it away); Look & sound > Home row (its third row) > Shown systems hides one
-# (Game Boy Advance), then Ports (the row before Files, the last)
+# (Game Boy Advance), then Ports (the row before Files and Tools, the last two)
 UXP=$UXFX/roms/ports; mkdir -p "$UXP"; printf '#!/bin/bash\n' > "$UXP/PortMaster.sh"
-ux_run shelves "home recently-played; press left; press start; row Home row shelves; press a; press down; press right; press up; press up; press up; press right; press b; press start; home recently-played; press left"
+ux_run shelves "home recently-played; press left; press start; row Home row shelves; press a; press down; press right; press up; press up; press up; press up; press right; press b; press start; home recently-played; press left"
 grep -q '^shelf.gba = hide' "$UXFX/data/settings.conf" && grep -q '^shelf.ports = hide' "$UXFX/data/settings.conf" || { echo "FAIL $size: shown systems: $(grep shelf "$UXFX/data/settings.conf" | tr '\n' ' ')"; fail=1; }
 # the row's systems: n at first with Ports (left from the first is n - 1), n - 1 without the GBA, n - 2 without Ports
 first=$(sed -n 's/.*press left: used, view 0 sys \([0-9]*\).*/\1/p' "$OUT/$size-shelves.log" | head -1)
@@ -339,7 +339,7 @@ ux_run splash-b "splash ux-boot-word 700"
 # (the RG DS Plus adds a note to the Shader rows); "helpcheck" lays each out as the panel does
 HCFX=$OUT/ux-help-fixture-$size
 rm -rf "$HCFX"; "$HERE/tests/fixture.sh" "$HCFX" >/dev/null
-for hl in en zh-cn zh-hant ru it fi pt-br; do
+for hl in en zh-cn zh-hant ru it fi pt-br nl pl; do
     for he in superdrastic bananads; do
         for hb in rgds rgds-plus; do
             touch "$HCFX/data/settings.conf"; sed -i '/^language\b/d; /^nds_emulator\b/d' "$HCFX/data/settings.conf"
@@ -576,11 +576,12 @@ chmod +x "$VB/volume"
 ux_run levels "home 0; press start; row Screens top; sleep 300; levels; sleep 3500; levels; row Sound sounds; press up; sleep 1200; levels; press right; sleep 300; press left" \
     BANANA_VOLUME="$VB/volume" BANANA_BACKLIGHT="$VB/bl" BANANA_RUN="$VB/run"
 wait
+# (each brightness by its place among 10%, 15%, ... 100% (#390): 128 of 255 is 50%, the 9th, and 51 is 20%, the 3rd)
 # (the line lists the rows in the page's order: the brightness rows come before Volume, and Volume reads its level
 # only on the Sound page: 3 until there, 9 after the keys changed it to 90)
-ux_check levels "levels: Top brightness 4, Bottom brightness 4, Volume 3"
-ux_check levels "levels: Top brightness 1, Bottom brightness 4, Volume 3"
-ux_check levels "levels: Top brightness 1, Bottom brightness 4, Volume 9"
+ux_check levels "levels: Top brightness 8, Bottom brightness 8, Volume 3"
+ux_check levels "levels: Top brightness 2, Bottom brightness 8, Volume 3"
+ux_check levels "levels: Top brightness 2, Bottom brightness 8, Volume 9"
 [ "$(cat "$VB/volume.level")" = 90 ] || { echo "FAIL $size (levels): Right then Left on Volume left the level at $(cat "$VB/volume.level"), not 90 (a stale row stepped from its old one)"; fail=1; }
 # Plaza: the games in pages side by side (5 x 3 at its start). Right at a row's end goes on to the next page's same
 # row, a swipe turns the page, up stays on the page; R and L zoom (kept per system in zoom.txt); the A-Z button

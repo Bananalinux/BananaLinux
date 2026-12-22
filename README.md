@@ -37,7 +37,7 @@ A pixel-art menu, two DS emulators and a system built around your handheld's two
 
 BananaOS is a complete Linux system built specifically for the RG DS and RG DS Plus. It uses Buildroot, a Linux kernel with [ROCKNIX](https://rocknix.org) hardware support, BusyBox init and a dedicated interface for both screens. The system image is read-only; games, saves and settings live on a separate exFAT partition.
 
-It starts directly in the menu, releases display, input and audio resources when launching a game, and pauses play when you close the lid. Updates come over Wi-Fi and install to a second system slot, so the previous version remains one restart away. The menu speaks English, Simplified Chinese (简体中文, translated by Majirefy), Russian (Русский, translated by Vladislav (LVD) and Ruslan (Nestrahoff)), Italian (Italiano, translated by Olympicus), Finnish (Suomi, translated by HANHITSI), Spanish (Español, translated by Pixelado Dev), Brazilian Portuguese (Português (Brasil), translated by marlupatrocinio) and Traditional Chinese (繁體中文, translated by Majirefy and Zhimiao).
+It starts directly in the menu, releases display, input and audio resources when launching a game, and pauses play when you close the lid. Updates come over Wi-Fi and install to a second system slot, so the previous version remains one restart away. The menu speaks English, Simplified Chinese (简体中文, translated by Majirefy), Russian (Русский, translated by Vladislav (LVD) and Ruslan (Nestrahoff)), Italian (Italiano, translated by Olympicus), Finnish (Suomi, translated by HANHITSI), Spanish (Español, translated by Pixelado Dev), Brazilian Portuguese (Português (Brasil), translated by marlupatrocinio), Dutch (Nederlands) and Polish (Polski) in a first, machine-made round, and Traditional Chinese (繁體中文, translated by Majirefy and Zhimiao).
 
 <p align="center">
   <img src="docs/img/readme/stats.png" width="100%" alt="9.8 s from the power button to the menu, BananaDS 12.6% faster, 10 built-in layout themes, 2 DS emulators">
@@ -311,6 +311,10 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus, downloaded at the first game; PPSSPP on the RG DS |
 | Dreamcast (RG DS Plus) | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7, downloaded at the first game |
 | Amstrad CPC | Caprice32 |
+| Amiga | PUAE |
+| MSX, MSX2 | blueMSX |
+| Sega Pico | PicoDrive |
+| ScummVM | ScummVM, its core downloaded at the first game |
 | DOS | DOSBox Pure |
 | Nintendo 3DS (RG DS Plus) | [Pocket Native](https://github.com/whovian64/pocket-native): games rebuilt on a PC with its kit from your own dumps, copied as its "Pocket Native" folder into roms/3ds |
 | Master System, Game Gear, SG-1000 | PicoDrive, Genesis Plus GX or Gearsystem |

@@ -35,6 +35,24 @@ printf 'gba/First Ever.gba\t1\t900\t%s\n' $((now - 300)) > "$E/banana/playstats.
 run "$E"
 [ "$(sessions "$E" 'First Ever')" = 1 ] || bad "the first game on an empty card: $(sessions "$E" 'First Ever') sessions, not 1"
 
+# the Year view: the sessions of one calendar year, the last one with L. 2025: three days in a row over a month's end, a
+# game played twice, one on New Year's Eve; a clock never set (2017) is no year of its own
+Y=$T/year; mkdir -p "$Y/banana/activity"
+at() { TZ=UTC0 date -d "$1" +%s; }
+echo 'timezone = UTC0' > "$Y/banana/settings.conf"
+printf 'gba/First.gba\t3\t9000\t%s\nnds/Second.nds\t2\t1500\t%s\n' "$(at '2025-12-31 23:30')" "$(at '2025-05-01 12:00')" > "$Y/banana/playstats.tsv"
+run "$Y"    # (the snapshot)
+s() { printf '%s\t%s\t%s\t%s\t%s\n' "$(($(at "$1") - $4))" "$(at "$1")" "$2" "$3" "$4"; }
+{ s '2017-08-04 12:00' gba First.gba 500; s '2025-04-29 12:00' gba First.gba 3600; s '2025-04-30 12:00' nds Second.nds 600
+  s '2025-05-01 12:00' nds Second.nds 900; s '2025-12-31 23:30' gba First.gba 1800; } > "$T/rows"
+{ echo '# banana-activity sessions 1'; cat "$T/rows"; } > "$Y/banana/activity/sessions.tsv"
+year() { "$T/activity" --root "$Y" --smoke "$T/year" --view year --input-debug "$@" 2>&1 >/dev/null | grep '; months'; }
+this=$(date -u +%Y)
+case $(year) in "activity: $this: 0 seconds, 0 sessions"*) ;; *) bad "the Year view opens on this year: $(year)" ;; esac
+want="activity: 2025: 6900 seconds, 4 sessions, 4 days, 3 in a row, 2 games, first First; months 0 0 0 4200 900 0 0 0 0 0 0 1800"
+[ "$(year --press l)" = "$want" ] || bad "2025 in the Year view: $(year --press l)"
+[ "$(year --press l,l,l)" = "$want" ] || bad "the year before the first one: $(year --press l,l,l)"
+
 # the Library's bubble on the 1024x768 panels (#251): an accented title drawn whole, a long one kept inside the bubble
 python3 -I "$HERE/tools/test-bubble.py" "$T/activity" > "$T/bubble.log" 2>&1 || bad "the Library bubble: $(tail -n 3 "$T/bubble.log" | tr '\n' ' ')"
 

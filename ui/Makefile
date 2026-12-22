@@ -8,9 +8,11 @@ CXXFLAGS ?= -O2
 override CXXFLAGS += -std=c++17 -Wall -Wno-unused-function
 override LDLIBS += -lpthread
 
-SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/cart3d.cpp src/theme.cpp src/pokemon.cpp src/pokemap.cpp src/gamecomp.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
+SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/settings_stickcal.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/cart3d.cpp src/theme.cpp src/pokemon.cpp src/pokemap.cpp src/gamecomp.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/settings_manual.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
 # (the DS Pokémon companion: the overlay BananaDS shows, its pages, the ROM reader, the guide data)
 SRC += src/bovl.c src/nds/overlay.cpp src/nds/pages.cpp src/nds/model.cpp src/nds/nitro.cpp src/nds/rom.cpp src/nds/townmap.cpp src/nds/guide.cpp src/nds/ram.cpp src/nds/logic.cpp src/nds/session.cpp src/nds/romfile.cpp src/gba/gen3live.cpp src/gba/host.cpp src/gba/panel.cpp src/gba/gen3rom.cpp src/gba/hacks.cpp src/gba/gen3map.cpp src/gba/expansion.cpp
+# (the Tools page and Quick settings)
+SRC += src/settings_tools.cpp
 # (Bshare's pages: its helper, banana-bshare, does the network)
 SRC += src/settings_bshare.cpp
 # (Home server's pairing pages, and the QR code library they draw RomM's approval page with)
@@ -177,6 +179,10 @@ tests/eq-test: tests/eq-test.c src/eq/eq.h
 tests/textfile-test: tests/textfile-test.cpp $(OBJ_DIR)/src/textfile.o src/textfile.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/textfile-test.cpp $(OBJ_DIR)/src/textfile.o
 
+# the Tools page's sums, clocks, drawing book and games
+tests/tools-test: tests/tools-test.cpp src/tools.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/tools-test.cpp
+
 # the JSON reader's strings: \u escapes, surrogate pairs, a bad or cut-off escape refused (tests/run.sh runs it)
 tests/json-test: tests/json-test.cpp $(OBJ_DIR)/src/json.o src/json.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/json-test.cpp $(OBJ_DIR)/src/json.o
@@ -196,6 +202,14 @@ tests/lang-test: tests/lang-test.cpp $(OBJ_DIR)/src/lang.o src/lang.h
 # settings.conf made whole at the start: a card from before keeps its choices (tests/run.sh runs it)
 tests/settings-test: tests/settings-test.cpp $(OBJ_DIR)/src/settings_defaults.o src/settings_defaults.h src/settings_storage.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/settings-test.cpp $(OBJ_DIR)/src/settings_defaults.o
+
+# a network's name in the scan and in the connection's state (tests/run.sh runs it)
+tests/wifi-test: tests/wifi-test.cpp $(OBJ_DIR)/src/wifi.o src/wifi.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/wifi-test.cpp $(OBJ_DIR)/src/wifi.o -lpthread
+
+# the built-in stick calibration UI's stable ADC and draft capture logic (tests/run.sh runs it)
+tests/stick-calibration-test: tests/stick-calibration-test.cpp src/gamepad_calibration.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/stick-calibration-test.cpp
 
 # which entries are apps for Settings > System > Apps in play time (tests/run.sh runs it)
 tests/playtime-test: tests/playtime-test.cpp src/playtime.h
@@ -254,11 +268,14 @@ install:
 	# the shelf's Files tile: one of the menu's own pages (systems.conf's [files]), its one entry
 	mkdir -p $(DESTDIR)/usr/share/banana/apps/files
 	touch $(DESTDIR)/usr/share/banana/apps/files/Files.app
+	# (and the Tools tile's)
+	mkdir -p $(DESTDIR)/usr/share/banana/apps/tools
+	touch $(DESTDIR)/usr/share/banana/apps/tools/Tools.app
 
 clean:
 	rm -rf obj rc-obj
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
+	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test tests/tools-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/stick-calibration-test tests/wifi-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
 

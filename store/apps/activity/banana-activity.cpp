@@ -5,14 +5,15 @@
  * dither tile, Pixelify Sans (baked into activity-font.h, so the binary needs no
  * FreeType) and the accent from banana/settings.conf.
  *
- * Two views: LIBRARY (what I play) and TIMELINE (when I play); SELECT switches, and
- * TRENDS holds the longer view. L/R change the period, X filters by system, Y sorts.
+ * Four views: LIBRARY (what I play) and TIMELINE (when I play); SELECT switches, and
+ * TRENDS holds the longer view, YEAR one calendar year. L/R change the period (or the year),
+ * X filters by system, Y sorts.
  *
  * It reads the menu's banana/playstats.tsv (read only) and keeps its own history in
  * banana/activity/: sessions.tsv, snapshot.tsv and activity.log. No other file is
  * written. Everything is plain C++17 + DRM/evdev; no FreeType, no libdrm, no SDL.
  *
- *   banana-activity [--root /data] [--smoke PREFIX] [--view library|timeline|trends]
+ *   banana-activity [--root /data] [--smoke PREFIX] [--view library|timeline|trends|year]
  *                   [--period week|month|all] [--day N] [--size 640x480|1024x768]
  *                   [--connector DSI-2]
  */
@@ -1557,6 +1558,90 @@ static int dustyCount(const Data &d, long long now)
 	return n;
 }
 
+/* a calendar year of the history: its months, the most played games, the longest run of days */
+struct Year {
+	int year = 0;
+	Agg agg;
+	long long months[12];
+	std::vector<Game> games;	// the year's own plays and time, the most played first
+	int streak = 0;
+	long long bestDay = 0, bestDaySecs = 0;
+	Year() { memset(months, 0, sizeof(months)); }
+};
+
+static int yearOf(long long t, int *mon = nullptr)
+{
+	struct tm tm;
+	localTime((time_t)t, &tm);
+	if (mon) *mon = tm.tm_mon;
+	return tm.tm_year + 1900;
+}
+
+/* the years with a session in them, and this one. (A handheld whose clock wasn't set yet wrote 1970 or 2017: no
+   year of anyone's) */
+static std::vector<int> yearsPlayed(const Data &d, long long now)
+{
+	std::set<int> ys;
+	ys.insert(yearOf(now));
+	for (auto &s : d.sessions) {
+		int y = yearOf(s.end);
+		if (y >= 2024 && s.end <= now) ys.insert(y);
+	}
+	return std::vector<int>(ys.begin(), ys.end());
+}
+
+static Year yearReview(const Data &d, int year, const std::string &filter)
+{
+	Year y;
+	y.year = year;
+	struct tm tm;
+	memset(&tm, 0, sizeof(tm));
+	tm.tm_year = year - 1900;
+	tm.tm_mday = 1;
+	tm.tm_isdst = -1;
+	Range r;
+	r.from = (long long)mktime(&tm);
+	memset(&tm, 0, sizeof(tm));
+	tm.tm_year = year - 1900 + 1;
+	tm.tm_mday = 1;
+	tm.tm_isdst = -1;
+	r.to = (long long)mktime(&tm);
+	y.agg = aggregate(d, r, filter);
+	std::map<std::string, Game> gs;
+	for (auto &s : d.sessions) {
+		if (s.end < r.from || s.end >= r.to || (!filter.empty() && s.sys != filter)) continue;
+		int m = 0;
+		yearOf(s.end, &m);
+		y.months[m] += s.secs;
+		Game &g = gs[s.sys + "/" + s.rel];
+		if (g.plays == 0) {
+			auto it = d.gameIndex.find(s.sys + "/" + s.rel);
+			g.sys = s.sys;
+			g.rel = s.rel;
+			// (a game taken off the card since keeps its place, under its file's name)
+			g.title = it != d.gameIndex.end() ? d.games[(size_t)it->second].title : titleFromRel(s.rel);
+		}
+		g.plays++;
+		g.secs += s.secs;
+		if (s.end > g.last) g.last = s.end;
+	}
+	for (auto &kv : gs) y.games.push_back(kv.second);
+	std::stable_sort(y.games.begin(), y.games.end(), [](const Game &a, const Game &b) { return a.secs > b.secs; });
+	int run = 0;
+	long long before = 0;
+	for (auto &kv : y.agg.days) {
+		// (a day and the next are 23 to 25 hours apart where the clocks change)
+		run = before && kv.first - before < 90000 ? run + 1 : 1;
+		before = kv.first;
+		if (run > y.streak) y.streak = run;
+		if (kv.second > y.bestDaySecs) {
+			y.bestDaySecs = kv.second;
+			y.bestDay = kv.first;
+		}
+	}
+	return y;
+}
+
 static const char *periodName(Period p)
 {
 	return p == P_WEEK ? "THIS WEEK" : p == P_MONTH ? "THIS MONTH" : "ALL TIME";
@@ -1619,7 +1704,7 @@ static std::string insightText(const Data &d, const Agg &a, Period p, long long 
 }
 
 /* ======================= the app: state, layout, drawing ======================= */
-enum View { V_LIBRARY = 0, V_TIMELINE = 1, V_TRENDS = 2 };
+enum View { V_LIBRARY = 0, V_TIMELINE = 1, V_TRENDS = 2, V_YEAR = 3 };
 
 enum Act {
 	ACT_NONE = 0, ACT_PERIOD_PREV, ACT_PERIOD_NEXT, ACT_DAY_PREV, ACT_DAY_NEXT,
@@ -1850,6 +1935,9 @@ public:
 	std::vector<int> dayList;
 	std::vector<std::pair<std::string, long long> > sysRows;
 	Agg agg, prevAgg, weekAgg, aggAll;
+	int year = 0;	// (0: this year)
+	std::vector<int> years;
+	Year review;
 	long long statsTotal = 0;
 	Pick pick;
 	Key heldDir = Key::UNKNOWN;
@@ -1904,6 +1992,10 @@ private:
 	void drawTimelineBottom(Canvas &c);
 	void drawTrendsTop(Canvas &c);
 	void drawTrendsBottom(Canvas &c);
+	void drawYearTop(Canvas &c);
+	void drawYearBottom(Canvas &c);
+	int rows() const;
+	void turnYear(int d);
 };
 
 void App::zone(int x, int y, int w, int h, int act, int arg)
@@ -1937,6 +2029,8 @@ void App::rebuild()
 		prevAgg = Agg();
 	}
 	aggAll = aggregate(data, r, "");
+	years = yearsPlayed(data, now);
+	if (view == V_YEAR) review = yearReview(data, year ? year : years.back(), filter);
 	statsTotal = 0;
 	for (auto &g : data.games)
 		if (g.plays > 0) statsTotal += g.secs;
@@ -2004,9 +2098,31 @@ void App::rebuild()
 	clampCursor();
 }
 
+int App::rows() const
+{
+	switch (view) {
+	case V_LIBRARY: return (int)lib.size();
+	case V_TIMELINE: return (int)dayList.size();
+	case V_YEAR: return (int)review.games.size();
+	default: return (int)sysRows.size();
+	}
+}
+
+void App::turnYear(int d)
+{
+	int at = (int)years.size() - 1;
+	for (size_t i = 0; i < years.size(); i++)
+		if (years[i] == review.year) at = (int)i;
+	at += d;
+	if (at < 0 || at >= (int)years.size()) return;
+	year = years[(size_t)at];
+	cursor = 0;
+	rebuild();
+}
+
 void App::clampCursor()
 {
-	int n = view == V_LIBRARY ? (int)lib.size() : view == V_TIMELINE ? (int)dayList.size() : (int)sysRows.size();
+	int n = rows();
 	if (n <= 0) cursor = 0;
 	else if (cursor >= n) cursor = n - 1;
 	else if (cursor < 0) cursor = 0;
@@ -2025,7 +2141,7 @@ void App::reload()
 
 void App::moveCursor(int d)
 {
-	int n = view == V_LIBRARY ? (int)lib.size() : view == V_TIMELINE ? (int)dayList.size() : (int)sysRows.size();
+	int n = rows();
 	if (n <= 0) return;
 	cursor += d;
 	if (cursor < 0) cursor = 0;
@@ -2051,11 +2167,19 @@ void App::doAction(int act, int arg)
 {
 	switch (act) {
 	case ACT_PERIOD_PREV:
+		if (view == V_YEAR) {
+			turnYear(-1);
+			break;
+		}
 		period = period == P_WEEK ? P_ALL : period == P_MONTH ? P_WEEK : P_MONTH;
 		cursor = 0;
 		rebuild();
 		break;
 	case ACT_PERIOD_NEXT:
+		if (view == V_YEAR) {
+			turnYear(1);
+			break;
+		}
 		period = period == P_WEEK ? P_MONTH : period == P_MONTH ? P_ALL : P_WEEK;
 		cursor = 0;
 		rebuild();
@@ -2074,12 +2198,14 @@ void App::doAction(int act, int arg)
 		cycleFilter(1);
 		break;
 	case ACT_SORT:
+		if (view == V_YEAR) break;	// (always the most played first)
 		sortMode = (sortMode + 1) % (view == V_TRENDS ? 2 : 4);
 		cursor = 0;
 		rebuild();
 		break;
 	case ACT_VIEW:
-		view = (View)(((int)view + 1) % 3);
+		view = (View)(((int)view + 1) % 4);
+		year = 0;
 		cursor = 0;
 		rebuild();
 		break;
@@ -2977,6 +3103,88 @@ void App::drawTrendsBottom(Canvas &c)
 
 	drawRail(c, 160, 380, cursor, n);
 	drawFooter(c, "Y", sortLabel(sortMode, true), ACT_SORT,
+		   { std::make_pair(std::string("SELECT"), std::string("Year")),
+		     std::make_pair(std::string("START"), std::string("Exit")) },
+		   "A", "Refresh", ACT_REFRESH);
+}
+
+void App::drawYearTop(Canvas &c)
+{
+	drawStatus(c);
+	drawSheet(c);
+	const Agg &a = review.agg;
+	c.text(std::to_string(review.year) + " IN REVIEW", 42, 92, 13, C_MUTED, false, 0, 0, 1.4f, true);
+	c.text(fmtTotal(a.secs), 40, 110, 44, C_NAVY, true, 0, 0, 0.5f);
+	if (data.sessions.empty())
+		c.text("HISTORY STARTS NOW", 44, 166, 12, C_MUTED, false, 0, 0, 1.2f, true);
+	else if (yearOf(data.sessions.front().end) == review.year)
+		// (the year Activity was first opened isn't whole: said, so the number isn't read as all of it)
+		c.text("SINCE " + fmtDateNumeric((time_t)data.sessions.front().end), 44, 166, 12, C_MUTED, false, 0, 0, 1.2f, true);
+	drawStat(c, 330, 118, std::to_string(review.games.size()), tr("GAMES"));
+	drawStat(c, 468, 118, std::to_string(a.sessions), "SESSIONS");
+	drawStat(c, 330, 176, std::to_string(a.days.size()), "DAYS PLAYED");
+	drawStat(c, 468, 176, std::to_string(review.streak), "DAYS IN A ROW");
+	c.fill(c.U(316), c.U(120), c.U(2), c.U(92), C_LINE, 60);
+	c.fill(c.U(42), c.U(236), c.U(556), c.U(2), C_LINE, 70);
+
+	c.text("MONTH BY MONTH", 42, 248, 13, C_MUTED, false, 0, 0, 1.4f, true);
+	long long mx = 0;
+	for (int m = 0; m < 12; m++)
+		if (review.months[m] > mx) mx = review.months[m];
+	if (mx > 0) c.text("PEAK " + fmtTotal(mx), 598, 248, 12, C_MUTED, false, 2, 0, 1.2f, true);
+	const char *MN[12] = { "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" };
+	const int bw = 32, gap = 15, x0 = 42 + (556 - (12 * bw + 11 * gap)) / 2, top = 276, bot = 382;
+	for (int m = 0; m < 12; m++) {
+		int x = x0 + m * (bw + gap);
+		BoxStyle track;
+		track.r = 6;
+		track.fill = C_TRACK;
+		track.border = mixColor(C_LINE, 0.5, C_BG);
+		track.borderW = 2;
+		c.box(x, top, bw, bot - top, track);
+		if (review.months[m] > 0) {
+			int fh = 6 + (int)((bot - top - 14) * (double)review.months[m] / (double)mx);
+			BoxStyle fill;
+			fill.r = 4;
+			fill.fill = review.months[m] == mx ? gAccent.light : gAccent.base;
+			c.box(x + 4, bot - 4 - fh, bw - 8, fh, fill);
+		}
+		c.text(MN[m], x + bw / 2, 388, 12, C_MUTED, true, 1);
+	}
+	if (review.bestDaySecs > 0)
+		c.text("BUSIEST DAY " + fmtDateNumeric((time_t)review.bestDay) + " \xC2\xB7 " + fmtDuration(review.bestDaySecs), 320, 416, 12,
+		       C_INK, false, 1, 0, 1.2f, true);
+	else c.text("NO SESSIONS IN THIS YEAR", 320, 416, 12, C_MUTED, false, 1, 0, 1.2f, true);
+}
+
+void App::drawYearBottom(Canvas &c)
+{
+	int at = 0;
+	for (size_t i = 0; i < years.size(); i++)
+		if (years[i] == review.year) at = (int)i;
+	drawShoulders(c, at > 0 ? std::to_string(years[(size_t)at - 1]) : std::string("-"),
+		      at + 1 < (int)years.size() ? std::to_string(years[(size_t)at + 1]) : std::string("-"));
+	int n = (int)review.games.size();
+	if (n > 0) {
+		const Game &g = review.games[(size_t)cursor];
+		drawBubble(c, g.title, "NUMBER " + std::to_string(cursor + 1) + " OF " + std::to_string(review.year) + " \xC2\xB7 " + fmtTotal(g.secs));
+	} else {
+		drawBubble(c, tr("NO GAMES"), "Nothing played in " + std::to_string(review.year));
+	}
+	int vis = 5;
+	int first = cursor - 2;
+	if (first > n - vis) first = n - vis;
+	if (first < 0) first = 0;
+	for (int k = 0; k < vis; k++) {
+		int idx = first + k;
+		if (idx >= n) break;
+		int y = 160 + k * 45;
+		const Game &g = review.games[(size_t)idx];
+		drawLibRow(c, 24, y, 588, 40, idx == cursor, idx + 1, g, (double)g.secs / (double)std::max(1LL, review.games[0].secs));
+		zone(24, y, 588, 40, ACT_ROW, idx);
+	}
+	drawRail(c, 160, 380, cursor, n);
+	drawFooter(c, "X", filter.empty() ? std::string("System") : sysName(filter), ACT_SYSTEM,
 		   { std::make_pair(std::string("SELECT"), std::string(tr("Library"))),
 		     std::make_pair(std::string("START"), std::string("Exit")) },
 		   "A", "Refresh", ACT_REFRESH);
@@ -2993,6 +3201,9 @@ void App::render(Canvas &top, Canvas &bot)
 	} else if (view == V_TIMELINE) {
 		drawTimelineTop(top);
 		drawTimelineBottom(bot);
+	} else if (view == V_YEAR) {
+		drawYearTop(top);
+		drawYearBottom(bot);
 	} else {
 		drawTrendsTop(top);
 		drawTrendsBottom(bot);
@@ -3028,7 +3239,7 @@ struct Args {
 
 static void usage()
 {
-	printf("banana-activity [--root /data] [--smoke PREFIX] [--view library|timeline|trends]\n");
+	printf("banana-activity [--root /data] [--smoke PREFIX] [--view library|timeline|trends|year]\n");
 	printf("                [--period week|month|all] [--day N] [--size 640x480] [--connector DSI-2]\n");
 	printf("                [--accent yellow|blue|red|green|purple|pink] [--power PCT] [--input-debug]\n");
 }
@@ -3073,6 +3284,7 @@ static View parseView(const std::string &v)
 {
 	if (v == "timeline") return V_TIMELINE;
 	if (v == "trends") return V_TRENDS;
+	if (v == "year") return V_YEAR;
 	return V_LIBRARY;
 }
 
@@ -3186,6 +3398,13 @@ int main(int argc, char **argv)
 		if (a.inputDebug)
 			fprintf(stderr, "activity: %d games, %d sessions, %lld seconds\n", (int)app.data.games.size(),
 				(int)app.data.sessions.size(), app.statsTotal);
+		if (a.inputDebug && app.view == V_YEAR) {
+			fprintf(stderr, "activity: %d: %lld seconds, %d sessions, %d days, %d in a row, %d games, first %s; months", app.review.year,
+				app.review.agg.secs, app.review.agg.sessions, (int)app.review.agg.days.size(), app.review.streak,
+				(int)app.review.games.size(), app.review.games.empty() ? "-" : app.review.games[0].title.c_str());
+			for (int m = 0; m < 12; m++) fprintf(stderr, " %lld", app.review.months[m]);
+			fprintf(stderr, "\n");
+		}
 		app.render(top, bot);
 		std::string p1 = a.smoke + "-top.ppm", p2 = a.smoke + "-bottom.ppm";
 		bool ok = writePPM(p1, top) && writePPM(p2, bot);

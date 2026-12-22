@@ -362,6 +362,8 @@ check "$(n7 "DSi (USA).7z") $(n7 "Ware [a] (USA).7z") $(n7 "DS (USA).7z")" "bana
 fn "$L/nds-unpack" unpack unpacked
 u7() { (PATH=$T/z7:$PATH BANANA_UNPACK_DIR=$D/cache; o=$(unpacked "$D/roms/$1" test 2>/dev/null); s=$?; echo "$o $s"); }
 check "$(u7 "DS (USA).7z")" "$D/cache/DS (USA).nds 0" "a .7z's game, named after the archive"
+ln "$D/cache/DS (USA).nds" "$D/cache/seen"; u7 "DS (USA).7z" >/dev/null
+check "$([ "$D/cache/DS (USA).nds" -ef "$D/cache/seen" ] && echo kept)" "kept" "...unpacked once, not at every start"
 check "$(cmp -s "$D/cache/DS (USA).nds" "$D/roms/in/DS.nds" && echo same)" "same" "...unpacked whole"
 check "$(u7 "Empty.7z")" " 1" "a .7z with no game in it fails"
 head -c 20 "$D/roms/DS (USA).7z" > "$D/roms/Cut.7z"
@@ -562,6 +564,10 @@ gw
 check "$(grep -c '<game>' "$GW/roms/gamelist.xml") $(grep -c '<name>Donkey Kong II</name>' "$GW/roms/gamelist.xml") $(tail -n 1 "$GW/roms/gamelist.xml")" "61 1 </gameList>" "...and with room again the game's name is added to the 60 there"
 rm -f "$GW/roms/gamelist.xml"; gw
 check "$(grep -c '<game>' "$GW/roms/gamelist.xml") $(wc -l < "$GW/roms/gamelist.xml" | tr -d ' ')" "1 10" "no gamelist.xml yet: a new one"
+fn "$L/gw-meta" wait_idle
+sleep 30 & echo "$! $(awk '{ print $22 }' /proc/$!/stat)" > "$GW/run/game.pid"
+check "$(RUN=$GW/run; sleep() { echo waited; rm "$RUN/game.pid"; }; wait_idle)" "waited" "gw-meta waits while a game plays (game.pid: its pid and when it started)"
+kill $!
 
 echo "rcS: the card the system booted from is the one the root is on"
 fn "$R/system/rootfs/etc/init.d/rcS" root_disk
@@ -950,6 +956,18 @@ c64_vice_defaults "$O" "$V"
 check "$(tr '\n' '|' < "$O")" 'vice_drive_sound_emulation = "100%"|vice_autoloadwarp = "tape"|' "repeat migration leaves later option changes alone"
 test -f "$V" || fail "C64 VICE defaults marker written"
 
+echo "run-retroarch: blueMSX's machines go into the BIOS folder, what the card has there stays"
+fn "$L/run-retroarch" bluemsx_files
+MX=$T/msx; mkdir -p "$MX/img/Machines/MSX2+ - C-BIOS" "$MX/img/Databases" "$MX/bios/Databases"
+echo rom > "$MX/img/Machines/MSX2+ - C-BIOS/cbios_main_msx2+.rom"; echo ini > "$MX/img/Machines/MSX2+ - C-BIOS/config.ini"
+echo ours > "$MX/img/Databases/msxromdb.xml"; echo theirs > "$MX/bios/Databases/msxromdb.xml"
+bluemsx_files "$MX/img" "$MX/bios"
+check "$(cat "$MX/bios/Machines/MSX2+ - C-BIOS/cbios_main_msx2+.rom" "$MX/bios/Machines/MSX2+ - C-BIOS/config.ini" | tr '\n' ' ')" "rom ini " "the machine is copied, its folder's name with spaces"
+check "$(cat "$MX/bios/Databases/msxromdb.xml")" "theirs" "the card's own file is kept"
+check "$(find "$MX/bios" -name '*.new' | wc -l)" "0" "no half copy left behind"
+bluemsx_files "$MX/none" "$MX/bios2"
+check "$([ -e "$MX/bios2" ] && echo made)" "" "an image without them: nothing is made"
+
 echo "run-retroarch: what a game cut short after RetroArch saved its settings left in retroarch.cfg is put back"
 # run-retroarch whole, its paths on a made-up card, the helpers it runs as stand-ins; retroarch a stand-in that notes
 # the save folder and state slot it runs with, saves its settings on exit as config_save_on_exit does (the appended
@@ -1004,6 +1022,19 @@ RA_CUT=1 rr gba gpsp Zelda.gba >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f1)" "/data/mine" "a save folder of the user's own is the one put back"
 sed -i '/^savefile_directory = /d' "$RR/data/retroarch/retroarch.cfg"; echo "savefile_directory = \"$RR/data/saves/gba\"" >> "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f1)" "/data/saves" "a card cut short before this (saves/gba, nothing kept): saves/ back"
+# Settings > Other systems > Picture & sound > Rewind
+check "$(rcfg rewind_enable)" "false" "Rewind off: RetroArch keeps no buffer"
+echo 'ra_rewind = on' >> "$RR/data/banana/settings.conf"; mkdir -p "$RR/data/roms/psx"; : > "$RR/data/roms/psx/Crash.chd"
+rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "true" "Rewind on: a SNES game has it"
+rr psx snes9x Crash.chd >/dev/null
+check "$(rcfg rewind_enable)" "false" "... a PlayStation game doesn't"
+rr snes snes9x Mario.sfc >/dev/null; rr snes snes9x Mario.sfc >/dev/null
+sed -i 's/^ra_rewind = on/ra_rewind = off/' "$RR/data/banana/settings.conf"; rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "false" "... and off again takes it back, after several games"
+sed -i 's/^rewind_enable = .*/rewind_enable = "true"/' "$RR/data/retroarch/retroarch.cfg"; rr snes snes9x Mario.sfc >/dev/null
+check "$(rcfg rewind_enable)" "true" "a rewind turned on in RetroArch's own menu is left alone"
+sed -i 's/^rewind_enable = .*/rewind_enable = "false"/' "$RR/data/retroarch/retroarch.cfg"
 # Power off after sleeping: bananad turns RetroArch's slot down to -1 (its automatic one) to save the resume state
 sed -i '/^state_slot = /d' "$RR/data/retroarch/retroarch.cfg"; echo 'state_slot = "3"' >> "$RR/data/retroarch/retroarch.cfg"
 rr snes snes9x Mario.sfc >/dev/null
@@ -1560,6 +1591,52 @@ BANANA_SYSTEM=gameandwatch BANANA_ROM="$RCV/data/roms/gameandwatch/Ball.mgw" RCV
     PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gw "$RCV/data/roms/gameandwatch/Ball.mgw" 2>"$RCV/err_gw"; rc=$?
 check "$rc $([ -e "$RCV/bf_ran" ] && echo bf || echo ra)" "0 ra" "run-retroarch keeps gameandwatch on RetroArch even when ra_frontend=bananafront"
 
+snesrun() { rm -f "$RCV/bf_ran"; mkdir -p "$RCV/data/roms/snes"; : > "$RCV/data/roms/snes/Mario.sfc"
+    BANANA_SYSTEM=snes BANANA_ROM="$RCV/data/roms/snes/Mario.sfc" RCV_SEEN="$RCV/seen" RCV_LOG_LINE="" RCV_EXIT=0 \
+        PATH="$RCV/bin:$PATH" sh "$RCV/run-retroarch" gw "$RCV/data/roms/snes/Mario.sfc" 2>/dev/null
+    [ -e "$RCV/bf_ran" ] && echo bf || echo ra; }
+printf 'ra_frontend = auto\nra_rewind = off\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "bf" "Frontend Auto: a SNES game in BananaFront"
+printf 'ra_frontend = auto\nra_rewind = on\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "ra" "... with Rewind on in RetroArch, which has it"
+echo "run-bananafront: a core that is only on the card (ScummVM's), as run-retroarch"
+sed -e "s|/data/|$RCV/data/|g" -e "s|/run/banana|$RCV/run/banana|g" -e "s|/usr/libexec/banana|$RCV/none|g" \
+    -e "s|/usr/lib/libretro|$RCV/lr|g" -e "s|/etc/banana|$RCV/etc|g" "$L/run-bananafront" > "$RCV/run-bananafront"
+printf '#!/bin/sh\necho "$*" > "%s/bf_args"\n' "$RCV" > "$RCV/bf"; chmod +x "$RCV/bf"
+mkdir -p "$RCV/data/retroarch/cores"; : > "$RCV/data/retroarch/cores/cardcore_libretro.so"; : > "$RCV/data/roms/Sky.scummvm"
+bfrun() { rm -f "$RCV/bf_args"; BANANA_DRM_LEASE_FD=9 BANANA_SYSTEM=scummvm BANANAFRONT_BIN=$RCV/bf PATH="$RCV/bin:$PATH" \
+    sh "$RCV/run-bananafront" "$1" "$RCV/data/roms/Sky.scummvm" 2>&1 | grep '^no core'; grep -c "$RCV/data/retroarch/cores/cardcore_libretro.so" "$RCV/bf_args" 2>/dev/null; }
+check "$(bfrun cardcore)" "1" "the card's core is started"
+check "$(bfrun nocore)" "no core nocore" "one that is nowhere: said"
+
+echo "run-scummvm: the core fetched once behind the menu, an empty .scummvm file finds the game itself"
+SV=$T/scummvm; mkdir -p "$SV/bin" "$SV/run" "$SV/srv" "$SV/cores" "$SV/img" "$SV/roms/Sky" "$SV/roms/Lost"
+printf '#!/bin/sh\necho "ra $*"\n' > "$SV/ra"; chmod +x "$SV/ra"
+# curl's stand-in: the made-up server's file, held back until "go" is there; none on the server is a failed download
+cat > "$SV/bin/curl" <<EOS
+#!/bin/sh
+for a; do [ "\$p" = -o ] && o=\$a; p=\$a; done
+i=0; while [ ! -e "$SV/go" ] && [ \$i -lt 100 ]; do sleep 0.1; i=\$((i + 1)); done
+cp "$SV/srv/\${p##*/}" "\$o" 2>/dev/null
+EOS
+chmod +x "$SV/bin/curl"
+sv() { PATH="$SV/bin:$PATH" RUN_SCUMMVM_CORES="$SV/cores" RUN_SCUMMVM_IMAGE="$SV/img" RUN_SCUMMVM_RUN="$SV/run" \
+    RUN_SCUMMVM_URL=https://example.invalid RUN_SCUMMVM_RETROARCH="$SV/ra" sh "$L/run-scummvm" "$1" 2>&1; echo $?; }
+svdone() { i=0; while [ -e "$SV/run/scummvm-get.pid" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done; }
+echo sky > "$SV/roms/Sky/Sky.scummvm"; : > "$SV/roms/Sky/sky.dsk"; : > "$SV/roms/Sky/Empty.scummvm"; : > "$SV/roms/Lost/Lost.scummvm"
+( cd "$SV" && echo core > scummvm_libretro.so && python3 -c 'import zipfile; zipfile.ZipFile("srv/scummvm_libretro.so.zip", "w").write("scummvm_libretro.so")' && rm scummvm_libretro.so )
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | tr '\n' ' ')" "ScummVM is being downloaded (54 MB, only this once). Start the game again in a few minutes. 1 " "the first game: the download starts, the game doesn't"
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-34 | tr '\n' ' ')" "ScummVM is still being downloaded  1 " "started again too soon: said, no second download"
+: > "$SV/go"; svdone
+check "$(cat "$SV/cores/scummvm_libretro.so" 2>/dev/null) $(ls -A "$SV/cores")" "core scummvm_libretro.so" "the core on the card, nothing left beside it"
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | tr '\n' ' ')" "ra scummvm $SV/roms/Sky/Sky.scummvm 0 " "then it runs, the id's file given to the core"
+check "$(sv "$SV/roms/Sky/Empty.scummvm" | tr '\n' ' ')" "ra scummvm $SV/roms/Sky/sky.dsk 0 " "an empty one: a file of the game's instead"
+check "$(sv "$SV/roms/Lost/Lost.scummvm" | tr '\n' ' ')" "No game files beside Lost.scummvm: it belongs in the game's own folder. 1 " "an empty one with no game beside it"
+rm "$SV/cores/scummvm_libretro.so"; echo broken > "$SV/srv/scummvm_libretro.so.zip"
+sv "$SV/roms/Sky/Sky.scummvm" >/dev/null; svdone
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-32 | tr '\n' ' ') $(ls -A "$SV/cores")" "ScummVM's download was damaged,  1  " "a damaged download: said at the next start, nothing kept"
+rm "$SV/srv/scummvm_libretro.so.zip"
+sv "$SV/roms/Sky/Sky.scummvm" >/dev/null; svdone
+check "$(sv "$SV/roms/Sky/Sky.scummvm" | cut -c1-32 | tr '\n' ' ')" "ScummVM couldn't be downloaded:  1 " "no network: said, and tried again at the start after"
+
 echo "run-gw: Game & Watch routes .mgw and zipped/7z .mgw to gw core, keeps MAME for MAME sets"
 sysext() { sed -n "/^\[$1\]/,/^\[/{s/^ext = //p}" "$SC"; }
 check "$(sysext gameandwatch)" "zip mgw 7z" "systems.conf: gameandwatch recognizes zip, mgw, and 7z"
@@ -1597,6 +1674,43 @@ check "$(gwr "$GWL/roms/gnw_ball.zip")" "0 mame gnw_ball" "run-gw: MAME .zip sti
 check "$(gwr "$GWL/roms/GNW_BALL.ZIP")" "0 mame gnw_ball" "run-gw: uppercase MAME .ZIP launches mame-gnw with lowercase set name"
 check "$(gwr "$GWL/roms/Unknown.zip")" "1 " "run-gw: unknown .zip (neither MAME nor .mgw) fails with exit 1"
 check "$(grep -c "MAME doesn't know Unknown" "$GWL/err")" "1" "run-gw: unknown .zip writes error to stderr for banana-ui"
+
+echo "nds-unpack: another archive under the same name is unpacked, whatever its date"
+U=$T/unp; mkdir -p "$U/roms" "$U/cache"
+mkzip() { python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("g.nds", sys.argv[2])' "$1" "$2"; }
+fn "$L/nds-unpack" unpack unpacked
+uz() { (BANANA_UNPACK_DIR=$U/cache; n=$(unpacked "$U/roms/$1" test 2>/dev/null) && cat "$n"); }
+if command -v unzip >/dev/null; then
+mkzip "$U/roms/Game's (USA).zip" old
+check "$(uz "Game's (USA).zip")" "old" "a zipped game, unpacked"
+mkzip "$U/roms/Game's (USA).zip" translated; touch -d '2020-01-01' "$U/roms/Game's (USA).zip"
+check "$(uz "Game's (USA).zip")" "translated" "replaced by an older-dated one: the new game, not the cached one"
+fi
+
+echo "run-drastic: a first start cut short is made whole at the next"
+fn "$L/run-drastic" drastic_files
+DF=$T/dfiles; mkdir -p "$DF/img/config" "$DF/img/system" "$DF/card/config"
+echo prog > "$DF/img/drastic"; echo db > "$DF/img/game_database.xml"; echo c > "$DF/img/config/drastic.cfg"; echo b > "$DF/img/system/bios"
+echo prog > "$DF/card/drastic"; echo mine > "$DF/card/config/drastic.cfg"; echo half > "$DF/card/game_database.xml.new"
+drastic_files "$DF/img" "$DF/card"
+check "$(cat "$DF/card/game_database.xml" "$DF/card/system/bios" "$DF/card/config/drastic.cfg" 2>/dev/null | tr '\n' ' ')$(ls "$DF/card" | grep -c new)" "db b mine 0" "only the program there: the rest copied, the settings kept"
+rm "$DF/card/game_database.xml"
+(cp() { echo part > "$3"; return 1; }; drastic_files "$DF/img" "$DF/card"); rc=$?
+check "$rc $(ls "$DF/card" | grep -c game_database)" "1 0" "a copy that fails: said so, nothing cut short left"
+
+echo "ra-reset: what the launchers write once comes back at the next game"
+RZ=$T/rareset; mkdir -p "$RZ/data/retroarch/config/PCSX-ReARMed" "$RZ/data/banana" "$RZ/lx" "$RZ/lib"
+printf '#!/bin/sh\n' > "$RZ/lx/ra-secrets"; printf '#!/bin/sh\n' > "$RZ/lx/run-retroarch"; chmod +x "$RZ/lx/"*; : > "$RZ/lib/pcsx_rearmed_libretro.so"
+rz() { sed -e "s|/data/|$RZ/data/|g" -e "s|/usr/libexec/banana/|$RZ/lx/|g" -e "s|/etc/banana/|$R/system/rootfs/etc/banana/|g" -e "s|/usr/lib/libretro/|$RZ/lib/|g" -e "s|/sys/class/drm|$RZ/drm|g" "$L/$1" > "$RZ/$1"; }
+rz ra-reset; sed -i "s|/run/banana/game.pid|$RZ/none|" "$RZ/ra-reset"; rz run-ps1; sed -i "s|^R=/data/retroarch|R=$RZ/data/retroarch|" "$RZ/run-ps1" "$RZ/ra-reset"
+ZR=$RZ/data/retroarch; ZC=$ZR/config/PCSX-ReARMed/PCSX-ReARMed
+sh "$RZ/run-ps1" x.chd; echo 'pcsx_rearmed_drc = "disabled"' > "$ZC.opt"
+echo crt > "$RZ/data/banana/.ra-shader"; : > "$ZR/.banana-defaults-n64-2"; : > "$ZR/.banana-border.keep"
+sh "$RZ/ra-reset" > /dev/null
+check "$(ls -A "$RZ/data/banana" "$ZR" | grep -c -e ra-shader -e n64-2 -e border.keep -e swapchain) $([ -e "$ZC.cfg" ] && echo there || echo gone)" "0 gone" "the overrides moved away, and the marks that they were written"
+sh "$RZ/run-ps1" x.chd
+check "$(sort "$ZC.cfg" | tr '\n' ' ')" 'input_player1_analog_dpad_mode = "1" video_max_swapchain_images = "3" video_scale_integer = "true" ' "PlayStation's three images, stick and whole-number size are back"
+check "$(cat "$ZC.opt")" 'pcsx_rearmed_drc = "disabled"' "the core's options kept"
 
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]

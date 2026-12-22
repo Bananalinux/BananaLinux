@@ -159,6 +159,7 @@ namespace banana::lang
 				if (k == "language") in.name = v;
 				else if (k == "language-en") in.nameEn = v;
 				else if (k == "translated-by") in.by = v;
+				else if (k == "draft") in.draft = v == "yes";
 			}
 			if (in.nameEn == code) in.nameEn = in.name;
 			return in;

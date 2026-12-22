@@ -91,6 +91,8 @@ make -s -C "$HERE" tests/pbp-test >/dev/null && "$HERE/tests/pbp-test" "$OUT" 2>
 make -s -C "$HERE" tests/input-test >/dev/null && "$HERE/tests/input-test" 2> "$OUT/input-test.log" || { echo "FAIL the stick: $(grep FAIL "$OUT/input-test.log" | head -3)"; fail=1; }
 # the reader's text: encodings, line ends, a file that isn't text, the wrap
 make -s -C "$HERE" tests/textfile-test >/dev/null && "$HERE/tests/textfile-test" 2> "$OUT/textfile-test.log" || { echo "FAIL the reader's text: $(grep FAIL "$OUT/textfile-test.log" | head -3)"; fail=1; }
+# the Tools page's sums, clocks, drawing book and games
+make -s -C "$HERE" tests/tools-test >/dev/null && "$HERE/tests/tools-test" 2> "$OUT/tools-test.log" || { echo "FAIL the tools' unit test:"; cat "$OUT/tools-test.log"; fail=1; }
 # the JSON reader's strings: a \u escape that isn't four hex digits refused, a surrogate alone read as U+FFFD
 make -s -C "$HERE" tests/json-test >/dev/null && "$HERE/tests/json-test" 2> "$OUT/json-test.log" || { echo "FAIL the JSON reader's strings: $(grep FAIL "$OUT/json-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/gbarun-test >/dev/null && "$HERE/tests/gbarun-test" 2> "$OUT/gbarun-test.log" || { echo "FAIL the Game Boy Advance line beside GBA DS: $(grep FAIL "$OUT/gbarun-test.log" | head -3)"; fail=1; }
@@ -108,6 +110,9 @@ make -s -C "$HERE" tests/kms-retry-test >/dev/null && "$HERE/tests/kms-retry-tes
 make -s -C "$HERE" tests/colors-test >/dev/null && "$HERE/tests/colors-test" "$OUT" 2> "$OUT/colors-test.log" || { echo "FAIL the screen colours' file: $(grep FAIL "$OUT/colors-test.log" | head -3)"; fail=1; }
 # settings.conf made whole at the start: Swap A/B and X/Y, two rows now (#343), as a card from before had it
 make -s -C "$HERE" tests/settings-test >/dev/null && "$HERE/tests/settings-test" 2> "$OUT/settings-test.log" || { echo "FAIL settings.conf at the start: $(grep FAIL "$OUT/settings-test.log" | head -3)"; fail=1; }
+# a network's name with spaces at its ends: the same in the list and once joined
+make -s -C "$HERE" tests/wifi-test >/dev/null && "$HERE/tests/wifi-test" 2> "$OUT/wifi-test.log" || { echo "FAIL the Wi-Fi's names: $(grep FAIL "$OUT/wifi-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/stick-calibration-test >/dev/null && "$HERE/tests/stick-calibration-test" 2> "$OUT/stick-calibration-test.log" || { echo "FAIL stick calibration: $(head -3 "$OUT/stick-calibration-test.log")"; fail=1; }
 # the entries Settings > System > Apps in play time leaves out (#348): apps, not games or ports
 make -s -C "$HERE" tests/playtime-test >/dev/null && "$HERE/tests/playtime-test" 2> "$OUT/playtime-test.log" || { echo "FAIL apps in play time: $(grep FAIL "$OUT/playtime-test.log" | head -3)"; fail=1; }
 # a game's play time without the time the lid was shut or the handheld asleep (#338: hours on the charger counted)
@@ -518,6 +523,15 @@ EOF
         --roms "$FX/roms" --data "$FX/data" --script "home nds; press start; row BananaDS render.scale; press left" 2> "$OUT/$size-res-order.log" \
         || { echo "FAIL $size: banana-ui (3D resolution order) exited $?"; fail=1; }
     grep -q 'press left: settings result 2' "$OUT/$size-res-order.log" || { echo "FAIL $size: Left from 2x on BananaDS's 3D resolution: $(grep 'press left' "$OUT/$size-res-order.log")"; fail=1; }
+    # Settings > Nintendo DS > BananaDS > Online play: the server goes into bananads.conf by BananaDS's own name for it, and
+    # an address written there by hand is shown as it is, not as one of the choices
+    if [ -n "$BANANA_TEST_OWN_DATA" ]; then
+        "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+            --roms "$FX/roms" --data "$FX/data" --script "home nds; press start; row BananaDS wifi.dns; press right" 2> "$OUT/$size-online.log" \
+            || { echo "FAIL $size: banana-ui (Online play) exited $?"; fail=1; }
+        grep -qx 'wifi.dns = wiilink' /data/bananads/bananads.conf || { echo "FAIL $size: Right on Online play: $(grep wifi /data/bananads/bananads.conf)"; fail=1; }
+        rm -f /data/bananads/bananads.conf
+    fi
     # Settings > Other systems > Picture & sound > Game Boy colours and GBC colour correction (#314): Gambatte's own
     # core options, written into its file as RetroArch writes them (quoted; the folder made), each a change at once;
     # a value RetroArch's menu left that isn't a choice here stays in the file until the row is changed. The rows are
@@ -644,7 +658,7 @@ PY
     # reset leaves ra_vsync alone)
     # (a system's own RetroArch button, ra_btn_l2.snes, an emulator key the system reset keeps; ra_btn_r3.gba = bogus
     # a value its list hasn't, which the start drops: no line is the template's or the game's own)
-    for kv in "theme = light" "sounds = off" "core.gba = mgba" "ra_shader = crt" "ra_vsync = lcd" "ra_btn_l2.snes = load" "ra_btn_r3.gba = bogus"; do
+    for kv in "theme = light" "sounds = off" "core.gba = mgba" "ra_shader = crt" "ra_vsync = lcd" "ra_btn_l2.snes = load" "ra_btn_r3.gba = bogus" "apps_tile = off"; do
         k=${kv%% *}
         grep -q "^$k = " "$FX/data/settings.conf" && sed -i "s/^$k = .*/$kv/" "$FX/data/settings.conf" || printf '%s\n' "$kv" >> "$FX/data/settings.conf"
     done
@@ -660,6 +674,8 @@ PY
     grep -q '^ra_shader = crt' "$FX/data/settings.conf" || { echo "FAIL $size: system reset wiped ra_shader"; fail=1; }
     grep -q '^ra_btn_l2.snes = load' "$FX/data/settings.conf" || { echo "FAIL $size: a system's own RetroArch button was lost: $(grep '^ra_btn_l2' "$FX/data/settings.conf" | tr '\n' ' ')"; fail=1; }
     grep -q '^ra_btn_r3.gba' "$FX/data/settings.conf" && { echo "FAIL $size: an invalid ra_btn_r3.gba was kept"; fail=1; }
+    # (the home row read again too, not only at the next start: the apps back in their tile)
+    [ "$(grep -c 'shown systems: ' "$rlog")" = 1 ] || { echo "FAIL $size: the home row wasn't read again after the system reset"; fail=1; }
     # its second, Reset emulator settings, A twice (theme and sounds are already back)
     run_reset "home nds; press start; row System sys_reset; press a; press down; press a; press a; wait 300; shot reset-emulator"
     grep -q '^core.gba = gpsp' "$FX/data/settings.conf" || { echo "FAIL $size: emulator reset didn't restore core.gba: $(grep '^core.gba' "$FX/data/settings.conf")"; fail=1; }
@@ -874,6 +890,15 @@ EOF
     cmp -s "$OUT/$size-pt-light-bot.png" "$OUT/$size-pt-ref-bot.png" && { echo "FAIL $size: the light theme's game panel is the dark one without being asked"; fail=1; }
     cmp -s "$OUT/$size-pt-dark-settings-bot.png" "$OUT/$size-pt-light-settings-bot.png" || { echo "FAIL $size: Game panel theme > Dark: Settings after the game isn't in the light theme again"; fail=1; }
     grep -q '^retroarch_panel_theme = dark$' "$PT/settings.conf" || { echo "FAIL $size: retroarch_panel_theme = dark didn't stay in settings.conf"; fail=1; }
+    # a game starting: the menu's textures that its last frames didn't draw are let go (all of them stayed in memory
+    # through the game), those the list it comes back to needs stay; that list and a game panel are drawn as before
+    F=$(printf 'frame; %.0s' $(seq 130))
+    ptrun trim '' "home 0; frame; press a; $F shot trim-was; mem; trim; mem; frame; shot trim-again; gamepanel 1 /nonexistent.gba; gshot trim-panel; trim; gshot trim-panel2"
+    grep 'mem: RSS' "$OUT/$size-trim.log" | sed 's/.*texture cache \([0-9]*\) entries.*/\1/' | awk '{ n[NR] = $1 } END { exit !(NR == 2 && n[2] > 0 && n[2] < n[1]) }' ||
+        { echo "FAIL $size: a game starting: the menu's textures: $(grep 'mem: RSS' "$OUT/$size-trim.log")"; fail=1; }
+    for p in trim-was-top:trim-again-top trim-was-bot:trim-again-bot trim-panel-bot:trim-panel2-bot; do
+        cmp -s "$OUT/$size-${p%:*}.png" "$OUT/$size-${p#*:}.png" || { echo "FAIL $size: ${p#*:} isn't ${p%:*}'s picture"; fail=1; }
+    done
     LX=$OUT/fixture-light; rm -rf "$LX"; cp -r "$FX/data" "$LX"; printf 'theme = light\nlanguage = zh-cn\n' >> "$LX/settings.conf"
     "$HERE/banana-ui" --headless "$OUT/$size-zh-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$LX" --script "$pkscript" 2> "$OUT/$size-pokemon-zh.log" || { echo "FAIL $size: banana-ui (Pokémon companion, light, zh-cn) exited $?"; fail=1; }
@@ -925,6 +950,10 @@ EOF
     . "$HERE/tests/setup.sh"
     # the reader: text files from Files, a game's guide from its page (#173, #203)
     . "$HERE/tests/reader.sh"
+    # the Tools page and Quick settings
+    . "$HERE/tests/tools.sh"
+    . "$HERE/tests/players.sh"
+    . "$HERE/tests/manual.sh"
     # each view drew something of its own (not the same frame again)
     # (a ROM not supported: the tiles have no tabs and a battle leaves them be, so pk-game, pk-team and pk-battle match)
     for pair in "pk-party pk-game" "pk-party zh-pk-party"; do
@@ -1328,7 +1357,7 @@ PY
     # closed to Ask
     run_bs "homeid bshare; press a; wait 1; shot bs-home; press down; press a; shot bs-send; press a; shot bs-devices; press a; \
         press down; press a; press a; press down; press a; press a; press a; shot bs-files; press start; shot bs-send-ready; press start; wait 1; \
-        shot bs-status; press b; press b; press down; press a; press right; shot bs-options; press down; press a; shot bs-options-pin"
+        shot bs-status; press b; press b; press down; press down; press a; press right; shot bs-options; press down; press a; shot bs-options-pin"
     for i in $(seq 30); do grep -q "^send " "$BRUN/args" && break; sleep 0.1; done    # (the helper started on its own)
     grep -q "^send mac-fp $FX/roms/gb/Pocket Peel.gb$" "$BRUN/args" || { echo "FAIL $size: bshare: no send to My Mac: $(cat "$BRUN/args")"; fail=1; }
     grep -q '^bshare_receive = ask$' "$FX/data/settings.conf" || { echo "FAIL $size: bshare: Options' Receive when closed didn't turn to Ask"; fail=1; }
@@ -1336,6 +1365,13 @@ PY
         { echo "FAIL $size: bshare: Options' Require PIN didn't turn on with a PIN: $(grep '^bshare_' "$FX/data/settings.conf")"; fail=1; }
     grep -q "^serve$" "$BRUN/args" || { echo "FAIL $size: bshare: the helper wasn't started to serve"; fail=1; }
     sed -i '/^bshare_/d' "$FX/data/settings.conf"
+    # Nearby players: the handhelds seen, with their games (a phone isn't one); Options' Show what I play turned on
+    cp "$BRUN/bshare-peers" "$BRUN/peers.kept"
+    printf 'ds-fp\t10.0.0.7\t53317\thttp\tAnna\tRG DS\tmobile\t1\tBanana Kart DS\nds2-fp\t10.0.0.8\t53317\thttp\tSam\tRG DS Plus\tmobile\t1\t\n' >> "$BRUN/bshare-peers"
+    run_bs "homeid bshare; press a; wait 1; press down; press down; shot bs-nearby-home; press a; shot bs-nearby; press down; press a; shot bs-nearby-send; press b; \
+        press down; press a; press down; press down; press a; shot bs-options-playing"
+    grep -q '^bshare_playing = on$' "$FX/data/settings.conf" || { echo "FAIL $size: bshare: Show what I play didn't turn on"; fail=1; }
+    mv "$BRUN/peers.kept" "$BRUN/bshare-peers"; sed -i '/^bshare_/d' "$FX/data/settings.conf"
     # a device that asks for a PIN (LocalSend's Require PIN): the helper says "pin", the keyboard comes up on its own,
     # the PIN typed and START: the same file sent again with it
     : > "$BRUN/args"; rm -f "$BRUN/bshare-send"

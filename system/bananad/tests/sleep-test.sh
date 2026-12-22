@@ -323,6 +323,23 @@ echo $GAME > /run/banana/game.pid; sleep 2
 rm -f /run/banana/game.pid
 stop
 
+echo "7b. F + volume: both panels in steps of 5%, on the 5s, 10% the lowest (#390)"
+bl1() { cat /sys/class/backlight/backlight1/brightness; }
+fnvol() { ev $EV_KEY $1 1; ev $EV_KEY $1 0; sleep 0.25; }     # KEY_VOLUMEDOWN 114, KEY_VOLUMEUP 115
+echo 200 > /sys/class/backlight/backlight0/brightness; echo 200 > /sys/class/backlight/backlight1/brightness   # 78%
+start "brightness_step = 5"
+sleep 0.5; ev $EV_KEY 316 1; sleep 0.1        # BTN_MODE: F held
+fnvol 115; [ "$(bl1)" = 204 ] && ok "up from 78%: 80%" || bad "up from 78%: $(bl1) of 255, not 204 (80%)"
+[ "$(cut -d' ' -f1,2 /run/banana/osd)" = "brightness 80" ] && ok "the level card says 80" || bad "the level card: $(cat /run/banana/osd)"
+fnvol 115; fnvol 114; fnvol 114; [ "$(bl1)" = 191 ] && ok "85, 80, then 75%" || bad "not 75%: $(bl1) of 255"
+echo 31 > /sys/class/backlight/backlight1/brightness      # 12%
+fnvol 114; [ "$(bl1)" = 26 ] && ok "down from 12%: 10%" || bad "down from 12%: $(bl1) of 255"
+fnvol 114; [ "$(bl1)" = 26 ] && ok "10% is the lowest" || bad "under 10%: $(bl1) of 255"
+echo 250 > /sys/class/backlight/backlight1/brightness
+fnvol 115; [ "$(bl1)" = 255 ] && ok "100% is the highest" || bad "not 100%: $(bl1) of 255"
+ev $EV_KEY 316 0
+stop
+
 echo "8. charging: the lid shut keeps it awake and dark (the charging light stays on); unplugged, it sleeps"
 mkdir -p /sys/class/power_supply/charger
 echo USB > /sys/class/power_supply/charger/type; echo 1 > /sys/class/power_supply/charger/online
@@ -653,6 +670,59 @@ timeout 5 sh -c 'echo > /run/test/alsactl-go' || bad "the stand-in alsactl not w
 stop
 grep -q "bananad  settings read again" "$F" && grep -q "bananad  stopped" "$F" && ok "stopped: the lines before it and the stop, on the card" || bad "at a TERM during the store: $(tail -n 2 "$F" | tr '\n' '|')"
 rm -f /run/test/alsactl-go /run/test/alsactl-storing
+
+echo "28. the daily play time when the date is put right: today's stays counted"
+# (a start with a wrong clock, then Wi-Fi's time; here two time zones 26 hours apart, always two dates)
+[ -f /data/banana/settings.conf ] && cp /data/banana/settings.conf /run/test/settings.kept
+pt_zone() { printf 'timezone = %s\nparental = on\nparental_minutes = 60\n' "$1" > /data/banana/settings.conf; }
+echo "pin = x" > /data/banana/parental.conf
+today=$(TZ=XXX-14 date +%F)
+echo "$today 3000" > /data/banana/playtime.txt
+pt_zone XXX12; start; sleep 1
+pt_zone XXX-14; kill -HUP $BD
+sleep 2; stop
+read d s < /data/banana/playtime.txt
+[ "$d" = "$today" ] && [ "$s" -ge 3000 ] && ok "the $s seconds played today kept" || bad "playtime.txt: $d $s, not $today 3000"
+rm -f /data/banana/playtime.txt
+echo "28b. the play time for the other players only (System > Players): the owner's isn't counted"
+printf 'parental = on\nparental_minutes = 60\nparental_for = players\n' > /data/banana/settings.conf
+setsid sleep 60 & PG=$!
+# two seconds of a game, then its end (the time is written then); each HUP is a turn of the loop
+pt_play() {
+    start; echo $PG > /run/banana/game.pid; kill -HUP $BD; sleep 2.2; kill -HUP $BD; sleep 0.3
+    rm -f /run/banana/game.pid; kill -HUP $BD; sleep 0.3; stop
+}
+pt_play
+s=$(cut -d' ' -f2 /data/banana/playtime.txt 2>/dev/null) || true   # (no file: nothing counted)
+[ "${s:-0}" -eq 0 ] && ok "the owner's game not counted" || bad "the owner's game counted: $s s"
+echo Anna > /run/banana/player; pt_play; rm -f /run/banana/player
+s=$(cut -d' ' -f2 /data/banana/playtime.txt 2>/dev/null) || true   # (no file: nothing counted)
+[ "${s:-0}" -ge 1 ] && ok "Anna's is ($s s)" || bad "nothing counted while Anna plays"
+kill $PG 2>/dev/null || true
+rm -f /data/banana/parental.conf /data/banana/playtime.txt /data/banana/settings.conf
+[ -f /run/test/settings.kept ] && mv /run/test/settings.kept /data/banana/settings.conf
+
+echo "29. full brightness: the battery's voltage in power.log; a voltage near the hardware's cut-off shuts down cleanly"
+PL=/data/banana/logs/power.log; rm -f $PL /run/banana/power-started /data/banana/logs/battery-off.txt
+BL=/sys/class/backlight; echo 128 > $BL/backlight0/brightness; echo 128 > $BL/backlight1/brightness
+echo 60 > $BAT/capacity; echo 3800000 > $BAT/voltage_avg; echo 500 500 > /data/banana/backlight
+: > /data/banana/logs/battery-while-off.txt
+start
+grep -q "the run before ended with no shutdown.*3800 mV" $PL && ok "a start with no shutdown before it is said" || bad "power.log: $(cat $PL 2>/dev/null)"
+sleep 1; grep -q "brightness" $PL && bad "a line at half brightness: $(cat $PL)" || ok "nothing at half brightness"
+echo 255 > $BL/backlight0/brightness; echo 255 > $BL/backlight1/brightness; echo 1000 1000 > /data/banana/backlight   # (as Settings does)
+soon grep -q "brightness 100% and 100%, battery 3800 mV, 0 mA, 60% left" $PL && ok "100%: the battery's voltage and charge" || bad "power.log: $(cat $PL)"
+stop
+echo x > /data/banana/logs/battery-off.txt; rm -f $PL /run/banana/power-started; start "battery_shutdown_mv = 3300"
+grep -q "no shutdown" $PL 2>/dev/null && bad "a clean shutdown called none" || ok "nothing said after a clean shutdown"
+[ $POWEROFF = 0 ] && ok "on at 3800 mV" || bad "shut down at 3800 mV"
+stop; POWEROFF=0
+echo 3250000 > $BAT/voltage_avg; start "battery_shutdown_mv = 3300"; sleep 2
+[ $POWEROFF = 0 ] && ok "one low look is not enough" || bad "shut down at the first look"
+for i in $(seq 120); do [ $POWEROFF = 1 ] && break; sleep 0.1; done
+[ $POWEROFF = 1 ] && ok "3250 mV at two looks, 60% on the gauge: a clean shutdown" || bad "still on at 3250 mV"
+grep -q "shutting down: battery 3250 mV, 0 mA, 60% on the gauge" $PL && ok "and power.log says why" || bad "power.log: $(cat $PL)"
+stop; POWEROFF=0; rm -f $BAT/voltage_avg $PL /data/banana/logs/battery-off.txt /data/banana/logs/battery-while-off.txt
 
 kill $UI $GAME 2>/dev/null || true
 echo "sleep test: $pass passed, $fail failed"

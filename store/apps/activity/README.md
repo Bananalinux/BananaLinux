@@ -10,13 +10,14 @@ panels, the 4x4 dither tile, Pixelify Sans and the accent from `settings.conf`.
 The screenshots in `mockups/app-*.png` are rendered by the app itself (`--smoke`, no device
 needed). `mockups/00-overview.png` is the design study they were built from.
 
-## Three views
+## Four views
 
 | View | Top screen | Bottom screen |
 |---|---|---|
 | **LIBRARY** | total time for the period, change vs the previous one, sessions / average / active days / top system, a 7-day bar chart, and one insight line | the game list, with **NEXT UP** above it |
 | **TIMELINE** | one day: weekday and date, its sessions, the hour-by-hour strip and the time-of-day habit | that day's session log, with its time, system and length |
 | **TRENDS** | all-time totals, an 18-week heatmap (each square is a day), and the share of time by system | the same share as a table |
+| **YEAR** | one calendar year: its time, games, sessions, days played and most days in a row, a bar for each month, and the busiest day | the year's games, the most played first |
 
 **NEXT UP** is the app's "what should I play next": it scores games you have invested in but
 not touched lately (`days since last play + time invested + a bonus for games you stopped
@@ -41,14 +42,14 @@ The **insight line** is generated locally from the numbers, first match wins:
 
 | | |
 |---|---|
-| **L / R** | previous / next period: week (last 7 days) → month (last 30) → all time |
+| **L / R** | previous / next period: week (last 7 days) → month (last 30) → all time; in Year, the year before / after |
 | **LEFT / RIGHT** (timeline) | previous / next day |
 | **UP / DOWN** | move through the list |
-| **X** | filter by system (library and timeline); cycles all systems that have plays |
+| **X** | filter by system (library, timeline and year); cycles all systems that have plays |
 | **Y** | sort: Library `Time → Plays → Last → Next`; Trends `Time → Name` |
-| **SELECT** | next view: Library → Timeline → Trends |
+| **SELECT** | next view: Library → Timeline → Trends → Year |
 | **A** | re-read `playstats.tsv` and record any play made since (and refresh the clock) |
-| **B** | back to the Library from Timeline or Trends |
+| **B** | back to the Library from Timeline, Trends or Year |
 | **START** | exit |
 | touch | rows, the NEXT UP card, the footer buttons, the period shoulders, the day arrows |
 

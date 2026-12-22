@@ -1,0 +1,63 @@
+#!/bin/sh
+# ScummVM games (roms/scummvm/<game's folder>/<name>.scummvm), in RetroArch with libretro's ScummVM core.
+#   run-scummvm <game>.scummvm
+# The core with all its engines is 150 MB, more than half of the image's 256 MB slot, so it isn't in the image: the
+# first game started fetches it (56 MB, Wi-Fi) from libretro's own builds, the ones RetroArch's Core Downloader
+# installs, to the same place. That takes minutes on a slow network, so it goes on behind the menu: the game doesn't
+# start yet, and the menu shows this script's line ("The game didn't start": the last words it wrote).
+# A .scummvm file holds the game's ScummVM id (monkey, sky...), or nothing at all: ScummVM then finds out what the
+# folder holds by itself. The core refuses an empty one, but takes any other file of the folder for that.
+# (the variables: tests)
+CORES=${RUN_SCUMMVM_CORES:-/data/retroarch/cores} IMG=${RUN_SCUMMVM_IMAGE:-/usr/lib/libretro} RUN=${RUN_SCUMMVM_RUN:-/run/banana}
+URL=${RUN_SCUMMVM_URL:-https://buildbot.libretro.com/nightly/linux/aarch64/latest}
+RA=${RUN_SCUMMVM_RETROARCH:-/usr/libexec/banana/run-retroarch}
+SO=scummvm_libretro.so PIDF=$RUN/scummvm-get.pid PART=$CORES/.scummvm-get
+
+# a download from before still going on? (its pid file is in /run, so a restart ends it; the pid may be another
+# program's by now: the process is asked for its name)
+getting() { p=$(cat "$PIDF" 2>/dev/null) && [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'run-scummvm --get'; }
+
+if [ "$1" = --get ]; then
+    rm -rf "$PART"; mkdir -p "$PART" || exit 1
+    why="ScummVM couldn't be downloaded: is Wi-Fi on? Start the game again to retry."
+    if curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$PART/core.zip" "$URL/$SO.zip"; then
+        why="ScummVM's download was damaged, or the card is full. Start the game again to retry."
+        # (unzip checks the sums; the file then goes into place whole, after it is on the card)
+        unzip -qo "$PART/core.zip" "$SO" -d "$PART" && [ -s "$PART/$SO" ] && sync && mv -f "$PART/$SO" "$CORES/$SO" && sync && why=
+    fi
+    rm -rf "$PART"
+    [ -z "$why" ] && rm -f "$RUN/scummvm-get.failed" || echo "$why" > "$RUN/scummvm-get.failed"
+    rm -f "$PIDF"
+    exit 0
+fi
+
+G=$1
+if [ ! -f "$IMG/$SO" ] && [ ! -f "$CORES/$SO" ]; then
+    if getting; then
+        n=$(cat "$PART/core.zip" 2>/dev/null | wc -c)
+        echo "ScummVM is still being downloaded ($((${n:-0} / 1048576)) of about 54 MB). Start the game again in a minute." >&2
+        exit 1
+    fi
+    # the last try's end, said once; the start after it tries again
+    if [ -s "$RUN/scummvm-get.failed" ]; then cat "$RUN/scummvm-get.failed" >&2; rm -f "$RUN/scummvm-get.failed"; exit 1; fi
+    mkdir -p "$RUN" "$CORES"
+    free=$(df -Pk "$CORES" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    [ "${free:-999999}" -ge 230000 ] || { echo "ScummVM needs 220 MB free on the card to be downloaded the first time." >&2; exit 1; }
+    # (a session of its own: the menu ends the game's group once this script is gone)
+    setsid sh "$0" --get </dev/null >/dev/null 2>&1 &
+    echo $! > "$PIDF"
+    echo "ScummVM is being downloaded (54 MB, only this once). Start the game again in a few minutes." >&2
+    exit 1
+fi
+
+if ! grep -q '[^[:space:]]' "$G" 2>/dev/null; then
+    f=
+    for f in "${G%/*}"/*; do
+        case $f in *.scummvm|*.SCUMMVM) f=; continue ;; esac
+        [ -f "$f" ] && break
+        f=
+    done
+    [ -n "$f" ] || { echo "No game files beside ${G##*/}: it belongs in the game's own folder." >&2; exit 1; }
+    G=$f
+fi
+exec "$RA" scummvm "$G"

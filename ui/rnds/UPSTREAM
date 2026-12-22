@@ -33,3 +33,5 @@ menu on bad_alloc).
 Banana: a swipe on the shelf or the game list steps as the finger goes (touchMove), a step each 56 units.
 Banana: Verbatim (RndsRaster): texts laid out on a thread while one is alive skip the translator; RndsUI's game titles use it.
 Banana UX (#164): the play plate's foot is the accent's low shade alone, as Settings' picked row (plateBox: no dark band).
+Banana: trimTextures (a game starts: the textures the last frames didn't draw are let go; the rest is there when the
+menu comes back).

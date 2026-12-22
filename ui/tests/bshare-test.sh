@@ -9,7 +9,9 @@ B=$PWD/banana-bshare
 T=$(mktemp -d)
 trap 'kill $SP $FP 2>/dev/null; rm -rf "$T"' EXIT
 mkdir -p "$T/run" "$T/data/banana" "$T/data/roms" "$T/hold"
-cp ../system/rootfs/etc/banana/systems.conf "$T/data/banana/systems.conf"
+# (the merged list in /run, as banana-ui-session leaves it; the card's own file holds only a change to one system)
+cp ../system/rootfs/etc/banana/systems.conf "$T/run/systems.conf"
+printf '[nds]\nperf = balanced\n' > "$T/data/banana/systems.conf"
 echo "bshare_receive = auto" > "$T/data/banana/settings.conf"
 export BSHARE_RUN=$T/run BSHARE_DATA=$T/data BSHARE_PORT=53391 BSHARE_TEST_HOLD=$T/hold
 "$B" serve 2>"$T/serve.log" & SP=$!
@@ -42,6 +44,15 @@ check(s == 200 and json.loads(b)["alias"] == "RG DS Plus" and json.loads(b)["fin
 peers = open(T + "/run/bshare-peers").read()
 check("phone-fp-1\t127.0.0.1\t53392\thttp\tTest Phone\tPixel\tmobile" in peers, "the app in bshare-peers")
 with urllib.request.urlopen(base + "info", timeout=5) as r: check(json.loads(r.read())["protocol"] == "http", "info: plain HTTP announced")
+
+# Nearby players: another handheld's game kept beside it, no tab or newline of its own; this one's told while it is there
+s, b = post("register", dict(info, alias="Anna's DS", deviceModel="RG DS", fingerprint="ds-fp-1", playing="Banana\tKart"))
+check(s == 200 and "playing" not in json.loads(b), "no game named while none is shown")
+check(any(l.startswith("ds-fp-1\t") and l.endswith("\tBanana Kart") for l in open(T + "/run/bshare-peers").read().splitlines()), "the other handheld's game in bshare-peers")
+open(T + "/run/playing", "w").write('Peel "Quest"\n')
+s, b = post("register", info)
+check(json.loads(b).get("playing") == 'Peel "Quest"', "the game played here told (%s)" % b[-40:])
+os.unlink(T + "/run/playing")
 
 print("bshare 2. Quick save: a game into its system's folder, a photo into banana/received")
 game, photo = os.urandom(70000), os.urandom(1234)
@@ -143,7 +154,11 @@ b2.close(); a.close()
 kept = os.path.exists(T + "/data/banana/received/retry.blob")
 check(r2.startswith("HTTP/1.1 409"), "a retry during that cleanup: 409, the file still busy (%s)" % r2[:15])
 check(not (r2.startswith("HTTP/1.1 200") and not kept), "no 200 for a file that isn't on the card")
-s4, _ = post("upload?sessionId=%s&fileId=r1&token=%s" % (j["sessionId"], j["files"]["r1"]), raw=data)
+# (let go, the cleanup still has the .part to remove: on a busy computer it answered 409 a moment longer)
+for _ in range(100):
+    s4, _ = post("upload?sessionId=%s&fileId=r1&token=%s" % (j["sessionId"], j["files"]["r1"]), raw=data)
+    if s4 != 409: break
+    time.sleep(0.05)
 check(s4 == 200 and open(T + "/data/banana/received/retry.blob", "rb").read() == data, "the retry after it: 200, the file whole (%d)" % s4)
 st = open(T + "/run/bshare-receive").read()
 check(st.startswith("done\t"), "a failed file that arrived on its retry: the session done, not partly (%s)" % st.split("\t")[0])

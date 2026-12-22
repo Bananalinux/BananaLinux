@@ -2365,6 +2365,13 @@ namespace rnds
 
 	bool UI::launchPending() const { return mView == LAUNCH && !d->launched; }
 
+	void UI::trimTextures(int frames)
+	{
+		for (auto it = d->cache.begin(); it != d->cache.end();)
+			if (it->second.used + frames < d->frame) it = d->cache.erase(it);
+			else ++it;
+	}
+
 	void UI::dropTextures()
 	{
 		d->cache.clear();

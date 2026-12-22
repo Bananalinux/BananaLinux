@@ -5,6 +5,8 @@
 # RetroArch stays installed: Settings > Other systems > the system's frontend (frontend.<system>) picks it back.
 BF=${BANANAFRONT_BIN:-/usr/bin/bananafront}    # (tests: another build)
 CORE=/usr/lib/libretro/$1_libretro.so
+# (a core the image hasn't, downloaded to the card: ScummVM's; as run-retroarch)
+[ -f "$CORE" ] || [ ! -f "/data/retroarch/cores/$1_libretro.so" ] || CORE=/data/retroarch/cores/$1_libretro.so
 case $1 in /*) CORE=$1 ;; esac          # (tests: a core by its path)
 ROM=$2
 setting() {

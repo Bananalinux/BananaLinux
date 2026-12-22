@@ -9,7 +9,7 @@
 
 namespace banana::lang
 {
-	struct Info { std::string code, name, nameEn, by; };	// "zh-cn", "简体中文", "Simplified Chinese", "Majirefy"
+	struct Info { std::string code, name, nameEn, by; bool draft = false; };	// "zh-cn", "简体中文", "Simplified Chinese", "Majirefy"
 
 	// the languages there are files for (English first, always there)
 	std::vector<Info> available(const std::string& dir);

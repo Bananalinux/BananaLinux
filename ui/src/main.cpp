@@ -60,6 +60,7 @@
 #include <functional>
 #include <future>
 #include <list>
+#include <malloc.h>
 #include <sys/stat.h>
 #include <map>
 #include <memory>
@@ -143,6 +144,16 @@ static void forgetDecoded()
 	std::lock_guard<std::mutex> l(decodedLock);
 	decoded.clear();
 	decodedBytes = 0;
+}
+
+// a game is starting: what the menu can make again goes back to the system, not just to the allocator (the menu held
+// ~40 MB of its own through every game). The pictures of its last frames stay: the menu comes back to them
+static void letGoForGame(Menu& ui, SoftBackend& be)
+{
+	forgetDecoded();
+	ui.trim();
+	be.trim();
+	malloc_trim(0);
 }
 
 static rnds::Bitmap stbDecode(const std::string& path)
@@ -506,6 +517,7 @@ static bool openPage(Settings& st, const std::string& page)
 {
 	if (page == "files") { st.openFiles(); return true; }
 	if (page == "bshare") { st.openBshare(); return true; }
+	if (page == "tools") { st.openTools(); return true; }
 	return false;
 }
 
@@ -1572,7 +1584,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				}
 				if (r == Settings::DELETED) afterDelete(lib, ui, settings.deletedFiles);
 				if (r == Settings::CHANGED || r == Settings::THEME) rnds::endlessHome = readSettings(o.data)["home_endless"] != "off";
-				if (r == Settings::SHELVES) { lib.appsTile = readSettings(o.data)["apps_tile"] != "off"; afterShelves(lib, ui); }
+				if (r == Settings::SHELVES || ((r == Settings::CHANGED || r == Settings::THEME) && settings.takeShelvesReset())) { lib.appsTile = readSettings(o.data)["apps_tile"] != "off"; afterShelves(lib, ui); }
 				// (Other systems > Open RetroArch: the entry the menu would start)
 				if (r == Settings::LAUNCH) logf("launch: %s", settings.launchPath.c_str());
 				if (r == Settings::SEARCH)
@@ -1704,6 +1716,11 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (settings.isOpen()) { settings.update(now); settings.update(now); settings.render(); }
 			else { settle(); ui.render(); }
 		}
+		else if (op == "trim")
+		{
+			// trim: the menu lets go of what it can, as when a game starts (mem before and after shows how much)
+			letGoForGame(ui, be);
+		}
 		else if (op == "mem")
 		{
 			// mem: what the process holds now (RSS) and the texture caches' shares of it (the menu's, the settings')
@@ -1752,7 +1769,12 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			int scr = 1; float x = 0, y = 0;
 			cs >> scr >> x >> y;
 			float k = o.h / 480.0f;
-			if (op == "touchdown")
+			if (settings.isOpen() && scr == 1)
+			{
+				if (op == "touchmove") logf("touchmove %.0f %.0f: %s", x, y, settings.touchMove(x * k, y * k) ? "used" : "unused");
+				else logf("%s %.0f %.0f: settings result %d", op.c_str(), x, y, (int)settings.touch(x * k, y * k, op == "touchdown"));
+			}
+			else if (op == "touchdown")
 			{
 				settle(); ui.render();
 				logf("touchdown %.0f %.0f: %s", x, y, ui.touch(scr, x * k, y * k, true) ? "used" : "unused");
@@ -2760,6 +2782,11 @@ struct FrameStats
 
 int main(int argc, char** argv)
 {
+	// freed memory goes back to the system. glibc raises both limits by itself with the first screen-sized block it
+	// frees, and from then on every thread's arena may keep up to twice that (2.4 MB at 640x480) free at its top, where
+	// malloc_trim (letGoForGame) doesn't reach. Set, they stay: a screen's blocks are mapped on their own
+	mallopt(M_MMAP_THRESHOLD, 1 << 20);
+	mallopt(M_TRIM_THRESHOLD, 256 << 10);
 	Options o;
 	o.assets = envOr("BANANA_ASSETS", o.assets);
 	o.systems = envOr("BANANA_SYSTEMS", o.systems);
@@ -3122,6 +3149,28 @@ int main(int argc, char** argv)
 		else settingsView.drawToast(t);	// (only while Settings is open: the account check's result)
 	};
 
+	// the menu's own settings read again from settings.conf: all of them, whatever changed. After a theme only some were,
+	// so Reset system settings with another theme on left the old clock, date and sounds until the next start
+	auto menuSettings = [&]()
+	{
+		settings = readSettings(o.data);
+		lib.motion = settings["motion"] != "off";
+		lib.dsCartIcons = settings["ds_cart_art"] == "icon";
+		lib.twelveHour = settings["clock"] == "12h";
+		lib.dateFormat = settings["date_format"];
+		rnds::endlessHome = settings["home_endless"] != "off";
+		lib.batteryShown = settings["battery"] == "percent" ? "text" : "icon";
+		sound.enabled = settings["sounds"] != "off"; sound.gain = settings["sounds"] == "quiet" ? 0.4f : 1.0f;
+		bottomReload();	// the idle dim's timeout or level may have changed
+	};
+	// the home row again after Reset system settings: the Apps and arcade tiles, Parental controls' allowed games
+	auto shelvesAgain = [&]()
+	{
+		if (!settingsView.takeShelvesReset()) return;
+		lib.appsTile = settings["apps_tile"] != "off";
+		afterShelves(lib, *ui);
+		roms.watch(lib.watchDirs());
+	};
 	// what a change on the settings screen means for the menu (called with uiLock held)
 	auto applySettings = [&](Settings::Result r)
 	{
@@ -3141,26 +3190,17 @@ int main(int argc, char** argv)
 			break;
 		case Settings::CHANGED:
 		{
-			settings = readSettings(o.data);
-			lib.motion = settings["motion"] != "off";
-			lib.dsCartIcons = settings["ds_cart_art"] == "icon";
-			lib.twelveHour = settings["clock"] == "12h";
-			lib.dateFormat = settings["date_format"];
-			rnds::endlessHome = settings["home_endless"] != "off";
-			lib.batteryShown = settings["battery"] == "percent" ? "text" : "icon";
-			sound.enabled = settings["sounds"] != "off"; sound.gain = settings["sounds"] == "quiet" ? 0.4f : 1.0f;
-			bottomReload();	// the idle dim's timeout or level may have changed
+			menuSettings();
 			ui->dataChanged();
+			shelvesAgain();
 			sound.play("select");
 			break;
 		}
 		case Settings::THEME:
 		{
 			// the menu again in the other palette, on the system it was showing
-			settings = readSettings(o.data);
+			menuSettings();	// (Reset theme options, and Reset system settings: more than the theme changed)
 			rnds::accentTextMode = rnds::accentTextModeOf(settings["accent_text"]);
-			lib.motion = settings["motion"] != "off";	// (Reset theme options: these too)
-			lib.dsCartIcons = settings["ds_cart_art"] == "icon";
 			variant = applyTheme(settings["theme"], settings["accent"]);
 			if (variant == "carts") variant = "dark";
 			int sys = ui->systemIndex();
@@ -3169,6 +3209,7 @@ int main(int argc, char** argv)
 			ui->setLog([](const std::string& m) { logf("%s", m.c_str()); });
 			worker.attach(uiPtr);
 			ui->setHome(sys);
+			shelvesAgain();
 			sound.reload(o.assets + "/sounds");	// the new theme's sounds (a theme's own are only for that theme)
 			sound.play("select");
 			break;
@@ -3250,10 +3291,11 @@ int main(int argc, char** argv)
 		if (settingsView.isOpen())
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) settingsView.touch(ev.x, ev.y, true);
+			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) { if (settingsView.touch(ev.x, ev.y, true) != Settings::NONE) dirty = true; }
+			else if (ev.type == InputEvent::TOUCH_MOVE) { if (ev.screen == 1 && settingsView.touchMove(ev.x, ev.y)) dirty = true; }
 			else if (ev.type == InputEvent::TOUCH_UP && ev.screen == 1) applySettings(settingsView.touch(ev.x, ev.y, false));
 			else if (ev.type == InputEvent::RELEASE) { if (rep.key == ev.key) rep.key = Key::NONE; }
-			else if (ev.type == InputEvent::PRESS)
+			else if (ev.type == InputEvent::PRESS && !(ev.stick && settingsView.stickOnlyShown()))
 			{
 				applySettings(settingsView.press(ev.key));
 				if (ev.key == Key::UP || ev.key == Key::DOWN || ev.key == Key::LEFT || ev.key == Key::RIGHT)
@@ -3688,6 +3730,12 @@ int main(int argc, char** argv)
 			how = how.substr(how.rfind('/') + 1);
 			recordEvent("game", "start: %s (%s, %s)", lib.gameAt(game).title.c_str(), sd.id.c_str(), how.c_str());
 		}
+		// Bshare's Show what I play: the game's name, for the helper to tell the other handhelds (bshare.cpp, playing)
+		if (getConfValue(o.data + "/settings.conf", "bshare_playing", "off") == "on")
+		{
+			std::ofstream f("/run/banana/playing");
+			f << lib.gameAt(game).title << "\n";
+		}
 		{
 			std::ofstream f(o.data + "/last-system");
 			f << lib.homePlace(ui->systemIndex()) << "\n";
@@ -3698,10 +3746,9 @@ int main(int argc, char** argv)
 		sound.release();
 		const double soundMs = nowMs() - letGo;
 		boost.release();
-		forgetDecoded();
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			ui->trim();
+			letGoForGame(*ui, be);
 		}
 		const char* FIFO = "/run/banana/retroarch.cmd";
 		// run-ps1 and run-pico8's fake-08 fallback end up in run-retroarch just the same, so they get the game panel
@@ -4133,6 +4180,7 @@ int main(int argc, char** argv)
 			}
 		}
 		recordEvent("game", "ended after %ld s (status %d)", secs, status);
+		unlink("/run/banana/playing");
 		int openTries = 0;
 		for (; !disp.open(o.top, err) && openTries < 100; openTries++) usleep(50000);
 		if (disp.isOpen()) disp.blank();	// the game's last frame on either panel gone before the menu draws (issue: GBA's bottom UI lingering)
@@ -4417,6 +4465,11 @@ int main(int argc, char** argv)
 			}
 		}
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; sound.play("notify"); }
+		{
+			// Tools' timer: over the menu's pages too; one that ended during a game rings when the game does
+			std::lock_guard<std::mutex> l(worker.uiLock);
+			if (settingsView.timerRang(now)) { events.show("The timer is done", "", 1, 0xffb340, now); logf("notice: the timer is done"); dirty = true; sound.play("notify"); }
+		}
 		if (events.check(now)) { logf("notice: %s", events.title.c_str()); recordEvent("notice", "%s", events.title.c_str()); dirty = true; sound.play("notify"); }
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; }
 		if (gameEnd.check(now)) { logf("notice: %s: %s", gameEnd.title.c_str(), gameEnd.body.c_str()); dirty = true; }
@@ -4474,6 +4527,7 @@ int main(int argc, char** argv)
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			timeout = want || drawn ? -1 : (settingsView.isOpen() ? settingsView.nextWake(now) : ui->nextWake());	// a frame is wanted: the flip event wakes us
 			if (!want && !drawn && !settingsView.isOpen() && (settingsView.syncWaitsForWifi() || settingsView.watchesSync())) timeout = timeout < 0 ? 250 : std::min(timeout, 250);
+			if (int tw = settingsView.toolsWake(now); !want && !drawn && tw >= 0 && (timeout < 0 || tw < timeout)) timeout = tw;
 		}
 		if (want && !drawn && !disp.flipPending())	// ...unless no flip is pending: then the end of the quiet refresh
 			timeout = std::max(1, (int)(quietUntil - nowMs() + 0.999));
