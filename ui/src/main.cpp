@@ -3709,6 +3709,12 @@ int main(int argc, char** argv)
 			how = how.substr(how.rfind('/') + 1);
 			recordEvent("game", "start: %s (%s, %s)", lib.gameAt(game).title.c_str(), sd.id.c_str(), how.c_str());
 		}
+		// Bshare's Show what I play: the game's name, for the helper to tell the other handhelds (bshare.cpp, playing)
+		if (getConfValue(o.data + "/settings.conf", "bshare_playing", "off") == "on")
+		{
+			std::ofstream f("/run/banana/playing");
+			f << lib.gameAt(game).title << "\n";
+		}
 		{
 			std::ofstream f(o.data + "/last-system");
 			f << lib.homePlace(ui->systemIndex()) << "\n";
@@ -4154,6 +4160,7 @@ int main(int argc, char** argv)
 			}
 		}
 		recordEvent("game", "ended after %ld s (status %d)", secs, status);
+		unlink("/run/banana/playing");
 		int openTries = 0;
 		for (; !disp.open(o.top, err) && openTries < 100; openTries++) usleep(50000);
 		if (disp.isOpen()) disp.blank();	// the game's last frame on either panel gone before the menu draws (issue: GBA's bottom UI lingering)

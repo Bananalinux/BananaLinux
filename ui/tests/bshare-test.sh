@@ -45,6 +45,15 @@ peers = open(T + "/run/bshare-peers").read()
 check("phone-fp-1\t127.0.0.1\t53392\thttp\tTest Phone\tPixel\tmobile" in peers, "the app in bshare-peers")
 with urllib.request.urlopen(base + "info", timeout=5) as r: check(json.loads(r.read())["protocol"] == "http", "info: plain HTTP announced")
 
+# Nearby players: another handheld's game kept beside it, no tab or newline of its own; this one's told while it is there
+s, b = post("register", dict(info, alias="Anna's DS", deviceModel="RG DS", fingerprint="ds-fp-1", playing="Banana\tKart"))
+check(s == 200 and "playing" not in json.loads(b), "no game named while none is shown")
+check(any(l.startswith("ds-fp-1\t") and l.endswith("\tBanana Kart") for l in open(T + "/run/bshare-peers").read().splitlines()), "the other handheld's game in bshare-peers")
+open(T + "/run/playing", "w").write('Peel "Quest"\n')
+s, b = post("register", info)
+check(json.loads(b).get("playing") == 'Peel "Quest"', "the game played here told (%s)" % b[-40:])
+os.unlink(T + "/run/playing")
+
 print("bshare 2. Quick save: a game into its system's folder, a photo into banana/received")
 game, photo = os.urandom(70000), os.urandom(1234)
 s, b = post("prepare-upload", files(("f1", "Peel Quest.gba", game), ("f2", "beach.jpg", photo)))

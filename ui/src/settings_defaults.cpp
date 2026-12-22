@@ -157,6 +157,7 @@ namespace banana
 			{ "boxart_twilight_url", "https://boxart.kirovair.com", TEXT, nullptr, 0, 0 },
 			{ "boxart_twilight_key", "tb2_9f4c1d7a3e8b5062", TEXT, nullptr, 0, 0 },
 			{ "bshare_receive", "off", ENUM, BSHARE_RECEIVE, 0, 0 },
+			{ "bshare_playing", "off", ENUM, ON_OFF, 0, 0 },
 			{ "files_unpack", "ask", ENUM, ASK, 0, 0 },
 			{ "files_delete_archive", "ask", ENUM, ASK, 0, 0 },
 			{ "files_unwrap", "on", ENUM, ON_OFF, 0, 0 },

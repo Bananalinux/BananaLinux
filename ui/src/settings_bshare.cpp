@@ -203,12 +203,12 @@ namespace banana
 	{
 		// home: Receive, Send, Options. receive: Accept and Decline (a device asking), Location. send: Device, Files,
 		// Send. Under them: the folder for Location, the devices, the cards' files, a send's progress
-		enum Sub { HOME, RECEIVE, LOCATION, SEND, DEVICES, FILES, STATUS, OPTIONS, SUBS };
+		enum Sub { HOME, RECEIVE, LOCATION, SEND, DEVICES, FILES, STATUS, OPTIONS, NEARBY, SUBS };
 		enum Kind { K_RECEIVE, K_SEND, K_OPTIONS, K_ACCEPT, K_DECLINE, K_LOCATION, K_DEVICE, K_FILES, K_GO, K_SENDING,
-			K_BACKGROUND, K_ABOUT, K_HERE, K_ITEM, K_PEER, K_STOP, K_REQPIN, K_MYPIN };
+			K_BACKGROUND, K_ABOUT, K_HERE, K_ITEM, K_PEER, K_STOP, K_REQPIN, K_MYPIN, K_NEARBY, K_PLAYER, K_PLAYING };
 		struct Row { std::string label, value, icon; Kind kind; int index = -1; bool choice = false, mark = false, warn = false; };
 		struct Item { std::string name, path; bool dir = false; long long size = 0; };
-		struct Peer { std::string fp, alias, model, type; };
+		struct Peer { std::string fp, alias, model, type, playing; };
 
 		Settings* ui = nullptr;
 		Sub sub = HOME;
@@ -238,6 +238,7 @@ namespace banana
 		std::string conf() const { return ui->data + "/settings.conf"; }
 		std::string background() const { return getConfValue(conf(), "bshare_receive", "off"); }
 		// Options' Require PIN (LocalSend's own): a device sending here must type this PIN (the helper checks it)
+		bool showPlaying() const { return getConfValue(conf(), "bshare_playing", "off") == "on"; }
 		bool pinRequired() const { return getConfValue(conf(), "bshare_require_pin", "off") == "on" && !myPin().empty(); }
 		std::string myPin() const { return getConfValue(conf(), "bshare_pin", ""); }
 		static const char* backgroundName(const std::string& v) { return v == "ask" ? "Ask" : v == "auto" ? "Quick save" : "Off"; }
@@ -321,9 +322,9 @@ namespace banana
 			while (std::getline(pin, l))
 			{
 				auto c = fields(l);
-				if (c.size() >= 7) ps.push_back({ c[0], c[4], c[5], c[6] });
+				if (c.size() >= 7) ps.push_back({ c[0], c[4], c[5], c[6], c.size() >= 9 ? c[8] : "" });
 			}
-			if (ps.size() != peers.size() || !std::equal(ps.begin(), ps.end(), peers.begin(), [](const Peer& a, const Peer& b) { return a.fp == b.fp && a.alias == b.alias; }))
+			if (ps.size() != peers.size() || !std::equal(ps.begin(), ps.end(), peers.begin(), [](const Peer& a, const Peer& b) { return a.fp == b.fp && a.alias == b.alias && a.playing == b.playing; }))
 			{
 				peers = ps;
 				changed = true;
@@ -408,7 +409,18 @@ namespace banana
 			case HOME:
 				add("Receive", "", K_RECEIVE).icon = "bshare-receive";
 				add("Send", sending() ? "Sending" : "", K_SEND).icon = "bshare-send";
+				{ int n = 0; for (auto& p : peers) n += kindOf(p) == "Handheld"; add("Nearby players", n ? std::to_string(n) : "", K_NEARBY).icon = "bshare-handheld"; }
 				add("Options", "", K_OPTIONS);
+				break;
+			case NEARBY:
+				// (the other handhelds on this Wi-Fi with Bshare open, or receiving when closed)
+				for (size_t i = 0; i < peers.size(); i++)
+				{
+					if (kindOf(peers[i]) != "Handheld") continue;
+					Row& x = add(peers[i].alias, peers[i].playing.empty() ? "In the menu" : peers[i].playing, K_PLAYER);
+					x.index = (int)i;
+					x.icon = "bshare-handheld";
+				}
 				break;
 			case RECEIVE:
 				if (!reqId.empty())
@@ -455,6 +467,7 @@ namespace banana
 				add("Receive when closed", backgroundName(background()), K_BACKGROUND).choice = true;
 				add("Require PIN", pinRequired() ? "On" : "Off", K_REQPIN).choice = true;
 				if (pinRequired()) add("PIN", myPin(), K_MYPIN);
+				add("Show what I play", showPlaying() ? "On" : "Off", K_PLAYING).choice = true;
 				add("About Bshare", "", K_ABOUT);
 				break;
 			default:
@@ -470,6 +483,8 @@ namespace banana
 			case K_RECEIVE: enter(RECEIVE); sel[RECEIVE] = top[RECEIVE] = 0; return MOVED;
 			case K_SEND: enter(SEND); sel[SEND] = top[SEND] = 0; return MOVED;
 			case K_OPTIONS: enter(OPTIONS); return MOVED;
+			case K_NEARBY: enter(NEARBY); sel[NEARBY] = top[NEARBY] = 0; return MOVED;
+			case K_PLAYING: setConfValue(conf(), "bshare_playing", showPlaying() ? "off" : "on"); return CHANGED;
 			case K_ACCEPT: answer(true); return CHANGED;
 			case K_DECLINE: answer(false); return CHANGED;
 			case K_LOCATION: sub = LOCATION; message.clear(); list(""); return MOVED;
@@ -492,7 +507,7 @@ namespace banana
 				if (sub == FILES) { if (!marked.erase(it.path)) marked.insert(it.path); return MOVED; }	// (A on a file: picked)
 				return NONE;
 			}
-			case K_PEER:
+			case K_PEER: case K_PLAYER:	// (a player nearby: Send, to them)
 				deviceFp = peers[row.index].fp;
 				deviceName = peers[row.index].alias;
 				sub = SEND;
@@ -625,7 +640,7 @@ namespace banana
 			case Key::L: if (!n) return NONE; s = std::max(0, s - ROWS); t = std::max(0, t - ROWS); if (s < t) t = s; return MOVED;
 			case Key::R: if (!n) return NONE; s = std::min(n - 1, s + ROWS); if (s >= t + ROWS) t = s - ROWS + 1; return MOVED;
 			case Key::LEFT: case Key::RIGHT:
-				if (cur && cur->choice && cur->kind == K_REQPIN) return requirePin(!pinRequired());	// (two values: either way flips it)
+				if (cur && cur->choice && (cur->kind == K_REQPIN || cur->kind == K_PLAYING)) return activate(*cur);	// (two values: either way flips it)
 				if (cur && cur->choice) return change(k == Key::LEFT ? -1 : 1);
 				if (k == Key::LEFT && sub != HOME) return back();
 				return NONE;
@@ -695,6 +710,7 @@ namespace banana
 				if (!cur) break;
 				if (cur->kind == K_RECEIVE) { t.help = "Get files from a phone or computer with LocalSend."; t.hint = "Seen as " + name() + " while this page is open."; }
 				if (cur->kind == K_SEND) t.help = "Send files or folders to a phone or computer with LocalSend open.";
+				if (cur->kind == K_NEARBY) t.help = "The BananaOS handhelds on this Wi-Fi with Bshare on, and what they play when they show it.";
 				if (cur->kind == K_OPTIONS) t.help = "Receiving while Bshare is closed, and about Bshare.";
 				break;
 			case RECEIVE:
@@ -743,6 +759,9 @@ namespace banana
 				}
 				if (cur && cur->kind == K_SENDING) t.help = "A shows it.";
 				break;
+			case NEARBY:
+				if (cur) t.help = "A sends this handheld files with Bshare.";
+				break;
 			case DEVICES:
 				t.label = "Device";
 				t.title = cur ? cur->label : "Looking for devices";
@@ -790,6 +809,11 @@ namespace banana
 				}
 				if (cur && cur->kind == K_MYPIN)
 					t.help = "Your PIN, " + myPin() + ": LocalSend asks for it on the phone or computer that sends here. A changes it.";
+				if (cur && cur->kind == K_PLAYING)
+				{
+					t.help = "The game you play, by its name, in Nearby players on the other handhelds on this Wi-Fi.";
+					t.hint = !showPlaying() ? "Off: nobody sees it." : background() == "off" ? "Receive when closed is off: turn it on too, or nobody sees you during a game." : "On: anyone on the Wi-Fi can see it.";
+				}
 				if (cur && cur->kind == K_ABOUT)
 					t.help = "Bshare works with LocalSend, the free and open-source app by Tien Do Nam and its contributors (localsend.org). "
 						"It is Banana's own small version of LocalSend's open protocol: get LocalSend on your phone or computer, on the same Wi-Fi.";
@@ -812,6 +836,7 @@ namespace banana
 			case FILES: return dir.empty() ? "Files" : shown(dir);
 			case STATUS: return "Sending";
 			case OPTIONS: return "Options";
+			case NEARBY: return "Nearby players";
 			default: return "";
 			}
 		}
@@ -819,6 +844,7 @@ namespace banana
 		std::string emptyText() const
 		{
 			if (sub == DEVICES) return "Looking... Open LocalSend on the other device.";
+			if (sub == NEARBY) return "Nobody yet. Open Bshare on the other handheld, on the same Wi-Fi.";
 			if (sub == FILES || sub == LOCATION) return "An empty folder.";
 			return "";
 		}
@@ -831,7 +857,7 @@ namespace banana
 			switch (sub)
 			{
 			case HOME: case OPTIONS:
-				a = !cur ? "" : cur->kind == K_BACKGROUND || cur->kind == K_REQPIN || cur->kind == K_MYPIN ? "Change" : cur->kind == K_ABOUT ? "" : "Open";
+				a = !cur ? "" : cur->kind == K_BACKGROUND || cur->kind == K_REQPIN || cur->kind == K_MYPIN || cur->kind == K_PLAYING ? "Change" : cur->kind == K_ABOUT ? "" : "Open";
 				break;
 			case RECEIVE: a = !cur ? "" : cur->kind == K_ACCEPT ? "Accept" : cur->kind == K_DECLINE ? "Decline" : "Choose"; break;
 			case LOCATION: a = !cur ? "" : cur->kind == K_HERE ? "Choose" : "Open"; break;
@@ -840,6 +866,7 @@ namespace banana
 				a = !cur ? "" : cur->kind == K_GO ? "Send" : cur->kind == K_SENDING ? "Open" : "Choose";
 				break;
 			case DEVICES: a = cur ? "Choose" : ""; break;
+			case NEARBY: a = cur ? "Send" : ""; break;
 			case FILES:
 				if (!dir.empty()) cs.push_back({ Key::Y, "Y", "Pick folder" });
 				cs.push_back({ Key::START, "START", "Done" });

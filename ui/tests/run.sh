@@ -1348,7 +1348,7 @@ PY
     # closed to Ask
     run_bs "homeid bshare; press a; wait 1; shot bs-home; press down; press a; shot bs-send; press a; shot bs-devices; press a; \
         press down; press a; press a; press down; press a; press a; press a; shot bs-files; press start; shot bs-send-ready; press start; wait 1; \
-        shot bs-status; press b; press b; press down; press a; press right; shot bs-options; press down; press a; shot bs-options-pin"
+        shot bs-status; press b; press b; press down; press down; press a; press right; shot bs-options; press down; press a; shot bs-options-pin"
     for i in $(seq 30); do grep -q "^send " "$BRUN/args" && break; sleep 0.1; done    # (the helper started on its own)
     grep -q "^send mac-fp $FX/roms/gb/Pocket Peel.gb$" "$BRUN/args" || { echo "FAIL $size: bshare: no send to My Mac: $(cat "$BRUN/args")"; fail=1; }
     grep -q '^bshare_receive = ask$' "$FX/data/settings.conf" || { echo "FAIL $size: bshare: Options' Receive when closed didn't turn to Ask"; fail=1; }
@@ -1356,6 +1356,13 @@ PY
         { echo "FAIL $size: bshare: Options' Require PIN didn't turn on with a PIN: $(grep '^bshare_' "$FX/data/settings.conf")"; fail=1; }
     grep -q "^serve$" "$BRUN/args" || { echo "FAIL $size: bshare: the helper wasn't started to serve"; fail=1; }
     sed -i '/^bshare_/d' "$FX/data/settings.conf"
+    # Nearby players: the handhelds seen, with their games (a phone isn't one); Options' Show what I play turned on
+    cp "$BRUN/bshare-peers" "$BRUN/peers.kept"
+    printf 'ds-fp\t10.0.0.7\t53317\thttp\tAnna\tRG DS\tmobile\t1\tBanana Kart DS\nds2-fp\t10.0.0.8\t53317\thttp\tSam\tRG DS Plus\tmobile\t1\t\n' >> "$BRUN/bshare-peers"
+    run_bs "homeid bshare; press a; wait 1; press down; press down; shot bs-nearby-home; press a; shot bs-nearby; press down; press a; shot bs-nearby-send; press b; \
+        press down; press a; press down; press down; press a; shot bs-options-playing"
+    grep -q '^bshare_playing = on$' "$FX/data/settings.conf" || { echo "FAIL $size: bshare: Show what I play didn't turn on"; fail=1; }
+    mv "$BRUN/peers.kept" "$BRUN/bshare-peers"; sed -i '/^bshare_/d' "$FX/data/settings.conf"
     # a device that asks for a PIN (LocalSend's Require PIN): the helper says "pin", the keyboard comes up on its own,
     # the PIN typed and START: the same file sent again with it
     : > "$BRUN/args"; rm -f "$BRUN/bshare-send"
