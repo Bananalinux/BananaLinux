@@ -110,9 +110,12 @@ data || {
     echo "${DISK}p4 could not be mounted" > /run/banana/data-failed
 }
 /usr/libexec/banana/data-layout
-# No saved profile is a no-op. A late pad probe is retried before the menu.
-/usr/libexec/banana/gamepad-calibration load >> /run/banana/gamepad-restore.log 2>&1 ||
-    logger -t banana "Gamepad calibration pending; retrying before the menu"
+# the sticks' saved calibration (Settings > System > Stick calibration). Only with one saved: the helper is Python, and
+# starting it for nothing would slow every boot. A pad that shows up late is tried again before the menu
+if grep -qs '^[34] ' /data/banana/gamepad-calibration-physical.conf; then
+    /usr/libexec/banana/gamepad-calibration load >> /run/banana/gamepad-restore.log 2>&1 ||
+        logger -t banana "Gamepad calibration pending; retrying before the menu"
+fi
 # a machine id of the card's own (#174): the image had none, so every handheld was the same machine to a program that
 # asks - BananaDS makes the DS's network address from it, and two handhelds in one game need two. Made once and kept on
 # the card; /etc/machine-id (the root is read-only) points at the copy in /run

@@ -177,10 +177,12 @@ namespace banana
 			while (stickCount == 1 && stickRow == RightDeadzone);
 			return MOVED;
 		}
-		if ((k == Key::L || k == Key::R) && stickReady &&
+		// (Left and Right as on every other row with arrows; L and R as well)
+		const bool less = k == Key::L || k == Key::LEFT, more = k == Key::R || k == Key::RIGHT;
+		if ((less || more) && stickReady &&
 		    (stickRow == LeftDeadzone || stickRow == RightDeadzone)) {
 			int& dead = stickProfile.dead[stickRow - LeftDeadzone];
-			const int value = std::clamp(dead + (k == Key::L ? -1 : 1), 0, kMaxDead);
+			const int value = std::clamp(dead + (less ? -1 : 1), 0, kMaxDead);
 			stickDirty |= value != dead;
 			dead = value;
 			return MOVED;
@@ -199,7 +201,7 @@ namespace banana
 			else stickPage = SC_PICK_DIRECTION;
 			break;
 		case LeftDeadzone: case RightDeadzone:
-			stickNotice = stickReady ? "Use L and R to adjust the deadzone." : "Measure center and range first.";
+			stickNotice = stickReady ? "Left and Right change the deadzone." : "Measure center and range first.";
 			break;
 		case Save:
 			if (stickReady && stickDirty) stickPage = SC_CONFIRM_SAVE;

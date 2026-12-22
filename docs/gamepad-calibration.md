@@ -4,7 +4,7 @@ This is for the built-in sticks on RG DS and RG DS Plus. It does not change exte
 
 1. Open **Settings → System → Stick calibration**.
 2. Choose **Center and range**. Leave the requested sticks at rest while their centre is captured, then move them through their full range and press A to review. **Fine-tune directions** is optional; it samples eight directions independently.
-3. Use the live preview to check neutral and travel. Adjust the deadzone with L/R if needed, then select **Save and apply** and confirm. B cancels without writing.
+3. Use the live preview to check neutral and travel. Adjust the deadzone with Left/Right (or L/R) if needed, then select **Save and apply** and confirm. B cancels without writing.
 4. Choose **Restore automatic calibration** and confirm to reset the built-in sticks.
 
 ## What survives a restart
