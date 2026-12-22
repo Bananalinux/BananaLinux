@@ -872,7 +872,7 @@ namespace banana
 			add(PS, "gamepad", "Rewind", "F + L2 held plays a game backwards, to try a jump again.",
 				menu, "ra_rewind", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "No rewind, nothing extra to do for each frame.",
-				"Games run in RetroArch. Not for N64, PlayStation, DOS and Commodore 64, nor with Hardcore achievements. If a game slows down, turn it off." };
+				"Games run in RetroArch. Not with Frontend set to BananaFront, not for N64, PlayStation, DOS and Commodore 64, nor with Hardcore achievements. If a game slows down, turn it off." };
 			// (#219: RetroArch's own key, which BananaFront follows too - its in-game switch is forgotten at the next
 			// start, and nothing in the menu set it; Screen border has the picture's size to itself while it is on)
 			add(PS, "picture", "Integer scaling", "Whether the picture is a whole multiple of the game's size.",
