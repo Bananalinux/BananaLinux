@@ -311,8 +311,14 @@ namespace banana
 
 	std::string settingDefault(const std::string& key)
 	{
-		std::map<std::string, std::string> t;
-		readConf("/etc/banana/settings.conf", t);
+		// read once: Settings asks for every row's, and the whole file was read again for each, 900 times at every open
+		// (most of the wait, #552). It is on the read-only root: another one comes only with a restart
+		static const std::map<std::string, std::string> t = []
+		{
+			std::map<std::string, std::string> m;
+			readConf("/etc/banana/settings.conf", m);
+			return m;
+		}();
 		auto it = t.find(key);
 		return it == t.end() ? defaultFor(key) : it->second;
 	}
