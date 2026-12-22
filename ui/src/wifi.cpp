@@ -89,7 +89,13 @@ namespace banana
 				if (eq == std::string::npos) continue;
 				std::string k = ln.substr(0, eq), v = trim(ln.substr(eq + 1));
 				if (k == "wpa_state") s.state = v;
-				else if (k == "ssid") s.ssid = unescape(v);
+				else if (k == "ssid")
+				{
+					// (its spaces are the name's, as parseScan keeps them: "Cafe " trimmed was never the one being joined)
+					std::string raw = ln.substr(eq + 1);
+					while (!raw.empty() && raw.back() == '\r') raw.pop_back();
+					s.ssid = unescape(raw);
+				}
 				else if (k == "ip_address") s.ip = v;
 			}
 			s.connected = s.state == "COMPLETED";

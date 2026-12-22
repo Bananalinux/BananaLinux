@@ -108,6 +108,8 @@ make -s -C "$HERE" tests/kms-retry-test >/dev/null && "$HERE/tests/kms-retry-tes
 make -s -C "$HERE" tests/colors-test >/dev/null && "$HERE/tests/colors-test" "$OUT" 2> "$OUT/colors-test.log" || { echo "FAIL the screen colours' file: $(grep FAIL "$OUT/colors-test.log" | head -3)"; fail=1; }
 # settings.conf made whole at the start: Swap A/B and X/Y, two rows now (#343), as a card from before had it
 make -s -C "$HERE" tests/settings-test >/dev/null && "$HERE/tests/settings-test" 2> "$OUT/settings-test.log" || { echo "FAIL settings.conf at the start: $(grep FAIL "$OUT/settings-test.log" | head -3)"; fail=1; }
+# a network's name with spaces at its ends: the same in the list and once joined
+make -s -C "$HERE" tests/wifi-test >/dev/null && "$HERE/tests/wifi-test" 2> "$OUT/wifi-test.log" || { echo "FAIL the Wi-Fi's names: $(grep FAIL "$OUT/wifi-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/stick-calibration-test >/dev/null && "$HERE/tests/stick-calibration-test" 2> "$OUT/stick-calibration-test.log" || { echo "FAIL stick calibration: $(head -3 "$OUT/stick-calibration-test.log")"; fail=1; }
 # the entries Settings > System > Apps in play time leaves out (#348): apps, not games or ports
 make -s -C "$HERE" tests/playtime-test >/dev/null && "$HERE/tests/playtime-test" 2> "$OUT/playtime-test.log" || { echo "FAIL apps in play time: $(grep FAIL "$OUT/playtime-test.log" | head -3)"; fail=1; }

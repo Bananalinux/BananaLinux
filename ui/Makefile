@@ -197,6 +197,10 @@ tests/lang-test: tests/lang-test.cpp $(OBJ_DIR)/src/lang.o src/lang.h
 tests/settings-test: tests/settings-test.cpp $(OBJ_DIR)/src/settings_defaults.o src/settings_defaults.h src/settings_storage.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/settings-test.cpp $(OBJ_DIR)/src/settings_defaults.o
 
+# a network's name in the scan and in the connection's state (tests/run.sh runs it)
+tests/wifi-test: tests/wifi-test.cpp $(OBJ_DIR)/src/wifi.o src/wifi.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/wifi-test.cpp $(OBJ_DIR)/src/wifi.o -lpthread
+
 # the built-in stick calibration UI's stable ADC and draft capture logic (tests/run.sh runs it)
 tests/stick-calibration-test: tests/stick-calibration-test.cpp src/gamepad_calibration.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/stick-calibration-test.cpp
@@ -262,7 +266,7 @@ install:
 clean:
 	rm -rf obj rc-obj
 	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/stick-calibration-test tests/playtime-test tests/away-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/stick-calibration-test tests/wifi-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
 
