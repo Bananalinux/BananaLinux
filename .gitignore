@@ -51,6 +51,7 @@ ui/tests/nds-romfile-test
 /ui/tests/textfile-test
 /ui/tests/json-test
 /ui/tests/tools-test
+/ui/tests/stick-calibration-test
 /ui/libasound_module_pcm_banana_eq.so
 /ui/tests/ach-test
 /ui/tests/kms-retry-test

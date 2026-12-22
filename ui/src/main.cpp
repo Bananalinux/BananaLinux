@@ -3274,7 +3274,7 @@ int main(int argc, char** argv)
 			else if (ev.type == InputEvent::TOUCH_MOVE) { if (ev.screen == 1 && settingsView.touchMove(ev.x, ev.y)) dirty = true; }
 			else if (ev.type == InputEvent::TOUCH_UP && ev.screen == 1) applySettings(settingsView.touch(ev.x, ev.y, false));
 			else if (ev.type == InputEvent::RELEASE) { if (rep.key == ev.key) rep.key = Key::NONE; }
-			else if (ev.type == InputEvent::PRESS)
+			else if (ev.type == InputEvent::PRESS && !(ev.stick && settingsView.stickOnlyShown()))
 			{
 				applySettings(settingsView.press(ev.key));
 				if (ev.key == Key::UP || ev.key == Key::DOWN || ev.key == Key::LEFT || ev.key == Key::RIGHT)

@@ -217,7 +217,7 @@ namespace banana
 					if (dir == dv->stickDir[a]) continue;
 					Key neg = a ? Key::UP : Key::LEFT, pos = a ? Key::DOWN : Key::RIGHT;
 					if (dv->stickDir[a] != 0) { InputEvent o; o.type = InputEvent::RELEASE; o.key = dv->stickDir[a] < 0 ? neg : pos; sink1(o, e); }
-					if (dir != 0) { InputEvent o; o.type = InputEvent::PRESS; o.key = dir < 0 ? neg : pos; sink1(o, e); }
+					if (dir != 0) { InputEvent o; o.type = InputEvent::PRESS; o.stick = true; o.key = dir < 0 ? neg : pos; sink1(o, e); }
 					dv->stickDir[a] = dir;
 				}
 				else if (e.type == EV_ABS && (e.code == ABS_HAT0X || e.code == ABS_HAT0Y))

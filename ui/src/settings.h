@@ -212,6 +212,8 @@ namespace banana
 		// the display's colour table (main: Display::setColors), for Screen colours: off while its page is up, the saved
 		// values when it closes
 		std::function<std::string(const ScreenColors&)> setColors;	// "" when it took, else why not
+		// Stick calibration is open: the stick is being tried out there, its directions aren't presses
+		bool stickOnlyShown() const { return mOpen && page == STICKCAL; }
 		bool colorsOpen() const { return mOpen && page == COLORS; }
 		std::string searchText;
 		std::function<int(const std::string&)> searchCount;

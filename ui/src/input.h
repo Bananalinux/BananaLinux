@@ -17,6 +17,7 @@ namespace banana
 		int code = 0;			// the evdev code of a button (L2 and L, back: the game panel's Companion button)
 		int screen = 1;
 		float x = 0, y = 0;		// panel px
+		bool stick = false;		// a direction the left stick made, not the d-pad (Stick calibration's preview moves neither row nor deadzone)
 		double t = 0;			// when the kernel had it: CLOCK_MONOTONIC ms (BANANA_FRAME_STATS's press-to-panel delay)
 	};
 
