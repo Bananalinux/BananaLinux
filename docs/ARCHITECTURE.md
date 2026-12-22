@@ -186,6 +186,17 @@ home row again on the tile; X resumes the group's last game from inside the grou
 system's list. A game started by its path (the resume after a power-off, the launch file) opens its group's row first.
 One system alone in its group is its own tile, a group with none has no tile.
 
+**Tools** (the shelf's tile, `run = banana:tools`: one of the menu's own pages, `src/settings_tools.cpp`): a calculator, a
+stopwatch and a timer, notes, a drawing book of twelve pages that also plays as a flipbook, Snake and the sliding tiles.
+What they work out is in `src/tools.h`, with no drawing or files in it (`tests/tools-test.cpp`). Their files are in
+`/data/banana/tools`, each written whole beside its place and renamed: `notes.txt` (a line a note, `[x] ` first once it is
+done), `drawing.bin` (a line saying what it is, then 150x90 cells a page; a file that isn't one is kept as
+`drawing.unread.bin`), `scores.conf`. SELECT in a drawing saves the page to `/data/screenshots`. The timer rings from
+the menu's loop, whatever page is open; the clocks are the kernel's monotonic one, which stands still in sleep.
+
+**Quick settings** (X on Settings' groups, the same file): the volume, both screens' brightness, Wi-Fi and Bluetooth in one
+list. Each row is the page's own item found by its key, so a change goes through the same `change()`.
+
 **Files** (the shelf's tile, `run = banana:files` in systems.conf: one of the menu's own pages, not a program; A or
 X on the tile opens it, and so does a launch of its entry, by touch or from the Carts and layout themes; a user's
 `banana/systems.conf` without `[files]` gets it from the library all the same): the cards' folders and files, the
@@ -719,8 +730,8 @@ fewer drivers; the modules are Wi-Fi, the GPU, xpad, file sharing, Bluetooth (lo
 for QEMU. Wi-Fi's scans back off to one every five minutes when no
 known network is in reach. Buildroot builds everything with `-O2` for the Cortex-A55, without the stack protector
 in every function and without eager symbol binding at start: a single-user game device gets the cycles instead.
-RetroArch runs with two swapchain images and nothing behind the game (no rewind buffer, no run-ahead, no shader
-pass, no save-state thumbnails). `tools/qemu-boot.sh` measures all of this from inside the VM over SSH
+RetroArch runs with two swapchain images and nothing behind the game (no rewind buffer unless Settings > Other systems >
+Picture & sound > Rewind is on, no run-ahead, no shader pass, no save-state thumbnails). `tools/qemu-boot.sh` measures all of this from inside the VM over SSH
 (`resources-*.txt`: memory, each program's own, the CPUs' idle share).
 
 ## The rest of the hardware

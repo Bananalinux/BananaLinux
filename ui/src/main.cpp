@@ -506,6 +506,7 @@ static bool openPage(Settings& st, const std::string& page)
 {
 	if (page == "files") { st.openFiles(); return true; }
 	if (page == "bshare") { st.openBshare(); return true; }
+	if (page == "tools") { st.openTools(); return true; }
 	return false;
 }
 
@@ -1752,7 +1753,12 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			int scr = 1; float x = 0, y = 0;
 			cs >> scr >> x >> y;
 			float k = o.h / 480.0f;
-			if (op == "touchdown")
+			if (settings.isOpen() && scr == 1)
+			{
+				if (op == "touchmove") logf("touchmove %.0f %.0f: %s", x, y, settings.touchMove(x * k, y * k) ? "used" : "unused");
+				else logf("%s %.0f %.0f: settings result %d", op.c_str(), x, y, (int)settings.touch(x * k, y * k, op == "touchdown"));
+			}
+			else if (op == "touchdown")
 			{
 				settle(); ui.render();
 				logf("touchdown %.0f %.0f: %s", x, y, ui.touch(scr, x * k, y * k, true) ? "used" : "unused");
@@ -3264,7 +3270,8 @@ int main(int argc, char** argv)
 		if (settingsView.isOpen())
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) settingsView.touch(ev.x, ev.y, true);
+			if (ev.type == InputEvent::TOUCH_DOWN && ev.screen == 1) { if (settingsView.touch(ev.x, ev.y, true) != Settings::NONE) dirty = true; }
+			else if (ev.type == InputEvent::TOUCH_MOVE) { if (ev.screen == 1 && settingsView.touchMove(ev.x, ev.y)) dirty = true; }
 			else if (ev.type == InputEvent::TOUCH_UP && ev.screen == 1) applySettings(settingsView.touch(ev.x, ev.y, false));
 			else if (ev.type == InputEvent::RELEASE) { if (rep.key == ev.key) rep.key = Key::NONE; }
 			else if (ev.type == InputEvent::PRESS)
@@ -4431,6 +4438,11 @@ int main(int argc, char** argv)
 			}
 		}
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; sound.play("notify"); }
+		{
+			// Tools' timer: over the menu's pages too; one that ended during a game rings when the game does
+			std::lock_guard<std::mutex> l(worker.uiLock);
+			if (settingsView.timerRang(now)) { events.show("The timer is done", "", 1, 0xffb340, now); logf("notice: the timer is done"); dirty = true; sound.play("notify"); }
+		}
 		if (events.check(now)) { logf("notice: %s", events.title.c_str()); recordEvent("notice", "%s", events.title.c_str()); dirty = true; sound.play("notify"); }
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; }
 		if (gameEnd.check(now)) { logf("notice: %s: %s", gameEnd.title.c_str(), gameEnd.body.c_str()); dirty = true; }
@@ -4488,6 +4500,7 @@ int main(int argc, char** argv)
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			timeout = want || drawn ? -1 : (settingsView.isOpen() ? settingsView.nextWake(now) : ui->nextWake());	// a frame is wanted: the flip event wakes us
 			if (!want && !drawn && !settingsView.isOpen() && (settingsView.syncWaitsForWifi() || settingsView.watchesSync())) timeout = timeout < 0 ? 250 : std::min(timeout, 250);
+			if (int tw = settingsView.toolsWake(now); !want && !drawn && tw >= 0 && (timeout < 0 || tw < timeout)) timeout = tw;
 		}
 		if (want && !drawn && !disp.flipPending())	// ...unless no flip is pending: then the end of the quiet refresh
 			timeout = std::max(1, (int)(quietUntil - nowMs() + 0.999));

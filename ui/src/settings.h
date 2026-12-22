@@ -67,6 +67,10 @@ namespace banana
 		void close();
 		// the shelf's Files tile: the cards' folders and files, copied, moved, renamed and deleted (settings_files.cpp)
 		void openFiles();
+		void openTools();	// the shelf's Tools tile
+		// Tools' timer came to its end (once): the host rings and says so, whatever is on the screens
+		bool timerRang(double nowMs);
+		int toolsWake(double nowMs) const;	// ms until the timer rings or the open tool moves, -1 for neither
 		// the headless test's Files jobs on their own thread, as on the handheld (BANANA_FILES_ASYNC; else in sync mode
 		// they are done at once)
 		bool filesAsync = false;
@@ -220,6 +224,7 @@ namespace banana
 		std::function<void()> wakeHost;
 		Result press(Key k);
 		Result touch(float x, float y, bool down);	// bottom panel, device px
+		bool touchMove(float x, float y);	// a finger held down and moving (Tools' drawing); true when it wants a frame
 		void render();
 		// the textures the pages keep (the headless test's mem): their entries, the bytes they hold, the byte budget
 		struct CacheStats { size_t entries = 0, bytes = 0, budget = 0; };
@@ -297,7 +302,7 @@ namespace banana
 		std::vector<std::pair<std::string, std::string>> aboutFacts;
 
 		// the Wi-Fi pages: the networks around, and the keyboard for a password (settings-wifi.cpp)
-		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL } page = LIST;
+		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES, STICKCAL, TOOLS, QUICK } page = LIST;
 		// Home server > Choose games: the server's games (banana-sync games), a system at a time, ticked to sync
 		struct PickGame { std::string sys, key, title, failed; long long bytes = 0; bool on = false, there = false; };	// failed: why its download didn't come (Get games)
 		std::vector<PickGame> pickGames;
@@ -466,7 +471,7 @@ namespace banana
 		void renderGame();
 		// the keyboard types a text for a purpose: a Wi-Fi password, or an account's name or password
 		// (banana/accounts.conf: RetroAchievements for DraStic and RetroArch, ScreenScraper for the scraper to come)
-		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER } entry = ENTRY_WIFI;
+		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER, ENTRY_NOTE } entry = ENTRY_WIFI;
 		std::string entryTitle, entrySub;
 		std::string entryHelp;		// what the keyboard is for, when the purpose says it itself (Files' names, Bshare's PINs)
 		size_t entryMax = 63;		// the longest text (Wi-Fi's 63; a path or an address is longer)
@@ -581,6 +586,24 @@ namespace banana
 		Result pressStickCalibration(Key k);
 		Result touchStickCalibration(float cx, float cy);
 		void renderStickCalibration();
+
+		// the Tools page (settings_tools.cpp): its state is made when it is first opened and kept until the menu ends
+		struct Tools;
+		std::shared_ptr<Tools> tl;
+		void closeTools();
+		Result pressTools(Key k);
+		bool toolsTouchDown(float cx, float cy);
+		Result touchTools(float cx, float cy);
+		void renderTools();
+		bool updateTools(double t);
+		Result finishNote();
+		// Quick settings (settings_tools.cpp): X on the groups
+		int quickSel = 0;
+		int quickItem(int row) const;	// a row's place in items, -1 past the last one
+		void openQuick();
+		Result pressQuick(Key k);
+		Result touchQuick(float cx, float cy);
+		void renderQuick();
 
 		void openEq();
 		void eqLive(const speakereq::State& s);
@@ -1085,6 +1108,7 @@ namespace banana
 		// right. Drawn and tapped from the same list, so a tap presses the chip it is on (or the nearest one).
 		struct Chip { Key key; std::string face, label; bool right = false; };
 		void drawChips(const std::vector<Chip>& cs);
+		std::vector<Chip> groupChips();		// the groups' buttons
 		std::vector<Chip> homeChips();		// the Home server pages' buttons
 		Key chipAt(const std::vector<Chip>& cs, float x);	// Key::NONE with no chips
 		std::vector<float> chipXs(const std::vector<Chip>& cs, std::vector<float>& ws);

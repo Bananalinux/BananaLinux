@@ -91,6 +91,8 @@ make -s -C "$HERE" tests/pbp-test >/dev/null && "$HERE/tests/pbp-test" "$OUT" 2>
 make -s -C "$HERE" tests/input-test >/dev/null && "$HERE/tests/input-test" 2> "$OUT/input-test.log" || { echo "FAIL the stick: $(grep FAIL "$OUT/input-test.log" | head -3)"; fail=1; }
 # the reader's text: encodings, line ends, a file that isn't text, the wrap
 make -s -C "$HERE" tests/textfile-test >/dev/null && "$HERE/tests/textfile-test" 2> "$OUT/textfile-test.log" || { echo "FAIL the reader's text: $(grep FAIL "$OUT/textfile-test.log" | head -3)"; fail=1; }
+# the Tools page's sums, clocks, drawing book and games
+make -s -C "$HERE" tests/tools-test >/dev/null && "$HERE/tests/tools-test" 2> "$OUT/tools-test.log" || { echo "FAIL the tools' unit test:"; cat "$OUT/tools-test.log"; fail=1; }
 # the JSON reader's strings: a \u escape that isn't four hex digits refused, a surrogate alone read as U+FFFD
 make -s -C "$HERE" tests/json-test >/dev/null && "$HERE/tests/json-test" 2> "$OUT/json-test.log" || { echo "FAIL the JSON reader's strings: $(grep FAIL "$OUT/json-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/gbarun-test >/dev/null && "$HERE/tests/gbarun-test" 2> "$OUT/gbarun-test.log" || { echo "FAIL the Game Boy Advance line beside GBA DS: $(grep FAIL "$OUT/gbarun-test.log" | head -3)"; fail=1; }
@@ -930,6 +932,8 @@ EOF
     . "$HERE/tests/setup.sh"
     # the reader: text files from Files, a game's guide from its page (#173, #203)
     . "$HERE/tests/reader.sh"
+    # the Tools page and Quick settings
+    . "$HERE/tests/tools.sh"
     # each view drew something of its own (not the same frame again)
     # (a ROM not supported: the tiles have no tabs and a battle leaves them be, so pk-game, pk-team and pk-battle match)
     for pair in "pk-party pk-game" "pk-party zh-pk-party"; do

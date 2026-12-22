@@ -840,6 +840,10 @@ namespace banana
 			add(PS, "picture", "VSync", "Whether frames wait for the screen's refresh.",
 				menu, "ra_vsync", { "On", "Off" }, { "on", "off" });
 			items.back().hints = { "Nothing tears.", "Games run as fast as they can. The screen can show a half-drawn frame." };
+			add(PS, "gamepad", "Rewind", "F + L2 held plays a game backwards, to try a jump again.",
+				menu, "ra_rewind", { "Off", "On" }, { "off", "on" });
+			items.back().hints = { "No rewind, nothing extra to do for each frame.",
+				"Games run in RetroArch. Not for N64, PlayStation, DOS and Commodore 64, nor with Hardcore achievements. If a game slows down, turn it off." };
 			// (#219: RetroArch's own key, which BananaFront follows too - its in-game switch is forgotten at the next
 			// start, and nothing in the menu set it; Screen border has the picture's size to itself while it is on)
 			add(PS, "picture", "Integer scaling", "Whether the picture is a whole multiple of the game's size.",
@@ -1578,6 +1582,7 @@ namespace banana
 		page = LIST;
 		wizard = false;
 		closeBshare();
+		closeTools();	// (a drawing not on the card yet)
 		closeServers();	// (banana-fetch's session: its answers wake the loop through the worker's eventfd)
 		if (achLoader) achLoader->stop();	// (the Achievements page's threads end after what they are doing)
 		achLoader.reset();
@@ -2065,6 +2070,8 @@ namespace banana
 		if (page == COLORS) return pressColors(k);
 		if (page == SPEAKEREQ) return pressEq(k);
 		if (page == STICKCAL) return pressStickCalibration(k);
+		if (page == TOOLS) return pressTools(k);
+		if (page == QUICK) return pressQuick(k);
 		if (page == UPDATES) return pressUpdates(k);
 		if (page == SETUP) return pressSetup(k);
 		if (page == THEMES) return pressThemes(k);
@@ -2288,6 +2295,7 @@ namespace banana
 			if (items[sel].kind == Item::INFO) refreshInfo();
 			return MOVED;
 		case Key::Y: openPower(); return MOVED;	// Sleep, Restart, Shut down
+		case Key::X: openQuick(); return MOVED;
 		case Key::B: case Key::START: mOpen = false; return CLOSED;
 		default: return NONE;
 		}
@@ -2296,7 +2304,7 @@ namespace banana
 	Settings::Result Settings::touch(float x, float y, bool down)
 	{
 		float cx = x / s, cy = y / s;
-		if (down) { downX = cx; downY = cy; downOnRow = true; return NONE; }
+		if (down) { downX = cx; downY = cy; downOnRow = true; return toolsTouchDown(cx, cy) ? MOVED : NONE; }
 		if (!downOnRow) return NONE;
 		downOnRow = false;
 		if (hotAsk)
@@ -2327,6 +2335,8 @@ namespace banana
 		if (page == COLORS) return touchColors(cx, cy);
 		if (page == SPEAKEREQ) return touchEq(cx, cy);
 		if (page == STICKCAL) return touchStickCalibration(cx, cy);
+		if (page == TOOLS) return touchTools(cx, cy);
+		if (page == QUICK) return touchQuick(cx, cy);
 		if (page == THEMES) return touchThemes(cx, cy);
 		if (page == CREDITS) { if (downY >= 418 && downY <= 466 && downX < 320) return pressCredits(Key::B); return NONE; }
 		if (page == PICKGAMES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressPickGames(Key::B); return NONE; }
@@ -2376,7 +2386,7 @@ namespace banana
 		}
 		if (inGroups)
 		{
-			if (downY >= 418 && downY <= 466) return pressGroups(downX < 220 ? Key::B : downX < 420 ? Key::Y : Key::A);
+			if (downY >= 418 && downY <= 466) return pressGroups(chipAt(groupChips(), downX));
 			for (int g = 0; g < gridCount(); g++)
 			{
 				float x = 18 + (g % 3) * 204, y = 82 + (g / 3) * 166;
@@ -3091,6 +3101,15 @@ namespace banana
 		aMoving = animating();
 	}
 
+	// (Quick settings: the volume, brightness and radios at once; Power: Sleep, Restart, Shut down)
+	std::vector<Settings::Chip> Settings::groupChips()
+	{
+		std::vector<Chip> cs{ { Key::B, "B", "Close" }, { Key::X, "X", "Quick" } };
+		if (powerGroup() >= 0) cs.push_back({ Key::Y, "Y", "Power" });
+		cs.push_back({ Key::A, "A", "Open", true });
+		return cs;
+	}
+
 	void Settings::renderGroups()
 	{
 		SPal p = pal(light);
@@ -3156,15 +3175,7 @@ namespace banana
 			if (text(hint, false, 14, 0, 0, p.muted, false, 0, true) > 176) hint = groupHint(g, 1);
 			centred(hint, false, 14, y + 114, 176, on ? p.onPickAccent : p.muted);
 		}
-		float bw = faceWidth("B", "Close");
-		face("B", "Close", 18, bw);
-		if (powerGroup() >= 0)
-		{
-			float yw = faceWidth("Y", "Power");
-			face("Y", "Power", 320 - yw / 2, yw);	// Sleep, Restart, Shut down
-		}
-		float aw = faceWidth("A", "Open");
-		face("A", "Open", 622 - aw, aw);
+		drawChips(groupChips());
 		be->endScreen();
 	}
 
@@ -3351,6 +3362,8 @@ namespace banana
 		if (page == COLORS) { renderColors(); return; }
 		if (page == SPEAKEREQ) { renderEq(); return; }
 		if (page == STICKCAL) { renderStickCalibration(); return; }
+		if (page == TOOLS) { renderTools(); return; }
+		if (page == QUICK) { renderQuick(); return; }
 		if (page == UPDATES) { renderUpdates(); return; }
 		if (page == SETUP) { renderSetup(); return; }
 		if (page == THEMES) { renderThemes(); return; }
@@ -3608,6 +3621,7 @@ namespace banana
 	// the rows of the page in view that show the volume or a backlight: the hardware keys change those behind them (#362)
 	bool Settings::levelsShowing() const
 	{
+		if (mOpen && page == QUICK) return true;
 		if (!mOpen || page != LIST || inGroups || sel < 0 || sel >= (int)items.size()) return false;
 		for (const auto& it : items)
 			if (it.section == items[sel].section && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS)) return true;
@@ -3632,6 +3646,7 @@ namespace banana
 		waited |= pollGetRestart();
 		if (!mOpen) return false;
 		bool levels = page == STICKCAL && updateStickCalibration(t);
+		levels |= updateTools(t);
 		if (now >= nextLevels)
 		{
 			// the keys (bananad) move the volume and the backlights while this page is open: read them again each
@@ -3640,7 +3655,7 @@ namespace banana
 			if (levelsShowing())
 			{
 				for (auto& it : items)
-					if (it.section == items[sel].section && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS))
+					if ((page == QUICK || it.section == items[sel].section) && (it.kind == Item::VOLUME || it.kind == Item::BRIGHTNESS))
 					{
 						int was = it.at;
 						load(it);
@@ -3840,6 +3855,8 @@ namespace banana
 		int mine = raCheck ? 200 : toastUntil > t ? std::max(0, (int)(toastUntil - t) + 1) : -1;
 		if (mine >= 0 && (w < 0 || mine < w)) w = mine;
 		if (scraping() && (w < 0 || w > 500)) w = std::max(0, (int)(scrapeNext - t));	// the box art's progress
+		int tw = toolsWake(t);	// Tools' timer, a stopwatch or a game going
+		if (tw >= 0 && (w < 0 || tw < w)) w = tw;
 		int d = fm ? filesWake(t) : -1;	// a Files job's progress
 		if (d >= 0 && (w < 0 || d < w)) w = d;
 		int b = bshareWake(t);	// Bshare's request countdown, a send's progress
@@ -4062,7 +4079,7 @@ namespace banana
 		case Key::SELECT:
 			// Files' names and its servers' fields: back with nothing changed (B takes a character off, and Rename starts with
 			// the whole name)
-			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER) return NONE;
+			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER && entry != ENTRY_NOTE) return NONE;
 			pw.clear();
 			page = entryBack;
 			message.clear();
@@ -4458,7 +4475,7 @@ namespace banana
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
-		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
+		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_NOTE ? "tools" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
 		text(entryTitle, true, 17, 170, 62, p.muted, true, 1.4f);
 		text(fit(entrySub, true, 30, 420), true, 30, 170, 88, p.ink);
 		box("slot", true, 50, 150, 540, 56);
@@ -4574,7 +4591,7 @@ namespace banana
 		std::vector<Chip> cs = { { Key::B, "B", pw.empty() ? "Back" : "Delete" }, { Key::X, "X", "Shift" } };
 		// Files' names: SELECT leaves it as it was, in Y Space's place (five chips don't fit the 640 px row; Y still types
 		// a space, as the Space key and the help say)
-		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
+		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_NOTE) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
 		// a server's address: L's keys that type a piece of an address, named where the buttons are, since only the help
 		// said where they were, in Y Space's place (an address has no spaces)
 		else if (entry == ENTRY_HS_URL) cs.push_back({ Key::L, "L", layer == 2 ? "abc" : ".com, https://" });
@@ -7725,7 +7742,7 @@ namespace banana
 		entryHelp.clear();
 		// (a name on the card: 255 characters on exFAT and FAT32, up to 3 bytes each; files::nameProblem says what it takes)
 		// (a server's address, a start folder, a password: up to 255)
-		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : 63;
+		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : e == ENTRY_NOTE ? 200 : 63;
 		pw = start;
 		layer = 0; krow = 1; kcol = 0;
 		message.clear();
@@ -8033,6 +8050,8 @@ namespace banana
 			return finishBshareEntry();
 		case ENTRY_SERVER:
 			return finishServersEntry();
+		case ENTRY_NOTE:
+			return finishNote();
 		}
 		return NONE;
 	}
