@@ -339,8 +339,9 @@ namespace
 	// systems.conf's games: an extension that is one system's alone -> its folder under roms
 	std::map<std::string, std::string> gameFolders()
 	{
-		std::string path = data + "/banana/systems.conf";
-		std::ifstream f(path);
+		// (the merged list banana-ui-session made, else the image's; never the card's file alone: it holds only what
+		// somebody changed, and with one line for one system in it no game found its folder)
+		std::ifstream f(run + "/systems.conf");
 		if (!f) f.open("/etc/banana/systems.conf");
 		std::map<std::string, std::vector<std::pair<std::string, bool>>> by;	// ext -> (folder, its first ext)
 		std::string l, id, folder;
