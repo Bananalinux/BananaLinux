@@ -312,6 +312,7 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | Dreamcast (RG DS Plus) | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7, downloaded at the first game |
 | Amstrad CPC | Caprice32 |
 | Amiga | PUAE |
+| MSX, MSX2 | blueMSX |
 | Sega Pico | PicoDrive |
 | ScummVM | ScummVM, its core downloaded at the first game |
 | DOS | DOSBox Pure |

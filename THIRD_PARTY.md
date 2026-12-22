@@ -53,6 +53,10 @@ GPL-2.0, its libretro port a non-commercial licence (in its source files' header
 The CPC's firmware is built into it, under Amstrad's long-standing permission for emulators to include the CPC's ROMs
 as long as their copyright messages stay (the CPC's start-up screen shows them). No CPC software is in the image.
 
+blueMSX, the MSX's core (`buildroot/package/libretro-bluemsx`), is GPL-2.0 with parts under BSD-style licences, and
+downloaded at build time. Of the MSX system ROMs in its source only C-BIOS goes into the image (BSD-2-Clause; its text is
+beside it, cbios.txt).
+
 PUAE, the Amiga's core (`buildroot/package/libretro-puae`), is GPL-2.0 and downloaded at build time. The Kickstart
 replacement in it is AROS's (the AROS Public License); no Amiga ROM or software is in the image. ScummVM (GPL-3.0) is
 not in the image either: libretro's build of it is downloaded to the card when the first ScummVM game is started.

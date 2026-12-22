@@ -952,6 +952,18 @@ c64_vice_defaults "$O" "$V"
 check "$(tr '\n' '|' < "$O")" 'vice_drive_sound_emulation = "100%"|vice_autoloadwarp = "tape"|' "repeat migration leaves later option changes alone"
 test -f "$V" || fail "C64 VICE defaults marker written"
 
+echo "run-retroarch: blueMSX's machines go into the BIOS folder, what the card has there stays"
+fn "$L/run-retroarch" bluemsx_files
+MX=$T/msx; mkdir -p "$MX/img/Machines/MSX2+ - C-BIOS" "$MX/img/Databases" "$MX/bios/Databases"
+echo rom > "$MX/img/Machines/MSX2+ - C-BIOS/cbios_main_msx2+.rom"; echo ini > "$MX/img/Machines/MSX2+ - C-BIOS/config.ini"
+echo ours > "$MX/img/Databases/msxromdb.xml"; echo theirs > "$MX/bios/Databases/msxromdb.xml"
+bluemsx_files "$MX/img" "$MX/bios"
+check "$(cat "$MX/bios/Machines/MSX2+ - C-BIOS/cbios_main_msx2+.rom" "$MX/bios/Machines/MSX2+ - C-BIOS/config.ini" | tr '\n' ' ')" "rom ini " "the machine is copied, its folder's name with spaces"
+check "$(cat "$MX/bios/Databases/msxromdb.xml")" "theirs" "the card's own file is kept"
+check "$(find "$MX/bios" -name '*.new' | wc -l)" "0" "no half copy left behind"
+bluemsx_files "$MX/none" "$MX/bios2"
+check "$([ -e "$MX/bios2" ] && echo made)" "" "an image without them: nothing is made"
+
 echo "run-retroarch: what a game cut short after RetroArch saved its settings left in retroarch.cfg is put back"
 # run-retroarch whole, its paths on a made-up card, the helpers it runs as stand-ins; retroarch a stand-in that notes
 # the save folder and state slot it runs with, saves its settings on exit as config_save_on_exit does (the appended

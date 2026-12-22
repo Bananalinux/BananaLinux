@@ -7,6 +7,7 @@ Famicom Disk System disksys.rom, the Lynx lynxboot.img, the PC Engine CD syscard
 colecovision.rom, the Intellivision exec.bin and grom.bin, the Odyssey 2 o2rom.bin, the Neo Geo neogeo.zip.
 Arcade games are FinalBurn Neo's sets, as their short names (sf2.zip): a box-art fetch
 (Settings > System > Box art) names them.
+MSX: cartridges need nothing; disks and tapes need blueMSX's Machines folder, with a real MSX's ROMs, in bios.
 ScummVM: a folder a game in roms/scummvm, its files in it with an empty text file <name>.scummvm beside them. The first
 game started downloads ScummVM (54 MB, Wi-Fi).
 Box art (optional): roms/<system>/media/box/<game file name>.png  (also media/cart, media/label),

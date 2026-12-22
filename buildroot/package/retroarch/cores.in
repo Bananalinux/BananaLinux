@@ -92,6 +92,12 @@ config BR2_PACKAGE_LIBRETRO_CAP32
 	  own on-screen keyboard (L3, or SELECT + START) and the CPC's
 	  firmware built in.
 
+config BR2_PACKAGE_LIBRETRO_BLUEMSX
+	bool "libretro-bluemsx"
+	default y
+	help
+	  MSX and MSX2: blueMSX, with the free C-BIOS for cartridges.
+
 config BR2_PACKAGE_LIBRETRO_PUAE
 	bool "libretro-puae"
 	default y

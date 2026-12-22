@@ -32,6 +32,16 @@ own() {
     printf '%s' "$o"
 }
 
+# blueMSX's machines (C-BIOS) and its list of cartridges, from the image into the BIOS folder, where it looks for them;
+# what the card has stays (a real MSX's ROMs). A copy cut short is only a .new
+#   bluemsx_files <from> <bios folder>
+bluemsx_files() {
+    (cd "$1" 2>/dev/null && find . -type f) | while IFS= read -r f; do
+        [ -f "$2/$f" ] && continue
+        mkdir -p "$2/${f%/*}" && cp "$1/$f" "$2/$f.new" && mv "$2/$f.new" "$2/$f"
+    done
+}
+
 # The Commodore 64 (VICE x64sc, both frontends read its .opt): reSID's "fast" sampling, set once per card (marker
 # c64-resid-fast); a change in the core's options after that is kept. Its default, "resampling", cost 19-21 ms of CPU
 # a frame on the RG DS Plus (2026-11-28, tools/stress-roms/c64): 27 frames a second of 50 and the sound breaking up
@@ -62,6 +72,7 @@ c64_vice_defaults() {
 }
 [ "$BANANA_SYSTEM" = c64 ] && c64_resid_fast "/data/retroarch/config/VICE x64sc/VICE x64sc.opt" /data/banana/.c64-resid-fast &&
     c64_vice_defaults "/data/retroarch/config/VICE x64sc/VICE x64sc.opt" /data/banana/.c64-vice-defaults && sync
+[ "$1" = bluemsx ] && bluemsx_files /usr/share/bluemsx /data/bios
 # Settings > Other systems > Frontend (ra_frontend): BananaOS's own BananaFront instead of RetroArch for the 2D
 # systems (the same cores, saves, states and settings; RetroArch stays as the fallback). Auto: BananaFront only for the
 # systems checked on it (BF_SYSTEMS, both handhelds: stress ROM at least as fast, saves carried over, a game played);

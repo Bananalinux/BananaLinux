@@ -377,6 +377,18 @@ lists for games on several disks and archives of these, from `roms/amiga`.
 - **Buttons:** the pad is the joystick, B fires, A is the second button, X the space bar; the left stick is the mouse,
   L2 and R2 its buttons. SELECT opens the on-screen keyboard. A USB or Bluetooth keyboard is the Amiga's.
 
+## MSX
+
+`[msx]` runs in RetroArch with **blueMSX** (`bluemsx`, package `buildroot/package/libretro-bluemsx`): the MSX, MSX2 and
+MSX2+. Cartridges are `.rom`, `.ri`, `.mx1` and `.mx2`, disks `.dsk`, tapes `.cas`, a game on several disks an `.m3u` list,
+and archives of these, in `roms/msx`.
+
+- **BIOS:** cartridges start on C-BIOS, a free one that comes with the image; `run-retroarch` copies it with blueMSX's
+  list of cartridges into `bios/Machines` and `bios/Databases` at the first game, and never writes over what is there.
+  C-BIOS has no BASIC and no disk: **disks and tapes need a real MSX's ROMs**, blueMSX's own `Machines` folder in `bios/`.
+  With it there, cartridges run on the real one too.
+- **Keyboard:** many games want keys; a USB or Bluetooth keyboard is the MSX's.
+
 ## Sega Pico
 
 `[segapico]` runs on PicoDrive, which tells a Pico cartridge by its header: `.md`, `.bin`, `.gen` or `.pco` in
