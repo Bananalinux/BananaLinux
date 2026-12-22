@@ -1597,6 +1597,15 @@ snesrun() { rm -f "$RCV/bf_ran"; mkdir -p "$RCV/data/roms/snes"; : > "$RCV/data/
     [ -e "$RCV/bf_ran" ] && echo bf || echo ra; }
 printf 'ra_frontend = auto\nra_rewind = off\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "bf" "Frontend Auto: a SNES game in BananaFront"
 printf 'ra_frontend = auto\nra_rewind = on\n' > "$RCV/data/banana/settings.conf"; check "$(snesrun)" "ra" "... with Rewind on in RetroArch, which has it"
+echo "run-bananafront: a core that is only on the card (ScummVM's), as run-retroarch"
+sed -e "s|/data/|$RCV/data/|g" -e "s|/run/banana|$RCV/run/banana|g" -e "s|/usr/libexec/banana|$RCV/none|g" \
+    -e "s|/usr/lib/libretro|$RCV/lr|g" -e "s|/etc/banana|$RCV/etc|g" "$L/run-bananafront" > "$RCV/run-bananafront"
+printf '#!/bin/sh\necho "$*" > "%s/bf_args"\n' "$RCV" > "$RCV/bf"; chmod +x "$RCV/bf"
+mkdir -p "$RCV/data/retroarch/cores"; : > "$RCV/data/retroarch/cores/cardcore_libretro.so"; : > "$RCV/data/roms/Sky.scummvm"
+bfrun() { rm -f "$RCV/bf_args"; BANANA_DRM_LEASE_FD=9 BANANA_SYSTEM=scummvm BANANAFRONT_BIN=$RCV/bf PATH="$RCV/bin:$PATH" \
+    sh "$RCV/run-bananafront" "$1" "$RCV/data/roms/Sky.scummvm" 2>&1 | grep '^no core'; grep -c "$RCV/data/retroarch/cores/cardcore_libretro.so" "$RCV/bf_args" 2>/dev/null; }
+check "$(bfrun cardcore)" "1" "the card's core is started"
+check "$(bfrun nocore)" "no core nocore" "one that is nowhere: said"
 
 echo "run-scummvm: the core fetched once behind the menu, an empty .scummvm file finds the game itself"
 SV=$T/scummvm; mkdir -p "$SV/bin" "$SV/run" "$SV/srv" "$SV/cores" "$SV/img" "$SV/roms/Sky" "$SV/roms/Lost"
