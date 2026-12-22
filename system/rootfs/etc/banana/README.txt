@@ -75,5 +75,7 @@ Threaded 3D), nds-per-game-mic.conf (the microphone).
 A game's own name and sort title (X on any game in the library): banana/game-titles.tsv, one
 "<system>/<game's file> TAB name TAB sort title" a line; scraping box art again leaves it alone. A gamelist.xml's
 <sortname> sorts the game too.
+Players (Settings > System > Players): the saves and states of everyone but the owner are in players/<name>. While one of
+them is picked, saves and states on the network share are that player's; the owner's are back when the owner is picked.
 Logs: banana/logs/. After a crash or a reset, banana/logs/pstore-<boot>/ holds the kernel's own account of the
 boot before: its console's last lines, and the dmesg of a panic or an oops.

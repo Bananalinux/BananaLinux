@@ -95,9 +95,19 @@ namespace banana
 			return value(dataDir + "/parental.conf", "pin").size() == 64;
 		}
 
+		std::string player()
+		{
+			const char* run = getenv("BANANA_RUN");
+			std::ifstream f(std::string(run ? run : "/run/banana") + "/player");
+			std::string n;
+			std::getline(f, n);
+			return trim(n);
+		}
 		bool on(const std::string& dataDir)
 		{
-			return value(dataDir + "/settings.conf", "parental") == "on" && hasPin(dataDir);
+			if (value(dataDir + "/settings.conf", "parental") != "on" || !hasPin(dataDir)) return false;
+			// (For: the other players only. Which one is picked: /run/banana/player, "player" in the image's scripts)
+			return value(dataDir + "/settings.conf", "parental_for") != "players" || !player().empty();
 		}
 
 		bool checkPin(const std::string& dataDir, const std::string& pin)

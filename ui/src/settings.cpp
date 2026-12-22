@@ -518,6 +518,24 @@ namespace banana
 			if (coreInstalled(c.first)) { names.push_back(c.second); values.push_back(c.first); }
 	}
 	// which cores are installed, for every system: Settings builds its rows again when a download changed it
+	// the players on the card (System > Players): the folders in players/, beside banana/
+	static std::vector<std::string> playerNames(const std::string& data)
+	{
+		std::vector<std::string> v;
+		const std::string dir = data.substr(0, data.find_last_of('/')) + "/players";
+		if (DIR* d = opendir(dir.c_str()))
+		{
+			while (dirent* e = readdir(d))
+			{
+				std::string n = e->d_name;
+				struct stat st;
+				if (n[0] != '.' && n.compare(0, 8, "removed-") != 0 && n.size() <= 12 && stat((dir + "/" + n).c_str(), &st) == 0 && S_ISDIR(st.st_mode)) v.push_back(n);
+			}
+			closedir(d);
+		}
+		std::sort(v.begin(), v.end());
+		return v;
+	}
 	static std::string coreSignature()
 	{
 		std::string sig;
@@ -1085,12 +1103,29 @@ namespace banana
 		add(S, "gear", "Second SD card", "Games on the card in the second slot.", menu, "sd2_roms", { "Show its games", "Off" }, { "on", "off" });
 		items.back().hints = { "Its games show with the others while it's in. exFAT or FAT32.", "Its games stay hidden." };
 		add(S, "gear", "Parental controls", "Only the games you allow, and Settings locked by a PIN.", "", "sys_parental", {}, {}, Item::PAGE);
+		// the Players page: each has saves and states of their own (the player script, which says how). The owner is the
+		// card as it always was; the names are the folders in players/
+		add(S, "gear", "Players", "Each player keeps their own saves and states.", "", "sys_players", {}, {}, Item::PAGE);
+		{
+			const char* PL = "Players";
+			std::vector<std::string> names = { "Owner" }, values = { "" };
+			for (auto& n : playerNames(data)) { names.push_back(n); values.push_back(n); }
+			add(PL, "gear", "Playing now", names.size() > 1 ? "Whose saves and states the games use. Settings, favourites and play times are everyone's." : "Add a player to give them saves and states of their own.",
+				"", "player", names, values);
+			add(PL, "gear", "Add a player", "A name for someone else who plays here. Nobody's saves are touched.", "", "player_add", {}, {}, Item::PAGE);
+			for (size_t i = 1; i < names.size(); i++)
+				add(PL, "gear", ("Remove " + names[i]).c_str(), "Takes this player off the list. Their saves stay on the card, in the players folder. Press A twice.",
+					"", ("player-remove-" + names[i]).c_str(), { "" }, { "" }, Item::ACTION);
+		}
 		// the Parental controls page (System > Parental controls; settings_parental.cpp)
 		{
 			const char* PC = "Parental controls";
 			add(PC, "gear", "Parental controls", "Shows only the allowed games, and asks for the PIN before Settings open.",
 				menu, "parental", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "Every game shows, and Settings open freely.", "Only the allowed games. Volume and brightness still work." };
+			add(PC, "gear", "For", "Who the controls are for (System > Players).",
+				menu, "parental_for", { "Everyone", "Other players" }, { "all", "players" });
+			items.back().hints = { "Whoever plays.", "Only while another player than the owner is picked. Going back to the owner asks for the PIN." };
 			add(PC, "gear", "PIN", "The PIN that unlocks Settings while the controls are on. A changes it.", "", "parental_pin", {}, {}, Item::PAGE);
 			add(PC, "gear", "Allowed games", "The games shown while the controls are on. A opens the list.", "", "parental_games", {}, {}, Item::PAGE);
 			add(PC, "gear", "Daily play time", "How long games can be played each day. Warnings come 10 minutes and 1 minute before the end; then the game is saved and closed until tomorrow.",
@@ -1327,6 +1362,13 @@ namespace banana
 
 	void Settings::load(Item& it)
 	{
+		if (it.key == "player")
+		{
+			it.at = 0;
+			const std::string now = parental::player();
+			for (size_t i = 0; i < it.values.size(); i++) if (it.values[i] == now) it.at = (int)i;
+			return;
+		}
 		if (it.key == "ds_language")
 		{
 			std::string v = getConfValue("/data/bananads/bananads.conf", "firmware.language", "");
@@ -1603,6 +1645,26 @@ namespace banana
 	// -o, as bananad's: a ksmbd.mountd the scan starts mustn't keep the lock, or every later scan waits forever (#65)
 	void Settings::sd2Scan() { spawn("/bin/sh", "-c", "flock -o /run/banana/sd2.lock /usr/libexec/banana/sd2 scan </dev/null >/dev/null 2>&1"); }
 
+	bool Settings::playerTool(const std::string& args)
+	{
+		const char* t = getenv("BANANA_PLAYER");	// (the test's: the repo's script with stand-ins for mount)
+		FILE* p = popen((std::string(t && *t ? t : "/usr/libexec/banana/player") + " " + args + " 2>/dev/null").c_str(), "r");
+		std::string out;
+		int rc = -1;
+		if (p) { char ln[256]; while (fgets(ln, sizeof ln, p)) out += ln; rc = pclose(p); }
+		message = rc == 0 ? "" : out.empty() ? "That didn't work: the card may be read-only." : trim(out);
+		return rc == 0;
+	}
+	void Settings::rebuildRows(const std::string& key)
+	{
+		items.clear();
+		build();
+		loadAll();
+		for (size_t i = 0; i < items.size(); i++) if (items[i].key == key) sel = (int)i;
+		top = groupStart(groupOf(sel));
+		if (sel > top + ROWS - 1) top = sel - ROWS + 1;
+	}
+
 	// every row's value read, each file once while the memo lives (RetroArch's retroarch.cfg is ~1500 lines)
 	void Settings::loadAll()
 	{
@@ -1613,7 +1675,10 @@ namespace banana
 	{
 		returnTo.clear();
 		// a core downloaded (or deleted) in RetroArch since the rows were made: a system's emulator row comes or goes
-		if (coreSignature() != coreSig) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
+		// (and a player whose folder was taken off the card, or put there, over file sharing)
+		size_t players = 1;
+		for (auto& it : items) if (it.key == "player") players = it.values.size();
+		if (coreSignature() != coreSig || players != playerNames(data).size() + 1) { items.clear(); groups.clear(); build(); sel = 0; top = 0; }
 		if (groups.empty())
 			for (auto& it : items)
 				if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
@@ -1711,7 +1776,7 @@ namespace banana
 		}
 		if (it.file == data + "/bananad.conf") poke("bananad");
 		if (it.key == "timezone") { setenv("TZ", v.c_str(), 1); tzset(); poke("bananad"); }	// bananad's logs too
-		if (it.key == "parental" || it.key == "parental_minutes") poke("bananad");	// (it counts the play time)
+		if (it.key == "parental" || it.key == "parental_minutes" || it.key == "parental_for") poke("bananad");	// (it counts the play time)
 		if (it.key == "wifi") spawn("/usr/libexec/banana/wifi", v == "on" ? "up" : "down");
 		if (it.key == "bluetooth")
 		{
@@ -1750,6 +1815,7 @@ namespace banana
 				{ "sys_updates", "Updates" },
 				{ "sys_boxart", "Scrape artworks" },
 				{ "art_systems", "Artwork systems" },
+				{ "sys_players", "Players", "player" },
 				{ "sys_parental", "Parental controls", "parental" },
 					{ "boxart_top_sys", "Top screen per system" },
 					{ "boxart_bottom_sys", "Bottom screen per system" },
@@ -1808,6 +1874,7 @@ namespace banana
 			if (it.key == "speaker_eq_page") { openEq(); return MOVED; }
 			if (it.key == "share_account") { startEntry(ENTRY_SMB_USER, "File sharing", "Name", LIST, shareUser()); return MOVED; }
 			if (it.key == "igdb_account") { startEntry(ENTRY_IGDB_ID, "IGDB login", "Twitch app's Client ID", LIST, account("igdb_client_id")); return MOVED; }
+			if (it.key == "player_add") { startEntry(ENTRY_PLAYER, "Add a player", "12 characters at most", LIST); entryHelp = "A types the key, B deletes, X capitals, L symbols, Y a space, START when it is typed, SELECT cancels. Letters, digits, spaces, - and _."; return MOVED; }
 			if (it.key == "ds_name") { startEntry(ENTRY_DS_NAME, "The DS's name", "10 characters at most", LIST, dsName()); return MOVED; }
 			if (it.key == "ra_account") { startEntry(ENTRY_RA_USER, "RetroAchievements", "Account name", LIST, account("ra_user")); return MOVED; }
 			if (it.key == "bt_devices") { openBluetooth(); return MOVED; }
@@ -1883,6 +1950,16 @@ namespace banana
 				if (p) { char ln[256]; while (fgets(ln, sizeof ln, p)) out += ln; if (pclose(p) == 0) return REBOOT; }
 				message = out.empty() ? "The other slot holds no system." : out;
 				return MOVED;
+			}
+			if (it.key.compare(0, 14, "player-remove-") == 0)
+			{
+				armed = -1;
+				const std::string n = it.key.substr(14);
+				const bool playing = parental::player() == n;
+				if (!playerTool("remove " + gamesync::shellQuote(n))) return MOVED;
+				rebuildRows("player_add");
+				toast(n + " removed", "Their saves stay on the card, in players.", 0x6ad07a, 1, 4000);
+				return playing ? SHELVES : MOVED;
 			}
 			if (it.key.compare(0, 10, "nds-reset-") == 0)
 			{
@@ -1968,6 +2045,16 @@ namespace banana
 			armed = -1;
 			return MOVED;
 		}
+		if (it.key == "player")
+		{
+			// (the row stays where it was when the script refuses: a game or a sync still has the saves open)
+			const std::string n = it.names[at];
+			if (!playerTool("use " + gamesync::shellQuote(it.values[at]))) return MOVED;
+			it.at = at;
+			recordEvent("settings", "another player picked");
+			toast(at ? n + " is playing" : "The owner is playing", "Games use this player's saves and states from now on.", 0x6ad07a, 1, 3000);
+			return SHELVES;	// (Allowed games may be for the other players only)
+		}
 		if (it.key == "parental" && it.values[at] == "on" && !parental::hasPin(data))
 		{
 			// on, but no PIN yet: one chosen first (typed twice), then it turns on (settings_parental.cpp)
@@ -1977,7 +2064,7 @@ namespace banana
 		}
 		it.at = at;
 		save(it);
-		if (it.key == "parental") return SHELVES;	// (the home row read again: only the allowed games, or all of them)
+		if (it.key == "parental" || it.key == "parental_for") return SHELVES;	// (the home row read again: only the allowed games, or all of them)
 		if (it.key == "language") return LANGUAGE;	// (saved above; the menu starts again in it)
 		if (it.key == "arcade_tile") return SHELVES;	// (the home row read again: the arcade systems in their tile, or not)
 		if (it.key.compare(0, 6, "shelf.") == 0) return SHELVES;	// (the home row read again)
@@ -4088,7 +4175,7 @@ namespace banana
 		case Key::SELECT:
 			// Files' names and its servers' fields: back with nothing changed (B takes a character off, and Rename starts with
 			// the whole name)
-			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER && entry != ENTRY_NOTE) return NONE;
+			if (entry != ENTRY_FOLDER && entry != ENTRY_RENAME && entry != ENTRY_SERVER && entry != ENTRY_NOTE && entry != ENTRY_PLAYER) return NONE;
 			pw.clear();
 			page = entryBack;
 			message.clear();
@@ -4484,7 +4571,7 @@ namespace banana
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
-		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_NOTE ? "tools" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
+		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_NOTE ? "tools" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : entry == ENTRY_PLAYER ? "gear" : "phone", 50, 56, 3);
 		text(entryTitle, true, 17, 170, 62, p.muted, true, 1.4f);
 		text(fit(entrySub, true, 30, 420), true, 30, 170, 88, p.ink);
 		box("slot", true, 50, 150, 540, 56);
@@ -4600,7 +4687,7 @@ namespace banana
 		std::vector<Chip> cs = { { Key::B, "B", pw.empty() ? "Back" : "Delete" }, { Key::X, "X", "Shift" } };
 		// Files' names: SELECT leaves it as it was, in Y Space's place (five chips don't fit the 640 px row; Y still types
 		// a space, as the Space key and the help say)
-		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_NOTE) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
+		if (entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_NOTE || entry == ENTRY_PLAYER) cs.push_back({ Key::SELECT, "SELECT", "Cancel" });
 		// a server's address: L's keys that type a piece of an address, named where the buttons are, since only the help
 		// said where they were, in Y Space's place (an address has no spaces)
 		else if (entry == ENTRY_HS_URL) cs.push_back({ Key::L, "L", layer == 2 ? "abc" : ".com, https://" });
@@ -7751,7 +7838,7 @@ namespace banana
 		entryHelp.clear();
 		// (a name on the card: 255 characters on exFAT and FAT32, up to 3 bytes each; files::nameProblem says what it takes)
 		// (a server's address, a start folder, a password: up to 255)
-		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : e == ENTRY_NOTE ? 200 : 63;
+		entryMax = e == ENTRY_FOLDER || e == ENTRY_RENAME ? 765 : e == ENTRY_SERVER || e == ENTRY_HS_URL ? 255 : e == ENTRY_HS_PORT ? 5 : e == ENTRY_NOTE ? 200 : e == ENTRY_PLAYER ? 12 : 63;
 		pw = start;
 		layer = 0; krow = 1; kcol = 0;
 		message.clear();
@@ -8061,6 +8148,17 @@ namespace banana
 			return finishServersEntry();
 		case ENTRY_NOTE:
 			return finishNote();
+		case ENTRY_PLAYER:
+		{
+			const std::string n = trim(pw);
+			if (n.empty()) { page = entryBack; message.clear(); return MOVED; }
+			if (!playerTool("add " + gamesync::shellQuote(n))) return MOVED;	// (the script says which names it takes)
+			pw.clear();
+			page = entryBack;
+			rebuildRows("player");
+			toast(n + " added", "Playing now picks who plays.", 0x6ad07a, 1, 4000);
+			return MOVED;
+		}
 		}
 		return NONE;
 	}

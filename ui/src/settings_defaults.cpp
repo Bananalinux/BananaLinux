@@ -34,6 +34,7 @@ namespace banana
 		const char* const DS_CART_ART[] = { "box", "icon", nullptr };
 		const char* const ALL_CHOSEN[] = { "all", "chosen", nullptr };
 		const char* const BSHARE_RECEIVE[] = { "off", "ask", "auto", nullptr };
+		const char* const PARENTAL_FOR[] = { "all", "players", nullptr };
 		const char* const ACCENT_TEXT[] = { "auto", "dark", "light", nullptr };
 		const char* const ACCENTS[] = { "yellow", "orange", "blue", "red", "green", "purple", "pink", nullptr };
 		const char* const SHADERS[] = { "off", "lcd", "crt", "sharp", "auto", nullptr };
@@ -94,6 +95,7 @@ namespace banana
 			{ "sd2_roms", "on", ENUM, ON_OFF, 0, 0 },
 			{ "parental", "off", ENUM, ON_OFF, 0, 0 },
 			{ "parental_minutes", "0", INTEGER, nullptr, 0, 1440 },
+			{ "parental_for", "all", ENUM, PARENTAL_FOR, 0, 0 },
 			{ "ra_frontend", "auto", ENUM, FRONTEND, 0, 0, true },
 			{ "bananafront_cpugov", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "bananafront_lowlat", "on", ENUM, ON_OFF, 0, 0, true },

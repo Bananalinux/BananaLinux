@@ -683,6 +683,22 @@ pt_zone XXX-14; kill -HUP $BD
 sleep 2; stop
 read d s < /data/banana/playtime.txt
 [ "$d" = "$today" ] && [ "$s" -ge 3000 ] && ok "the $s seconds played today kept" || bad "playtime.txt: $d $s, not $today 3000"
+rm -f /data/banana/playtime.txt
+echo "28b. the play time for the other players only (System > Players): the owner's isn't counted"
+printf 'parental = on\nparental_minutes = 60\nparental_for = players\n' > /data/banana/settings.conf
+setsid sleep 60 & PG=$!
+# two seconds of a game, then its end (the time is written then); each HUP is a turn of the loop
+pt_play() {
+    start; echo $PG > /run/banana/game.pid; kill -HUP $BD; sleep 2.2; kill -HUP $BD; sleep 0.3
+    rm -f /run/banana/game.pid; kill -HUP $BD; sleep 0.3; stop
+}
+pt_play
+s=$(cut -d' ' -f2 /data/banana/playtime.txt 2>/dev/null) || true   # (no file: nothing counted)
+[ "${s:-0}" -eq 0 ] && ok "the owner's game not counted" || bad "the owner's game counted: $s s"
+echo Anna > /run/banana/player; pt_play; rm -f /run/banana/player
+s=$(cut -d' ' -f2 /data/banana/playtime.txt 2>/dev/null) || true   # (no file: nothing counted)
+[ "${s:-0}" -ge 1 ] && ok "Anna's is ($s s)" || bad "nothing counted while Anna plays"
+kill $PG 2>/dev/null || true
 rm -f /data/banana/parental.conf /data/banana/playtime.txt /data/banana/settings.conf
 [ -f /run/test/settings.kept ] && mv /run/test/settings.kept /data/banana/settings.conf
 

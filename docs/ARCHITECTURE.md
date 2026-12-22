@@ -197,6 +197,15 @@ the menu's loop, whatever page is open; the clocks are the kernel's monotonic on
 **Quick settings** (X on Settings' groups, the same file): the volume, both screens' brightness, Wi-Fi and Bluetooth in one
 list. Each row is the page's own item found by its key, so a change goes through the same `change()`.
 
+**Players** (Settings › System › Players; `usr/libexec/banana/player`): saves and states of their own for everyone who
+plays on the handheld. The owner's are where they always were; another player's are in `/data/players/<name>/`, bind-mounted
+over `saves`, `states`, DraStic's `backup` and `savestates` and `banana/nds-saves` while that player is picked, so no
+launcher knows of it and nothing of the owner's is moved. `/data/banana/player` keeps the choice over a restart (`player
+boot` in rcS), `/run/banana/player` says who is picked now, and rcK uncovers the folders before `/data` is unmounted.
+`banana-sync` moves nothing while it is there. Settings, favourites, play times and the RetroAchievements account are
+everyone's. Parental controls › For (`parental_for = players`) leaves the owner without them: Settings asks for the PIN
+while another player is picked, so only the owner's PIN leads back.
+
 **Files** (the shelf's tile, `run = banana:files` in systems.conf: one of the menu's own pages, not a program; A or
 X on the tile opens it, and so does a launch of its entry, by touch or from the Carts and layout themes; a user's
 `banana/systems.conf` without `[files]` gets it from the library all the same): the cards' folders and files, the

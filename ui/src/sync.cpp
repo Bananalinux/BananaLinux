@@ -1587,6 +1587,16 @@ int main(int argc, char** argv)
 	}
 	if (args.empty()) { fprintf(stderr, "usage: banana-sync discover | probe [--romm] <address> | cert <address> | trust | pair [--romm] <address> [code] | forget | sync [--saves-only] [--rom <path>] [--auto quit|wifi|launch] [--dry-run] | status | games | get [--drop] <key>... | saves [--rom <path>] | resolve <key> card|server | restore <file> | blank <file> [<folder>]\n"); return 2; }
 	std::string cmd = args[0];
+	// another player's saves are over the owner's folders (Settings > System > Players): nothing is sent or placed, or
+	// their save would go to the server as the owner's, and the owner's into theirs. By itself it ends as when unpaired,
+	// without a word; asked for, it says why
+	if ((cmd == "sync" || cmd == "resolve" || cmd == "restore") && !trim(readFile(RUN + "/player")).empty())
+	{
+		const std::string why = "another player is picked: the owner's saves sync, in Settings > System > Players";
+		if (cmd != "sync") return answer(why);
+		if (autoWhy.empty() && onlyRom.empty()) status("error " + why);
+		return 2;
+	}
 	// (exit 0: blank, a core's fresh save holding nothing yet; what run-retroarch asks before it seeds the GBA folder)
 	if (cmd == "blank" && args.size() > 1)
 	{

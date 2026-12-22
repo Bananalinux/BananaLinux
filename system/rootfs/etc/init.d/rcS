@@ -110,6 +110,8 @@ data || {
     echo "${DISK}p4 could not be mounted" > /run/banana/data-failed
 }
 /usr/libexec/banana/data-layout
+# the player of last time (Settings > System > Players): their saves over the owner's folders, before anything reads one
+[ -s /data/banana/player ] && /usr/libexec/banana/player boot 2>> /run/banana/player.log
 # the sticks' saved calibration (Settings > System > Stick calibration). Only with one saved: the helper is Python, and
 # starting it for nothing would slow every boot. A pad that shows up late is tried again before the menu
 if grep -qs '^[34] ' /data/banana/gamepad-calibration-physical.conf; then

@@ -12,7 +12,8 @@ namespace banana
 {
 	namespace parental
 	{
-		bool on(const std::string& dataDir);				// settings.conf's parental = on, and a PIN set
+		bool on(const std::string& dataDir);				// settings.conf's parental = on, a PIN set, and (parental_for = players) not the owner playing
+		std::string player();	// the player picked in Settings > System > Players, "" the owner
 		bool hasPin(const std::string& dataDir);
 		bool checkPin(const std::string& dataDir, const std::string& pin);
 		bool setPin(const std::string& dataDir, const std::string& pin);	// a new salt each time

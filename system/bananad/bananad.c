@@ -175,7 +175,7 @@ static void load_conf(const char *path)
 }
 
 /* Parental controls' daily play time (settings.conf's parental and parental_minutes; playtime_step) */
-static int pt_on, pt_minutes;
+static int pt_on, pt_minutes, pt_players;	/* (pt_players: only while another player than the owner is picked) */
 
 /* the time zone the settings screen keeps in banana-ui's settings.conf (a POSIX rule), for sleep.log's times; and
  * Parental controls' daily play time, from the same file */
@@ -183,6 +183,7 @@ static void load_timezone(void)
 {
 	pt_on = 0;
 	pt_minutes = 0;
+	pt_players = 0;
 	FILE *f = fopen("/data/banana/settings.conf", "r");
 	if (!f) return;
 	char ln[256];
@@ -195,6 +196,7 @@ static void load_timezone(void)
 		if (!strcmp(k, "timezone") && *v) { setenv("TZ", v, 1); tzset(); }
 		if (!strcmp(k, "parental")) pt_on = !strcmp(v, "on");
 		if (!strcmp(k, "parental_minutes")) pt_minutes = atoi(v);
+		if (!strcmp(k, "parental_for")) pt_players = !strcmp(v, "players");
 	}
 	fclose(f);
 }
@@ -1037,6 +1039,8 @@ static pid_t pt_game, pt_closing;
 static int pt_limit(void)	/* the minutes allowed today, 0 none */
 {
 	if (!pt_on || pt_minutes <= 0) return 0;
+	/* Settings > System > Players: who is picked now (the player script), changed with no word to bananad */
+	if (pt_players && access("/run/banana/player", F_OK) != 0) return 0;
 	char pin[256];
 	FILE *f = fopen("/data/banana/parental.conf", "r");
 	int has = 0;

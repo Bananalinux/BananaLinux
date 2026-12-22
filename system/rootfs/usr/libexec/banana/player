@@ -1,0 +1,73 @@
+#!/bin/sh
+# Settings > System > Players: each player has saves and states of their own. The owner's are where they always were
+# (saves/, states/...). Another player's are in players/<name>/ on the card, mounted over those folders while that player
+# is picked: the launchers, the emulators and the menu use the same paths for everyone, and nothing of the owner's is
+# ever moved, copied or renamed, so a power cut in the middle of a switch leaves every save where it was.
+#   player use <name>    that player's saves from now on ("" the owner's): exit 0, or 1 and why
+#   player boot          the player of last time again (rcS, once /data is mounted)
+#   player off           the owner's folders uncovered, the choice kept (rcK: /data can't be unmounted under them)
+#   player add <name> / player remove <name>    remove keeps the folder, as players/removed-<name>-<time>
+# The home server's sync never runs while another player is picked (sync.cpp): it would send their save as the owner's.
+# (the variables: tests)
+D=${PLAYER_DATA:-/data} RUN=${PLAYER_RUN:-/run/banana}
+P=$D/players
+# the folder on the card, its name in the player's; the DS's converter keeps what it knows of each save beside them
+folders() { printf '%s\n' "saves saves" "states states" "drastic/backup drastic-backup" "drastic/savestates drastic-savestates" \
+    "banana/nds-saves nds-saves"; }
+no() { echo "$*"; exit 1; }
+name_ok() {
+    case $1 in ""|.*|" "*|*" "|removed-*|*[!A-Za-z0-9\ _-]*) return 1 ;; esac
+    [ ${#1} -le 12 ]
+}
+uncover() {
+    rc=0
+    folders | while read -r a b; do
+        # (a switch cut short may have left one over another)
+        i=0; while [ $i -lt 5 ] && grep -q " $D/$a " /proc/mounts; do umount "$D/$a" 2>/dev/null || exit 1; i=$((i + 1)); done
+    done || rc=1
+    [ $rc = 0 ] && rm -f "$RUN/player"
+    # (the next game looks through this player's own folders for saves an older BananaOS left: once per boot for one)
+    rm -f "$RUN"/saves-flat*
+    return $rc
+}
+cover() {
+    # (said first: a sync that starts now must already keep its hands off)
+    echo "$1" > "$RUN/player" || return 1
+    folders | while read -r a b; do
+        mkdir -p "$D/$a" "$P/$1/$b" 2>/dev/null && mount --bind "$P/$1/$b" "$D/$a" 2>/dev/null || exit 1
+    done && return 0
+    uncover
+    return 1
+}
+use() {
+    if [ -n "$1" ]; then name_ok "$1" && [ -d "$P/$1" ] || no "There is no player $1 on the card."; fi
+    g=$(cat "$RUN/game.pid" 2>/dev/null); [ -n "$g" ] && kill -0 "$g" 2>/dev/null && no "A game is running: close it first."
+    pidof banana-sync >/dev/null 2>&1 && no "The home server's sync is running: try again when it is done."
+    sync
+    uncover || no "The saves are in use: try again in a moment."
+    if [ -n "$1" ] && ! cover "$1"; then rm -f "$D/banana/player"; no "$1's folders couldn't be opened: the owner's saves are in use."; fi
+    { [ -n "$1" ] && echo "$1" > "$D/banana/player"; } || rm -f "$D/banana/player"
+    sync
+    return 0
+}
+mkdir -p "$RUN"
+case $1 in
+use) use "$2" ;;
+boot)
+    n=$(head -n 1 "$D/banana/player" 2>/dev/null)
+    [ -n "$n" ] || exit 0
+    # (a player whose folder was taken off the card on a computer: the owner's)
+    name_ok "$n" && [ -d "$P/$n" ] && cover "$n" || { rm -f "$D/banana/player"; echo "player: $n not found: the owner's saves" >&2; } ;;
+off) uncover ;;
+add)
+    name_ok "$2" || no "Letters, digits, spaces, - and _ only, 12 at most."
+    # (exFAT: Anna and ANNA are one folder)
+    l=$(echo "$2" | tr 'A-Z' 'a-z')
+    for f in "$P"/*; do [ "$(echo "${f##*/}" | tr 'A-Z' 'a-z')" = "$l" ] && no "There is a player $2 already."; done
+    mkdir -p "$P/$2" && sync || no "The card is full or read-only." ;;
+remove)
+    name_ok "$2" && [ -d "$P/$2" ] || no "There is no player $2 on the card."
+    [ "$(cat "$RUN/player" 2>/dev/null)" = "$2" ] && { use "" || exit 1; }
+    mv "$P/$2" "$P/removed-$2-$(date +%s)" && sync || no "The card is full or read-only." ;;
+*) echo "usage: player use|add|remove <name> | boot | off" >&2; exit 2 ;;
+esac
