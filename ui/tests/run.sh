@@ -523,6 +523,15 @@ EOF
         --roms "$FX/roms" --data "$FX/data" --script "home nds; press start; row BananaDS render.scale; press left" 2> "$OUT/$size-res-order.log" \
         || { echo "FAIL $size: banana-ui (3D resolution order) exited $?"; fail=1; }
     grep -q 'press left: settings result 2' "$OUT/$size-res-order.log" || { echo "FAIL $size: Left from 2x on BananaDS's 3D resolution: $(grep 'press left' "$OUT/$size-res-order.log")"; fail=1; }
+    # Settings > Nintendo DS > BananaDS > Online play: the server goes into bananads.conf by BananaDS's own name for it, and
+    # an address written there by hand is shown as it is, not as one of the choices
+    if [ -n "$BANANA_TEST_OWN_DATA" ]; then
+        "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+            --roms "$FX/roms" --data "$FX/data" --script "home nds; press start; row BananaDS wifi.dns; press right" 2> "$OUT/$size-online.log" \
+            || { echo "FAIL $size: banana-ui (Online play) exited $?"; fail=1; }
+        grep -qx 'wifi.dns = wiilink' /data/bananads/bananads.conf || { echo "FAIL $size: Right on Online play: $(grep wifi /data/bananads/bananads.conf)"; fail=1; }
+        rm -f /data/bananads/bananads.conf
+    fi
     # Settings > Other systems > Picture & sound > Game Boy colours and GBC colour correction (#314): Gambatte's own
     # core options, written into its file as RetroArch writes them (quoted; the folder made), each a change at once;
     # a value RetroArch's menu left that isn't a choice here stays in the file until the row is changed. The rows are

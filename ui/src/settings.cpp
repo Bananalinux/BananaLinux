@@ -730,6 +730,11 @@ namespace banana
 			add(BD, "nds", "DS CPU speed", "How fast the DS's own CPU runs. DSi games keep their own.",
 				bds, "core.arm9_mhz", { "67 MHz (DS)", "133 MHz (DSi)", "266 MHz", "533 MHz", "1066 MHz", "2133 MHz" }, { "67", "133", "266", "533", "1066", "2133" });
 			items.back().hints = { "A DS's real speed.", "A DSi's speed.", "Faster than a DS: a game may behave differently.", "Faster than a DS: a game may behave differently.", "Stops a game's own slowdown in busy places (Origin HeartGold's towns). A game may behave differently.", "The fastest. A game may behave differently." };
+			// BananaDS's wifi.dns: Nintendo's own servers closed in 2014, and which fans' server answers in their place is only a
+			// matter of who the DS asks for the address (its three presets; an address of one's own stays a line in the file)
+			add(BD, "nds", "Online play", "Which server Nintendo Wi-Fi Connection games play on. Needs Wi-Fi.",
+				bds, "wifi.dns", { "Kaeru WFC", "WiiLink WFC", "AltWFC", "Off" }, { "kaeru", "wiilink", "altwfc", "off" });
+			items.back().hints = { "Kaeru's server. Friend codes belong to one server: friends must pick the same.", "WiiLink's server. Friend codes belong to one server: friends must pick the same.", "AltWFC's server. Friend codes belong to one server: friends must pick the same.", "Games find no Wi-Fi at all." };
 			add(BD, "nds", "Microphone", "Whether games hear the real microphone.",
 				bds, "mic.source", { "On", "Off" }, { "device", "none" });
 			items.back().hints = { "Games hear the microphone: blow or speak when a game asks.", "Games hear nothing. The in-game menu's Blow still works." };
