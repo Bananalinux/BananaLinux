@@ -890,6 +890,15 @@ EOF
     cmp -s "$OUT/$size-pt-light-bot.png" "$OUT/$size-pt-ref-bot.png" && { echo "FAIL $size: the light theme's game panel is the dark one without being asked"; fail=1; }
     cmp -s "$OUT/$size-pt-dark-settings-bot.png" "$OUT/$size-pt-light-settings-bot.png" || { echo "FAIL $size: Game panel theme > Dark: Settings after the game isn't in the light theme again"; fail=1; }
     grep -q '^retroarch_panel_theme = dark$' "$PT/settings.conf" || { echo "FAIL $size: retroarch_panel_theme = dark didn't stay in settings.conf"; fail=1; }
+    # a game starting: the menu's textures that its last frames didn't draw are let go (all of them stayed in memory
+    # through the game), those the list it comes back to needs stay; that list and a game panel are drawn as before
+    F=$(printf 'frame; %.0s' $(seq 130))
+    ptrun trim '' "home 0; frame; press a; $F shot trim-was; mem; trim; mem; frame; shot trim-again; gamepanel 1 /nonexistent.gba; gshot trim-panel; trim; gshot trim-panel2"
+    grep 'mem: RSS' "$OUT/$size-trim.log" | sed 's/.*texture cache \([0-9]*\) entries.*/\1/' | awk '{ n[NR] = $1 } END { exit !(NR == 2 && n[2] > 0 && n[2] < n[1]) }' ||
+        { echo "FAIL $size: a game starting: the menu's textures: $(grep 'mem: RSS' "$OUT/$size-trim.log")"; fail=1; }
+    for p in trim-was-top:trim-again-top trim-was-bot:trim-again-bot trim-panel-bot:trim-panel2-bot; do
+        cmp -s "$OUT/$size-${p%:*}.png" "$OUT/$size-${p#*:}.png" || { echo "FAIL $size: ${p#*:} isn't ${p%:*}'s picture"; fail=1; }
+    done
     LX=$OUT/fixture-light; rm -rf "$LX"; cp -r "$FX/data" "$LX"; printf 'theme = light\nlanguage = zh-cn\n' >> "$LX/settings.conf"
     "$HERE/banana-ui" --headless "$OUT/$size-zh-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
         --roms "$FX/roms" --data "$LX" --script "$pkscript" 2> "$OUT/$size-pokemon-zh.log" || { echo "FAIL $size: banana-ui (Pokémon companion, light, zh-cn) exited $?"; fail=1; }

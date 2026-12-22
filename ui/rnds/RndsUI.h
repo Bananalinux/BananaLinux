@@ -193,6 +193,7 @@ namespace rnds
 		void setLibrary(int sys, int game);		// showing sys's library, cursor on game
 		void setLaunch(int sys, int game, bool fromHome);
 		void dataChanged();						// metadata / favourites / lists changed: rebuild texts
+		void trimTextures(int frames);			// Banana: a game starts: forget the textures the last frames didn't draw
 		void dropTextures();					// the GL context is going away (a game starts): forget every texture
 		View view() const { return mView; }
 		bool launchPending() const;				// the ready screen is waiting to start its game

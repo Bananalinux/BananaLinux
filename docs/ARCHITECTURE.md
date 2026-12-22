@@ -739,7 +739,11 @@ Measured in the VM (`tools/qemu-boot.sh`, a 1 GB machine, idle in the menu): 95 
 caches included; banana-ui 23.5 MB resident (its scanout buffers and the boot animation's layers in that; 8 MB
 headless at 640x480, 12 MB at 1024x768), bananad 1.6 MB, init, getty and the shells 1.3 MB each; the CPUs 99%
 idle. The menu draws only when something changes and sleeps in `poll()` otherwise; bananad wakes about once a
-minute; no sound server, no udev, no compositor, no shell waiting for input. The kernel is built for these two handhelds
+minute; no sound server, no udev, no compositor, no shell waiting for input. When a game starts the menu gives back
+what it can draw again (`letGoForGame` in main.cpp: decoded covers, the textures its last frames didn't draw, the draw
+lists) and the allocator's free pages; what the list it comes back to needs stays, so the way back is as quick. With
+1900 games at 640x480 in a VM, banana-ui holds 30 MB (PSS) during a game, where it held 40 to 44, and 37 instead of 41
+to 44 while browsing (the allocator's limits are set in `main`: glibc raises them by itself otherwise). The kernel is built for these two handhelds
 only: from ROCKNIX's RK3566 config, shared by many devices, Banana's fragment leaves out what the two device trees
 don't have (other panels, touchscreens and codecs, HDMI, cameras, USB gadget mode, packet filtering, Bluetooth
 adapters other than the RTL8821CS's UART, FUSE, swap, netsched), so the kernel in memory is smaller and boot probes

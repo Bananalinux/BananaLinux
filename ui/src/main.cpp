@@ -60,6 +60,7 @@
 #include <functional>
 #include <future>
 #include <list>
+#include <malloc.h>
 #include <sys/stat.h>
 #include <map>
 #include <memory>
@@ -143,6 +144,16 @@ static void forgetDecoded()
 	std::lock_guard<std::mutex> l(decodedLock);
 	decoded.clear();
 	decodedBytes = 0;
+}
+
+// a game is starting: what the menu can make again goes back to the system, not just to the allocator (the menu held
+// ~40 MB of its own through every game). The pictures of its last frames stay: the menu comes back to them
+static void letGoForGame(Menu& ui, SoftBackend& be)
+{
+	forgetDecoded();
+	ui.trim();
+	be.trim();
+	malloc_trim(0);
 }
 
 static rnds::Bitmap stbDecode(const std::string& path)
@@ -1705,6 +1716,11 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (settings.isOpen()) { settings.update(now); settings.update(now); settings.render(); }
 			else { settle(); ui.render(); }
 		}
+		else if (op == "trim")
+		{
+			// trim: the menu lets go of what it can, as when a game starts (mem before and after shows how much)
+			letGoForGame(ui, be);
+		}
 		else if (op == "mem")
 		{
 			// mem: what the process holds now (RSS) and the texture caches' shares of it (the menu's, the settings')
@@ -2766,6 +2782,11 @@ struct FrameStats
 
 int main(int argc, char** argv)
 {
+	// freed memory goes back to the system. glibc raises both limits by itself with the first screen-sized block it
+	// frees, and from then on every thread's arena may keep up to twice that (2.4 MB at 640x480) free at its top, where
+	// malloc_trim (letGoForGame) doesn't reach. Set, they stay: a screen's blocks are mapped on their own
+	mallopt(M_MMAP_THRESHOLD, 1 << 20);
+	mallopt(M_TRIM_THRESHOLD, 256 << 10);
 	Options o;
 	o.assets = envOr("BANANA_ASSETS", o.assets);
 	o.systems = envOr("BANANA_SYSTEMS", o.systems);
@@ -3725,10 +3746,9 @@ int main(int argc, char** argv)
 		sound.release();
 		const double soundMs = nowMs() - letGo;
 		boost.release();
-		forgetDecoded();
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			ui->trim();
+			letGoForGame(*ui, be);
 		}
 		const char* FIFO = "/run/banana/retroarch.cmd";
 		// run-ps1 and run-pico8's fake-08 fallback end up in run-retroarch just the same, so they get the game panel

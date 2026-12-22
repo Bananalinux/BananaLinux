@@ -73,6 +73,7 @@ namespace banana
 		void render() override { ui.render(); }
 		int nextWake() const override { return ui.nextWake(); }
 		bool workOnce() override { return ui.workOnce(); }
+		void trim() override { ui.trimTextures(120); }	// (the list and the launch's own second of frames)
 		void finishWork() override { ui.finishWork(); }
 		void setNotifiers(std::function<void()> queued, std::function<void()> finished) override { ui.setNotifiers(queued, finished); }
 		bool animating() const override { return ui.animating(); }
