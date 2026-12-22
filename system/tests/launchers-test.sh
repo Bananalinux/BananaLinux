@@ -564,6 +564,10 @@ gw
 check "$(grep -c '<game>' "$GW/roms/gamelist.xml") $(grep -c '<name>Donkey Kong II</name>' "$GW/roms/gamelist.xml") $(tail -n 1 "$GW/roms/gamelist.xml")" "61 1 </gameList>" "...and with room again the game's name is added to the 60 there"
 rm -f "$GW/roms/gamelist.xml"; gw
 check "$(grep -c '<game>' "$GW/roms/gamelist.xml") $(wc -l < "$GW/roms/gamelist.xml" | tr -d ' ')" "1 10" "no gamelist.xml yet: a new one"
+fn "$L/gw-meta" wait_idle
+sleep 30 & echo "$! $(awk '{ print $22 }' /proc/$!/stat)" > "$GW/run/game.pid"
+check "$(RUN=$GW/run; sleep() { echo waited; rm "$RUN/game.pid"; }; wait_idle)" "waited" "gw-meta waits while a game plays (game.pid: its pid and when it started)"
+kill $!
 
 echo "rcS: the card the system booted from is the one the root is on"
 fn "$R/system/rootfs/etc/init.d/rcS" root_disk

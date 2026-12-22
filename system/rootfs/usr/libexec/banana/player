@@ -41,7 +41,8 @@ cover() {
 }
 use() {
     if [ -n "$1" ]; then name_ok "$1" && [ -d "$P/$1" ] || no "There is no player $1 on the card."; fi
-    g=$(cat "$RUN/game.pid" 2>/dev/null); [ -n "$g" ] && kill -0 "$g" 2>/dev/null && no "A game is running: close it first."
+    # (game.pid is "<pid> <when it started>": both given to kill as one argument were refused, so no game ever counted)
+    g=; read -r g _ 2>/dev/null < "$RUN/game.pid"; [ -n "$g" ] && kill -0 "$g" 2>/dev/null && no "A game is running: close it first."
     pidof banana-sync >/dev/null 2>&1 && no "The home server's sync is running: try again when it is done."
     sync
     uncover || no "The saves are in use: try again in a moment."

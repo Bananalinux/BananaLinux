@@ -40,7 +40,8 @@ check "$(pl boot | tail -n 1) $(cat "$D/saves/nds/Game.sav") $(ls "$D/banana/pla
 mv "$T/away" "$D/players/Anna"
 
 echo "player: not under a game or a sync, and a removed one's saves stay"
-sleep 30 & echo $! > "$T/run/game.pid"
+# (as banana-ui writes it: the pid and when it started)
+sleep 30 & echo "$! $(awk '{ print $22 }' /proc/$!/stat)" > "$T/run/game.pid"
 check "$(pl use Anna | head -n 1) $(cat "$D/saves/nds/Game.sav")" "A game is running: close it first. owner" "a game running"
 kill $!; rm "$T/run/game.pid"; : > "$T/syncing"
 check "$(pl use Anna | head -n 1)" "The home server's sync is running: try again when it is done." "a sync running"

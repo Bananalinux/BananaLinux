@@ -73,9 +73,10 @@ if [ ! -s $TMP/machines.tsv ]; then
 fi
 }
 
-# while a game is playing (banana-ui's /run/banana/game.pid, its process still there), wait: no CPU taken from it
+# while a game is playing (banana-ui's /run/banana/game.pid, "<pid> <when it started>", its process still there), wait:
+# no CPU taken from it
 wait_idle() {
-    while pid=$(cat $RUN/game.pid 2>/dev/null) && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do
+    while pid=; read -r pid _ 2>/dev/null < $RUN/game.pid; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do
         sleep 10
     done
 }
