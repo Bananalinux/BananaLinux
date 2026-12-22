@@ -362,6 +362,8 @@ check "$(n7 "DSi (USA).7z") $(n7 "Ware [a] (USA).7z") $(n7 "DS (USA).7z")" "bana
 fn "$L/nds-unpack" unpack unpacked
 u7() { (PATH=$T/z7:$PATH BANANA_UNPACK_DIR=$D/cache; o=$(unpacked "$D/roms/$1" test 2>/dev/null); s=$?; echo "$o $s"); }
 check "$(u7 "DS (USA).7z")" "$D/cache/DS (USA).nds 0" "a .7z's game, named after the archive"
+ln "$D/cache/DS (USA).nds" "$D/cache/seen"; u7 "DS (USA).7z" >/dev/null
+check "$([ "$D/cache/DS (USA).nds" -ef "$D/cache/seen" ] && echo kept)" "kept" "...unpacked once, not at every start"
 check "$(cmp -s "$D/cache/DS (USA).nds" "$D/roms/in/DS.nds" && echo same)" "same" "...unpacked whole"
 check "$(u7 "Empty.7z")" " 1" "a .7z with no game in it fails"
 head -c 20 "$D/roms/DS (USA).7z" > "$D/roms/Cut.7z"
@@ -1597,6 +1599,43 @@ check "$(gwr "$GWL/roms/gnw_ball.zip")" "0 mame gnw_ball" "run-gw: MAME .zip sti
 check "$(gwr "$GWL/roms/GNW_BALL.ZIP")" "0 mame gnw_ball" "run-gw: uppercase MAME .ZIP launches mame-gnw with lowercase set name"
 check "$(gwr "$GWL/roms/Unknown.zip")" "1 " "run-gw: unknown .zip (neither MAME nor .mgw) fails with exit 1"
 check "$(grep -c "MAME doesn't know Unknown" "$GWL/err")" "1" "run-gw: unknown .zip writes error to stderr for banana-ui"
+
+echo "nds-unpack: another archive under the same name is unpacked, whatever its date"
+U=$T/unp; mkdir -p "$U/roms" "$U/cache"
+mkzip() { python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("g.nds", sys.argv[2])' "$1" "$2"; }
+fn "$L/nds-unpack" unpack unpacked
+uz() { (BANANA_UNPACK_DIR=$U/cache; n=$(unpacked "$U/roms/$1" test 2>/dev/null) && cat "$n"); }
+if command -v unzip >/dev/null; then
+mkzip "$U/roms/Game's (USA).zip" old
+check "$(uz "Game's (USA).zip")" "old" "a zipped game, unpacked"
+mkzip "$U/roms/Game's (USA).zip" translated; touch -d '2020-01-01' "$U/roms/Game's (USA).zip"
+check "$(uz "Game's (USA).zip")" "translated" "replaced by an older-dated one: the new game, not the cached one"
+fi
+
+echo "run-drastic: a first start cut short is made whole at the next"
+fn "$L/run-drastic" drastic_files
+DF=$T/dfiles; mkdir -p "$DF/img/config" "$DF/img/system" "$DF/card/config"
+echo prog > "$DF/img/drastic"; echo db > "$DF/img/game_database.xml"; echo c > "$DF/img/config/drastic.cfg"; echo b > "$DF/img/system/bios"
+echo prog > "$DF/card/drastic"; echo mine > "$DF/card/config/drastic.cfg"; echo half > "$DF/card/game_database.xml.new"
+drastic_files "$DF/img" "$DF/card"
+check "$(cat "$DF/card/game_database.xml" "$DF/card/system/bios" "$DF/card/config/drastic.cfg" 2>/dev/null | tr '\n' ' ')$(ls "$DF/card" | grep -c new)" "db b mine 0" "only the program there: the rest copied, the settings kept"
+rm "$DF/card/game_database.xml"
+(cp() { echo part > "$3"; return 1; }; drastic_files "$DF/img" "$DF/card"); rc=$?
+check "$rc $(ls "$DF/card" | grep -c game_database)" "1 0" "a copy that fails: said so, nothing cut short left"
+
+echo "ra-reset: what the launchers write once comes back at the next game"
+RZ=$T/rareset; mkdir -p "$RZ/data/retroarch/config/PCSX-ReARMed" "$RZ/data/banana" "$RZ/lx" "$RZ/lib"
+printf '#!/bin/sh\n' > "$RZ/lx/ra-secrets"; printf '#!/bin/sh\n' > "$RZ/lx/run-retroarch"; chmod +x "$RZ/lx/"*; : > "$RZ/lib/pcsx_rearmed_libretro.so"
+rz() { sed -e "s|/data/|$RZ/data/|g" -e "s|/usr/libexec/banana/|$RZ/lx/|g" -e "s|/etc/banana/|$R/system/rootfs/etc/banana/|g" -e "s|/usr/lib/libretro/|$RZ/lib/|g" -e "s|/sys/class/drm|$RZ/drm|g" "$L/$1" > "$RZ/$1"; }
+rz ra-reset; sed -i "s|/run/banana/game.pid|$RZ/none|" "$RZ/ra-reset"; rz run-ps1; sed -i "s|^R=/data/retroarch|R=$RZ/data/retroarch|" "$RZ/run-ps1" "$RZ/ra-reset"
+ZR=$RZ/data/retroarch; ZC=$ZR/config/PCSX-ReARMed/PCSX-ReARMed
+sh "$RZ/run-ps1" x.chd; echo 'pcsx_rearmed_drc = "disabled"' > "$ZC.opt"
+echo crt > "$RZ/data/banana/.ra-shader"; : > "$ZR/.banana-defaults-n64-2"; : > "$ZR/.banana-border.keep"
+sh "$RZ/ra-reset" > /dev/null
+check "$(ls -A "$RZ/data/banana" "$ZR" | grep -c -e ra-shader -e n64-2 -e border.keep -e swapchain) $([ -e "$ZC.cfg" ] && echo there || echo gone)" "0 gone" "the overrides moved away, and the marks that they were written"
+sh "$RZ/run-ps1" x.chd
+check "$(sort "$ZC.cfg" | tr '\n' ' ')" 'input_player1_analog_dpad_mode = "1" video_max_swapchain_images = "3" video_scale_integer = "true" ' "PlayStation's three images, stick and whole-number size are back"
+check "$(cat "$ZC.opt")" 'pcsx_rearmed_drc = "disabled"' "the core's options kept"
 
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]

@@ -1,6 +1,6 @@
 # Sourced by run-bananads and run-drastic. An archived DS game is unpacked once into the card's cache, named after
 # the archive (its saves and states then go by the name the menu shows), and unpacked again only when the archive is
-# newer. The DS companion looks for it there too.
+# newer, or another one. The DS companion looks for it there too.
 # unpack <zip> <cache folder> <game file>: the zip's game as <game file>. 2 when the zip didn't unpack whole, 1 when it
 # has no game. (unzip's own answer counts: on a full card, or from a damaged zip, the part of the game that came was
 # kept as the game, newer than its zip, so it was never unpacked again and the cut-short game was what started from
@@ -43,20 +43,27 @@ PY
     esac || { rm -rf "$2/.unzip"; return 2; }
     # (a DSi game's .dsi or .cia too: BananaDS tells them by their contents, not their names)
     _e=$(find "$2/.unzip" -type f \( -iname '*.nds' -o -iname '*.dsi' -o -iname '*.cia' \) | head -n 1)
-    [ -n "$_e" ] && mv -f "$_e" "$3"; rm -rf "$2/.unzip"
+    # (its date is the unpacking's: 7zz gives it the game's own, older than the archive, and a .7z was unpacked again at
+    # every start; the DS companion waits for one newer than the archive too)
+    [ -n "$_e" ] && mv -f "$_e" "$3" && touch "$3"; rm -rf "$2/.unzip"
     [ -f "$3" ]
 }
 # unpacked <archive> <launcher's name>: prints the unpacked game's path; fails, saying why, when there is none
 unpacked() {
     _c=${BANANA_UNPACK_DIR:-/data/bananads/unzipped}; mkdir -p "$_c"
     _n=${1##*/}; _n=$_c/${_n%.*}.nds
-    if [ ! -f "$_n" ] || [ "$1" -nt "$_n" ]; then
+    # the archive it came from beside it (folder, size, date): one put in its place under the same name, a translation or
+    # a fixed dump, usually has a date of its own from before the unpacking, and the old game went on starting
+    _w="$1 $(ls -lnL "$1" | awk '{ print $5; exit }') $(date -r "$1" +%s)"
+    if [ ! -f "$_n" ] || [ "$1" -nt "$_n" ] || [ "$_w" != "$(cat "$_c/.from" 2>/dev/null)" ]; then
+        rm -f "$_c/.from"
         unpack "$1" "$_c" "$_n"
         case $? in
         0) ;;
         2) echo "$2: $1 couldn't be unpacked (the card full, or the archive damaged?)" >&2; return 1 ;;
         *) echo "$2: no .nds, .dsi or .cia in $1" >&2; return 1 ;;
         esac
+        printf '%s\n' "$_w" > "$_c/.from"
     fi
     echo "$_n"
 }
