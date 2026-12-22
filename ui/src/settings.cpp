@@ -1740,7 +1740,7 @@ namespace banana
 					{ "boxart_top_sys", "Top screen per system" },
 					{ "boxart_bottom_sys", "Bottom screen per system" },
 				{ "sys_reset", "Reset options" },
-				{ "theme_options", "Theme options", "accent" },
+				{ "theme_options", "Theme options" },	// (no value: the accent's name beside it read as the row's own choice, #618)
 				{ "screens_page", "Screens" },
 				{ "sound_page", "Sound", "sounds" },
 				{ "home_row", "Home row" },
