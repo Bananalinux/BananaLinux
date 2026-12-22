@@ -28,6 +28,7 @@ itself builds and is tested on a PC. People's side of this page: [CONTRIBUTING.m
 | `make -C system/bananad CFLAGS="-O2 -Werror"` | seconds | CI's build; warnings are errors there, and for `CC=aarch64-linux-gnu-gcc` too |
 | `system/bananad/tests/sleep-test.sh` | 3 min | root (it mounts in a namespace of its own) |
 | `sh system/tests/launchers-test.sh` | 2 s | |
+| `sh system/tests/player-test.sh` | 1 s | root (it mounts in a namespace of its own) |
 | `python3 tools/companions/validate.py -q` | under a second | |
 | `make rgds` / `make rgds-plus` | an hour or more | the image: downloads Buildroot and builds everything; not for a quick check |
 
