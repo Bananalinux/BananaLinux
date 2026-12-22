@@ -1572,7 +1572,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				}
 				if (r == Settings::DELETED) afterDelete(lib, ui, settings.deletedFiles);
 				if (r == Settings::CHANGED || r == Settings::THEME) rnds::endlessHome = readSettings(o.data)["home_endless"] != "off";
-				if (r == Settings::SHELVES) { lib.appsTile = readSettings(o.data)["apps_tile"] != "off"; afterShelves(lib, ui); }
+				if (r == Settings::SHELVES || ((r == Settings::CHANGED || r == Settings::THEME) && settings.takeShelvesReset())) { lib.appsTile = readSettings(o.data)["apps_tile"] != "off"; afterShelves(lib, ui); }
 				// (Other systems > Open RetroArch: the entry the menu would start)
 				if (r == Settings::LAUNCH) logf("launch: %s", settings.launchPath.c_str());
 				if (r == Settings::SEARCH)
@@ -3122,6 +3122,28 @@ int main(int argc, char** argv)
 		else settingsView.drawToast(t);	// (only while Settings is open: the account check's result)
 	};
 
+	// the menu's own settings read again from settings.conf: all of them, whatever changed. After a theme only some were,
+	// so Reset system settings with another theme on left the old clock, date and sounds until the next start
+	auto menuSettings = [&]()
+	{
+		settings = readSettings(o.data);
+		lib.motion = settings["motion"] != "off";
+		lib.dsCartIcons = settings["ds_cart_art"] == "icon";
+		lib.twelveHour = settings["clock"] == "12h";
+		lib.dateFormat = settings["date_format"];
+		rnds::endlessHome = settings["home_endless"] != "off";
+		lib.batteryShown = settings["battery"] == "percent" ? "text" : "icon";
+		sound.enabled = settings["sounds"] != "off"; sound.gain = settings["sounds"] == "quiet" ? 0.4f : 1.0f;
+		bottomReload();	// the idle dim's timeout or level may have changed
+	};
+	// the home row again after Reset system settings: the Apps and arcade tiles, Parental controls' allowed games
+	auto shelvesAgain = [&]()
+	{
+		if (!settingsView.takeShelvesReset()) return;
+		lib.appsTile = settings["apps_tile"] != "off";
+		afterShelves(lib, *ui);
+		roms.watch(lib.watchDirs());
+	};
 	// what a change on the settings screen means for the menu (called with uiLock held)
 	auto applySettings = [&](Settings::Result r)
 	{
@@ -3141,26 +3163,17 @@ int main(int argc, char** argv)
 			break;
 		case Settings::CHANGED:
 		{
-			settings = readSettings(o.data);
-			lib.motion = settings["motion"] != "off";
-			lib.dsCartIcons = settings["ds_cart_art"] == "icon";
-			lib.twelveHour = settings["clock"] == "12h";
-			lib.dateFormat = settings["date_format"];
-			rnds::endlessHome = settings["home_endless"] != "off";
-			lib.batteryShown = settings["battery"] == "percent" ? "text" : "icon";
-			sound.enabled = settings["sounds"] != "off"; sound.gain = settings["sounds"] == "quiet" ? 0.4f : 1.0f;
-			bottomReload();	// the idle dim's timeout or level may have changed
+			menuSettings();
 			ui->dataChanged();
+			shelvesAgain();
 			sound.play("select");
 			break;
 		}
 		case Settings::THEME:
 		{
 			// the menu again in the other palette, on the system it was showing
-			settings = readSettings(o.data);
+			menuSettings();	// (Reset theme options, and Reset system settings: more than the theme changed)
 			rnds::accentTextMode = rnds::accentTextModeOf(settings["accent_text"]);
-			lib.motion = settings["motion"] != "off";	// (Reset theme options: these too)
-			lib.dsCartIcons = settings["ds_cart_art"] == "icon";
 			variant = applyTheme(settings["theme"], settings["accent"]);
 			if (variant == "carts") variant = "dark";
 			int sys = ui->systemIndex();
@@ -3169,6 +3182,7 @@ int main(int argc, char** argv)
 			ui->setLog([](const std::string& m) { logf("%s", m.c_str()); });
 			worker.attach(uiPtr);
 			ui->setHome(sys);
+			shelvesAgain();
 			sound.reload(o.assets + "/sounds");	// the new theme's sounds (a theme's own are only for that theme)
 			sound.play("select");
 			break;

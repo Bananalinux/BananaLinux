@@ -2020,7 +2020,11 @@ namespace banana
 			spawn("/usr/libexec/banana/ssh", rs["ssh"] == "on" ? "up" : "down");
 			spawn("/usr/libexec/banana/share", rs["share"] == "on" ? "up" : "down");
 			spawn("/usr/libexec/banana/sd2", "scan");
+			btEnabled = rs["bluetooth"] == "on";
+			if (!btEnabled) { btDevs.clear(); btScanned = false; }
+			spawn(btTool.c_str(), btEnabled ? "up" : "down");	// (the row said Off, the radio stayed on)
 			poke("bananad");
+			shelvesReset = true;
 		}
 
 		// the rows again: a reset emulator or theme changes which rows exist and what they show

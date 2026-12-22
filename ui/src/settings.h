@@ -108,6 +108,10 @@ namespace banana
 		// picks still waiting on it (a game picked after its last look at the list needs the next run started)
 		bool watchesSync() const { return syncGroup > 0 || !pickAsked.empty(); }
 		void setWifiFacts(std::function<gamesync::WifiFacts()> f) { wifiFacts = std::move(f); }
+		// Reset system settings changed what the home row shows too (Apps and arcade tiles, Parental controls): asked once
+		// after CHANGED or THEME, true when the shelves are to be read again
+		bool shelvesReset = false;
+		bool takeShelvesReset() { bool r = shelvesReset; shelvesReset = false; return r; }
 		std::vector<std::string> deletedFiles;	// what the last Delete game removed (DELETED)
 		int gridCount() const;	// the groups with a tile (Power has none)
 		int powerGroup() const;	// -1: none
