@@ -600,10 +600,13 @@ namespace banana
 		// the Screens page (Look & sound > Screens): each panel its own backlight (N2); F + volume steps both
 		{
 			const char* SC = "Screens";
+			// 10% to 100% in steps of 5, F + volume's own (#390)
+			std::vector<std::string> names, permille;
+			for (int pc = 10; pc <= 100; pc += 5) { names.push_back(std::to_string(pc) + "%"); permille.push_back(std::to_string(pc * 10)); }
 			add(SC, "picture", "Top brightness", "How bright the top screen is. F + volume changes both screens, in games too.", "", "top",
-				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
+				names, permille, Item::BRIGHTNESS);
 			add(SC, "picture", "Bottom brightness", "How bright the bottom screen is. F + volume changes both screens, in games too.", "", "bottom",
-				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
+				names, permille, Item::BRIGHTNESS);
 			add(SC, "picture", "Screen colours", "", "", "colors", {}, {}, Item::PAGE);
 		}
 		add(D, "music", "Sound", "The volume, the menu's sounds and the speakers' EQ.", "", "sound_page", {}, {}, Item::PAGE);
@@ -1350,7 +1353,7 @@ namespace banana
 		{
 			// this panel's level as set (bananad keeps "<top> <bottom>" in banana/backlight; the live one is lower while
 			// the idle menu is dimmed, and the press that opened Settings undims it at the same moment), else its
-			// backlight's now, in tenths
+			// backlight's now, to the nearest step
 			// (the backlight's own level before the saved one: bananad keeps that a moment after a brightness key, and
 			// the keys' change showed here only after it, #362)
 			int i = it.key == "bottom" ? 1 : 0, pm = backlightPair(runDir + "/dim", i);	// (dimmed now: the level before)
@@ -1361,7 +1364,8 @@ namespace banana
 				if (max > 0 && cur > 0) pm = (cur * 1000 + max / 2) / max;
 			}
 			if (pm <= 0) pm = backlightPair(data + "/backlight", i);
-			it.at = pm <= 0 ? 9 : std::min(9, std::max(0, (pm + 50) / 100 - 1));
+			const int last = (int)it.values.size() - 1;	// (the rows: 100 to 1000 thousandths in steps of 50)
+			it.at = pm <= 0 ? last : std::min(last, std::max(0, (pm - 100 + 25) / 50));
 			return;
 		}
 		if (it.kind == Item::VOLUME)

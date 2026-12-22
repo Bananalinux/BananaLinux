@@ -323,6 +323,23 @@ echo $GAME > /run/banana/game.pid; sleep 2
 rm -f /run/banana/game.pid
 stop
 
+echo "7b. F + volume: both panels in steps of 5%, on the 5s, 10% the lowest (#390)"
+bl1() { cat /sys/class/backlight/backlight1/brightness; }
+fnvol() { ev $EV_KEY $1 1; ev $EV_KEY $1 0; sleep 0.25; }     # KEY_VOLUMEDOWN 114, KEY_VOLUMEUP 115
+echo 200 > /sys/class/backlight/backlight0/brightness; echo 200 > /sys/class/backlight/backlight1/brightness   # 78%
+start "brightness_step = 5"
+sleep 0.5; ev $EV_KEY 316 1; sleep 0.1        # BTN_MODE: F held
+fnvol 115; [ "$(bl1)" = 204 ] && ok "up from 78%: 80%" || bad "up from 78%: $(bl1) of 255, not 204 (80%)"
+[ "$(cut -d' ' -f1,2 /run/banana/osd)" = "brightness 80" ] && ok "the level card says 80" || bad "the level card: $(cat /run/banana/osd)"
+fnvol 115; fnvol 114; fnvol 114; [ "$(bl1)" = 191 ] && ok "85, 80, then 75%" || bad "not 75%: $(bl1) of 255"
+echo 31 > /sys/class/backlight/backlight1/brightness      # 12%
+fnvol 114; [ "$(bl1)" = 26 ] && ok "down from 12%: 10%" || bad "down from 12%: $(bl1) of 255"
+fnvol 114; [ "$(bl1)" = 26 ] && ok "10% is the lowest" || bad "under 10%: $(bl1) of 255"
+echo 250 > /sys/class/backlight/backlight1/brightness
+fnvol 115; [ "$(bl1)" = 255 ] && ok "100% is the highest" || bad "not 100%: $(bl1) of 255"
+ev $EV_KEY 316 0
+stop
+
 echo "8. charging: the lid shut keeps it awake and dark (the charging light stays on); unplugged, it sleeps"
 mkdir -p /sys/class/power_supply/charger
 echo USB > /sys/class/power_supply/charger/type; echo 1 > /sys/class/power_supply/charger/online

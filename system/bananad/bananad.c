@@ -1673,6 +1673,8 @@ static void volume(int dir)
 	if (pct >= 0) { osd("volume", pct); rec("audio", "volume %d%%", pct); }
 }
 
+/* the lowest F + volume goes, in percent: the Settings rows' lowest. Never fully dark: a black panel looks dead */
+#define BRIGHTNESS_MIN 10
 static void brightness(int dir)
 {
 	DIR *d = opendir("/sys/class/backlight");
@@ -1686,14 +1688,19 @@ static void brightness(int dir)
 		int max = read_int(p, 0);
 		snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", e->d_name);
 		int cur = read_int(p, 0);
-		int step = max * cfg.brightness_step / 100;
-		if (step < 1) step = 1;
-		int nv = cur + dir * step;
-		if (nv < step) nv = step;	/* never fully dark: a black panel looks like a dead one */
-		if (nv > max) nv = max;
+		if (max <= 0) continue;
+		/* in percent, from one multiple of the step to the next, as the Settings rows (#390): steps added to the
+		 * panel's own numbers never met 10% or 50% again, and showed as 7 one time and 8 the next */
+		int now = (cur * 100 + max / 2) / max, step = cfg.brightness_step < 1 ? 1 : cfg.brightness_step;
+		int to = dir > 0 ? (now / step + 1) * step : ((now + step - 1) / step - 1) * step;
+		if (to < BRIGHTNESS_MIN) to = dir < 0 && now < BRIGHTNESS_MIN ? now : BRIGHTNESS_MIN;
+		if (to > 100) to = 100;
+		int nv = (max * to + 50) / 100;
+		if (dir > 0 && nv <= cur && cur < max) nv = cur + 1;	/* (a panel with few levels: each press still moves) */
+		if (dir < 0 && nv >= cur) nv = to < now && cur > 1 ? cur - 1 : cur;
 		snprintf(v, sizeof v, "%d", nv);
 		write_file(p, v);
-		if (max > 0) pct = nv * 100 / max;
+		pct = to;
 	}
 	closedir(d);
 	save_backlight_at = mono() + 2;
@@ -1828,7 +1835,7 @@ static void undim(void)
 }
 
 /* A saved level under 5% (in thousandths) is never one a person chose: the Settings rows go down to 10% and F + volume
- * to one brightness step; under it the panels look black, as if dead. Such a level (a dim saved as the user's, 0.5.0
+ * as low (BRIGHTNESS_MIN); under it the panels look black, as if dead. Such a level (a dim saved as the user's, 0.5.0
  * beta.3's black screens after a reboot) comes back as 50%. */
 #define BL_FLOOR_PM 50
 static int bl_sane(int pm) { return pm < BL_FLOOR_PM || pm > 1000 ? 500 : pm; }

@@ -576,11 +576,12 @@ chmod +x "$VB/volume"
 ux_run levels "home 0; press start; row Screens top; sleep 300; levels; sleep 3500; levels; row Sound sounds; press up; sleep 1200; levels; press right; sleep 300; press left" \
     BANANA_VOLUME="$VB/volume" BANANA_BACKLIGHT="$VB/bl" BANANA_RUN="$VB/run"
 wait
+# (each brightness by its place among 10%, 15%, ... 100% (#390): 128 of 255 is 50%, the 9th, and 51 is 20%, the 3rd)
 # (the line lists the rows in the page's order: the brightness rows come before Volume, and Volume reads its level
 # only on the Sound page: 3 until there, 9 after the keys changed it to 90)
-ux_check levels "levels: Top brightness 4, Bottom brightness 4, Volume 3"
-ux_check levels "levels: Top brightness 1, Bottom brightness 4, Volume 3"
-ux_check levels "levels: Top brightness 1, Bottom brightness 4, Volume 9"
+ux_check levels "levels: Top brightness 8, Bottom brightness 8, Volume 3"
+ux_check levels "levels: Top brightness 2, Bottom brightness 8, Volume 3"
+ux_check levels "levels: Top brightness 2, Bottom brightness 8, Volume 9"
 [ "$(cat "$VB/volume.level")" = 90 ] || { echo "FAIL $size (levels): Right then Left on Volume left the level at $(cat "$VB/volume.level"), not 90 (a stale row stepped from its old one)"; fail=1; }
 # Plaza: the games in pages side by side (5 x 3 at its start). Right at a row's end goes on to the next page's same
 # row, a swipe turns the page, up stays on the page; R and L zoom (kept per system in zoom.txt); the A-Z button
