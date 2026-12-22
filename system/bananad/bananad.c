@@ -1103,7 +1103,9 @@ static double playtime_step(double now)
 	char day[16];
 	pt_today(day, sizeof day);
 	if (!pt_day[0]) pt_load();
-	if (strcmp(day, pt_day)) { strcpy(pt_day, day); pt_used = 0; pt_warned = 0; pt_dirty = 1; }	/* midnight: a new day's time */
+	/* midnight: a new day's time, none in the file yet. Or the clock was put right after a start with a wrong date: then
+	 * the file has today's, and starting from 0 gave the whole day's time back */
+	if (strcmp(day, pt_day)) { pt_load(); pt_warned = 0; pt_dirty = 1; }
 	int limit = pt_limit();
 	pid_t game = pid_of("/run/banana/game.pid");
 	if (!game || limit <= 0) {

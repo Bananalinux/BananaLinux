@@ -671,6 +671,21 @@ stop
 grep -q "bananad  settings read again" "$F" && grep -q "bananad  stopped" "$F" && ok "stopped: the lines before it and the stop, on the card" || bad "at a TERM during the store: $(tail -n 2 "$F" | tr '\n' '|')"
 rm -f /run/test/alsactl-go /run/test/alsactl-storing
 
+echo "28. the daily play time when the date is put right: today's stays counted"
+# (a start with a wrong clock, then Wi-Fi's time; here two time zones 26 hours apart, always two dates)
+[ -f /data/banana/settings.conf ] && cp /data/banana/settings.conf /run/test/settings.kept
+pt_zone() { printf 'timezone = %s\nparental = on\nparental_minutes = 60\n' "$1" > /data/banana/settings.conf; }
+echo "pin = x" > /data/banana/parental.conf
+today=$(TZ=XXX-14 date +%F)
+echo "$today 3000" > /data/banana/playtime.txt
+pt_zone XXX12; start; sleep 1
+pt_zone XXX-14; kill -HUP $BD
+sleep 2; stop
+read d s < /data/banana/playtime.txt
+[ "$d" = "$today" ] && [ "$s" -ge 3000 ] && ok "the $s seconds played today kept" || bad "playtime.txt: $d $s, not $today 3000"
+rm -f /data/banana/parental.conf /data/banana/playtime.txt /data/banana/settings.conf
+[ -f /run/test/settings.kept ] && mv /run/test/settings.kept /data/banana/settings.conf
+
 kill $UI $GAME 2>/dev/null || true
 echo "sleep test: $pass passed, $fail failed"
 [ $fail = 0 ]
