@@ -171,7 +171,7 @@ settings		Waking up	Ao despertar
 settings		Fast: the handheld's parts wake up together. Careful: one after the other, slower but the safest. Banana switches to Careful by itself if a sleep ever fails.	Rápido: as partes do portátil despertam juntas. Cuidadoso: uma depois da outra, mais lento porém o mais seguro. O Banana muda para Cuidadoso sozinho se um repouso falhar.
 settings		Fast	Rápido
 settings		Careful	Cuidadoso
-settings		LEDs	LEDs
+settings		LED brightness	Brilho dos LEDs
 settings		Green, red when the battery is low, blinking red when nearly empty, amber while charging.	Verde, vermelho com bateria fraca, vermelho piscando quando quase vazia, âmbar enquanto carrega.
 settings		Bright	Forte
 settings		Dim	Fraco
@@ -238,6 +238,7 @@ settings		Low	Baixo
 settings		2x draws the DS's 3D at twice its size on these panels, at full speed with SuperDrastic.	2x desenha o 3D do DS no dobro do tamanho nestas telas, em velocidade total com o SuperDrastic.
 settings		Other systems	Outros sistemas
 settings		Screen	Tela
+settings		Game screen	Tela do jogo
 settings		Which panel the systems other than the DS use (RetroArch). The other one shows the game panel (Second screen), or is switched off.	Qual tela os sistemas que não são o DS usam (RetroArch). A outra mostra o painel do jogo (Segunda tela), ou fica desligada.
 settings		Top	Cima
 settings		Bottom	Baixo
@@ -729,6 +730,8 @@ settings		Keep its saves and art	Manter seus saves e imagens
 settings		Fetched	Obtido
 settings		Find it by name	Encontrar pelo nome
 settings		This game's emulator	Emulador deste jogo
+settings		Dual screen	Tela dupla
+settings		This game's dual screen	Tela dupla deste jogo
 settings		This game's shader	Shader deste jogo
 settings		This game's 3D	3D deste jogo
 settings		This game's microphone	Microfone deste jogo

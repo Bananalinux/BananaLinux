@@ -158,7 +158,7 @@ settings		Waking up	唤醒
 settings		Fast: the handheld's parts wake up together. Careful: one after the other, slower but the safest. Banana switches to Careful by itself if a sleep ever fails.	快速：掌机的各个部件同时唤醒。谨慎：依次唤醒，较慢但最安全。若某次休眠失败，Banana 会自动切换到「谨慎」。
 settings		Fast	快速
 settings		Careful	谨慎
-settings		LEDs	LED
+settings		LED brightness	LED 亮度
 settings		Green, red when the battery is low, blinking red when nearly empty, amber while charging.	绿色，电量低时变红，即将耗尽时红色闪烁，充电时常亮琥珀色。
 settings		Bright	明亮
 settings		Dim	昏暗
@@ -231,6 +231,7 @@ settings		Low	低
 settings		2x draws the DS's 3D at twice its size on these panels, at full speed with SuperDrastic.	2x 在这些屏幕上以两倍尺寸绘制 DS 的 3D 画面，在 SuperDrastic 下可全速运行。
 settings		Other systems	其他系统
 settings		Screen	屏幕
+settings		Game screen	游戏屏幕
 settings		Which panel the systems other than the DS use (RetroArch). The other one shows the game panel (Second screen), or is switched off.	DS 以外的系统（RetroArch）使用哪块屏幕。另一块显示游戏屏（第二屏幕），或关闭。
 settings		Top	上屏
 settings		Bottom	下屏
@@ -1212,6 +1213,8 @@ settings		Sort title	排序标题
 settings		Fetched	已获取
 settings		Find it by name	按名称查找
 settings		This game's emulator	本游戏的模拟器
+settings		Dual screen	双屏
+settings		This game's dual screen	本游戏的双屏
 settings		This game's shader	本游戏的着色器
 settings		This game's 3D	本游戏的 3D
 settings		This game's microphone	本游戏的麦克风
@@ -2096,7 +2099,7 @@ settings		The simpler party and battle views.	使用较简洁的队伍与对战�
 settings		For a Nuzlocke-style run, as on the DS companion.	适用于 Nuzlocke 规则玩法，与 DS 伴侣相同。
 settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs Detailed Pokémon pages on.	记录每个区域的首次遭遇及失去的宝可梦（「本地」与「日志」页）。需开启「详细宝可梦页面」。
 settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	显示状态、战斗、地图、背包与进度。需开启「第二屏幕」。
-settings		A look for RetroArch's games.	RetroArch 游戏的画面风格。
+settings		A look for other systems' games.	其他系统游戏的画面风格。
 settings		The picture as it is.	原始画面。
 settings		A handheld's LCD grid.	掌机 LCD 网格。
 settings		A CRT's scanlines.	CRT 电视扫描线。
@@ -2186,7 +2189,7 @@ settings		Motion, the battery and clock, the boot animation and the DS cartridge
 settings		DS cartridges	DS 卡带
 settings		What the DS cartridges on the bottom screen show.	下屏 DS 卡带上显示的内容。
 settings		Game icon	游戏图标
-settings		Green when on, red when the battery is low, amber while charging.	开机亮绿灯，低电量亮红灯，充电亮琥珀色灯。
+settings		How bright the lights are: green when on, red when the battery is low, amber while charging.	指示灯的亮度：开机亮绿灯，低电量亮红灯，充电亮琥珀色灯。
 settings		Which emulator plays DS games. X on a game picks one for that game only.	运行 DS 游戏的模拟器。在某游戏上按 X 可单独指定。
 settings		The DS's language. Games with several languages start in it.	DS 本机语言。支持多语言的游戏会以此语言启动。
 settings		What DS games call you. Up to 10 characters.	DS 游戏中对你的称呼。最多 10 个字符。
@@ -2254,9 +2257,9 @@ menu		The game panel's colours.	游戏屏的配色方案。
 menu		As the menu	跟随菜单
 menu		The menu's theme.	跟随当前菜单主题。
 menu		Dark whatever the menu's theme is: less light beside the game.	无论菜单主题如何均保持深色：减少游戏旁的杂光干扰。
-menu		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	在第二屏幕显示 GBA 宝可梦游戏页面，与 DS 伴侣一致。灵感来自 Lidor Itzhari 的 PokeDaisy。
+menu		Your party, battles, a guide and the map on the second screen in GBA Pokémon games. Inspired by PokeDaisy by Lidor Itzhari.	在 GBA 宝可梦游戏中，于第二屏幕显示你的队伍、战斗、指引和地图。灵感来自 Lidor Itzhari 的 PokeDaisy。
 menu		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	提供对战、队伍、指引、地图等功能，支持红/蓝/绿宝石、火红/叶绿及 Unbound、Gaia、Glazed、Heart & Soul、Lazarus、Seaglass、SoulGold 等改版。需开启「第二屏幕」。
-menu		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	适用于 Nuzlocke 规则玩法：伴侣会像 DS 版一样记录每个区域的首次遭遇和失去的宝可梦（「本地」与「日志」页）。需开启宝可梦伴侣。
+menu		For a Nuzlocke-style run in the Pokémon companion.	用于宝可梦伴侣中的 Nuzlocke 规则玩法。
 menu		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	记录每个区域的首次遭遇及失去的宝可梦（「本地」与「日志」页）。需开启宝可梦伴侣。
 menu		Pages about other GBA games on the second screen, as they play. Inspired by PokeDaisy.	在第二屏幕显示其他 GBA 游戏的实时信息页面。灵感来自 PokeDaisy。
 menu		Integer scaling	整数倍缩放
@@ -2497,7 +2500,7 @@ settings		BananaDS only. How fast the DS's own CPU runs for this game, over Sett
 settings		BananaDS only. Fast lets the DS's two CPUs run longer between meeting for this game (up to about 10% faster in HeartGold and hacks of it like Origin HeartGold), Accurate is melonDS's own. Fast can break a game (Golden Sun: Dark Dawn loses its 3D world): if this one goes wrong, set it back. Fast, DSi CPU also runs the game's main CPU at the DSi's 133 MHz: a game that slows down by itself on a DS (Origin HeartGold's busy towns) keeps its speed, for more of the handheld's power. The others follow Settings > Nintendo DS > BananaDS > Timing.	仅限 BananaDS。“快速”允许 DS 双 CPU 在同步前运行更长时间（在心金及其改版如 Origin HeartGold 中最高提速约 10%）；“精确”为 melonDS 原生模式。“快速”可能导致部分游戏异常（如《黄金太阳：漆黑的黎明》丢失 3D 场景）：若出问题请调回。“快速（DSi CPU）”还会将主 CPU 提升至 DSi 的 133 MHz，消除 DS 原生掉帧，但功耗更高。其余遵循“设置 > Nintendo DS > BananaDS > 时序”。
 settings		Removes this game's file from the card: {file}. Left and right choose whether its saves, save states and box art go too, or stay (they come back if you copy the game again). Nothing else is touched: no other game, no BIOS. A asks first; A again deletes.	从存储卡中删除此游戏文件：{file}。按左右键选择是否一并删除存档、即时存档和封面图，或予以保留（重新复制游戏后会恢复）。不会触碰其他任何游戏或 BIOS。按 A 确认提示；再按 A 删除。
 settings		A text file beside the game with its name: {pgGuide}. A reads it on both panels: L and R turn its pages, B comes back here, and it opens where you left it while the menu runs.	位于游戏旁的同名文本文件：{pgGuide}。按 A 在双屏阅读：L 和 R 翻页，B 返回此处，菜单运行期间会记住上次阅读位置。
-settings		Every achievement of this game on RetroAchievements: which are unlocked (when, and softcore or hardcore) and which are still locked, with their points and what each asks for. A shows the list. It is read from the site with the account in Settings > System > First-time setup, and kept on the card for when there is no connection.	此游戏在 RetroAchievements 上的全部成就：已解锁（含时间及普通/硬核模式）与未解锁状态、点数及达成条件。按 A 查看列表。使用“设置 > 系统 > 首次设置”中的账号获取，并缓存在卡上供离线查看。
+settings		This game's achievements on RetroAchievements, unlocked and locked, with their points. A shows the list, kept on the card for when you're offline.	此游戏在 RetroAchievements 上的成就，已解锁与未解锁，含点数。按 A 查看列表，缓存在卡上供离线查看。
 settings		Which cover the top screen shows for this game: the one Box art fetched, or libretro's, TwilightBoxart's or IGDB's. {value}	此游戏在上屏显示的封面：使用“封面图”抓取的封面，或 libretro、TwilightBoxart、IGDB 的封面。{value}
 settings		Which cover this game's cartridge shows on the bottom screen: the one Box art fetched, or libretro's, TwilightBoxart's or IGDB's. {value}	此游戏卡带在下屏显示的封面：使用“封面图”抓取的封面，或 libretro、TwilightBoxart、IGDB 的封面。{value}
 settings		{PG_ART_TOP}System follows Settings > System > Box art (the system's own, else all games'). Run Box art again to fetch a cover it doesn't have yet.	{PG_ART_TOP}“系统”将遵循“设置 > 系统 > 封面图”（优先平台单独设置，其次全局设置）。重新运行“封面图”可抓取尚未获取的封面。

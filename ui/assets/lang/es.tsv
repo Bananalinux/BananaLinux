@@ -164,8 +164,8 @@ settings		Fast	Rápido
 settings		Careful	Cuidadoso
 settings		Wakes up quickly.	Despierta rápido.
 settings		Wakes up a little slower, the safest way. Chosen by itself if waking ever goes wrong.	Despierta un poco más lento, la forma más segura. Se elige sola si alguna vez falla al despertar.
-settings		LEDs	LEDs
-settings		Green when on, red when the battery is low, amber while charging.	Las luces de la consola: verde, rojo con batería baja, ámbar al cargar.
+settings		LED brightness	Brillo de los LED
+settings		How bright the lights are: green when on, red when the battery is low, amber while charging.	El brillo de las luces: verde encendida, rojo con batería baja, ámbar al cargar.
 settings		Bright	Brillante
 settings		Dim	Tenue
 settings		Full brightness.	Brillo completo.
@@ -265,6 +265,7 @@ settings		High	Alto
 settings		Low	Bajo
 settings		Other systems	Otros sistemas
 settings		Screen	Pantalla
+settings		Game screen	Pantalla de juego
 settings		Which screen other systems' games play on.	En qué pantalla se juegan los juegos de otros sistemas.
 settings		Top	Superior
 settings		Bottom	Inferior
@@ -289,14 +290,14 @@ settings		After 10 s	Tras 10 s
 settings		After 30 s	Tras 30 s
 settings		After 1 minute	Tras 1 minuto
 settings		Pokémon companion	Pokémon Companion
-settings		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	Las páginas de los juegos Pokémon de GBA en la segunda pantalla, como en el DS. Inspirado en PokeDaisy de Lidor Itzhari.
+settings		Your party, battles, a guide and the map on the second screen in GBA Pokémon games. Inspired by PokeDaisy by Lidor Itzhari.	Tu equipo, los combates, una guía y el mapa en la segunda pantalla en los juegos Pokémon de GBA. Inspirado en PokeDaisy de Lidor Itzhari.
 settings		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	Combate, equipo, una guía, el mapa y más, en Rubí, Zafiro, Esmeralda, Rojo Fuego, Verde Hoja y los ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass y SoulGold. Necesita la Segunda pantalla encendida.
-settings		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	Para una partida estilo Nuzlocke: el compañero guarda tu primer encuentro en cada zona y los Pokémon que perdiste, como el del DS (páginas Aquí y Diario). Necesita el Pokémon Companion encendido.
+settings		For a Nuzlocke-style run in the Pokémon companion.	Para una partida estilo Nuzlocke en el Pokémon Companion.
 settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	Guarda tu primer encuentro en cada zona y los Pokémon que perdiste (páginas Aquí y Diario). Necesita el Pokémon Companion encendido.
 settings		Game companion	Game companion
 settings		Info about other GBA games on the second screen. Inspired by PokeDaisy.	Páginas sobre otros juegos de GBA en la segunda pantalla, mientras se juegan. Inspirado en PokeDaisy.
 settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	Estado, el combate, el mapa, la mochila y tu progreso. Necesita la Segunda pantalla encendida.
-settings		A look for RetroArch's games.	Un estilo visual para los juegos de RetroArch.
+settings		A look for other systems' games.	Un estilo visual para los juegos de otros sistemas.
 settings		Network	Red
 settings		Wi-Fi	Wi-Fi
 settings		The wireless network.	La red inalámbrica.
@@ -836,7 +837,7 @@ settings		A again: the game, saves and art	A otra vez: el juego, partidas y arte
 settings		Delete...	Borrar...
 settings		The game couldn't be deleted: the card may be read-only.	No se pudo borrar el juego: la tarjeta puede estar de solo lectura.
 settings		Removes this game's file from the card: %s. Left and right choose whether its saves, save states and box art go too, or stay (they come back if you copy the game again). Nothing else is touched: no other game, no BIOS. A asks first; A again deletes.	Quita el archivo de este juego de la tarjeta: %s. Izquierda y derecha eligen si sus partidas, estados y carátula también se van, o se quedan (vuelven si copias el juego otra vez). No se toca nada más: ni otro juego, ni BIOS. A pregunta primero; A otra vez borra.
-settings		Every achievement of this game on RetroAchievements: which are unlocked (when, and softcore or hardcore) and which are still locked, with their points and what each asks for. A shows the list. It is read from the site with the account in Settings > System > First-time setup, and kept on the card for when there is no connection.	Todos los logros de este juego en RetroAchievements: cuáles están desbloqueados (cuándo, y si en softcore o hardcore) y cuáles siguen bloqueados, con sus puntos y lo que pide cada uno. A muestra la lista. Se lee del sitio con la cuenta de Ajustes > Sistema > Configuración inicial, y se guarda en la tarjeta para cuando no hay conexión.
+settings		This game's achievements on RetroAchievements, unlocked and locked, with their points. A shows the list, kept on the card for when you're offline.	Los logros de este juego en RetroAchievements, desbloqueados y bloqueados, con sus puntos. A muestra la lista, guardada en la tarjeta para cuando no tengas conexión.
 settings		Shown systems	Sistemas mostrados
 settings		Which systems are on the home row. A opens the list.	Qué sistemas aparecen en la fila de inicio. A abre la lista.
 settings		With games	Con juegos
@@ -1219,6 +1220,8 @@ settings		Sort title	Título de orden
 settings		Fetched	Obtenido
 settings		Find it by name	Buscarlo por nombre
 settings		This game's emulator	Emulador de este juego
+settings		Dual screen	Doble pantalla
+settings		This game's dual screen	Doble pantalla de este juego
 settings		This game's shader	Shader de este juego
 settings		This game's 3D	3D de este juego
 settings		This game's microphone	Micrófono de este juego

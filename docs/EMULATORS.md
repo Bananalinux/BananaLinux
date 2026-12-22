@@ -364,7 +364,7 @@ fallback, as for the rest):
   same in RetroArch and BananaFront; the game keeps running on its own screen. BananaFront also has a quicker one over
   its game picture: F + B (the pad moves and types: A a key, X delete, Y or L/R the page, START Return, SELECT Escape,
   B closes). The panel's keyboard needs the panel to be the bottom screen (the one with the touchscreen: on the RG DS
-  Plus the top screen has none, so put the game on the top — Settings > Other systems > Screen > Top).
+  Plus the top screen has none, so put the game on the top — Settings > Other systems > Game screen > Top).
 
 ## Amstrad CPC
 

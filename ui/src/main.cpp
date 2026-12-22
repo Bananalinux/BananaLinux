@@ -3736,7 +3736,7 @@ int main(int argc, char** argv)
 		const char* OUT = "/run/banana/retroarch.out";	// RetroArch's stdout, for the Pokémon companion
 		if (panel)
 		{
-			// the panel RetroArch is set to use (Settings > Other systems > Screen: video_monitor_index 2 the top, 1 the
+			// the panel RetroArch is set to use (Settings > Other systems > Game screen: video_monitor_index 2 the top, 1 the
 			// bottom)
 			gameScreen = getConfValue("/data/retroarch/retroarch.cfg", "video_monitor_index", "2") == "1" ? 1 : 0;
 			// (or the system's own screen: ra_screen.<system>, top or bottom)

@@ -154,7 +154,7 @@ settings		Waking up	Aufwachen
 settings		Fast: the handheld's parts wake up together. Careful: one after the other, slower but the safest. Banana switches to Careful by itself if a sleep ever fails.	Schnell: Die Komponenten des Handhelds wachen gemeinsam auf. Vorsichtig: eine nach der anderen, langsamer, aber am sichersten. Banana wechselt von selbst zu Vorsichtig, falls der Ruhemodus einmal fehlschlägt.
 settings		Fast	Schnell
 settings		Careful	Vorsichtig
-settings		LEDs	LEDs
+settings		LED brightness	LED-Helligkeit
 settings		Green, red when the battery is low, blinking red when nearly empty, amber while charging.	Grün, rot bei schwachem Akku, rot blinkend bei fast leerem Akku, gelb beim Laden.
 settings		Bright	Hell
 settings		Dim	Gedimmt
@@ -226,6 +226,7 @@ settings		Low	Niedrig
 settings		2x draws the DS's 3D at twice its size on these panels, at full speed with SuperDrastic.	2x berechnet das 3D des DS in doppelter Größe auf diesen Bildschirmen, mit voller Geschwindigkeit in SuperDrastic.
 settings		Other systems	Andere Systeme
 settings		Screen	Bildschirm
+settings		Game screen	Spielbildschirm
 settings		Which panel the systems other than the DS use (RetroArch). The other one shows the game panel (Second screen), or is switched off.	Welchen Bildschirm die Systeme außer dem DS nutzen (RetroArch). Der andere zeigt das Spielpanel (Zweiter Bildschirm) oder bleibt aus.
 settings		Top	Oben
 settings		Bottom	Unten
@@ -1175,6 +1176,8 @@ settings		Sort title	Sortiertitel
 settings		Fetched	Geladen
 settings		Find it by name	Nach Namen suchen
 settings		This game's emulator	Emulator dieses Spiels
+settings		Dual screen	Doppelbildschirm
+settings		This game's dual screen	Doppelbildschirm dieses Spiels
 settings		This game's shader	Shader dieses Spiels
 settings		This game's 3D	3D dieses Spiels
 settings		This game's microphone	Mikrofon dieses Spiels
@@ -2662,13 +2665,13 @@ settings		It dims. A touch or a button lights it again.	Es dimmt. Eine Berührun
 settings		It turns off. A touch or a button lights it again.	Es geht aus. Eine Berührung oder eine Taste schaltet es wieder ein.
 settings		It stays on.	Es bleibt an.
 settings		How long the game panel waits before it dims or turns off.	Wie lange das Spielpanel wartet, bevor es dimmt oder ausgeht.
-settings		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	Die Seiten für die GBA-Pokémon-Spiele auf dem zweiten Bildschirm, wie beim DS. Inspiriert von PokeDaisy von Lidor Itzhari.
+settings		Your party, battles, a guide and the map on the second screen in GBA Pokémon games. Inspired by PokeDaisy by Lidor Itzhari.	Dein Team, Kämpfe, ein Guide und die Karte auf dem zweiten Bildschirm in den GBA-Pokémon-Spielen. Inspiriert von PokeDaisy von Lidor Itzhari.
 settings		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	Kampf, Team, ein Guide, die Karte und mehr, in Rubin, Saphir, Smaragd, Feuerrot, Blattgrün und den ROM-Hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass und SoulGold. Benötigt Zweiter Bildschirm.
-settings		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	Für einen Nuzlocke-Durchlauf: Der Begleiter merkt sich deine erste Begegnung in jedem Gebiet und die Pokémon, die du verloren hast, wie der DS-Begleiter (Seiten Hier und Log). Benötigt den Pokémon-Begleiter.
+settings		For a Nuzlocke-style run in the Pokémon companion.	Für einen Nuzlocke-Durchlauf im Pokémon-Begleiter.
 settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	Er merkt sich deine erste Begegnung in jedem Gebiet und die Pokémon, die du verloren hast (Seiten Hier und Log). Benötigt den Pokémon-Begleiter.
 settings		Pages about other GBA games on the second screen, as they play. Inspired by PokeDaisy.	Seiten zu anderen GBA-Spielen auf dem zweiten Bildschirm, während sie laufen. Inspiriert von PokeDaisy.
 settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	Status, Kampf, Karte, Beutel und dein Fortschritt. Benötigt Zweiter Bildschirm.
-settings		A look for RetroArch's games.	Ein Look für die RetroArch-Spiele.
+settings		A look for other systems' games.	Ein Look für die Spiele der anderen Systeme.
 settings		The picture as it is.	Das Bild, wie es ist.
 settings		A handheld's LCD grid.	Das LCD-Raster eines Handhelds.
 settings		A CRT's scanlines.	Die Scanlines eines CRT.
@@ -2728,8 +2731,8 @@ settings		Games on the card in the second slot.	Spiele auf der Karte im zweiten 
 settings		Its games show with the others while it's in. exFAT or FAT32.	Ihre Spiele erscheinen mit den anderen, solange sie eingesteckt ist. exFAT oder FAT32.
 settings		Its games stay hidden.	Ihre Spiele bleiben ausgeblendet.
 settings		The first boot's setup again, a step at a time.	Die Einrichtung vom ersten Start noch einmal, Schritt für Schritt.
-settings		Puts the menu, display, sound, power and network settings back. Games and saves stay. Press A twice.	Setzt die Einstellungen für Menü, Bild, Ton, Energie und Netzwerk zurück. Spiele und Spielstände bleiben. Zweimal A drücken.
-settings		Puts every emulator setting back to its default. Your games and saves are untouched. Press A twice.	Setzt alle Emulator-Einstellungen auf Standard zurück. Deine Spiele und Spielstände bleiben unberührt. Zweimal A drücken.
+settings		Restores menu, display, sound, power and network settings. Games and saves stay. Press A twice.	Setzt die Einstellungen für Menü, Bild, Ton, Energie und Netzwerk zurück. Spiele und Spielstände bleiben. Zweimal A drücken.
+settings		Restores every emulator setting. Games and saves stay. Press A twice.	Setzt alle Emulator-Einstellungen zurück. Spiele und Spielstände bleiben. Zweimal A drücken.
 settings		The buttons that do something everywhere, and in the menu.	Die Tasten, die überall und im Menü etwas tun.
 settings		Records what the handheld does, in banana/logs/sessions on the card.	Zeichnet auf, was das Handheld tut, in banana/logs/sessions auf der Karte.
 settings		Not recording.	Keine Aufzeichnung.
@@ -2782,7 +2785,7 @@ settings		{lvl} dB	{lvl} dB
 settings		Show the list	Liste anzeigen
 settings		None for this system	Keine für dieses System
 settings		BananaDS only. How fast the DS's own CPU runs for this game, over Settings' and its Timing's. Faster stops a game's own slowdown in busy places (Origin HeartGold's towns). Above 67 MHz isn't a DS's speed: if this game hangs or goes wrong, set it back.	Nur BananaDS. Wie schnell die CPU des DS für dieses Spiel läuft, statt nach den Einstellungen und seinem Timing. Schneller verhindert, dass ein Spiel an belebten Orten von selbst langsamer wird (die Städte in Origin HeartGold). Über 67 MHz ist nicht das Tempo eines DS: Falls dieses Spiel hängt oder Probleme macht, stelle es zurück.
-settings		Every achievement of this game on RetroAchievements: which are unlocked (when, and softcore or hardcore) and which are still locked, with their points and what each asks for. A shows the list. It is read from the site with the account in Settings > System > First-time setup, and kept on the card for when there is no connection.	Alle Erfolge dieses Spiels auf RetroAchievements: welche freigeschaltet sind (wann, und ob Softcore oder Hardcore) und welche noch gesperrt sind, mit Punkten und Bedingung. A zeigt die Liste. Sie wird mit dem Konto aus Einstellungen > System > Ersteinrichtung von der Website gelesen und für Zeiten ohne Verbindung auf der Karte gespeichert.
+settings		This game's achievements on RetroAchievements, unlocked and locked, with their points. A shows the list, kept on the card for when you're offline.	Die Erfolge dieses Spiels auf RetroAchievements, freigeschaltet und gesperrt, mit ihren Punkten. A zeigt die Liste, auf der Karte gespeichert für Zeiten ohne Verbindung.
 settings		As in Settings ({gcpu} MHz)	Wie in den Einstellungen ({gcpu} MHz)
 settings		This game's DS CPU speed	DS-CPU-Takt dieses Spiels
 settings		This game's achievements	Erfolge dieses Spiels
@@ -2984,7 +2987,7 @@ settings		How bright the bottom screen is. F + volume changes both screens, in g
 settings		The speakers or headphones. The volume keys change it anywhere.	Lautsprecher oder Kopfhörer. Die Lautstärketasten ändern sie überall.
 settings		Motion, the battery and clock, the boot animation and the DS cartridges.	Bewegung, Akku und Uhr, die Startanimation und die DS-Module.
 settings		What the DS cartridges on the bottom screen show.	Was die DS-Module auf dem unteren Bildschirm zeigen.
-settings		Green when on, red when the battery is low, amber while charging.	Grün, wenn eingeschaltet, rot bei schwachem Akku, gelb beim Laden.
+settings		How bright the lights are: green when on, red when the battery is low, amber while charging.	Wie hell die Lichter sind: grün, wenn eingeschaltet, rot bei schwachem Akku, gelb beim Laden.
 settings		Which emulator plays DS games. X on a game picks one for that game only.	Welcher Emulator DS-Spiele abspielt. X auf einem Spiel wählt einen nur für dieses Spiel.
 settings		DraStic: the fastest. Its own settings are in Emulator configurations.	DraStic: der schnellste. Seine eigenen Einstellungen stehen unter Emulator-Konfigurationen.
 settings		Banana's own, built on melonDS: the most accurate. Its own settings are in Emulator configurations.	Bananas eigener, auf Basis von melonDS: der genaueste. Seine eigenen Einstellungen stehen unter Emulator-Konfigurationen.
