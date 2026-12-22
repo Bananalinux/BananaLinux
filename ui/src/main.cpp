@@ -2641,6 +2641,7 @@ struct BottomIdle
 	bool owned = false;			// banana-ui is managing the bottom (the marker is written, the timer armed)
 	bool dimmed = false;
 	double last = 0;
+	WakeTouch wake;				// the touch that brought it back: not the page's
 
 	static int readInt(const std::string& p)
 	{
@@ -2687,10 +2688,14 @@ struct BottomIdle
 		return level;
 	}
 	// a touch on the panel, an achievement shown on it: the timer restarts, and a dimmed bottom comes back at once
-	void activity(double now)
+	// (true: it was dimmed)
+	bool activity(double now)
 	{
 		last = now;
-		if (dimmed) { write(want()); dimmed = false; }
+		if (!dimmed) return false;
+		write(want());
+		dimmed = false;
+		return true;
 	}
 	// bananad changed the brightness (F + volume writes every backlight): adopt the level it just set, so the next
 	// restore cannot put an older one back
@@ -3600,6 +3605,7 @@ int main(int argc, char** argv)
 						if (ev.screen != panelScreen) return;	// touch only on the panel
 						if (ev.type == InputEvent::TOUCH_MOVE)	// (the GBA companion's pages scroll by drag)
 						{
+							if (bottomIdle.wake.take(ev.type, false)) return;
 							std::lock_guard<std::mutex> l(worker.uiLock);
 							settingsView.gameTouchMove(ev.x, ev.y);
 							want = true;
@@ -3609,7 +3615,7 @@ int main(int argc, char** argv)
 						// a touch on the panel brings a dimmed bottom back (BottomIdle); the game's buttons don't: the
 						// panel dims beside a game being played (a QA tester: "goes back with button input, which
 						// defeats the point")
-						bottomIdle.activity(nowMs());
+						if (bottomIdle.wake.take(ev.type, bottomIdle.activity(nowMs()))) return;
 						Settings::GameAction a;
 						{
 							std::lock_guard<std::mutex> l(worker.uiLock);
