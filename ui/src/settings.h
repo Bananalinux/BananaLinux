@@ -1092,6 +1092,7 @@ namespace banana
 		int chRow = -1, chAt = 0, chTop = 0;	// the row whose choices are open, the one picked there, the first in view
 		int listRows() const { return homeLook ? 6 : ROWS; }
 		std::string shownSection(const std::string& section) const;
+		std::string shownIcon(const std::string& section) const;
 		bool opensChoices(const Item& it) const;
 		bool choosing() const { return homeLook && !inGroups && page == LIST && chRow == sel && opensChoices(items[sel]); }
 		std::string groupAbout(int g0);

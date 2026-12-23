@@ -68,6 +68,14 @@ namespace banana
 		return f && f->at < (int)f->values.size() && f->values[f->at] == "retroarch" ? "RetroArch" : "BananaFront";
 	}
 
+	// ... and BananaFront has BananaOS's own bunch (32 px: whole steps up to the tile's and the banner's sizes)
+	std::string Settings::shownIcon(const std::string& section) const
+	{
+		if (shownSection(section) == "BananaFront") return "../../banana/banana-32";
+		auto it = groupIcon.find(section);
+		return it == groupIcon.end() ? "" : it->second;
+	}
+
 	bool Settings::opensChoices(const Item& it) const
 	{
 		return homeLook && it.kind == Item::CHOICE && it.values.size() > 1 && switchOf(it) < 0 && it.key != "theme" && it.key != "language";
@@ -290,7 +298,7 @@ namespace banana
 		float L, R;
 		beginScreen(0);
 		topFrame(tint, facts, L, R);
-		topAbout(groupIcon[groups[g0]], tint, "Settings", shownSection(groups[g0]), groupAbout(g0), L, R);
+		topAbout(shownIcon(groups[g0]), tint, "Settings", shownSection(groups[g0]), groupAbout(g0), L, R);
 		be->endScreen();
 
 		beginScreen(1);
@@ -303,7 +311,7 @@ namespace banana
 		{
 			const float x = TILE_X + g % 3 * TILE_DX, y = TILE_Y + g / 3 * TILE_DY;
 			flat(x, y, TILE_W, TILE_H, 15, 5, INK, tintOf(groups[g]), 6);
-			iconAt(groupIcon[groups[g]], x + TILE_W / 2, y + 94, 128);
+			iconAt(shownIcon(groups[g]), x + TILE_W / 2, y + 94, 128);
 			label(shownSection(groups[g]), 33, x + TILE_W / 2, y + 192, TILE_W - 28, INK, 1, g == gsel);
 		}
 		frameFoot("Open", powerGroup() >= 0);
