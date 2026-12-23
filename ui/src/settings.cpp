@@ -264,6 +264,8 @@ namespace banana
 		btTool = btt ? btt : "/usr/libexec/banana/bluetooth";
 		const char* up = getenv("BANANA_UPDATE");	// (the test: the repo's script, pointed at a test feed)
 		updateTool = up ? up : "/usr/libexec/banana/update";
+		const char* az = getenv("BANANA_RUN_AZAHAR");	// (the test's stand-in)
+		azaharTool = az ? az : "/usr/libexec/banana/run-azahar";
 		const char* run = getenv("BANANA_RUN");
 		runDir = run ? run : "/run/banana";
 		const char* bl = getenv("BANANA_BACKLIGHT");	// (the test's stand-in for /sys/class/backlight)
@@ -803,6 +805,74 @@ namespace banana
 		items.back().hints = { "BananaFront for the systems tested on it, RetroArch for the rest.", "BananaOS's own: lighter on the battery and quicker to start, with RetroArch's saves and settings.", "Always RetroArch, with its own menu and Core Downloader." };
 		add(O, "gamepad", "Second screen", "What the other screen shows while a game plays.", "", "ra_second", {}, {}, Item::PAGE);
 		add(O, "picture", "Picture & sound", "Shader, screen border, VSync and audio latency for RetroArch games.", "", "ra_picture", {}, {}, Item::PAGE);
+		if (access(azaharTool.c_str(), X_OK) == 0)
+		{
+			// Azahar RF's settings, in their own file: run-azahar hands them over with the game's own values on top. A row
+			// never touched isn't in the file, and Azahar's own configuration keeps deciding it
+			const std::string conf = data + "/3ds.conf";
+			const char* T = "Nintendo 3DS";
+			add(O, "3ds", "Nintendo 3DS", "3DS games' own settings: picture, speed, sound and buttons. The menu in a game has the quick ones.", "", "n3ds", {}, {}, Item::PAGE);
+			auto row = [&](const char* icon, const char* label, const char* help, const char* key, const char* def,
+				std::vector<std::string> names, std::vector<std::string> values, std::vector<std::string> hints)
+			{
+				add(T, icon, label, help, conf, key, names, values);
+				items.back().def = def;
+				items.back().hints = hints;
+			};
+			const std::vector<std::string> onOff = { "On", "Off" }, onOffV = { "on", "off" };
+			row("picture", "Renderer", "What draws 3DS games. Needs a restart of the game.", "renderer", "vulkan",
+				{ "Vulkan", "OpenGL" }, { "vulkan", "opengl" },
+				{ "Fastest here, and lighter on memory.", "For a game Vulkan draws wrong. Slower." });
+			row("picture", "Vulkan driver", "The graphics driver under Vulkan. Needs a restart of the game.", "driver", "a22",
+				{ "Turnip A22", "System Turnip" }, { "a22", "system" },
+				{ "Made for this console's graphics chip.", "The driver Azahar RF finds by itself." });
+			row("picture", "Resolution", "How finely 3DS games are drawn. The screens are exactly 3x.", "resolution", "2",
+				{ "1x", "1.5x", "2x", "2.5x", "3x", "4x", "5x", "6x" }, { "1", "1.5", "2", "2.5", "3", "4", "5", "6" },
+				{ "As a 3DS draws. Lightest on the battery.", "A little finer than a 3DS.", "Clear, with speed to spare.", "Between 2x and 3x.",
+				  "One dot per dot of these screens.", "Finer than the screens: smoother edges. Some games may stutter.", "Smoother edges still. Heavy.", "The smoothest edges. Very heavy." });
+			row("picture", "Texture filter", "Smooths the games' own pictures.", "texture_filter", "none",
+				{ "Off", "Bicubic", "ScaleForce", "xBRZ", "MMPX" }, { "none", "bicubic", "scaleforce", "xbrz", "mmpx" },
+				{ "As the game has them.", "Soft.", "Smooth, with sharper edges.", "Rounded edges, for drawn art.", "Sharp, for pixel art." });
+			row("picture", "Screens", "Which 3DS screen is on which panel.", "screens", "normal",
+				{ "As on a 3DS", "Swapped" }, { "normal", "swapped" },
+				{ "The top screen on top.", "The touch screen on top, the other below." });
+			row("gear", "Performance", "How hard the processor and graphics chip work in 3DS games.", "performance", "superdrastic",
+				{ "Battery saver", "Balanced", "Steady", "Full speed", "Maximum" }, { "powersave", "balanced", "steady", "superdrastic", "performance" },
+				{ "Lower speeds only. For light games.", "Speeds up as needed. Some games stutter.", "Never drops to the slowest speeds.",
+				  "The processor at full speed, the graphics chip as needed.", "Both at full speed. Hottest, and hardest on the battery." });
+			row("gear", "3DS CPU speed", "The speed of the 3DS's own processor. Some games break when it isn't 100%.", "cpu_clock", "100",
+				{ "50%", "75%", "100%", "125%", "150%", "200%" }, { "50", "75", "100", "125", "150", "200" },
+				{ "Lighter to run. Games may slow down.", "A little lighter to run.", "As on a 3DS.", "Can steady a game that slowed down on a 3DS.", "Heavier to run.", "Heaviest to run." });
+			row("gear", "Shader cache", "Keeps compiled shaders on the card. Needs a restart of the game.", "disk_shader_cache", "on",
+				onOff, onOffV, { "Less stutter the next time.", "Compiles them each time." });
+			row("gear", "Background shaders", "Compiles shaders while the game runs on, in Vulkan. Needs a restart of the game.", "async_shaders", "off",
+				onOff, onOffV, { "Less stutter, but things can appear late.", "Everything shows at once, with a short stop." });
+			{
+				std::vector<std::string> names, values;
+				for (int v = 0; v <= 100; v += 10) { names.push_back(std::to_string(v) + "%"); values.push_back(std::to_string(v)); }
+				row("music", "3DS volume", "How loud 3DS games are, under the console's own volume.", "volume", "100", names, values, {});
+			}
+			row("music", "Audio stretching", "What the sound does when a game runs slow.", "audio_stretching", "on",
+				onOff, onOffV, { "Stretches it, so it doesn't crackle.", "Leaves it as it is: less delay, but it can crackle." });
+			row("music", "Real-time audio", "Keeps music at its speed when a game slows down.", "realtime_audio", "off",
+				onOff, onOffV, { "The sound keeps its speed. A few games can break.", "The sound follows the game." });
+			add(T, "gamepad", "3DS buttons", "Which button presses what in 3DS games.", "", "n3ds_buttons", {}, {}, Item::PAGE);
+			add(T, "gear", "Clear shader cache", "Deletes compiled shaders. Games stutter until they are back. Saves stay. Press A twice.",
+				"", "3ds-clear-shaders", { "" }, { "" }, Item::ACTION);
+			add(T, "3ds", "Reset 3DS settings", "Restores these settings and the buttons. Saves and games' own settings stay. Press A twice.",
+				"", "3ds-reset", { "" }, { "" }, Item::ACTION);
+			for (const char* b : { "A", "B", "X", "Y", "L", "R", "ZL", "ZR", "Start", "Select" })
+			{
+				std::string key = b;
+				for (char& c : key) c = (char)tolower(c);
+				add("3DS buttons", "gamepad", (std::string("3DS ") + b).c_str(), "The button here that presses it. Needs a restart of the game.", conf, ("button_" + key).c_str(),
+					{ "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select", "None" },
+					{ "a", "b", "x", "y", "l", "r", "zl", "zr", "l3", "r3", "start", "select", "none" });
+				items.back().def = key;
+			}
+			add("3DS buttons", "gamepad", "Sticks", "Which stick is the Circle Pad. Needs a restart of the game.", conf, "sticks", { "Normal", "Swapped" }, { "normal", "swapped" });
+			items.back().hints = { "Left: Circle Pad. Right: C-Stick.", "Right: Circle Pad. Left: C-Stick." };
+		}
 		{
 			const char* SS = "Second screen";
 			add(SS, "gamepad", "Second screen", "What the other screen shows while a game plays. A Commodore 64 or ZX Spectrum game also gets a touch keyboard there: put the game on the top screen.",
@@ -1285,7 +1355,7 @@ namespace banana
 			// (what runs the games first, as in Other systems)
 			{ "Nintendo DS", { "Emulator", "Buttons", "Quick resume", "DS language", "DS name", "Emulator configurations" } },
 			{ "Emulator configurations", { "SuperDrastic", "BananaDS" } },
-			{ "Other systems", { "Frontend", "Screen", "Second screen", "Picture & sound", "Quick resume", "RetroAchievements", "Per system configurations", "Open RetroArch", "Reset RetroArch" } },
+			{ "Other systems", { "Nintendo 3DS", "Frontend", "Screen", "Second screen", "Picture & sound", "Quick resume", "RetroAchievements", "Per system configurations", "Open RetroArch", "Reset RetroArch" } },
 			// (the menu's own look first, then the screens and the sound)
 			{ "Look & sound", { "Theme", "Theme options", "Home row", "Scrape artworks", "Screens", "Sound", "Clock", "Date", "Battery", "Boot animation" } },
 			{ "Home row", { "Shown systems", "Arcade systems", "Apps", "Endless row" } },
@@ -1736,6 +1806,8 @@ namespace banana
 					{ "ra_second", "Second screen", "retroarch_panel" },
 				{ "ra_picture", "Picture & sound" },	// (a submenu: its shader's "Off" is not the page's state)
 				{ "ra_systems", "Per system configurations" },
+				{ "n3ds", "Nintendo 3DS" },
+				{ "n3ds_buttons", "3DS buttons" },
 				{ "net_bt", "Bluetooth", "bluetooth" },
 				{ "net_share", "File sharing", "share" },
 				{ "sys_updates", "Updates" },
@@ -1884,6 +1956,22 @@ namespace banana
 					: out.empty() ? "Couldn't reset: the card may be read-only." : out;
 				return CHANGED;
 			}
+			if (it.key == "3ds-reset")
+			{
+				armed = -1;
+				const std::string key = it.key;
+				const bool ok = reset3ds();
+				for (auto& x : items) load(x);
+				message = ok ? "Back to Banana's settings." : "Couldn't reset: the card may be read-only.";
+				return CHANGED;
+			}
+			if (it.key == "3ds-clear-shaders")
+			{
+				armed = -1;
+				FILE* p = popen((gamesync::shellQuote(azaharTool) + " --clear-shaders 2>&1").c_str(), "r");
+				message = p && pclose(p) == 0 ? "The shader cache is empty." : "Couldn't clear it: the card may be read-only.";
+				return MOVED;
+			}
 			if (it.key == "ra_reset")
 			{
 				armed = -1;
@@ -1978,6 +2066,22 @@ namespace banana
 		return CHANGED;
 	}
 
+	// every 3DS setting at its default, written out (a row left out would be Azahar's own configuration's); false when
+	// the card didn't take it
+	bool Settings::reset3ds()
+	{
+		const std::string conf = data + "/3ds.conf";
+		bool ok = true;
+		for (const Item& it : items)
+			if (it.file == conf)
+			{
+				const std::string def = it.def.empty() ? it.values[0] : it.def;
+				setConfValue(conf, it.key, def);
+				ok &= getConfValue(conf, it.key, "") == def;
+			}
+		return ok;
+	}
+
 	Settings::Result Settings::resetApply(bool emulator)
 	{
 		const std::string menu = data + "/settings.conf";
@@ -1986,6 +2090,7 @@ namespace banana
 
 		resetSettings(data, emulator ? ResetScope::Emulator : ResetScope::System);
 		if (!emulator) speakereq::applySaved(data, eqShare());	// (its keys are back to theirs)
+		if (emulator) reset3ds();
 
 		if (!emulator)
 		{
@@ -3205,7 +3310,7 @@ namespace banana
 			else if (state == "error") help = "The last sync didn't work: " + syncLine.substr(6) + ".";
 		}
 		if ((cur.key == "hs_server" || cur.key == "hs_forget" || cur.key == "hs_name" || cur.key == "hs_slot") && !message.empty()) help = message;
-		if ((cur.key == "switch" || cur.key == "ra_reset" || cur.key.compare(0, 10, "nds-reset-") == 0) && !message.empty()) help = message;
+		if ((cur.key == "switch" || cur.key == "ra_reset" || cur.key.compare(0, 10, "nds-reset-") == 0 || cur.key.compare(0, 4, "3ds-") == 0) && !message.empty()) help = message;
 		if (cur.key == "colors")
 		{
 			ScreenColors c = ScreenColors::load(data + "/screen-colors.conf");
@@ -7280,10 +7385,21 @@ namespace banana
 		// another system's game: its system page's rows, for this game only (a row its page hasn't, it hasn't either)
 		pgRa.clear();
 		pgRaKey = system + "/" + romName;
-		if (!nds && !system.empty() && itemByKey("ra_screen." + system))
+		const bool n3ds = system == "3ds" && itemByKey("n3ds");	// (Azahar RF's rows, in files of their own)
+		if (n3ds || (!nds && !system.empty() && itemByKey("ra_screen." + system)))
 		{
 			struct Spec { const char* label; const char* head; const char* help; const char* file; std::string key; };
-			const Spec specs[] = {
+			const std::vector<Spec> specs = n3ds ? std::vector<Spec>{
+				{ "Renderer", "This game's renderer", "What draws this game. Needs a restart of the game.", "renderer", "renderer" },
+				{ "Vulkan driver", "This game's Vulkan driver", "The driver for this game. Needs a restart of the game.", "driver", "driver" },
+				{ "Resolution", "This game's resolution", "How finely this game is drawn.", "resolution", "resolution" },
+				{ "Texture filter", "This game's texture filter", "Smooths this game's pictures.", "texture_filter", "texture_filter" },
+				{ "Screens", "This game's screens", "Which 3DS screen is on which panel.", "screens", "screens" },
+				{ "Performance", "This game's performance", "How hard the console works for this game.", "performance", "performance" },
+				{ "3DS CPU speed", "This game's 3DS CPU speed", "The 3DS processor's speed in this game.", "cpu_clock", "cpu_clock" },
+				{ "Background shaders", "This game's shaders", "Compiles shaders while it runs on. Needs a restart of the game.", "async_shaders", "async_shaders" },
+				{ "3DS volume", "This game's volume", "How loud this game is.", "volume", "volume" },
+			} : std::vector<Spec>{
 				{ "Emulator", "This game's emulator", "The emulator for this game.", "core", "core." + system },
 				{ "Screen", "This game's screen", "Which screen this game plays on.", "screen", "ra_screen." + system },
 				{ "Second screen", "This game's second screen", "What the other screen shows while this game plays.", "panel", "retroarch_panel." + system },
@@ -7298,8 +7414,9 @@ namespace banana
 				const Item* si = itemByKey(sp.key);
 				if (!si) continue;
 				PgRa r;
-				r.label = sp.label; r.head = sp.head; r.file = std::string("ra-per-game-") + sp.file + ".conf";
-				r.help = joinTr(sp.help, "Same as system: as on its page in Other systems > Per system configurations.");
+				r.label = sp.label; r.head = sp.head; r.file = std::string(n3ds ? "3ds-per-game-" : "ra-per-game-") + sp.file + ".conf";
+				r.help = joinTr(sp.help, n3ds ? "Same as system: as in Other systems > Nintendo 3DS."
+					: "Same as system: as on its page in Other systems > Per system configurations.");
 				// what the system has now: its own choice, else (Same as all) the general one
 				Item c = *si;
 				load(c);

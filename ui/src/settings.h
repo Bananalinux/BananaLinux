@@ -518,6 +518,7 @@ namespace banana
 		void setupDone();
 		static const char* slideKey(Slide s);
 		std::string wifiTool, wifiConf;
+		std::string azaharTool;	// run-azahar: the 3DS rows show only where it is
 		bool sync = false;
 		wifi::Job scanJob, statusJob;
 		wifi::Job volJob;			// the Volume row's level (the volume script), read as Settings opens without waiting on it
@@ -745,6 +746,7 @@ namespace banana
 		void askButtons(const std::string& title, const std::string& no1, const std::string& no2, const std::string& yes1,
 			const std::string& yes2, bool yes);
 		int askTouch(float cx, float cy, bool& yes);
+		bool reset3ds();	// 3ds.conf's rows at their defaults
 		Result resetApply(bool emulator);	// the Reset rows: schema defaults written, live bits applied, rows reloaded
 		void save(const Item& it);
 		void refreshInfo();

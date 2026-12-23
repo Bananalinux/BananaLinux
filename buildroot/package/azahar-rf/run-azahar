@@ -1,18 +1,66 @@
 #!/bin/sh
+# run-azahar GAME: a 3DS game in Azahar RF, with BananaOS's 3DS settings.
+# run-azahar --clear-shaders: the compiled shaders deleted; games build them again.
 set -e
+R=${BANANA_TEST_ROOT:-}
+A=$R/data/saves/azahar
+if [ "$1" = --clear-shaders ]; then
+    rm -rf "$A/data/azahar-emu/shaders" "$A/cache/mesa"
+    exit 0
+fi
 [ -f "$1" ] || { echo "run-azahar: missing game: $1" >&2; exit 1; }
 
-A=/data/saves/azahar
-export HOME=/data/home XDG_RUNTIME_DIR=/run
+export HOME=$R/data/home XDG_RUNTIME_DIR=$R/run
 export XDG_CONFIG_HOME=$A/config XDG_DATA_HOME=$A/data XDG_CACHE_HOME=$A/cache
 export MESA_SHADER_CACHE_DIR=$A/cache/mesa MESA_SHADER_CACHE_MAX_SIZE=512M
-mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$MESA_SHADER_CACHE_DIR" "$A/log"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$MESA_SHADER_CACHE_DIR" "$A/log" "$R/run/banana"
+
+# BananaOS's 3DS settings: 3ds.conf, then this game's own values over it (the last line of a key counts). Azahar reads
+# the result on top of its own configuration and never saves it there. A key in neither file stays as Azahar has it.
+S=$R/data/banana
+export BANANA_3DS_CONF=$R/run/banana/azahar.conf BANANA_3DS_SAVE=$S/3ds-per-game- BANANA_3DS_GAME="3ds/${1##*/}"
+{
+    [ ! -f "$S/3ds.conf" ] || { cat "$S/3ds.conf"; echo; }
+    for file in "$BANANA_3DS_SAVE"*.conf; do
+        [ -f "$file" ] || continue
+        key=${file#"$BANANA_3DS_SAVE"}
+        awk -v key="${key%.conf}" 'BEGIN { k = ENVIRON["BANANA_3DS_GAME"] " = " }
+            substr($0, 1, length(k)) == k { v = substr($0, length(k) + 1) }
+            END { if (v != "") print key " = " v }' "$file"
+    done
+} > "$BANANA_3DS_CONF"
+setting() { awk -v k="$1" '$1 == k && $2 == "=" { v = $3 } END { print v }' "$BANANA_3DS_CONF"; }
+
+# Vulkan is what Azahar takes unless its settings name OpenGL (graphics_api 1) themselves, not as a default an older
+# build wrote.
+renderer=$(setting renderer)
+if [ -z "$renderer" ]; then
+    C=$XDG_CONFIG_HOME/azahar-emu/qt-config.ini
+    renderer=vulkan
+    ! { grep -q '^graphics_api=.*x1)' "$C" && grep -q '^graphics_api\\default=false' "$C"; } 2>/dev/null || renderer=opengl
+fi
+if [ "$renderer" = vulkan ]; then
+    # Mesa waits for the page flips on Qt's descriptor: Qt's thread must not read them first.
+    export QT_QPA_EGLFS_KMS_NO_EVENT_READER_THREAD=1
+    # Azahar opens libvulkan_freedreno.so by name: Turnip A22 first on the path, the system's Turnip without it.
+    driver=$(setting driver)
+    A22=${BANANA_TURNIP_A22:-$R/usr/lib/turnip-a22}
+    if [ "${driver:-a22}" = a22 ] && [ -f "$A22/libvulkan_freedreno.so" ]; then
+        export LD_LIBRARY_PATH=$A22${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+        driver=a22
+    else
+        driver=system
+    fi
+    echo "driver = $driver" >> "$BANANA_3DS_CONF"
+fi
+performance=$(setting performance)
+[ -z "$performance" ] || "$R/usr/libexec/banana/banana-perf" "$performance" || true
 
 # Qt KMS names the connectors DSI1 and DSI2. Separate desktops keep a
 # fullscreen QWindow at (0,0) on its selected screen instead of moving it.
 top= bottom=
-for input in /sys/class/input/event*; do
-    read -r name < "$input/device/name" || continue
+for input in "$R"/sys/class/input/event*; do
+    [ -r "$input/device/name" ] && read -r name < "$input/device/name" || continue
     case $name in
         'Anbernic RG DDS Keys') export QT_QPA_EVDEV_KEYBOARD_PARAMETERS=/dev/input/${input##*/} ;;
         top_touchscreen) top=/dev/input/${input##*/} ;;
@@ -20,15 +68,10 @@ for input in /sys/class/input/event*; do
     esac
 done
 export QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_INTEGRATION=eglfs_kms
-export QT_QPA_EGLFS_HIDECURSOR=1 QT_QPA_EGLFS_KMS_CONFIG=/run/banana/azahar-kms.json
-# With Vulkan Mesa waits for the page flips on Qt's descriptor: Qt's thread must not read them first. Vulkan is what
-# Azahar takes unless its settings name OpenGL (graphics_api 1) themselves, not as a default an older build wrote.
-C=$XDG_CONFIG_HOME/azahar-emu/qt-config.ini
-grep -q '^graphics_api=.*x1)' "$C" 2>/dev/null && grep -q '^graphics_api\\default=false' "$C" ||
-    export QT_QPA_EGLFS_KMS_NO_EVENT_READER_THREAD=1
-cat > "$QT_QPA_EGLFS_KMS_CONFIG" <<EOF
+export QT_QPA_EGLFS_HIDECURSOR=1 QT_QPA_EGLFS_KMS_CONFIG=$R/run/banana/azahar-kms.json
+cat > "$QT_QPA_EGLFS_KMS_CONFIG" <<KMS
 {"device":"/dev/dri/card1","separateScreens":true,"hwcursor":false,"outputs":[
  {"name":"DSI1","mode":"preferred","virtualIndex":0,"touchDevice":"$top"},
  {"name":"DSI2","mode":"preferred","virtualIndex":1,"touchDevice":"$bottom"}]}
-EOF
-exec /usr/bin/azahar "$1" > "$A/log/azahar.log" 2>&1
+KMS
+exec "$R/usr/bin/azahar" "$1" > "$A/log/azahar.log" 2>&1

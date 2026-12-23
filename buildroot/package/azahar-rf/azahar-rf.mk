@@ -19,7 +19,7 @@ AZAHAR_RF_SITE_METHOD = git
 AZAHAR_RF_GIT_SUBMODULES = YES
 AZAHAR_RF_LICENSE = GPL-3.0-or-later
 AZAHAR_RF_LICENSE_FILES = LICENSE.txt
-AZAHAR_RF_DEPENDENCIES = qt6base qt6multimedia sdl2 libegl libgles zlib
+AZAHAR_RF_DEPENDENCIES = host-pkgconf qt6base qt6multimedia sdl2 libdrm libegl libgles zlib
 # Buildroot builds in the source directory unless told otherwise, and externals/oaknut refuses that
 # ("In-source builds are not allowed", then configure_file "into a source directory")
 AZAHAR_RF_SUPPORTS_IN_SOURCE_BUILD = NO
@@ -53,6 +53,14 @@ AZAHAR_RF_CONF_OPTS = \
 	-DENABLE_OPENGL=ON \
 	-DENABLE_VULKAN=ON \
 	-DENABLE_DISCORD_RPC=OFF
+
+# The commit and tag files the fork's own source archives carry: without it the revision is "UNKNOWN", and every
+# save state counts as one from another version.
+define AZAHAR_RF_WRITE_COMMIT
+	echo $(AZAHAR_RF_VERSION) > $(@D)/GIT-COMMIT
+	echo unknown > $(@D)/GIT-TAG
+endef
+AZAHAR_RF_POST_PATCH_HOOKS += AZAHAR_RF_WRITE_COMMIT
 
 # Keep the shared RG DS and RG DS Plus launcher untouched.
 define AZAHAR_RF_INSTALL_EXTRA

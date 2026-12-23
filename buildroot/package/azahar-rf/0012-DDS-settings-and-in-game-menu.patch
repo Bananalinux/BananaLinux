@@ -1,0 +1,1152 @@
+RG DDS: BananaOS's 3DS settings read over Azahar's own (never saved into them), and the in-game menu on the
+bottom panel (F11), drawn on a free overlay plane while the game is paused.
+
+--- a/src/citra_qt/CMakeLists.txt
++++ b/src/citra_qt/CMakeLists.txt
+@@ -136,6 +136,8 @@
+     hotkeys.h
+     hotkey_monitor.cpp
+     hotkey_monitor.h
++    dds_menu.cpp
++    dds_menu.h
+     loading_screen.cpp
+     loading_screen.h
+     loading_screen.ui
+@@ -290,6 +292,11 @@
+         ${THEMES}
+ )
+ 
++# The in-game menu's plane (dds_menu.cpp)
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(LIBDRM REQUIRED IMPORTED_TARGET libdrm)
++target_link_libraries(citra_qt PRIVATE PkgConfig::LIBDRM)
++
+ if (WIN32)
+     target_link_libraries(citra_qt PRIVATE Qt6::EntryPointImplementation)
+ endif()
+--- a/src/citra_qt/citra_qt.cpp
++++ b/src/citra_qt/citra_qt.cpp
+@@ -52,6 +52,7 @@
+ #include "citra_qt/configuration/config.h"
+ #include "citra_qt/configuration/configure_dialog.h"
+ #include "citra_qt/configuration/configure_per_game.h"
++#include "citra_qt/dds_menu.h"
+ #include "citra_qt/debugger/console.h"
+ #include "citra_qt/debugger/graphics/graphics.h"
+ #include "citra_qt/debugger/graphics/graphics_breakpoints.h"
+@@ -1140,11 +1141,17 @@
+ }
+ 
+ bool GApplicationEventFilter::eventFilter(QObject* object, QEvent* event) {
+-    if (event->type() == QEvent::KeyPress &&
+-        static_cast<QKeyEvent*>(event)->key() == Qt::Key_F11 &&
+-        QGuiApplication::platformName() == QStringLiteral("eglfs")) {
+-        std::raise(SIGTERM); // DDS menu key: use the normal game shutdown path.
+-        return true;
++    if (DdsMenu* menu = DdsMenu::Instance()) {
++        if (event->type() == QEvent::KeyPress &&
++            static_cast<QKeyEvent*>(event)->key() == Qt::Key_F11) {
++            if (!static_cast<QKeyEvent*>(event)->isAutoRepeat()) {
++                menu->Toggle();
++            }
++            return true;
++        }
++        if (menu->TakeEvent(object, event)) {
++            return true;
++        }
+     }
+     if (event->type() == QEvent::FileOpen) {
+         emit FileOpen(static_cast<QFileOpenEvent*>(event));
+@@ -1500,6 +1507,7 @@
+         Settings::values.layout_option = dual ? Settings::LayoutOption::SeparateWindows
+                                               : Settings::LayoutOption::Default;
+ #ifdef HAVE_SDL2
++        DdsConfig::KeepInputProfile();
+         // Reuse the frontend's positional controller mapping for keyboard defaults.
+         auto& profile = Settings::values.current_input_profile;
+         for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+@@ -1526,6 +1534,7 @@
+                     profile.analogs[a] = InputCommon::GetControllerAnalogBinds(pad, a).Serialize();
+                 }
+             }
++            DdsConfig::MapControls(pad);
+             break;
+         }
+ #endif
+@@ -1702,6 +1711,9 @@
+         LOG_INFO(Frontend, "Loading per application config file for title {}", config_file_name);
+         QtConfig per_game_config(config_file_name, QtConfig::ConfigType::PerGameConfig);
+     }
++    if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
++        DdsConfig::Apply();
++    }
+ 
+     // Artic Server cannot accept a client multiple times, so multiple loaders are not
+     // possible. Instead register the app loader early and do not create it again on system load.
+@@ -4371,6 +4383,7 @@
+         ShutdownGame();
+     }
+ 
++    DdsConfig::RestoreInputProfile();
+     // Save settings in case they were changed from outside the configuration menu.
+     config->Save();
+ 
+@@ -4949,14 +4962,18 @@
+ #endif
+ 
+     QTimer exit_timer;
++    std::optional<DdsMenu> dds_menu;
+     if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
+         if (!system.IsPoweredOn()) {
+             return 1;
+         }
+         static volatile std::sig_atomic_t stopping = 0;
+         std::signal(SIGTERM, [](int) { stopping = 1; });
++        dds_menu.emplace(system, &main_window);
++        // Not system.IsPoweredOn(): loading a save state turns the system off for a moment.
++        QObject::connect(&main_window, &GMainWindow::EmulationStopping, &app, [] { stopping = 1; });
+         QObject::connect(&exit_timer, &QTimer::timeout, &app, [&] {
+-            if (stopping || !system.IsPoweredOn()) {
++            if (stopping) {
+                 UISettings::values.confirm_before_closing = false;
+                 main_window.close();
+                 app.quit();
+--- a/src/citra_qt/configuration/config.cpp
++++ b/src/citra_qt/configuration/config.cpp
+@@ -269,6 +269,12 @@
+     if (!global) {
+         qt_config->setValue(name + QStringLiteral("/use_global"), setting.UsingGlobal());
+     }
++    if (global && !setting.UsingGlobal()) {
++        // A value for this game only: the global file keeps its own.
++        auto own = setting;
++        own.SetGlobal(true);
++        WriteBasicSetting(own);
++    } else if (global || !setting.UsingGlobal()) {
+         WriteBasicSetting(setting);
+     }
+ }
+--- /dev/null
++++ b/src/citra_qt/dds_menu.cpp
+@@ -0,0 +1,893 @@
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#include <algorithm>
++#include <charconv>
++#include <csignal>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <optional>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <QDateTime>
++#include <QFontDatabase>
++#include <QGuiApplication>
++#include <QPainter>
++#include <QProcess>
++#include <QScreen>
++#include <QTouchEvent>
++#include <QWidget>
++#include <QWindow>
++#include <SDL.h>
++#include <drm_fourcc.h>
++#include <qpa/qplatformnativeinterface.h>
++#include <xf86drm.h>
++#include <xf86drmMode.h>
++#include "citra_qt/dds_menu.h"
++#include "common/logging/log.h"
++#include "common/param_package.h"
++#include "common/settings.h"
++#include "core/core.h"
++#include "core/loader/loader.h"
++#include "core/movie.h"
++#include "core/savestate.h"
++#include "input_common/main.h"
++
++namespace DdsConfig {
++
++static std::map<std::string, std::string> values;
++static std::optional<Settings::InputProfile> kept_profile;
++
++template <typename Setting, typename T>
++static void Set(Setting& setting, const T& value) {
++    setting.SetGlobal(false);
++    setting.SetValue(value);
++}
++
++static std::string Get(const char* key) {
++    const auto it = values.find(key);
++    return it == values.end() ? std::string{} : it->second;
++}
++
++static std::optional<float> Number(const std::string& text) {
++    float value{};
++    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
++    if (error != std::errc{} || end != text.data() + text.size()) {
++        return std::nullopt;
++    }
++    return value;
++}
++
++static std::optional<Settings::TextureFilter> Filter(const std::string& name) {
++    using enum Settings::TextureFilter;
++    static const std::map<std::string, Settings::TextureFilter> names = {
++        {"none", NoFilter},          {"bicubic", Bicubic}, {"scaleforce", ScaleForce},
++        {"xbrz", xBRZ},              {"mmpx", MMPX},
++    };
++    const auto it = names.find(name);
++    return it == names.end() ? std::nullopt : std::optional(it->second);
++}
++
++void Apply() {
++    values.clear();
++    const char* path = std::getenv("BANANA_3DS_CONF");
++    std::ifstream file(path ? path : "");
++    for (std::string line; std::getline(file, line);) {
++        if (const auto at = line.find(" = "); at != std::string::npos) {
++            values[line.substr(0, at)] = line.substr(at + 3);
++        }
++    }
++
++    auto& v = Settings::values;
++    const auto flag = [](auto& setting, const char* key) {
++        if (const auto text = Get(key); text == "on" || text == "off") {
++            Set(setting, text == "on");
++        }
++    };
++    if (const auto renderer = Get("renderer"); renderer == "vulkan") {
++        Set(v.graphics_api, Settings::GraphicsAPI::Vulkan);
++    } else if (renderer == "opengl") {
++        Set(v.graphics_api, Settings::GraphicsAPI::OpenGL);
++    }
++    if (const auto n = Number(Get("resolution")); n && *n >= 1.0f && *n <= 10.0f) {
++        Set(v.resolution_factor, *n);
++    }
++    if (const auto filter = Filter(Get("texture_filter"))) {
++        Set(v.texture_filter, *filter);
++    }
++    if (const auto n = Number(Get("cpu_clock"))) {
++        Set(v.cpu_clock_percentage, std::clamp(static_cast<int>(*n), 5, 400));
++    }
++    if (const auto n = Number(Get("volume"))) {
++        Set(v.volume, std::clamp(*n, 0.0f, 100.0f) / 100.0f);
++    }
++    if (const auto screens = Get("screens"); !screens.empty()) {
++        Set(v.swap_screen, screens == "swapped");
++    }
++    flag(v.use_disk_shader_cache, "disk_shader_cache");
++    flag(v.async_shader_compilation, "async_shaders");
++    flag(v.enable_audio_stretching, "audio_stretching");
++    flag(v.enable_realtime_audio, "realtime_audio");
++    LOG_INFO(Frontend, "BananaOS settings: {} values from {}", values.size(), path ? path : "none");
++}
++
++void KeepInputProfile() {
++    if (!kept_profile) {
++        kept_profile = Settings::values.current_input_profile;
++    }
++}
++
++void RestoreInputProfile() {
++    if (kept_profile) {
++        Settings::values.current_input_profile = *kept_profile;
++        kept_profile.reset();
++    }
++}
++
++void MapControls(const Common::ParamPackage& pad) {
++    using namespace Settings::NativeButton;
++    struct Control {
++        const char* name;
++        int button;
++    };
++    static constexpr std::array<Control, 10> CONTROLS = {{
++        {"a", A}, {"b", B}, {"x", X}, {"y", Y}, {"l", L}, {"r", R},
++        {"zl", ZL}, {"zr", ZR}, {"start", Start}, {"select", Select},
++    }};
++    auto& profile = Settings::values.current_input_profile;
++    for (const auto& control : CONTROLS) {
++        const auto want = Get((std::string("button_") + control.name).c_str());
++        if (want.empty()) {
++            continue;
++        }
++        if (want == "none") {
++            profile.buttons[control.button] = "engine:null";
++            continue;
++        }
++        Common::ParamPackage binding;
++        if (want == "l3" || want == "r3") {
++            // No 3DS button is a stick's click by default: any plain button's binding, with its number.
++            binding = InputCommon::GetControllerButtonBinds(pad, A);
++            binding.Set("button", want == "l3" ? SDL_CONTROLLER_BUTTON_LEFTSTICK
++                                               : SDL_CONTROLLER_BUTTON_RIGHTSTICK);
++        } else {
++            for (const auto& source : CONTROLS) {
++                if (want == source.name) {
++                    binding = InputCommon::GetControllerButtonBinds(pad, source.button);
++                }
++            }
++        }
++        if (binding.Has("engine")) {
++            profile.buttons[control.button] = binding.Serialize();
++        }
++    }
++    if (const auto sticks = Get("sticks"); !sticks.empty()) {
++        for (int a = 0; a < Settings::NativeAnalog::NumAnalogs; ++a) {
++            const int from = sticks == "swapped" ? Settings::NativeAnalog::NumAnalogs - 1 - a : a;
++            profile.analogs[a] = InputCommon::GetControllerAnalogBinds(pad, from).Serialize();
++        }
++    }
++}
++
++} // namespace DdsConfig
++
++namespace {
++
++// The design's size: the bottom panel's 960x720 is this at 1.5
++constexpr int UI_W = 640, UI_H = 480;
++constexpr int ROW_Y = 60, ROW_H = 36;
++constexpr int VALUE_X = 330, VALUE_W = 286;
++constexpr u32 SAVE_SLOT = 1;
++constexpr int PAUSE_MS = 80;
++constexpr int REPEAT_FIRST_MS = 350, REPEAT_MS = 90;
++
++const QColor BG(0x191820), DOT(0x25232b), PANEL(0x211f26), BORDER(0x4a443f), LIGHT(0xf1ede2),
++    GREY(0xa39d8e), YELLOW(0xf0b429), DARK(0x17161c), ON_SELECTED(0x3a2e14), RED(0xa3283a),
++    RED_LIGHT(0xff8a96), LINE(0x3a3540), DIM(0x6b6559);
++
++enum Button : u32 {
++    BtnUp = 1,
++    BtnDown = 2,
++    BtnLeft = 4,
++    BtnRight = 8,
++    BtnA = 16,
++    BtnB = 32,
++};
++
++DdsMenu* instance = nullptr;
++
++QString LoadFont(const char* path) {
++    const int id = QFontDatabase::addApplicationFont(QString::fromLatin1(path));
++    const auto families = QFontDatabase::applicationFontFamilies(id);
++    return families.isEmpty() ? QString{} : families.front();
++}
++
++/// What is held on the pad. `any` also counts what the menu does not use.
++u32 ReadPad(bool& any) {
++    u32 now = 0;
++    any = false;
++    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
++        SDL_GameController* pad =
++            SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
++        if (!pad) {
++            continue;
++        }
++        for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; ++b) {
++            any |= SDL_GameControllerGetButton(pad, static_cast<SDL_GameControllerButton>(b)) != 0;
++        }
++        const auto button = [&](SDL_GameControllerButton b, u32 bit) {
++            if (SDL_GameControllerGetButton(pad, b)) {
++                now |= bit;
++            }
++        };
++        button(SDL_CONTROLLER_BUTTON_DPAD_UP, BtnUp);
++        button(SDL_CONTROLLER_BUTTON_DPAD_DOWN, BtnDown);
++        button(SDL_CONTROLLER_BUTTON_DPAD_LEFT, BtnLeft);
++        button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, BtnRight);
++        button(SDL_CONTROLLER_BUTTON_B, BtnA); // SDL names them by place: A is on the right
++        button(SDL_CONTROLLER_BUTTON_A, BtnB);
++        const int x = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
++        const int y = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
++        constexpr int FAR = 20000;
++        now |= (y < -FAR ? BtnUp : 0) | (y > FAR ? BtnDown : 0) | (x < -FAR ? BtnLeft : 0) |
++               (x > FAR ? BtnRight : 0);
++    }
++    return now;
++}
++
++} // namespace
++
++DdsMenu* DdsMenu::Instance() {
++    return instance;
++}
++
++DdsMenu::DdsMenu(Core::System& system_, QWidget* window_) : system{system_}, window{window_} {
++    instance = this;
++    timer.setInterval(16);
++    timer.setTimerType(Qt::PreciseTimer);
++    connect(&timer, &QTimer::timeout, this, &DdsMenu::Tick);
++}
++
++DdsMenu::~DdsMenu() {
++    instance = nullptr;
++    if (map) {
++        munmap(map, map_size);
++    }
++    if (fb) {
++        Hide();
++        drmModeRmFB(fd, fb);
++    }
++    if (handle) {
++        drmModeDestroyDumbBuffer(fd, handle);
++    }
++}
++
++void DdsMenu::Toggle() {
++    if (state == State::Open) {
++        Close(After::Resume);
++        return;
++    }
++    if (state != State::Closed) {
++        return;
++    }
++    if (!FindPlane()) {
++        // Nothing to draw on: the menu key still ends the game, as it did before there was a menu.
++        LOG_ERROR(Frontend, "In-game menu: no free overlay plane");
++        std::raise(SIGTERM);
++        return;
++    }
++    // Paused first, and its last frame let through: a frame's commit that meets this plane's would fail, and Mesa
++    // takes that for a lost display.
++    QMetaObject::invokeMethod(window, "OnPauseGame", Qt::DirectConnection);
++    ReadValues();
++    ReadState();
++    selected = 0;
++    armed = -1;
++    hint_override.clear();
++    touching = false;
++    touch_row = -1;
++    buttons = ~0u; // what is held as it opens does nothing until let go
++    state = State::Pausing;
++    since.start();
++    timer.start();
++}
++
++void DdsMenu::ReadValues() {
++    const auto& v = Settings::values;
++    choices.clear();
++    const auto number = [](double n) { return QString::number(n).toStdString(); };
++    const auto add = [&](int row, std::vector<std::string> values, std::vector<QString> names,
++                         const std::string& now) {
++        auto& c = choices[row];
++        c.values = std::move(values);
++        c.names = std::move(names);
++        const auto it = std::find(c.values.begin(), c.values.end(), now);
++        if (it == c.values.end()) {
++            c.values.push_back(now);
++            c.names.push_back(QString::fromStdString(now));
++            c.at = static_cast<int>(c.values.size()) - 1;
++        } else {
++            c.at = static_cast<int>(it - c.values.begin());
++        }
++        c.before = c.at;
++    };
++
++    add(RowResolution, {"1", "1.5", "2", "2.5", "3", "4", "5", "6"},
++        {tr("1x (240p)"), tr("1.5x (360p)"), tr("2x (480p)"), tr("2.5x (600p)"), tr("3x (720p)"),
++         tr("4x (960p)"), tr("5x (1200p)"), tr("6x (1440p)")},
++        number(v.resolution_factor.GetValue()));
++    add(RowScreens, {"normal", "swapped"}, {tr("As on a 3DS"), tr("Swapped")},
++        v.swap_screen.GetValue() ? "swapped" : "normal");
++
++    std::string filter = "none";
++    for (const char* name : {"bicubic", "scaleforce", "xbrz", "mmpx"}) {
++        if (DdsConfig::Filter(name) == v.texture_filter.GetValue()) {
++            filter = name;
++        }
++    }
++    add(RowFilter, {"none", "bicubic", "scaleforce", "xbrz", "mmpx"},
++        {tr("Off"), tr("Bicubic"), tr("ScaleForce"), tr("xBRZ"), tr("MMPX")}, filter);
++    add(RowSpeed, {"100", "150", "200", "0"},
++        {tr("100%"), tr("150%"), tr("200%"), tr("As fast as it goes")},
++        number(v.frame_limit.GetValue()));
++
++    const auto profile = DdsConfig::Get("performance");
++    add(RowPerformance, {"powersave", "balanced", "steady", "superdrastic", "performance"},
++        {tr("Battery saver"), tr("Balanced"), tr("Steady"), tr("Full speed"), tr("Maximum")},
++        profile.empty() ? "superdrastic" : profile);
++
++    std::vector<std::string> levels;
++    std::vector<QString> level_names;
++    for (int level = 0; level <= 100; level += 10) {
++        levels.push_back(std::to_string(level));
++        level_names.push_back(level ? QStringLiteral("%1%").arg(level) : tr("Muted"));
++    }
++    const int volume = qRound(v.volume.GetValue() * 100.0f);
++    add(RowVolume, levels, level_names, std::to_string((volume + 5) / 10 * 10));
++}
++
++void DdsMenu::ReadState() {
++    state_usable = false;
++    state_text = tr("None yet");
++    u64 title = 0;
++    if (system.GetAppLoader().ReadProgramId(title) != Loader::ResultStatus::Success) {
++        return;
++    }
++    const auto info = Core::GetSaveStateInfo(title, system.Movie().GetCurrentMovieID(), SAVE_SLOT);
++    if (info.slot != SAVE_SLOT) {
++        return;
++    }
++    state_usable = info.status == Core::SaveStateInfo::ValidationStatus::OK;
++    state_text = state_usable ? QDateTime::fromSecsSinceEpoch(static_cast<qint64>(info.time))
++                                    .toString(QStringLiteral("d MMM, hh:mm"))
++                              : tr("From another version");
++}
++
++void DdsMenu::Tick() {
++    bool any = false;
++    const u32 now = ReadPad(any);
++    const u32 fresh = now & ~buttons;
++    const bool changed = now != buttons;
++    buttons = now;
++
++    switch (state) {
++    case State::Closed:
++        timer.stop();
++        return;
++    case State::Pausing:
++        if (since.elapsed() >= PAUSE_MS) {
++            state = State::Open;
++            Show();
++        }
++        return;
++    case State::Closing:
++        // The game goes on once the buttons are up: it must not see the A that chose a row here.
++        if (!any && !now && !touching) {
++            Finish();
++        }
++        return;
++    case State::Open:
++        break;
++    }
++
++    u32 act = fresh;
++    if (changed) {
++        since.start();
++        held.start();
++    } else if (now && since.elapsed() > REPEAT_FIRST_MS && held.elapsed() > REPEAT_MS) {
++        act = now & (BtnUp | BtnDown | BtnLeft | BtnRight);
++        held.start();
++    }
++    if (!act) {
++        return;
++    }
++    if (act & BtnB) {
++        Close(After::Resume);
++        return;
++    }
++    if (act & (BtnUp | BtnDown)) {
++        const int to = std::clamp(selected + (act & BtnUp ? -1 : 1), 0, RowCount - 1);
++        if (to != selected) {
++            selected = to;
++            armed = -1;
++            hint_override.clear();
++        }
++    } else if (act & (BtnLeft | BtnRight)) {
++        Change(selected, act & BtnLeft ? -1 : 1);
++    } else if (act & BtnA) {
++        Press(selected);
++    }
++    if (state == State::Open) {
++        Show();
++    }
++}
++
++void DdsMenu::Change(int row, int by) {
++    const auto it = choices.find(row);
++    if (it == choices.end()) {
++        return;
++    }
++    auto& c = it->second;
++    c.at = std::clamp(c.at + by, 0, static_cast<int>(c.values.size()) - 1);
++}
++
++void DdsMenu::Press(int row) {
++    const auto twice = [&](const QString& question) {
++        if (armed == row) {
++            return true;
++        }
++        armed = row;
++        hint_override = question;
++        return false;
++    };
++    switch (row) {
++    case RowResume:
++        Close(After::Resume);
++        break;
++    case RowSave:
++        if (state_text == tr("None yet") ||
++            twice(tr("Press A again: this replaces the state saved before."))) {
++            Close(After::Save);
++        }
++        break;
++    case RowLoad:
++        if (!state_usable) {
++            hint_override = tr("There is no save state this version can load.");
++        } else if (twice(tr("Press A again: the game goes back to the saved moment."))) {
++            Close(After::Load);
++        }
++        break;
++    case RowQuit:
++        if (twice(tr("Press A again to quit. What isn't saved in the game is lost."))) {
++            Close(After::Quit);
++        }
++        break;
++    default: {
++        // A steps through a row's choices, from the last back to the first
++        auto& c = choices.at(row);
++        c.at = (c.at + 1) % static_cast<int>(c.values.size());
++    }
++    }
++}
++
++void DdsMenu::Close(After what) {
++    after = what;
++    Hide();
++    state = State::Closing;
++}
++
++void DdsMenu::Finish() {
++    state = State::Closed;
++    timer.stop();
++    if (after == After::Quit) {
++        std::raise(SIGTERM);
++        return;
++    }
++
++    auto& v = Settings::values;
++    bool apply = false;
++    for (const auto& [row, c] : choices) {
++        if (c.at == c.before) {
++            continue;
++        }
++        const std::string& value = c.values[c.at];
++        const float n = DdsConfig::Number(value).value_or(0.0f);
++        switch (row) {
++        case RowResolution:
++            DdsConfig::Set(v.resolution_factor, n);
++            Keep("resolution", value);
++            break;
++        case RowScreens:
++            DdsConfig::Set(v.swap_screen, value == "swapped");
++            Keep("screens", value);
++            break;
++        case RowFilter:
++            DdsConfig::Set(v.texture_filter, *DdsConfig::Filter(value));
++            Keep("texture_filter", value);
++            break;
++        case RowSpeed:
++            DdsConfig::Set(v.frame_limit, static_cast<double>(n));
++            break;
++        case RowPerformance:
++            DdsConfig::values["performance"] = value;
++            QProcess::startDetached(QStringLiteral("/usr/libexec/banana/banana-perf"),
++                                    {QString::fromStdString(value)});
++            Keep("performance", value);
++            break;
++        case RowVolume:
++            DdsConfig::Set(v.volume, n / 100.0f);
++            Keep("volume", value);
++            break;
++        }
++        apply = true;
++    }
++    if (apply) {
++        system.ApplySettings();
++    }
++    if (after != After::Resume) {
++        system.SendSignal(after == After::Save ? Core::System::Signal::Save
++                                               : Core::System::Signal::Load,
++                          SAVE_SLOT);
++    }
++    QMetaObject::invokeMethod(window, "OnResumeGame", Qt::DirectConnection, Q_ARG(bool, false));
++}
++
++/// This game's own value, in the file its page in BananaOS's Settings keeps it in.
++void DdsMenu::Keep(const char* key, const std::string& value) {
++    const char* prefix = std::getenv("BANANA_3DS_SAVE");
++    const char* game = std::getenv("BANANA_3DS_GAME");
++    if (!prefix || !game) {
++        return;
++    }
++    const std::string path = std::string(prefix) + key + ".conf";
++    const std::string line = std::string(game) + " = ";
++    std::string text;
++    {
++        std::ifstream in(path);
++        for (std::string l; std::getline(in, l);) {
++            if (l.compare(0, line.size(), line) != 0) {
++                text += l + '\n';
++            }
++        }
++    }
++    text += line + value + '\n';
++    const std::string temporary = path + ".new";
++    std::FILE* out = std::fopen(temporary.c_str(), "wb");
++    if (!out) {
++        LOG_ERROR(Frontend, "In-game menu: {} can't be written", temporary);
++        return;
++    }
++    bool ok = std::fwrite(text.data(), 1, text.size(), out) == text.size();
++    ok = std::fflush(out) == 0 && fsync(fileno(out)) == 0 && ok;
++    ok = std::fclose(out) == 0 && ok;
++    if (!ok || std::rename(temporary.c_str(), path.c_str()) != 0) {
++        LOG_ERROR(Frontend, "In-game menu: {} can't be written", path);
++        std::remove(temporary.c_str());
++    }
++}
++
++bool DdsMenu::TakeEvent(QObject* object, QEvent* event) {
++    if (!IsOpen()) {
++        return false;
++    }
++    switch (event->type()) {
++    case QEvent::MouseButtonPress:
++    case QEvent::MouseButtonRelease:
++    case QEvent::MouseMove:
++        return true;
++    case QEvent::TouchBegin:
++    case QEvent::TouchUpdate:
++    case QEvent::TouchEnd:
++    case QEvent::TouchCancel:
++        break;
++    default:
++        return false;
++    }
++    const auto* target = qobject_cast<QWindow*>(object);
++    if (!target || target->screen() != QGuiApplication::screens().value(1)) {
++        return true;
++    }
++    if (event->type() == QEvent::TouchCancel) {
++        touching = false;
++        return true;
++    }
++    const auto& points = static_cast<QTouchEvent*>(event)->points();
++    if (points.isEmpty()) {
++        return true;
++    }
++    if (event->type() == QEvent::TouchEnd) {
++        touching = false;
++    }
++    if (state != State::Open) {
++        touching = event->type() != QEvent::TouchEnd;
++        return true;
++    }
++
++    // The panel is a portrait one on its side, as in GRenderWindow::ScaleTouch and the upright layout
++    const QPointF at = points.front().position();
++    const qreal x = (target->height() - 1 - at.y()) * UI_W / target->height();
++    const qreal y = at.x() * UI_H / target->width();
++    const int row = y < ROW_Y ? -1 : static_cast<int>((y - ROW_Y) / ROW_H);
++    if (event->type() == QEvent::TouchBegin) {
++        touching = true;
++        touch_row = row < RowCount ? row : -1;
++        touch_x = x;
++        if (touch_row >= 0 && touch_row != selected) {
++            selected = touch_row;
++            armed = -1;
++            hint_override.clear();
++            Show();
++        }
++    } else if (event->type() == QEvent::TouchEnd && touch_row >= 0 && row == touch_row) {
++        if (choices.contains(row)) {
++            if (touch_x >= VALUE_X) {
++                Change(row, touch_x < VALUE_X + VALUE_W / 2 ? -1 : 1);
++            }
++        } else {
++            Press(row);
++        }
++        if (state == State::Open) {
++            Show();
++        }
++    }
++    return true;
++}
++
++bool DdsMenu::FindPlane() {
++    if (fb) {
++        return true;
++    }
++    QScreen* screen = QGuiApplication::screens().value(1);
++    auto* native = QGuiApplication::platformNativeInterface();
++    if (!screen || !native) {
++        return false;
++    }
++    fd = static_cast<int>(
++        reinterpret_cast<qintptr>(native->nativeResourceForIntegration("dri_fd")));
++    const auto connector_id = static_cast<u32>(
++        reinterpret_cast<qintptr>(native->nativeResourceForScreen("dri_connectorid", screen)));
++
++    drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
++    if (auto* connector = drmModeGetConnectorCurrent(fd, connector_id)) {
++        if (auto* encoder = drmModeGetEncoder(fd, connector->encoder_id)) {
++            crtc = encoder->crtc_id;
++            drmModeFreeEncoder(encoder);
++        }
++        drmModeFreeConnector(connector);
++    }
++    int crtc_index = -1;
++    if (auto* resources = drmModeGetResources(fd)) {
++        for (int i = 0; i < resources->count_crtcs; ++i) {
++            if (resources->crtcs[i] == crtc) {
++                crtc_index = i;
++            }
++        }
++        drmModeFreeResources(resources);
++    }
++    if (!crtc || crtc_index < 0) {
++        return false;
++    }
++    if (auto* mode = drmModeGetCrtc(fd, crtc)) {
++        width = mode->mode.hdisplay;
++        height = mode->mode.vdisplay;
++        drmModeFreeCrtc(mode);
++    }
++
++    auto* planes = drmModeGetPlaneResources(fd);
++    for (u32 i = 0; planes && !plane && i < planes->count_planes; ++i) {
++        auto* candidate = drmModeGetPlane(fd, planes->planes[i]);
++        if (!candidate) {
++            continue;
++        }
++        bool usable = !candidate->crtc_id && !candidate->fb_id &&
++                      (candidate->possible_crtcs & (1u << crtc_index)) &&
++                      std::find(candidate->formats, candidate->formats + candidate->count_formats,
++                                DRM_FORMAT_XRGB8888) !=
++                          candidate->formats + candidate->count_formats;
++        drmModeFreePlane(candidate);
++        if (!usable) {
++            continue;
++        }
++        u32 zpos = 0, rotation = 0;
++        u64 top = 0;
++        auto* properties =
++            drmModeObjectGetProperties(fd, planes->planes[i], DRM_MODE_OBJECT_PLANE);
++        for (u32 k = 0; properties && k < properties->count_props; ++k) {
++            auto* property = drmModeGetProperty(fd, properties->props[k]);
++            if (!property) {
++                continue;
++            }
++            if (!std::strcmp(property->name, "type")) {
++                usable = properties->prop_values[k] == DRM_PLANE_TYPE_OVERLAY;
++            } else if (!std::strcmp(property->name, "zpos") && property->count_values > 1) {
++                zpos = property->prop_id;
++                top = property->values[1];
++            } else if (!std::strcmp(property->name, "rotation")) {
++                rotation = property->prop_id;
++            }
++            drmModeFreeProperty(property);
++        }
++        drmModeFreeObjectProperties(properties);
++        if (usable) {
++            plane = planes->planes[i];
++            if (zpos) {
++                drmModeObjectSetProperty(fd, plane, DRM_MODE_OBJECT_PLANE, zpos,
++                                         std::min<u64>(top, 10));
++            }
++            if (rotation) {
++                drmModeObjectSetProperty(fd, plane, DRM_MODE_OBJECT_PLANE, rotation,
++                                         DRM_MODE_ROTATE_0);
++            }
++        }
++    }
++    drmModeFreePlaneResources(planes);
++    if (!plane || !width || !height) {
++        return false;
++    }
++
++    u64 offset = 0;
++    if (drmModeCreateDumbBuffer(fd, width, height, 32, 0, &handle, &pitch, &map_size) ||
++        drmModeMapDumbBuffer(fd, handle, &offset)) {
++        return false;
++    }
++    void* mapped = mmap(nullptr, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
++                        static_cast<off_t>(offset));
++    if (mapped == MAP_FAILED) {
++        return false;
++    }
++    map = mapped;
++    const u32 handles[4] = {handle}, pitches[4] = {pitch}, offsets[4] = {};
++    if (drmModeAddFB2(fd, width, height, DRM_FORMAT_XRGB8888, handles, pitches, offsets, &fb, 0)) {
++        fb = 0;
++        return false;
++    }
++    canvas = QImage(static_cast<int>(height), static_cast<int>(width), QImage::Format_RGB32);
++    font_medium = LoadFont("/usr/share/banana/rnds/fonts/PixelifySans-Medium.ttf");
++    font_regular = LoadFont("/usr/share/banana/rnds/fonts/PixelifySans-Regular.ttf");
++    LOG_INFO(Frontend, "In-game menu: plane {} on CRTC {}, {}x{}", plane, crtc, width, height);
++    return true;
++}
++
++void DdsMenu::Show() {
++    Draw();
++    if (drmModeSetPlane(fd, plane, crtc, fb, 0, 0, 0, width, height, 0, 0, width << 16,
++                        height << 16)) {
++        LOG_ERROR(Frontend, "In-game menu: can't be shown: {}", std::strerror(errno));
++        Close(After::Resume);
++    }
++}
++
++void DdsMenu::Hide() {
++    if (drmModeSetPlane(fd, plane, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) {
++        LOG_ERROR(Frontend, "In-game menu: can't be taken off: {}", std::strerror(errno));
++    }
++}
++
++void DdsMenu::DrawRow(QPainter& p, int row) {
++    static const std::array<QString, RowCount> LABELS = {
++        tr("Back to the game"), tr("Resolution"),  tr("Screens"),    tr("Texture filter"),
++        tr("Speed"),            tr("Performance"), tr("3DS volume"), tr("Save state"),
++        tr("Load state"),       tr("Quit game"),
++    };
++    const bool on = row == selected;
++    const bool quit = row == RowQuit;
++    const QRectF plate(16, ROW_Y + row * ROW_H + 2, UI_W - 32, ROW_H - 4);
++    if (on) {
++        p.setPen(Qt::NoPen);
++        p.setBrush(quit ? RED : YELLOW);
++        p.drawRoundedRect(plate, 6, 6);
++    } else {
++        p.setPen(QPen(LINE, 1));
++        p.drawLine(QPointF(24, plate.bottom() + 2), QPointF(UI_W - 24, plate.bottom() + 2));
++    }
++    QFont font(font_medium);
++    font.setPixelSize(20);
++    p.setFont(font);
++    p.setPen(on ? (quit ? LIGHT : DARK) : quit ? RED_LIGHT : LIGHT);
++    p.drawText(plate.adjusted(12, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, LABELS[row]);
++
++    QString value;
++    const auto it = choices.find(row);
++    if (it != choices.end()) {
++        value = it->second.names[it->second.at];
++    } else if (row == RowSave || row == RowLoad) {
++        value = state_text;
++    }
++    if (value.isEmpty()) {
++        return;
++    }
++    font.setFamily(font_regular);
++    p.setFont(font);
++    const QRectF box(VALUE_X, plate.top(), VALUE_W - 6, plate.height());
++    p.setPen(on ? ON_SELECTED : GREY);
++    if (it == choices.end()) {
++        p.drawText(box.adjusted(0, 0, -20, 0), Qt::AlignVCenter | Qt::AlignRight, value);
++        return;
++    }
++    p.drawText(box, Qt::AlignCenter, value);
++    if (on) {
++        p.setPen(Qt::NoPen);
++        p.setBrush(DARK);
++        const qreal y = box.center().y();
++        if (it->second.at > 0) {
++            const qreal x = box.left() + 8;
++            p.drawPolygon(QPolygonF({{x, y}, {x + 9, y - 7}, {x + 9, y + 7}}));
++        }
++        if (it->second.at + 1 < static_cast<int>(it->second.values.size())) {
++            const qreal x = box.right() - 8;
++            p.drawPolygon(QPolygonF({{x, y}, {x - 9, y - 7}, {x - 9, y + 7}}));
++        }
++    }
++}
++
++void DdsMenu::Draw() {
++    static const std::array<QString, RowCount> HINTS = {
++        tr("Changes here are kept for this game."),
++        tr("How sharp the 3D is. 3x is the panels' own; more is slower."),
++        tr("Which panel shows which 3DS screen. Touch follows it."),
++        tr("Redraws the game's textures smoother or sharper."),
++        tr("For this session only."),
++        tr("How fast the processor runs. Lower lasts longer."),
++        tr("The game's level, under the handheld's own volume."),
++        tr("Keeps this moment. Your save in the game stays as it is."),
++        tr("Goes back to the saved moment."),
++        tr("Save in the game first."),
++    };
++    canvas.fill(BG);
++    QPainter p(&canvas);
++    p.scale(canvas.width() / qreal(UI_W), canvas.height() / qreal(UI_H));
++    for (int y = 3; y < UI_H; y += 6) {
++        for (int x = 3; x < UI_W; x += 6) {
++            p.fillRect(QRectF(x, y, 1, 1), DOT);
++        }
++    }
++    p.setRenderHint(QPainter::Antialiasing);
++    p.setPen(QPen(BORDER, 2));
++    p.setBrush(PANEL);
++    p.drawRoundedRect(QRectF(8, 8, UI_W - 16, UI_H - 16), 10, 10);
++
++    QFont font(font_medium);
++    font.setPixelSize(24);
++    p.setFont(font);
++    p.setPen(LIGHT);
++    p.drawText(QRectF(28, 14, 300, 42), Qt::AlignVCenter | Qt::AlignLeft, tr("Nintendo 3DS"));
++    font.setFamily(font_regular);
++    font.setPixelSize(16);
++    p.setFont(font);
++    p.setPen(GREY);
++    const bool vulkan =
++        Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan;
++    const auto driver = DdsConfig::Get("driver");
++    p.drawText(QRectF(300, 14, UI_W - 328, 42), Qt::AlignVCenter | Qt::AlignRight,
++               !vulkan             ? tr("OpenGL")
++               : driver.empty()    ? tr("Vulkan")
++               : driver == "a22"   ? tr("Vulkan, Turnip A22")
++                                   : tr("Vulkan, system driver"));
++
++    for (int row = 0; row < RowCount; ++row) {
++        DrawRow(p, row);
++    }
++
++    font.setPixelSize(16);
++    p.setFont(font);
++    p.setPen(hint_override.isEmpty() ? LIGHT : YELLOW);
++    p.drawText(QRectF(28, 422, UI_W - 56, 22), Qt::AlignVCenter | Qt::AlignLeft,
++               hint_override.isEmpty() ? HINTS[selected] : hint_override);
++    font.setPixelSize(14);
++    p.setFont(font);
++    p.setPen(GREY);
++    p.drawText(QRectF(28, 444, UI_W - 56, 20), Qt::AlignVCenter | Qt::AlignLeft,
++               tr("Renderer, driver and buttons: in Settings, from the next start."));
++    p.end();
++
++    // On its side for the panel: the picture turned a quarter clockwise
++    const int w = canvas.width(), h = canvas.height();
++    for (int x = 0; x < w; ++x) {
++        auto* out = reinterpret_cast<u32*>(static_cast<u8*>(map) + size_t(x) * pitch);
++        for (int y = 0; y < h; ++y) {
++            out[h - 1 - y] = reinterpret_cast<const u32*>(canvas.constScanLine(y))[x];
++        }
++    }
++}
+--- /dev/null
++++ b/src/citra_qt/dds_menu.h
+@@ -0,0 +1,125 @@
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#pragma once
++
++#include <array>
++#include <map>
++#include <string>
++#include <vector>
++#include <QElapsedTimer>
++#include <QImage>
++#include <QObject>
++#include <QString>
++#include <QTimer>
++#include "common/common_types.h"
++
++namespace Common {
++class ParamPackage;
++}
++
++namespace Core {
++class System;
++}
++
++class QPainter;
++class QWidget;
++
++/// BananaOS's 3DS settings on the RG DDS: `key = value` lines in the file BANANA_3DS_CONF names, laid over
++/// the emulator's own settings for this run. The emulator's configuration file never gets them.
++namespace DdsConfig {
++
++/// Over the global and per-game settings; before they are applied and the render targets are made.
++void Apply();
++
++/// The chosen buttons and sticks, in the running input profile. `pad` is the handheld's controller.
++void MapControls(const Common::ParamPackage& pad);
++
++/// The input profile as the configuration has it, kept while a game plays and put back before it is saved.
++void KeepInputProfile();
++void RestoreInputProfile();
++
++} // namespace DdsConfig
++
++/// The in-game menu, on the bottom panel: a DRM overlay plane over the paused game, whichever renderer drew it.
++class DdsMenu : public QObject {
++    Q_OBJECT
++
++public:
++    DdsMenu(Core::System& system, QWidget* window);
++    ~DdsMenu() override;
++
++    static DdsMenu* Instance();
++
++    bool IsOpen() const {
++        return state != State::Closed;
++    }
++    void Toggle();
++    /// Touches while the menu is open are the menu's. True when the event was one.
++    bool TakeEvent(QObject* object, QEvent* event);
++
++private:
++    enum class State { Closed, Pausing, Open, Closing };
++    enum class After { Resume, Save, Load, Quit };
++    enum Row {
++        RowResume,
++        RowResolution,
++        RowScreens,
++        RowFilter,
++        RowSpeed,
++        RowPerformance,
++        RowVolume,
++        RowSave,
++        RowLoad,
++        RowQuit,
++        RowCount,
++    };
++    struct Choice {
++        std::vector<std::string> values;
++        std::vector<QString> names;
++        int at = 0;
++        int before = 0;
++    };
++
++    void Tick();
++    void ReadValues();
++    void ReadState();
++    void Close(After what);
++    void Finish();
++    void Change(int row, int by);
++    void Press(int row);
++    void Keep(const char* key, const std::string& value);
++
++    bool FindPlane();
++    void Show();
++    void Hide();
++    void Draw();
++    void DrawRow(QPainter& p, int row);
++
++    Core::System& system;
++    QWidget* window;
++    QTimer timer;
++    QElapsedTimer since, held;
++    State state = State::Closed;
++    After after = After::Resume;
++
++    std::map<int, Choice> choices;
++    int selected = 0;
++    int armed = -1;
++    bool state_usable = false;
++    QString state_text;
++    QString hint_override;
++
++    u32 buttons = 0;
++    bool touching = false;
++    int touch_row = -1;
++    qreal touch_x = 0;
++
++    int fd = -1;
++    u32 plane = 0, crtc = 0, handle = 0, fb = 0, pitch = 0;
++    u32 width = 0, height = 0;
++    u64 map_size = 0;
++    void* map = nullptr;
++    QImage canvas;
++    QString font_medium, font_regular;
++};

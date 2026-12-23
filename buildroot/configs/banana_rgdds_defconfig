@@ -99,6 +99,7 @@ BR2_PACKAGE_UTIL_LINUX_PARTX=y
 # GPU: Mesa's freedreno for the Adreno 735, with EGL, OpenGL ES, GBM and the Turnip Vulkan driver. The 2026-12-19
 # image had no libEGL at all, so every frontend drew in software and no shader could run.
 BR2_PACKAGE_MESA3D_FREEDRENO=y
+BR2_PACKAGE_TURNIP_A22=y
 # SDL2 on KMS/DRM with OpenGL ES: what the emulators that are not BananaFront open
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y

@@ -89,6 +89,8 @@ jobs:
         run: sh system/tests/post-build-test.sh
       - name: RG DDS shelf (what its post-build.sh makes of the shared systems.conf)
         run: sh system/tests/rgdds-shelf-test.sh
+      - name: RG DDS 3DS settings (run-azahar's own settings file, a game's values and the driver, on a made-up card)
+        run: sh system/tests/azahar-settings-test.sh
       - name: Data partition (rcS checks one a power cut left dirty, against a made-up card)
         run: sh system/tests/data-check-test.sh
       - name: The clock (kept over a restart where the hardware clock can't be set, against a made-up card)
