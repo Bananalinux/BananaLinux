@@ -7,6 +7,28 @@ mkdir -p $L 2>/dev/null || exit 0
 # the crash records the last reset left in RAM (rcS mounted pstore before this run). Not at shutdown: the console
 # one is this boot's own then, saved instead by the next boot's run, as any reset's is
 [ "$1" = off ] || /usr/libexec/banana/pstore-copy
+# Capture the running system, not rcK's already stopped network and sound services.
+if [ "$1" != off ] && [ "$(cat /etc/banana/board)" = rgdds ]; then
+    {
+        cat /proc/sys/kernel/random/boot_id /run/banana/slot
+        printf 'SSH setting: '
+        if grep -q '^ *ssh *= *on' /data/banana/settings.conf; then echo on; else echo off; fi
+        printf 'Dropbear PID: '; pidof dropbear || echo stopped
+        awk '$2 ~ /:08AE$/ && $4 == "0A" {listen=1}
+             END {print "TCP 2222:", listen ? "listening" : "not listening"}' /proc/net/tcp /proc/net/tcp6
+        wpa_cli -p /run/wpa_supplicant -i wlan0 status | grep '^wpa_state='
+        ip -4 addr show dev wlan0
+        ip -4 route
+        for panel in /sys/class/drm/card*-DSI-*; do
+            [ -d "$panel" ] || continue
+            echo "${panel##*/}: status, enabled, advertised modes"
+            cat "$panel/status" "$panel/enabled" "$panel/modes"
+        done
+        cat /proc/asound/cards /proc/asound/pcm
+        amixer scontrols
+    } > "$L/rgdds.txt.new" 2>&1
+    mv -f "$L/rgdds.txt.new" "$L/rgdds.txt"
+fi
 # The battery when the handheld was turned off and when it came on again (#34: does it charge while off?):
 # logs/battery-while-off.txt, a line a boot. rcK runs this with "off" to note it at shutdown.
 bat() {

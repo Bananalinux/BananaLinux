@@ -1,0 +1,11 @@
+#!/bin/sh
+# Keep the most recent Wi-Fi lease outcome, even when association follows boot-log.
+[ "$interface" = wlan0 ] || exit 0
+case $1 in bound|renew|nak|leasefail|deconfig) ;; *) exit 0 ;; esac
+log=/data/banana/logs/dhcp.txt
+{
+    cat /proc/sys/kernel/random/boot_id /proc/uptime
+    echo "wlan0: $1"
+    ip -4 addr show dev wlan0
+    ip -4 route
+} > "$log.new" 2>&1 && mv -f "$log.new" "$log"
