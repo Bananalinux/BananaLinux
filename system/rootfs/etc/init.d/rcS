@@ -149,6 +149,8 @@ mount_data || {
     mount -t tmpfs -o mode=0755 tmpfs /data
     echo "${DISK}p4 could not be mounted" > /run/banana/data-failed
 }
+# the time, before anything writes a date to the card (a hardware clock that can be set is read further down)
+/usr/libexec/banana/clock restore && clock_set=1
 /usr/libexec/banana/data-layout
 # a machine id of the card's own (#174): the image had none, so every handheld was the same machine to a program that
 # asks - BananaDS makes the DS's network address from it, and two handhelds in one game need two. Made once and kept on
@@ -188,7 +190,7 @@ mark "rcS: bananad ready"
 
 # not needed for the menu's first frame
 (
-    hwclock -s 2>/dev/null
+    [ -n "$clock_set" ] || hwclock -s 2>/dev/null
     # On DDS the GPU was loaded before panels-on.
     case "$BOARD" in
     rgdds) modprobe ath11k_ahb ;;

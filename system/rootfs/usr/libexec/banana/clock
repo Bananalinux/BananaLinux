@@ -1,0 +1,35 @@
+#!/bin/sh
+# The hardware clock, also where it can't be set. The RG DDS's (Qualcomm's PMIC) only counts from its first power-on:
+# the kernel refuses to write it, so every boot began in January 1970 until Wi-Fi was up. What to add to it is kept on
+# the card instead (the way postmarketOS's swclock-offset does for the same chips).
+#   clock save      the time is right (Wi-Fi's ntpd) or the handheld is turned off: into the hardware clock, or, when
+#                   that refuses, the difference into banana/rtc-offset (seconds)
+#   clock restore   rcS, once /data is mounted: the time from the hardware clock and that difference; status 1 when
+#                   there is none (rcS reads the hardware clock itself then)
+# CLOCK_ROOT puts another tree in front of /data and /sys (the test).
+F=${CLOCK_ROOT:-}/data/banana/rtc-offset
+rtc() { cat "${CLOCK_ROOT:-}/sys/class/rtc/rtc0/since_epoch" 2>/dev/null; }
+offset() {
+    _o=$(cat "$F" 2>/dev/null)
+    case $_o in ''|*[!0-9]*) return 1 ;; esac
+    echo "$_o"
+}
+
+case $1 in
+save)
+    hwclock -w 2>/dev/null && { rm -f "$F"; exit 0; }
+    r=$(rtc); [ -n "$r" ] || exit 1
+    new=$(( $(date +%s) - r ))
+    # the time was never set: nothing to keep
+    [ $new -gt 60 ] || exit 0
+    # the two clocks tick apart: a second's difference is not worth a write
+    old=$(offset) && [ $((new - old)) -ge -1 ] && [ $((new - old)) -le 1 ] && exit 0
+    echo $new > "$F.new" && mv -f "$F.new" "$F"
+    ;;
+restore)
+    o=$(offset) && r=$(rtc) && [ -n "$r" ] || exit 1
+    date -s "@$((o + r))" >/dev/null
+    ;;
+*)
+    echo "usage: clock save|restore" >&2; exit 2 ;;
+esac

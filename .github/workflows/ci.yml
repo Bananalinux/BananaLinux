@@ -89,6 +89,8 @@ jobs:
         run: sh system/tests/post-build-test.sh
       - name: Data partition (rcS checks one a power cut left dirty, against a made-up card)
         run: sh system/tests/data-check-test.sh
+      - name: The clock (kept over a restart where the hardware clock can't be set, against a made-up card)
+        run: sh system/tests/clock-test.sh
       - name: The universal card (every package both handhelds' defconfigs turn on is in banana_universal_defconfig)
         run: sh system/tests/universal-defconfig-test.sh
       - name: Shell scripts parse

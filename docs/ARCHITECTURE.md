@@ -59,7 +59,8 @@ nothing is downloaded). `ui/tests/ota.sh` runs all of it against a stand-in serv
 4. busybox init runs `/etc/init.d/rcS`: mount `/proc`, `/sys`, `/run`, `/tmp`, the boot partition and the data
    partition; run `boot-guard early` before `/data` (a trial system gets its start counted and its wait started);
    start `bananad` and `boot-guard progress`; set the menu's clocks. Wi-Fi, the clock and the rest go to the
-   background.
+   background. (The RG DDS's hardware clock can't be set: `clock` keeps its difference from the real time in
+   `banana/rtc-offset`, and rcS sets the time from it as soon as `/data` is mounted.)
 5. init starts `banana-ui`. It opens the panels and plays the boot animation from its first frame while another
    thread reads the library and builds the menu; when both are done it dissolves into the menu (four steps of an
    ordered dither in the animation's own pixel size). `splash = off` in settings.conf goes straight to the menu.
