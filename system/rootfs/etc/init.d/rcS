@@ -165,7 +165,7 @@ mark "rcS: data partition ready"
 if [ "$BOARD" = rgdds ]; then
     # No udev: bind the remote processors, power and sound devices before bananad opens ALSA.
     modprobe -a pwm_fan pinctrl_palawan_lpass_lpi q6apm_dai q6apm_lpass_dais q6prm_clocks \
-        qcom_q6v5_pas qcom_battmgr snd_soc_sc8280xp snd_soc_wcd939x_sdw snd_soc_wcd939x \
+        qcom_q6v5_pas qcom_battmgr snd_soc_hdmi_codec snd_soc_sc8280xp snd_soc_wcd939x_sdw snd_soc_wcd939x \
         snd_soc_lpass_rx_macro snd_soc_lpass_tx_macro snd_soc_lpass_wsa_macro snd_soc_lpass_va_macro soundwire_qcom
 fi
 bananad &

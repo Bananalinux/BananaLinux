@@ -63,7 +63,9 @@ below; no ROCKNIX userspace is required at runtime.
 The earlier BananaOS DDS trial supplied Daniel Martin's ROCKNIX Anbernic/RGDDS
 profile and the [ALSA UCM configuration](https://github.com/alsa-project/alsa-ucm-conf)
 codec and library files. Keep the author notices and the included BSD-3-Clause
-`LICENSE`. BananaOS supplies the board-local `ucm.conf` and explicitly restores
+`LICENSE`. `lib/generic.conf` is alsa-ucm-conf 1.2.16.1's; the RGDDS profile includes
+it because its control remaps make UCM open `hw:` through a local config.
+BananaOS supplies the board-local `ucm.conf` and explicitly restores
 the headphone path's off state when selecting the speaker in a new UCM session.
 
 ## BananaFront
