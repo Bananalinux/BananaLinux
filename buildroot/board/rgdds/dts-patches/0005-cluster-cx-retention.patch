@@ -1,0 +1,39 @@
+RG DDS: add the cx-ret CPU cluster idle state.
+
+Parameter and timings are those of Anbernic's Android device tree; palawan.dtsi only has L3-off and LLCC-off.
+
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
+@@ -28,6 +28,18 @@
+ 	qcom,board-id = <0x08 0>;
+ 	chassis-type = "handset";
+ 
++	cpus {
++		domain-idle-states {
++			cluster_sleep_cx_ret: cluster-sleep-cx-ret {
++				compatible = "domain-idle-state";
++				arm,psci-suspend-param = <0x41001344>;
++				entry-latency-us = <1561>;
++				exit-latency-us = <2801>;
++				min-residency-us = <8550>;
++			};
++		};
++	};
++
+ 	aliases {
+ 		mmc0 = &sdhc_2;
+ 		serial0 = &uart5;
+@@ -1087,6 +1099,13 @@
+ 	};
+ };
+ 
++/* cx-ret, between L3-off and LLCC-off: Anbernic's Android has this state (and its timings), palawan.dtsi does not. */
++&cluster_pd {
++	domain-idle-states = <&cluster_sleep_0>,
++			     <&cluster_sleep_cx_ret>,
++			     <&cluster_sleep_1>;
++};
++
+ /*
+  * The kernel has no driver for either block. An enabled node that never probes holds back sync_state for its
+  * interconnect, clock and power-domain providers, which then keep their maximum boot votes.
