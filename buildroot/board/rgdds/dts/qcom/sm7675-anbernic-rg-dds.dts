@@ -312,9 +312,10 @@
 			debounce-interval = <2>;
 		};
 
+		/* The stock tree has X on 131 and Y on 117; the buttons as printed are the other way round. */
 		sw5 {
 			label = "GPIO BTN-X";
-			gpios = <&tlmm 131 GPIO_ACTIVE_LOW>;
+			gpios = <&tlmm 117 GPIO_ACTIVE_LOW>;
 			linux,code = <BTN_NORTH>;
 			linux,input-type = <EV_KEY>;
 			debounce-interval = <2>;
@@ -330,7 +331,7 @@
 
 		sw7 {
 			label = "GPIO BTN-Y";
-			gpios = <&tlmm 117 GPIO_ACTIVE_LOW>;
+			gpios = <&tlmm 131 GPIO_ACTIVE_LOW>;
 			linux,code = <BTN_WEST>;
 			linux,input-type = <EV_KEY>;
 			debounce-interval = <2>;
