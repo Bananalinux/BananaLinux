@@ -15,7 +15,9 @@ check() {
 }
 # what post-build.sh writes into: it copies VERSION into etc/banana and writes os-release under usr/lib
 target() {
-    mkdir -p "$T/$1/etc/banana" "$T/$1/usr/lib" "$T/$1/etc/init.d"
+    mkdir -p "$T/$1/etc/banana" "$T/$1/usr/lib" "$T/$1/etc/init.d" "$T/$1/usr/libexec/banana"
+    : > "$T/$1/usr/libexec/banana/board"
+    chmod +x "$T/$1/usr/libexec/banana/board"
 }
 
 echo "post-build: the build id, when the build names itself"

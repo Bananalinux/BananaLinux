@@ -10,6 +10,11 @@ mkdir -p "$T/data" "$T/run" "$T/boot"
 # the version the settings screen's About shows, and the board (an update package must be for the same one)
 cp "$(dirname "$0")/../../../VERSION" "$T/etc/banana/version"
 echo "${2:-rgds}" > "$T/etc/banana/board"
+# rcS executes this directly to select the board's boot drivers.
+if [ ! -x "$T/usr/libexec/banana/board" ]; then
+    echo "Installed board helper is missing or not executable" >&2
+    exit 1
+fi
 if [ "$2" = rgdds ]; then
     sed -i 's/^ttyS2::respawn:.*/ttyMSM0::respawn:\/sbin\/getty -L ttyMSM0 115200 vt100/' "$T/etc/inittab"
     sed -i 's/^ *core\.gba *= *.*/core.gba = mgba/' "$T/etc/banana/settings.conf"
