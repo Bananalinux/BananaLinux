@@ -27,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0  # tools/systems-history.sh --check reads every earlier systems.conf from git
       - name: Packages
-        run: sudo apt-get update && sudo apt-get install -y libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev imagemagick g++-aarch64-linux-gnu libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck python3-jsonschema
+        run: sudo apt-get update && sudo apt-get install -y libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev imagemagick g++-aarch64-linux-gnu libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck python3-jsonschema exfatprogs
       # ui/tests/scrape-test.sh and ui/tests/run.sh read a picture to raw rgb with ImageMagick 7's `magick`. Ubuntu
       # 24.04's `imagemagick` package is ImageMagick 6, which has no `magick` binary: the probe raises
       # FileNotFoundError and `make test` fails before any later step runs (main has been red since 2026-11-24).
@@ -87,6 +87,8 @@ jobs:
         run: sh system/tests/pstore-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)
         run: sh system/tests/post-build-test.sh
+      - name: Data partition (rcS checks one a power cut left dirty, against a made-up card)
+        run: sh system/tests/data-check-test.sh
       - name: The universal card (every package both handhelds' defconfigs turn on is in banana_universal_defconfig)
         run: sh system/tests/universal-defconfig-test.sh
       - name: Shell scripts parse
