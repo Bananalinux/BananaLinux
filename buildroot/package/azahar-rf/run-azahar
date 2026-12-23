@@ -21,6 +21,11 @@ for input in /sys/class/input/event*; do
 done
 export QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_INTEGRATION=eglfs_kms
 export QT_QPA_EGLFS_HIDECURSOR=1 QT_QPA_EGLFS_KMS_CONFIG=/run/banana/azahar-kms.json
+# With Vulkan Mesa waits for the page flips on Qt's descriptor: Qt's thread must not read them first. Vulkan is what
+# Azahar takes unless its settings name OpenGL (graphics_api 1) themselves, not as a default an older build wrote.
+C=$XDG_CONFIG_HOME/azahar-emu/qt-config.ini
+grep -q '^graphics_api=.*x1)' "$C" 2>/dev/null && grep -q '^graphics_api\\default=false' "$C" ||
+    export QT_QPA_EGLFS_KMS_NO_EVENT_READER_THREAD=1
 cat > "$QT_QPA_EGLFS_KMS_CONFIG" <<EOF
 {"device":"/dev/dri/card1","separateScreens":true,"hwcursor":false,"outputs":[
  {"name":"DSI1","mode":"preferred","virtualIndex":0,"touchDevice":"$top"},

@@ -87,6 +87,8 @@ jobs:
         run: sh system/tests/pstore-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)
         run: sh system/tests/post-build-test.sh
+      - name: RG DDS shelf (what its post-build.sh makes of the shared systems.conf)
+        run: sh system/tests/rgdds-shelf-test.sh
       - name: Data partition (rcS checks one a power cut left dirty, against a made-up card)
         run: sh system/tests/data-check-test.sh
       - name: The clock (kept over a restart where the hardware clock can't be set, against a made-up card)

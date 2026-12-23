@@ -1,0 +1,432 @@
+RG DDS: Vulkan straight to the two panels (VK_KHR_display) on the DRM descriptor Qt's EGLFS holds, Turnip loaded
+without a Vulkan loader; Vulkan and twice the 3DS resolution as the defaults.
+
+--- a/src/citra_qt/bootmanager.cpp
++++ b/src/citra_qt/bootmanager.cpp
+@@ -274,6 +274,36 @@
+     }
+ 
+     virtual ~RenderWidget() = default;
++
++    bool event(QEvent* event) override {
++        if (input_window && (event->type() == QEvent::TouchBegin ||
++                             event->type() == QEvent::TouchUpdate ||
++                             event->type() == QEvent::TouchEnd ||
++                             event->type() == QEvent::TouchCancel)) {
++            return QCoreApplication::sendEvent(input_window, event);
++        }
++        return QWidget::event(event);
++    }
++
++protected:
++    /// A native child would also create its raster ancestors, which EGLFS cannot mix with OpenGL.
++    /// Give each screen one top-level widget there and keep the frontend itself hidden.
++    void OwnEglfsScreen(GRenderWindow* parent, bool is_secondary) {
++        if (GetWindowSystemType() != Frontend::WindowSystemType::EGLFS) {
++            return;
++        }
++        setParent(nullptr);
++        auto* screen = QGuiApplication::screens().at(is_secondary ? 1 : 0);
++        setScreen(screen);
++        setGeometry(screen->geometry());
++        setAttribute(Qt::WA_AcceptTouchEvents);
++        setAttribute(Qt::WA_NativeWindow);
++        windowHandle()->setScreen(screen);
++        input_window = parent;
++    }
++
++    /// Set where this widget has a screen to itself: what gets the touches on it
++    GRenderWindow* input_window = nullptr;
+ };
+ 
+ #ifdef ENABLE_OPENGL
+@@ -281,37 +311,15 @@
+ public:
+     explicit OpenGLRenderWidget(GRenderWindow* parent, Core::System& system_, bool is_secondary)
+         : RenderWidget(parent), system(system_), is_secondary(is_secondary) {
+-        if (QGuiApplication::platformName() == QStringLiteral("eglfs")) {
+-            // A native child would also create its raster ancestors. Give each screen
+-            // one top-level OpenGL widget and keep the frontend itself hidden.
+-            setParent(nullptr);
+-            auto* screen = QGuiApplication::screens().at(is_secondary ? 1 : 0);
+-            setScreen(screen);
+-            setGeometry(screen->geometry());
+-            setAttribute(Qt::WA_AcceptTouchEvents);
+-            input_window = parent;
+-        }
++        OwnEglfsScreen(parent, is_secondary);
+         setAttribute(Qt::WA_NativeWindow);
+         setAttribute(Qt::WA_PaintOnScreen);
+         if (GetWindowSystemType() == Frontend::WindowSystemType::Wayland) {
+             setAttribute(Qt::WA_DontCreateNativeAncestors);
+         }
+         windowHandle()->setSurfaceType(QWindow::OpenGLSurface);
+-        if (input_window) {
+-            windowHandle()->setScreen(QGuiApplication::screens().at(is_secondary ? 1 : 0));
+-        }
+     }
+ 
+-    bool event(QEvent* event) override {
+-        if (input_window && (event->type() == QEvent::TouchBegin ||
+-                             event->type() == QEvent::TouchUpdate ||
+-                             event->type() == QEvent::TouchEnd ||
+-                             event->type() == QEvent::TouchCancel)) {
+-            return QCoreApplication::sendEvent(input_window, event);
+-        }
+-        return RenderWidget::event(event);
+-    }
+-
+     ~OpenGLRenderWidget() override {
+         StopPresenting();
+     }
+@@ -384,7 +392,6 @@
+ private:
+     std::unique_ptr<Frontend::GraphicsContext> context{};
+     std::unique_ptr<QThread> present_thread;
+-    GRenderWindow* input_window = nullptr;
+     std::atomic<bool> stop_presenting{false};
+     Core::System& system;
+     bool is_secondary;
+@@ -394,7 +401,8 @@
+ #ifdef ENABLE_VULKAN
+ class VulkanRenderWidget : public RenderWidget {
+ public:
+-    explicit VulkanRenderWidget(GRenderWindow* parent) : RenderWidget(parent) {
++    explicit VulkanRenderWidget(GRenderWindow* parent, bool is_secondary) : RenderWidget(parent) {
++        OwnEglfsScreen(parent, is_secondary);
+         setAttribute(Qt::WA_NativeWindow);
+         setAttribute(Qt::WA_PaintOnScreen);
+         if (GetWindowSystemType() == Frontend::WindowSystemType::Wayland) {
+@@ -403,7 +411,9 @@
+ #ifdef __APPLE__
+         windowHandle()->setSurfaceType(QWindow::MetalSurface);
+ #else
+-        windowHandle()->setSurfaceType(QWindow::VulkanSurface);
++        // EGLFS has no Vulkan windows. Its window is for the input, the renderer has the panel.
++        windowHandle()->setSurfaceType(input_window ? QWindow::OpenGLSurface
++                                                    : QWindow::VulkanSurface);
+ #endif
+     }
+ 
+@@ -499,11 +509,18 @@
+         wsi.render_surface = MetalUtil::CreateMetalLayer(window->winId());
+ #else
+         QPlatformNativeInterface* pni = QGuiApplication::platformNativeInterface();
+-        wsi.display_connection = pni->nativeResourceForWindow("display", window);
+-        if (wsi.type == Frontend::WindowSystemType::Wayland)
+-            wsi.render_surface = pni->nativeResourceForWindow("surface", window);
+-        else
+-            wsi.render_surface = reinterpret_cast<void*>(window->winId());
++        if (wsi.type == Frontend::WindowSystemType::EGLFS) {
++            // The DRM master and the connector's id, for the Vulkan renderer
++            wsi.display_connection = pni->nativeResourceForIntegration("dri_fd");
++            wsi.render_surface =
++                pni->nativeResourceForScreen("dri_connectorid", window->screen());
++        } else {
++            wsi.display_connection = pni->nativeResourceForWindow("display", window);
++            if (wsi.type == Frontend::WindowSystemType::Wayland)
++                wsi.render_surface = pni->nativeResourceForWindow("surface", window);
++            else
++                wsi.render_surface = reinterpret_cast<void*>(window->winId());
++        }
+ #endif
+         wsi.render_surface_scale = static_cast<float>(window->devicePixelRatio());
+     } else {
+@@ -906,7 +923,7 @@
+ 
+ #ifdef ENABLE_VULKAN
+ void GRenderWindow::InitializeVulkan() {
+-    auto child = new VulkanRenderWidget(this);
++    auto child = new VulkanRenderWidget(this, is_secondary);
+     child_widget = child;
+     child_widget->windowHandle()->create();
+     main_context = std::make_unique<DummyContext>();
+@@ -922,11 +939,11 @@
+ 
+ void GRenderWindow::OnEmulationStarting(EmuThread* emu_thread) {
+     this->emu_thread = emu_thread;
++    if (child_widget && child_widget->isWindow()) {
++        child_widget->showFullScreen();
++    }
+ #ifdef ENABLE_OPENGL
+     if (auto* gl_widget = dynamic_cast<OpenGLRenderWidget*>(child_widget)) {
+-        if (gl_widget->isWindow()) {
+-            gl_widget->showFullScreen();
+-        }
+         gl_widget->StartPresenting();
+     }
+ #endif
+--- a/src/common/settings.h
++++ b/src/common/settings.h
+@@ -582,7 +582,7 @@
+     // Renderer
+     // clang-format off
+     SwitchableSetting<GraphicsAPI, true> graphics_api{
+-#if defined(ANDROID) && defined(ENABLE_VULKAN) // Prefer Vulkan on Android, OpenGL on everything else
++#if defined(ENABLE_VULKAN) // RG DDS: 40 % less processor time than OpenGL, and RF's own Vulkan work
+         GraphicsAPI::Vulkan,
+ #elif defined(ENABLE_OPENGL)
+         GraphicsAPI::OpenGL,
+@@ -623,7 +623,7 @@
+     Setting<bool> use_shader_jit{true, Keys::use_shader_jit};
+     /// 0 for one that goes by the size of the window; in steps of a quarter, see
+     /// Common::ResolutionScale
+-    SwitchableSetting<float, true> resolution_factor{1.f, 0.f, 18.f, Keys::resolution_factor};
++    SwitchableSetting<float, true> resolution_factor{2.f, 0.f, 18.f, Keys::resolution_factor};
+     /// The bottom screen's own resolution scale, in steps of a quarter; 0 for the top screen's
+     /// (resolution_factor). See VideoCore::RendererBase::GetBottomResolutionScaleFactor.
+     SwitchableSetting<float, true> bottom_resolution_factor{0.f, 0.f, 18.f,
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -319,6 +319,10 @@
+     const auto cur_refresh_rate = cur_display_mode.refresh_rate;
+ #endif // ENABLE_SDL2
+ 
++    if (cur_refresh_rate == 0) {
++        // SDL does not know the display (none of its own on EGLFS)
++        return false;
++    }
+     if (cur_refresh_rate < SCREEN_REFRESH_RATE) {
+         LOG_WARNING(Render_Vulkan,
+                     "Detected refresh rate lower than the emulated 3DS screen: {}hz. FIFO will "
+--- a/src/video_core/renderer_vulkan/vk_instance.cpp
++++ b/src/video_core/renderer_vulkan/vk_instance.cpp
+@@ -639,15 +639,15 @@
+                 .sampleRateShading = features.sampleRateShading,
+                 .logicOp = features.logicOp,
+                 .samplerAnisotropy = features.samplerAnisotropy,
+-                .fragmentStoresAndAtomics = features.fragmentStoresAndAtomics,
+-                .shaderStorageImageMultisample = features.shaderStorageImageMultisample,
+-                .shaderClipDistance = features.shaderClipDistance,
+                 // ETC1 textures kept in their blocks (Instance::GetEtcBlockTraits)
+                 .textureCompressionETC2 = features.textureCompressionETC2,
+ #ifdef CITRA_ENABLE_TRACE_MARKERS
+                 // Measuring: how often the pixels of a render pass are shaded (GpuPassMeter)
+                 .pipelineStatisticsQuery = features.pipelineStatisticsQuery,
+ #endif
++                .fragmentStoresAndAtomics = features.fragmentStoresAndAtomics,
++                .shaderStorageImageMultisample = features.shaderStorageImageMultisample,
++                .shaderClipDistance = features.shaderClipDistance,
+             },
+         },
+         vk::PhysicalDevicePortabilitySubsetFeaturesKHR{},
+--- a/src/video_core/renderer_vulkan/vk_platform.cpp
++++ b/src/video_core/renderer_vulkan/vk_platform.cpp
+@@ -9,13 +9,16 @@
+ #define VK_USE_PLATFORM_WIN32_KHR
+ #elif defined(__APPLE__)
+ #define VK_USE_PLATFORM_METAL_EXT
+-#else
++#elif __has_include(<X11/Xlib.h>)
+ #define VK_USE_PLATFORM_WAYLAND_KHR
+ #define VK_USE_PLATFORM_XLIB_KHR
+ #endif
+ 
+ #include <memory>
+ #include <vector>
++#ifdef __linux__
++#include <unistd.h>
++#endif
+ #include <boost/container/static_vector.hpp>
+ #include <fmt/format.h>
+ 
+@@ -121,15 +124,79 @@
+         LOG_DEBUG(Render_Vulkan, "Trying Vulkan library (second attempt): {}", filename);
+         void(library->Load(filename));
+     }
++#ifdef __linux__
++    if (!library->IsLoaded()) {
++        // An image with one GPU has no use for the loader: Turnip on its own
++        LOG_DEBUG(Render_Vulkan, "Trying the Turnip driver without a loader");
++        void(library->Load("libvulkan_freedreno.so"));
++    }
+ #endif
++#endif
+     return library;
+ }
+ 
++#ifdef __linux__
++/// A surface that is a whole panel, on the DRM master Qt's EGLFS holds. Qt's own windows are never
++/// swapped, so that nothing else is shown there.
++static vk::SurfaceKHR CreatePanelSurface(vk::Instance instance,
++                                         const Frontend::EmuWindow& emu_window) {
++    const auto& window_info = emu_window.GetWindowInfo();
++    const int drm_fd = static_cast<int>(reinterpret_cast<intptr_t>(window_info.display_connection));
++    const u32 connector =
++        static_cast<u32>(reinterpret_cast<uintptr_t>(window_info.render_surface));
++    const vk::PhysicalDevice gpu = instance.enumeratePhysicalDevices().front();
++
++    const vk::DisplayKHR display = gpu.getDrmDisplayEXT(drm_fd, connector);
++    if (!emu_window.isSecondary()) {
++        // Once for all panels: the driver keeps the descriptor for the device, not the display,
++        // and closes it when it is done
++        const int own_fd = dup(drm_fd);
++        try {
++            gpu.acquireDrmDisplayEXT(own_fd, display);
++        } catch (...) {
++            close(own_fd);
++            throw;
++        }
++    }
++
++    const auto modes = gpu.getDisplayModePropertiesKHR(display);
++    if (modes.empty()) {
++        throw std::runtime_error("The panel has no mode");
++    }
++    const u32 planes = static_cast<u32>(gpu.getDisplayPlanePropertiesKHR().size());
++    for (u32 plane = 0; plane < planes; plane++) {
++        const auto displays = gpu.getDisplayPlaneSupportedDisplaysKHR(plane);
++        if (std::find(displays.begin(), displays.end(), display) == displays.end()) {
++            continue;
++        }
++        const auto& mode = modes.front();
++        LOG_INFO(Render_Vulkan, "Panel on connector {}: {}x{} at {} mHz", connector,
++                 mode.parameters.visibleRegion.width, mode.parameters.visibleRegion.height,
++                 mode.parameters.refreshRate);
++        return instance.createDisplayPlaneSurfaceKHR({
++            .displayMode = mode.displayMode,
++            .planeIndex = plane,
++            .transform = vk::SurfaceTransformFlagBitsKHR::eIdentity,
++            .globalAlpha = 1.0f,
++            .alphaMode = vk::DisplayPlaneAlphaFlagBitsKHR::eOpaque,
++            .imageExtent = mode.parameters.visibleRegion,
++        });
++    }
++    throw std::runtime_error("The panel has no plane");
++}
++#endif
++
+ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& emu_window) {
+     const auto& window_info = emu_window.GetWindowInfo();
+     vk::SurfaceKHR surface{};
+-    vk::Result res;
++    [[maybe_unused]] vk::Result res;
+ 
++#ifdef __linux__
++    if (window_info.type == Frontend::WindowSystemType::EGLFS) {
++        return CreatePanelSurface(instance, emu_window);
++    }
++#endif
++
+ #if defined(VK_USE_PLATFORM_WIN32_KHR)
+     if (window_info.type == Frontend::WindowSystemType::Windows) {
+         const vk::Win32SurfaceCreateInfoKHR win32_ci = {
+@@ -226,6 +293,13 @@
+     switch (window_type) {
+     case Frontend::WindowSystemType::Headless:
+         break;
++#ifdef __linux__
++    case Frontend::WindowSystemType::EGLFS:
++        extensions.push_back(VK_KHR_DISPLAY_EXTENSION_NAME);
++        extensions.push_back(VK_EXT_DIRECT_MODE_DISPLAY_EXTENSION_NAME);
++        extensions.push_back(VK_EXT_ACQUIRE_DRM_DISPLAY_EXTENSION_NAME);
++        break;
++#endif
+ #if defined(VK_USE_PLATFORM_WIN32_KHR)
+     case Frontend::WindowSystemType::Windows:
+         extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+@@ -292,9 +366,14 @@
+         throw std::runtime_error("Failed to load Vulkan driver library");
+     }
+ 
+-    const auto vkGetInstanceProcAddr =
++    auto vkGetInstanceProcAddr =
+         library.GetSymbol<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+     if (!vkGetInstanceProcAddr) {
++        // The name a driver has it under when there is no loader
++        vkGetInstanceProcAddr =
++            library.GetSymbol<PFN_vkGetInstanceProcAddr>("vk_icdGetInstanceProcAddr");
++    }
++    if (!vkGetInstanceProcAddr) {
+         throw std::runtime_error("Failed GetSymbol vkGetInstanceProcAddr");
+     }
+     VULKAN_HPP_DEFAULT_DISPATCHER.init(vkGetInstanceProcAddr);
+--- a/src/video_core/renderer_vulkan/vk_present_window.cpp
++++ b/src/video_core/renderer_vulkan/vk_present_window.cpp
+@@ -107,7 +107,9 @@
+       low_refresh_rate{low_refresh_rate_},
+       surface{CreateSurface(instance.GetInstance(), emu_window)}, next_surface{surface},
+       swapchain{instance, emu_window.GetFramebufferLayout().width,
+-                emu_window.GetFramebufferLayout().height, surface, low_refresh_rate_},
++                emu_window.GetFramebufferLayout().height, surface, low_refresh_rate_,
++                // As the OpenGL renderer and ScaleTouch have it: upright, then both axes flipped
++                emu_window.GetWindowInfo().type == Frontend::WindowSystemType::EGLFS ? 180u : 0u},
+       graphics_queue{instance.GetGraphicsQueue()},
+       present_renderpass{CreateRenderpass(vk::AttachmentLoadOp::eClear,
+                                           vk::ImageLayout::eTransferSrcOptimal)},
+@@ -981,7 +983,7 @@
+     const bool size_changed =
+         swapchain.GetWidth() != frame->width || swapchain.GetHeight() != frame->height;
+     const bool vsync_changed = vsync_enabled != use_vsync;
+-    if (vsync_changed || size_changed) [[unlikely]] {
++    if (!swapchain.IsPanel() && (vsync_changed || size_changed)) [[unlikely]] {
+         vsync_enabled = use_vsync;
+         recreate_swapchain();
+     }
+--- a/src/video_core/renderer_vulkan/vk_swapchain.cpp
++++ b/src/video_core/renderer_vulkan/vk_swapchain.cpp
+@@ -55,6 +55,9 @@
+ }
+ 
+ bool Swapchain::IsPresentModeOutdated() const {
++    if (IsPanel()) {
++        return false;
++    }
+     return (speed_decides_mode &&
+             WantsUnpacedPresent(Settings::GetFrameLimit()) != applied_unpaced) ||
+            Settings::IsLowLatencyPacingEnabled() != applied_low_latency;
+@@ -71,8 +74,8 @@
+ }
+ 
+ Swapchain::Swapchain(const Instance& instance_, u32 width, u32 height, vk::SurfaceKHR surface_,
+-                     bool low_refresh_rate)
+-    : instance{instance_}, surface{surface_} {
++                     bool low_refresh_rate, u32 panel_rotation_)
++    : instance{instance_}, surface{surface_}, panel_rotation{panel_rotation_} {
+     FindPresentFormat();
+     SetPresentMode();
+     Create(width, height, surface, low_refresh_rate);
+@@ -386,7 +389,7 @@
+     // Where the panel lies turned, the images are made the way it lies and what is drawn
+     // into them is turned instead (see GetPreRotation). Otherwise upright if possible.
+     transform = vk::SurfaceTransformFlagBitsKHR::eIdentity;
+-    pre_rotation = 0;
++    pre_rotation = panel_rotation;
+     if (capabilities.currentTransform == vk::SurfaceTransformFlagBitsKHR::eRotate90) {
+         pre_rotation = 90;
+     } else if (capabilities.currentTransform == vk::SurfaceTransformFlagBitsKHR::eRotate180) {
+--- a/src/video_core/renderer_vulkan/vk_swapchain.h
++++ b/src/video_core/renderer_vulkan/vk_swapchain.h
+@@ -21,8 +21,9 @@
+ 
+ class Swapchain {
+ public:
++    /// `panel_rotation` is how the panel lies where the surface does not know it
+     explicit Swapchain(const Instance& instance, u32 width, u32 height, vk::SurfaceKHR surface,
+-                       bool low_refresh_rate);
++                       bool low_refresh_rate, u32 panel_rotation);
+     ~Swapchain();
+ 
+     /// Creates (or recreates) the swapchain with a given size.
+@@ -40,6 +41,13 @@
+     void Present(u32 image, vk::Semaphore ready, u32 present_id, u64 desired_time);
+ 
+     /// Whether it was made for another output resolution than the settings ask for by now
++    /// Whether the surface is a panel of its own (see CreatePanelSurface): one size, one present
++    /// mode. It keeps its swapchain: destroying that turns the panel off, and Mesa does not turn it
++    /// on again for the next one.
++    bool IsPanel() const {
++        return panel_rotation != 0;
++    }
++
+     bool IsOutputOutdated() const;
+ 
+     /// Whether it was made for a present mode other than the speed limit asks for by now (one
+@@ -180,6 +188,7 @@
+     vk::Extent2D extent;
+     vk::SurfaceTransformFlagBitsKHR transform;
+     u32 pre_rotation{};
++    u32 panel_rotation;
+     u32 output_percent = 100;
+     /// The native scale asked for and the one the images were made with, in 1/4096ths
+     std::atomic<u32> native_scale{0};

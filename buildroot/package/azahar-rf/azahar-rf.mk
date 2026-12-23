@@ -27,8 +27,8 @@ AZAHAR_RF_SUPPORTS_IN_SOURCE_BUILD = NO
 # Qt on EGLFS with OpenGL ES; no FFmpeg (the Qt frontend only needs it for video), no room, no web service,
 # no scripting, no OpenAL (cubeb and SDL2 do the audio), no libusb (no GameCube adapter here).
 # The fork's own Linux CI passes -DENABLE_ROOM_STANDALONE=OFF and -DCITRA_USE_PRECOMPILED_HEADERS=OFF.
-# Vulkan is off for now: on Linux the Qt frontend presents through OpenGL, and there is no X11 or Wayland
-# surface here for the Vulkan renderer to present to.
+# Vulkan presents straight to the panels (VK_KHR_display) on Qt's DRM master, see patch 0011; Turnip is loaded
+# without a Vulkan loader.
 AZAHAR_RF_CONF_OPTS = \
 	-DCMAKE_BUILD_TYPE=Release \
 	-DCITRA_USE_PRECOMPILED_HEADERS=OFF \
@@ -51,7 +51,7 @@ AZAHAR_RF_CONF_OPTS = \
 	-DENABLE_SDL2=ON \
 	-DUSE_SYSTEM_SDL2=ON \
 	-DENABLE_OPENGL=ON \
-	-DENABLE_VULKAN=OFF \
+	-DENABLE_VULKAN=ON \
 	-DENABLE_DISCORD_RPC=OFF
 
 # Keep the shared RG DS and RG DS Plus launcher untouched.

@@ -1,0 +1,26 @@
+wsi/display: do not give two connectors the same plane
+
+With no plane active on a connector's CRTC the fallback took any plane that could go there, also one shown on
+another CRTC or picked for another connector a moment before. The second panel of the RG DDS then got no picture.
+
+--- a/src/vulkan/wsi/wsi_common_display.c
++++ b/src/vulkan/wsi/wsi_common_display.c
+@@ -2413,9 +2413,17 @@
+          active_plane = plane->plane_id;
+       }
+ 
++      /* A plane picked for another connector may not be active yet */
++      bool taken = false;
++      wsi_for_each_connector(other, wsi) {
++         if (other != connector && other->plane_id == plane->plane_id)
++            taken = true;
++      }
++
+       /* if a plane is not active on any crtc but the connector's crtc is
+        * in the plane's possible_crtcs, pick it */
+-      if (plane->possible_crtcs & (1u << crtc_index)) {
++      if (!plane->crtc_id && !taken &&
++          (plane->possible_crtcs & (1u << crtc_index))) {
+          possible_plane = plane->plane_id;
+       }
+ 
