@@ -1,0 +1,116 @@
+RG DDS: thermal fan curve that stops the fan when cool.
+
+The fan was not tied to any thermal zone and stayed at the pwm-fan default (PWM 70) from boot. Off below 55 C, first
+step stops again at 45 C; full speed at 90 C on the CPU/GPU subsystem sensors, or at once when any core reaches 100 C.
+The core trip sits above the 95 C throttle point because one busy core touches 95 C while its cluster stays near 60 C.
+Steps follow ROCKNIX's SM7675 "moderate" curve. Android's device tree has no fan curve (it is run from userspace).
+
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts	2026-12-22 00:08:48.166354316 -0500
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts	2026-12-22 00:08:48.167322349 -0500
+@@ -21,6 +21,30 @@
+ #include "pm8550ve.dtsi"
+ #include "pmk8550.dtsi"
+ 
++#define FAN_TRIP(label, name, temp, hyst)			\
++	label: name {						\
++		temperature = <temp>;				\
++		hysteresis = <hyst>;				\
++		type = "active";				\
++	};
++
++#define FAN_MAP(label, name, state)				\
++	name {							\
++		trip = <&label>;				\
++		cooling-device = <&fan state state>;		\
++	};
++
++#define FAN_FULL(zone, label, temp)				\
++	zone {							\
++		trips {						\
++			FAN_TRIP(label, fan-full, temp, 10000)	\
++		};						\
++								\
++		cooling-maps {					\
++			FAN_MAP(label, fan-full, 5)		\
++		};						\
++	};
++
+ / {
+ 	model = "Anbernic RG DDS";
+ 	compatible = "anbernic,rg-dds", "qcom,lamma", "qcom,sm7675";
+@@ -141,9 +165,74 @@
+ 		interrupts-extended = <&tlmm 79 IRQ_TYPE_EDGE_FALLING>;
+ 		pulses-per-revolution = <2>;
+ 		#cooling-cells = <2>;
+-		cooling-levels = <0 102>;
++		/*
++		 * The driver starts the fan at PWM 70. Level 1 must not be above that, or the
++		 * driver believes it is already in state 0 and never stops the fan.
++		 */
++		cooling-levels = <0 70 102 150 200 255>;
++		fan-supply-off-on-zero;
++		fan-stop-to-start-percent = <40>;
++		fan-stop-to-start-us = <100000>;
+ 	};
+ 
++	/* Off below 55 C, then rising with the CPU and GPU subsystem sensors */
++	thermal-zones {
++		cpuss0-thermal {
++			trips {
++				FAN_TRIP(cpuss0_fan1, fan1, 55000, 10000)
++				FAN_TRIP(cpuss0_fan2, fan2, 65000, 5000)
++				FAN_TRIP(cpuss0_fan3, fan3, 75000, 5000)
++				FAN_TRIP(cpuss0_fan4, fan4, 82000, 5000)
++				FAN_TRIP(cpuss0_fan5, fan5, 90000, 5000)
++			};
++
++			cooling-maps {
++				FAN_MAP(cpuss0_fan1, fan1, 1)
++				FAN_MAP(cpuss0_fan2, fan2, 2)
++				FAN_MAP(cpuss0_fan3, fan3, 3)
++				FAN_MAP(cpuss0_fan4, fan4, 4)
++				FAN_MAP(cpuss0_fan5, fan5, 5)
++			};
++		};
++
++		gpuss0-thermal {
++			trips {
++				FAN_TRIP(gpuss0_fan1, fan1, 55000, 10000)
++				FAN_TRIP(gpuss0_fan2, fan2, 65000, 5000)
++				FAN_TRIP(gpuss0_fan3, fan3, 75000, 5000)
++				FAN_TRIP(gpuss0_fan4, fan4, 82000, 5000)
++				FAN_TRIP(gpuss0_fan5, fan5, 90000, 5000)
++			};
++
++			cooling-maps {
++				FAN_MAP(gpuss0_fan1, fan1, 1)
++				FAN_MAP(gpuss0_fan2, fan2, 2)
++				FAN_MAP(gpuss0_fan3, fan3, 3)
++				FAN_MAP(gpuss0_fan4, fan4, 4)
++				FAN_MAP(gpuss0_fan5, fan5, 5)
++			};
++		};
++
++		/* Emergency: any hot core forces full speed */
++		FAN_FULL(cpu0-thermal, cpu0_fan_full, 100000)
++		FAN_FULL(cpu1-thermal, cpu1_fan_full, 100000)
++		FAN_FULL(cpu2-thermal, cpu2_fan_full, 100000)
++		FAN_FULL(cpu3-top-thermal, cpu3_top_fan_full, 100000)
++		FAN_FULL(cpu3-bottom-thermal, cpu3_bottom_fan_full, 100000)
++		FAN_FULL(cpu4-top-thermal, cpu4_top_fan_full, 100000)
++		FAN_FULL(cpu4-bottom-thermal, cpu4_bottom_fan_full, 100000)
++		FAN_FULL(cpu5-top-thermal, cpu5_top_fan_full, 100000)
++		FAN_FULL(cpu5-bottom-thermal, cpu5_bottom_fan_full, 100000)
++		FAN_FULL(cpu6-top-thermal, cpu6_top_fan_full, 100000)
++		FAN_FULL(cpu6-bottom-thermal, cpu6_bottom_fan_full, 100000)
++		FAN_FULL(cpu7-top-thermal, cpu7_top_fan_full, 100000)
++		FAN_FULL(cpu7-middle-thermal, cpu7_middle_fan_full, 100000)
++		FAN_FULL(cpu7-bottom-thermal, cpu7_bottom_fan_full, 100000)
++		FAN_FULL(gpuss1-thermal, gpuss1_fan_full, 90000)
++		FAN_FULL(gpuss2-thermal, gpuss2_fan_full, 90000)
++		FAN_FULL(gpuss3-thermal, gpuss3_fan_full, 90000)
++	};
++
+ 	gpio-keys {
+ 		compatible = "gpio-keys";
+ 

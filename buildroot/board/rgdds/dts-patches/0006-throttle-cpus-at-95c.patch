@@ -1,0 +1,391 @@
+RG DDS: throttle the CPUs at 95 C.
+
+palawan.dtsi only had critical trips at 110 C on the CPU sensors: nothing slowed the CPUs before the kernel powered
+off. Add a passive trip per core sensor, mapped to the cpufreq cooling device of that core's cluster.
+
+95 C is where Anbernic's Android throttles the GPU and where sm6125-retroid-pocket-duo-lite.dts throttles its CPUs;
+the layout is that of sm8750.dtsi. Android pauses single cores at 110 C and leaves earlier throttling to firmware and
+a userspace daemon, neither of which is seen working here.
+
+--- a/arch/arm64/boot/dts/qcom/palawan.dtsi	2026-12-22 00:08:48.156702412 -0500
++++ b/arch/arm64/boot/dts/qcom/palawan.dtsi	2026-12-22 00:08:48.155517203 -0500
+@@ -5259,9 +5259,27 @@
+ 		};
+ 
+ 		cpu3-top-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 3>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu3_top_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu3_top_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu3-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5271,9 +5289,27 @@
+ 		};
+ 
+ 		cpu3-bottom-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 4>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu3_bottom_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu3_bottom_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu3-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5283,9 +5319,27 @@
+ 		};
+ 
+ 		cpu4-top-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 5>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu4_top_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu4_top_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu4-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5295,9 +5349,27 @@
+ 		};
+ 
+ 		cpu4-bottom-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 6>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu4_bottom_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu4_bottom_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu4-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5307,9 +5379,27 @@
+ 		};
+ 
+ 		cpu5-top-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 7>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu5_top_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu5_top_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu5-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5319,9 +5409,27 @@
+ 		};
+ 
+ 		cpu5-bottom-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 8>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu5_bottom_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu5_bottom_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu5-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5331,9 +5439,27 @@
+ 		};
+ 
+ 		cpu6-top-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 9>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu6_top_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu6_top_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu6-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5343,9 +5469,27 @@
+ 		};
+ 
+ 		cpu6-bottom-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 10>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu6_bottom_alert>;
++					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu6_bottom_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu6-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5355,9 +5499,24 @@
+ 		};
+ 
+ 		cpu7-top-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 11>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu7_top_alert>;
++					cooling-device = <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu7_top_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu7-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5367,9 +5526,24 @@
+ 		};
+ 
+ 		cpu7-middle-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 12>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu7_middle_alert>;
++					cooling-device = <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu7_middle_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu7-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5379,9 +5553,24 @@
+ 		};
+ 
+ 		cpu7-bottom-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens0 13>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu7_bottom_alert>;
++					cooling-device = <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu7_bottom_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu7-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5409,9 +5598,26 @@
+ 		};
+ 
+ 		cpu0-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens1 1>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu0_alert>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu0_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu0-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5421,9 +5627,26 @@
+ 		};
+ 
+ 		cpu1-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens1 2>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu1_alert>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu1_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu1-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -5433,9 +5656,26 @@
+ 		};
+ 
+ 		cpu2-thermal {
++			polling-delay-passive = <250>;
++
+ 			thermal-sensors = <&tsens1 3>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu2_alert>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
++				cpu2_alert: trip-point0 {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
+ 				cpu2-critical {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
