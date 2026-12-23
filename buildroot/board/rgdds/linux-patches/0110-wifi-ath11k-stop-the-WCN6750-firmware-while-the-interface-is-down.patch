@@ -1,0 +1,382 @@
+Subject: [PATCH] wifi: ath11k: stop the WCN6750 firmware while the interface is down
+
+With ath11k loaded the WPSS never sleeps, even with no interface up, and that
+keeps CX and DDR on through a system suspend. Suspend the pdev and put the
+firmware in mode off when the last interface goes down, and start it again
+when one comes up. The driver stays loaded. WCN6750 only.
+
+If the WPSS crashes while no interface is up, leave the firmware stopped until
+one comes up: it can hang if it is stopped right after its start. The WPSS may
+then stay awake until the next interface up, as it does without this patch.
+
+Based on Manikanta Pubbisetty's "wifi: ath11k: Enable low power mode when WLAN
+is not active", v5 3/3, 2023-04-17, which was not merged:
+https://patchwork.kernel.org/project/linux-wireless/patch/20230417054145.12359-4-quic_mpubbise@quicinc.com/
+---
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -656,6 +656,7 @@
+ 		.support_fw_mac_sequence = true,
+ 		.support_dual_stations = false,
+ 		.pdev_suspend = true,
++		.stop_on_idle = true,
+ 		.cfr_support = false,
+ 		.cfr_num_stream_bufs = 0,
+ 		.cfr_stream_buf_size = 0,
+@@ -2020,7 +2021,8 @@
+ static void ath11k_core_soc_destroy(struct ath11k_base *ab)
+ {
+ 	ath11k_debugfs_soc_destroy(ab);
+-	ath11k_dp_free(ab);
++	if (!ab->core_stopped)
++		ath11k_dp_free(ab);
+ 	ath11k_reg_free(ab);
+ 	ath11k_qmi_deinit_service(ab);
+ }
+@@ -2117,18 +2119,6 @@
+ 	}
+ }
+ 
+-static void ath11k_core_pdev_destroy(struct ath11k_base *ab)
+-{
+-	ath11k_cfr_deinit(ab);
+-	ath11k_spectral_deinit(ab);
+-	ath11k_thermal_unregister(ab);
+-	ath11k_mac_unregister(ab);
+-	ath11k_core_pdev_suspend_target(ab);
+-	ath11k_hif_irq_disable(ab);
+-	ath11k_dp_pdev_free(ab);
+-	ath11k_debugfs_pdev_destroy(ab);
+-}
+-
+ static int ath11k_core_start(struct ath11k_base *ab)
+ {
+ 	int ret;
+@@ -2231,7 +2221,9 @@
+ err_reo_cleanup:
+ 	ath11k_dp_pdev_reo_cleanup(ab);
+ err_mac_destroy:
+-	ath11k_mac_destroy(ab);
++	/* On a restart mac80211 still owns the registered hw */
++	if (!test_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags))
++		ath11k_mac_destroy(ab);
+ err_hif_stop:
+ 	ath11k_hif_stop(ab);
+ err_wmi_detach:
+@@ -2325,11 +2317,171 @@
+ 	return ret;
+ }
+ 
++/* Bring the core back up after ath11k_core_stop_idle(). Spectral and CFR are
++ * not handled, no stop_on_idle hardware supports them.
++ */
++static int ath11k_core_start_idle(struct ath11k_base *ab)
++{
++	struct ath11k *ar;
++	int ret;
++
++	lockdep_assert_held(&ab->core_lock);
++
++	ath11k_hal_srng_clear(ab);
++	ab->free_vdev_map = (1LL << (ab->num_radios * TARGET_NUM_VDEVS(ab))) - 1;
++
++	ret = ath11k_core_start_firmware(ab, ab->fw_mode);
++	if (ret)
++		return ret;
++
++	ret = ath11k_ce_init_pipes(ab);
++	if (ret) {
++		ath11k_err(ab, "failed to initialize CE: %d\n", ret);
++		goto err_firmware_stop;
++	}
++
++	ret = ath11k_dp_alloc(ab);
++	if (ret) {
++		ath11k_err(ab, "failed to init DP: %d\n", ret);
++		goto err_firmware_stop;
++	}
++
++	WRITE_ONCE(ab->core_stopped, false);
++
++	ret = ath11k_core_start(ab);
++	if (ret) {
++		ath11k_err(ab, "failed to start core: %d\n", ret);
++		goto err_dp_free;
++	}
++
++	ret = ath11k_dp_pdev_alloc(ab);
++	if (ret) {
++		ath11k_err(ab, "failed to attach DP pdev: %d\n", ret);
++		goto err_core_stop;
++	}
++
++	ath11k_hif_irq_enable(ab);
++
++	/* The firmware forgot the country. Only single_pdev_only devices can
++	 * reach here, so it is valid to handle the first, and the only, pdev.
++	 */
++	ar = ab->pdevs[0].ar;
++	if (ab->hw_params.current_cc_support &&
++	    ar->alpha2[0] != 0 && ar->alpha2[1] != 0) {
++		ret = ath11k_reg_set_cc(ar);
++		if (ret)
++			ath11k_warn(ab, "failed to set country code: %d\n", ret);
++	}
++
++	return 0;
++
++err_core_stop:
++	WRITE_ONCE(ab->core_stopped, true);
++	ath11k_core_stop(ab);
++	ath11k_dp_free(ab);
++	return ret;
++
++err_dp_free:
++	WRITE_ONCE(ab->core_stopped, true);
++	ath11k_dp_free(ab);
++err_firmware_stop:
++	ath11k_qmi_firmware_stop(ab);
++	return ret;
++}
++
++/* Put the firmware in mode off while no radio is up, so that the remote
++ * processor can sleep. It keeps the SoC out of its low power modes otherwise.
++ */
++void ath11k_core_stop_idle(struct ath11k_base *ab)
++{
++	if (!ab->hw_params.stop_on_idle ||
++	    ab->fw_mode != ATH11K_FIRMWARE_MODE_NORMAL)
++		return;
++
++	/* Pairs with the barrier in ath11k_core_get() */
++	smp_mb();
++
++	/* Until registration is complete core_lock is held around calls into
++	 * mac80211, so it can't be taken from mac80211 ops.
++	 */
++	if (!test_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags))
++		return;
++
++	mutex_lock(&ab->core_lock);
++
++	/* After a crash ath11k_core_restart() does this once it is done */
++	if (ab->core_stopped || ab->core_users ||
++	    test_bit(ATH11K_FLAG_RECOVERY, &ab->dev_flags) ||
++	    test_bit(ATH11K_FLAG_CRASH_FLUSH, &ab->dev_flags))
++		goto unlock;
++
++	ath11k_core_pdev_suspend_target(ab);
++	WRITE_ONCE(ab->core_stopped, true);
++	ath11k_hif_irq_disable(ab);
++	ath11k_dp_pdev_free(ab);
++	ath11k_core_stop(ab);
++	ath11k_dp_free(ab);
++
++unlock:
++	mutex_unlock(&ab->core_lock);
++}
++
++int ath11k_core_get(struct ath11k *ar)
++{
++	struct ath11k_base *ab = ar->ab;
++	int ret = 0;
++
++	if (!ab->hw_params.stop_on_idle)
++		return 0;
++
++	set_bit(ar->pdev_idx, &ab->core_users);
++
++	/* Either ath11k_core_stop_idle() sees the user, or the core is seen as
++	 * registered here and core_lock orders the two.
++	 */
++	smp_mb__after_atomic();
++
++	if (!test_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags))
++		return 0;
++
++	mutex_lock(&ab->core_lock);
++
++	if (test_bit(ATH11K_FLAG_RECOVERY, &ab->dev_flags) ||
++	    test_bit(ATH11K_FLAG_CRASH_FLUSH, &ab->dev_flags))
++		ret = -ESHUTDOWN;
++	else if (ab->core_stopped)
++		ret = ath11k_core_start_idle(ab);
++
++	if (ret)
++		clear_bit(ar->pdev_idx, &ab->core_users);
++
++	mutex_unlock(&ab->core_lock);
++
++	return ret;
++}
++
++void ath11k_core_put(struct ath11k *ar)
++{
++	clear_bit(ar->pdev_idx, &ar->ab->core_users);
++	ath11k_core_stop_idle(ar->ab);
++}
++
+ static int ath11k_core_reconfigure_on_crash(struct ath11k_base *ab)
+ {
+ 	int ret;
+ 
+ 	mutex_lock(&ab->core_lock);
++	if (ab->core_stopped) {
++		/* Already torn down by ath11k_core_stop_idle(), and nobody
++		 * needs the core: leave the start to ath11k_core_get(). The
++		 * firmware can hang if it is stopped right after its start.
++		 */
++		clear_bit(ATH11K_FLAG_CRASH_FLUSH, &ab->dev_flags);
++		clear_bit(ATH11K_FLAG_RECOVERY, &ab->dev_flags);
++		mutex_unlock(&ab->core_lock);
++		return 0;
++	}
++
+ 	ath11k_hif_irq_disable(ab);
+ 	ath11k_hif_ce_irq_disable(ab);
+ 	ath11k_thermal_unregister(ab);
+@@ -2525,6 +2677,8 @@
+ 	if (!ab->is_reset)
+ 		ath11k_core_post_reconfigure_recovery(ab);
+ 
++	ath11k_core_stop_idle(ab);
++
+ 	complete(&ab->restart_completed);
+ }
+ 
+@@ -2717,10 +2871,24 @@
+ void ath11k_core_deinit(struct ath11k_base *ab)
+ {
+ 	mutex_lock(&ab->core_lock);
++	ath11k_cfr_deinit(ab);
++	ath11k_spectral_deinit(ab);
++	mutex_unlock(&ab->core_lock);
+ 
+-	ath11k_core_pdev_destroy(ab);
+-	ath11k_core_stop(ab);
++	/* Not under core_lock, ath11k_mac_op_stop() takes it */
++	ath11k_thermal_unregister(ab);
++	ath11k_mac_unregister(ab);
+ 
++	mutex_lock(&ab->core_lock);
++
++	if (!ab->core_stopped) {
++		ath11k_core_pdev_suspend_target(ab);
++		ath11k_hif_irq_disable(ab);
++		ath11k_dp_pdev_free(ab);
++		ath11k_core_stop(ab);
++	}
++	ath11k_debugfs_pdev_destroy(ab);
++
+ 	mutex_unlock(&ab->core_lock);
+ 
+ 	ath11k_hif_power_down(ab, false);
+--- a/drivers/net/wireless/ath/ath11k/core.h
++++ b/drivers/net/wireless/ath/ath11k/core.h
+@@ -959,6 +959,12 @@
+ 	struct ath11k_hal hal;
+ 	/* To synchronize core_start/core_stop */
+ 	struct mutex core_lock;
++	/* Radios (bit per pdev_idx) that are up; only for stop_on_idle */
++	unsigned long core_users;
++	/* Firmware is in mode off and must not be talked to.
++	 * Written under core_lock.
++	 */
++	bool core_stopped;
+ 	/* Protects data like peers */
+ 	spinlock_t base_lock;
+ 	struct ath11k_pdev pdevs[MAX_RADIOS];
+@@ -1283,6 +1289,9 @@
+ int ath11k_core_check_dt(struct ath11k_base *ath11k);
+ int ath11k_core_check_smbios(struct ath11k_base *ab);
+ void ath11k_core_halt(struct ath11k *ar);
++int ath11k_core_get(struct ath11k *ar);
++void ath11k_core_put(struct ath11k *ar);
++void ath11k_core_stop_idle(struct ath11k_base *ab);
+ int ath11k_core_resume_early(struct ath11k_base *ab);
+ int ath11k_core_resume(struct ath11k_base *ab);
+ int ath11k_core_suspend(struct ath11k_base *ab);
+--- a/drivers/net/wireless/ath/ath11k/hw.h
++++ b/drivers/net/wireless/ath/ath11k/hw.h
+@@ -228,6 +228,7 @@
+ 	bool support_fw_mac_sequence;
+ 	bool support_dual_stations;
+ 	bool pdev_suspend;
++	bool stop_on_idle;
+ 	bool cfr_support;
+ 	u32 cfr_num_stream_bufs;
+ 	u32 cfr_stream_buf_size;
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -6717,6 +6717,13 @@
+ 	}
+ 
+ 	ath11k_mac_drain_tx(ar);
++
++	ret = ath11k_core_get(ar);
++	if (ret) {
++		ath11k_err(ab, "failed to start core: %d\n", ret);
++		return ret;
++	}
++
+ 	mutex_lock(&ar->conf_mutex);
+ 
+ 	switch (ar->state) {
+@@ -6835,6 +6842,8 @@
+ 	ar->state = ATH11K_STATE_OFF;
+ 	mutex_unlock(&ar->conf_mutex);
+ 
++	ath11k_core_put(ar);
++
+ 	return ret;
+ }
+ 
+@@ -6888,6 +6897,8 @@
+ 	synchronize_rcu();
+ 
+ 	atomic_set(&ar->num_pending_mgmt_tx, 0);
++
++	ath11k_core_put(ar);
+ }
+ 
+ static int ath11k_mac_setup_vdev_params_mbssid(struct ath11k_vif *arvif,
+--- a/drivers/net/wireless/ath/ath11k/pcic.c
++++ b/drivers/net/wireless/ath/ath11k/pcic.c
+@@ -754,6 +754,7 @@
+ void ath11k_pcic_stop(struct ath11k_base *ab)
+ {
+ 	ath11k_pcic_ce_irq_disable_sync(ab);
++	timer_delete_sync(&ab->rx_replenish_retry);
+ 	ath11k_ce_cleanup_pipes(ab);
+ }
+ EXPORT_SYMBOL(ath11k_pcic_stop);
+--- a/drivers/net/wireless/ath/ath11k/qmi.c
++++ b/drivers/net/wireless/ath/ath11k/qmi.c
+@@ -3279,6 +3279,7 @@
+ 					break;
+ 				}
+ 				set_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags);
++				ath11k_core_stop_idle(ab);
+ 			}
+ 
+ 			break;
+@@ -3301,6 +3302,7 @@
+ 					break;
+ 				}
+ 				set_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags);
++				ath11k_core_stop_idle(ab);
+ 			}
+ 			break;
+ 		case ATH11K_QMI_EVENT_COLD_BOOT_CAL_DONE:
+--- a/drivers/net/wireless/ath/ath11k/wmi.c
++++ b/drivers/net/wireless/ath/ath11k/wmi.c
+@@ -312,6 +312,9 @@
+ 
+ 	might_sleep();
+ 
++	if (READ_ONCE(ab->core_stopped))
++		return -ESHUTDOWN;
++
+ 	if (ab->hw_params.credit_flow) {
+ 		wait_event_timeout(wmi_ab->tx_credits_wq, ({
+ 			ret = ath11k_wmi_cmd_send_nowait(wmi, skb, cmd_id);
