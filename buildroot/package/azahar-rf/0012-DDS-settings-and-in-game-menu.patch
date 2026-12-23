@@ -113,10 +113,11 @@ bottom panel (F11), drawn on a free overlay plane while the game is paused.
                  app.quit();
 --- a/src/citra_qt/configuration/config.cpp
 +++ b/src/citra_qt/configuration/config.cpp
-@@ -269,6 +269,12 @@
+@@ -269,7 +269,12 @@
      if (!global) {
          qt_config->setValue(name + QStringLiteral("/use_global"), setting.UsingGlobal());
      }
+-    if (global || !setting.UsingGlobal()) {
 +    if (global && !setting.UsingGlobal()) {
 +        // A value for this game only: the global file keeps its own.
 +        auto own = setting;
