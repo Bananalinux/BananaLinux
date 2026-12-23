@@ -179,7 +179,7 @@ namespace banana
 
 		// what the host has to do after an input (ACTED: a page did something that changes no setting, as Files' copy or
 		// rename: the select sound alone, not CHANGED's settings.conf read again and the menu's texts made again)
-		enum Result { NONE, MOVED, CHANGED, CLOSED, THEME, REBOOT, POWEROFF, SEARCH, TITLES, LANGUAGE, DELETED, SHELVES, ACTED, LAUNCH };
+		enum Result { NONE, MOVED, CHANGED, CLOSED, THEME, REBOOT, POWEROFF, SEARCH, TITLES, LANGUAGE, DELETED, SHELVES, ACTED, LAUNCH, NAMED };
 		// LAUNCH: an entry of the library to start (launchPath: Other systems > Open RetroArch; the Settings already closed)
 		std::string launchPath;
 		static constexpr const char* RA_MENU_ENTRY = "/usr/share/banana/apps/retroarch/RetroArch.app";
@@ -187,6 +187,8 @@ namespace banana
 		// SELECT in the menu: the keyboard alone, for a search of the games; SEARCH when it is done, with the text in
 		// searchText (empty: the search taken away)
 		void openSearch(const std::string& start);
+		// the keyboard for a folder of the home menu; NAMED with folderName, empty when nothing was typed
+		void openFolderName(const std::string& start);
 		// X on a DS game in the library: which emulator runs this one game (title shown, ROM file name as the key)
 		// X on a game: its own page. A DS game's emulator and shader, and every game's name and sort title (#29):
 		// TITLES when one of those was typed, with them in gameName / gameSort for gameKey ("" each: as scraped)
@@ -204,6 +206,7 @@ namespace banana
 		// values when it closes
 		std::function<std::string(const ScreenColors&)> setColors;	// "" when it took, else why not
 		bool colorsOpen() const { return mOpen && page == COLORS; }
+		std::string folderName;
 		std::string searchText;
 		std::function<int(const std::string&)> searchCount;
 		// Parental controls: every game on the card, whatever the controls hide (the host's library), for Allowed games
@@ -460,7 +463,7 @@ namespace banana
 		void renderGame();
 		// the keyboard types a text for a purpose: a Wi-Fi password, or an account's name or password
 		// (banana/accounts.conf: RetroAchievements for DraStic and RetroArch, ScreenScraper for the scraper to come)
-		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER } entry = ENTRY_WIFI;
+		enum Entry { ENTRY_WIFI, ENTRY_RA_USER, ENTRY_RA_PASS, ENTRY_SS_USER, ENTRY_SS_PASS, ENTRY_IGDB_ID, ENTRY_IGDB_SECRET, ENTRY_SMB_USER, ENTRY_SMB_PASS, ENTRY_GAME_NAME, ENTRY_GAME_SORT, ENTRY_ART_SEARCH, ENTRY_DS_NAME, ENTRY_SEARCH, ENTRY_HS_ADDR, ENTRY_HS_CODE, ENTRY_HS_URL, ENTRY_HS_PORT, ENTRY_HS_NAME, ENTRY_HS_SLOT, ENTRY_BETA_PASS, ENTRY_GET_SEARCH, ENTRY_FOLDER, ENTRY_RENAME, ENTRY_BSHARE_PIN, ENTRY_BSHARE_MYPIN, ENTRY_SERVER, ENTRY_HOME_FOLDER } entry = ENTRY_WIFI;
 		std::string entryTitle, entrySub;
 		std::string entryHelp;		// what the keyboard is for, when the purpose says it itself (Files' names, Bshare's PINs)
 		size_t entryMax = 63;		// the longest text (Wi-Fi's 63; a path or an address is longer)

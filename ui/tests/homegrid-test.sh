@@ -1,0 +1,65 @@
+#!/bin/sh
+# The RG DDS's home menu (homegrid.cpp): the owner's shortcuts and folders, each step a new run of the menu, so what a
+# step finds was kept on the card.
+# - a game put on the home menu, into a folder, taken out: its place is kept
+# - a removed shortcut or folder: the games' files stay as they were, a folder's contents go back to the home menu
+# - a shortcut whose game isn't there (its card out) keeps its place
+# - a dropped tile swaps with the one there; buttons and touch
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+if [ -z "${OUT:-}" ]; then
+    OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+fi
+HG=$OUT/homegrid; rm -rf "$HG"
+"$HERE/tests/fixture.sh" "$HG" >/dev/null 2>&1
+CONF=$HG/data/home-grid.conf; G="nds/Banana Kart DS.nds"; W="wait 200"
+echo "theme = grid" >> "$HG/data/settings.conf"
+sums() { find "$HG/roms" -type f -exec md5sum {} + | sort; }
+sums > "$HG/before"
+fail=0
+bad() { echo "FAIL home menu: $1"; fail=1; }
+# places <n>: 5x3 tiles, the systems on the first five, so what a step does to slots is known
+places() { printf '1 size\n0 nds\n1 gba\n2 snes\n3 gb\n4 recently-played\n13 favorites\n14 storeapps\n' > "$CONF"; [ -z "${1:-}" ] || printf "$1" >> "$CONF"; }
+run() {
+    "$HERE/banana-ui" --headless "$HG/shot-" --size 1200x720+960x720 --assets "$HERE/assets/rnds" --banana "$HERE/assets/banana" \
+        --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$HG/roms" --data "$HG/data" --script "$1" 2> "$HG/log" || bad "banana-ui exited $?"
+}
+has() { grep -qxF "$2" "$CONF" || bad "$1: no '$2' in $(tr '\n' '|' < "$CONF")"; }
+hasnt() { ! grep -qF "$2" "$CONF" || bad "$1: '$2' is still there"; }
+F='9 dir:1\n0 name:dir:1 Mine\n0 in:dir:1 nds/Banana Kart DS.nds\n1 in:dir:1 nds/Gone.nds\n2 in:dir:1 nds/Peel Quest.nds\n'
+
+places; run "homeid nds; press a; wait 400; press y; $W; press a; $W"
+has "Y in a system, A" "5 game:$G"
+run "homeid nds; press down; $W; press a; wait 900; wait 900; wait 900"
+grep -q "launch [0-9]*: .*Banana Kart DS" "$HG/log" || bad "A on a shortcut doesn't start its game"
+run "homeid nds; press down; $W; press y; $W; press up; $W; press a; $W"
+has "a drop on a tile swaps" "0 game:$G"; has "a drop on a tile swaps" "5 nds"
+places; run "homeid nds; press a; wait 400; press y; $W; press up; $W; press a; $W"
+has "a new shortcut on a tile" "0 game:$G"; has "a new shortcut on a tile: the tile to the nearest gap" "5 nds"
+
+places "5 game:$G\n"; run "homeid nds; press down; $W; press right; $W; press a; wait 300; type Mine; press start; wait 300"
+has "a new folder" "6 dir:1"; has "a new folder" "0 name:dir:1 Mine"
+run "homeid nds; press down; $W; press y; $W; press right; $W; press a; wait 300"
+has "a drop on a folder" "0 in:dir:1 $G"; hasnt "a drop on a folder" "game:$G"
+run "homeid nds; press down; $W; press right; $W; press a; wait 400; press y; $W; press x; wait 400; press a; wait 300"
+hasnt "X while held in a folder" "in:dir:1"; grep -q "game:$G" "$CONF" || bad "a game taken out of a folder isn't on the home menu"
+
+places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press x; $W; press down; $W; press a; wait 300"
+hasnt "a removed folder" "dir:1"
+for g in "Banana Kart DS" "Gone" "Peel Quest"; do
+    grep -qx "[0-9]* game:nds/$g.nds" "$CONF" || bad "a removed folder: $g isn't back on the home menu"
+done
+[ -z "$(sed 's/ .*//' "$CONF" | grep -vx 1 | sort | uniq -d)" ] || bad "a removed folder: two tiles in one place"
+places "5 game:$G\n"; run "homeid nds; press down; $W; press x; $W; press down; $W; press down; $W; press a; $W"
+hasnt "a removed shortcut" "$G"
+
+places "8 game:gb/Later.gb\n"; run "homeid nds; press y; $W; press down; $W; press a; $W"
+has "a moved tile" "5 nds"; has "a shortcut without its game" "8 game:gb/Later.gb"
+
+places; run "homeid nds; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 150; touchmove 1 320 232; wait 50; touchup 1 320 232; wait 300"
+has "a game dragged out of its system" "7 game:$G"
+places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 100 30; wait 300; wait 300; touchmove 1 77 346; touchup 1 77 346; wait 300"
+has "a game dragged out of a folder" "10 game:$G"; has "a game dragged out of a folder: the others" "2 in:dir:1 nds/Peel Quest.nds"
+
+sums | cmp -s - "$HG/before" || bad "a game's file changed"
+[ "$fail" = 0 ] && echo "home menu: shortcuts and folders ok"
+exit $fail

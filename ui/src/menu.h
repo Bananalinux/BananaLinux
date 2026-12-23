@@ -47,6 +47,13 @@ namespace banana
 		// the next button is the menu's own whatever it is on (a tile being moved, a shortcut chosen): the host opens
 		// nothing of its own on it
 		virtual bool takesPress() const { return false; }
+		// what is chosen now, a number that changes when it does (for the sound of a touch); -1: systemIndex and gameIndex say
+		virtual int choice() const { return -1; }
+		// takeTapKey's "app" (start this app) and "options" (its game page): the game, in the library's current shelf
+		virtual int askedGame() const { return -1; }
+		// takeTapKey's "name": the name the folder being named has now, and the one typed for it
+		virtual std::string askedName() const { return ""; }
+		virtual void named(const std::string&) {}
 	};
 
 	// ROCKNIXDS Pixel's engine, the Dark and Light themes

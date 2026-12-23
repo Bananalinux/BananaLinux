@@ -1318,6 +1318,27 @@ static Key tappedKey(const std::string& k)
 	return k == "a" ? Key::A : k == "x" ? Key::X : k == "start" ? Key::START : k == "select" ? Key::SELECT : Key::NONE;
 }
 
+// what else a menu asks for (Menu::takeTapKey): an app started, a game's page, a folder's name typed. false: another key
+static bool askedPage(const std::string& k, Host& lib, Menu& ui, Settings& sv)
+{
+	if (k == "name") { sv.openFolderName(ui.askedName()); return true; }
+	if (k != "app" && k != "options") return false;
+	const int g = ui.askedGame();
+	if (g < 0 || g >= lib.gameCount()) return true;
+	if (k == "app")
+	{
+		if (!openPage(sv, internalPage(lib.systemOf(g)))) lib.launch(g);
+		return true;
+	}
+	if (lib.parentalOn()) return true;	// (it deletes and renames)
+	const std::string& path = lib.gameAt(g).path;
+	const std::string key = lib.gameKey(g);
+	const auto t = lib.gameTitles(key);
+	sv.openGame(lib.gameAt(g).title, path.substr(path.rfind('/') + 1), lib.systemOf(g).id == "nds", key, t.name, t.sort, path, lib.gameAt(g).scraped,
+		lib.systemOf(g).id, lib.systemOf(g).folder);
+	return true;
+}
+
 static int runHeadless(const Options& o, Host& lib, const std::string& variant, const std::string& theme)
 {
 	SoftBackend be(o.topW > 0 ? o.topW : o.w, o.w, o.h);
@@ -1551,6 +1572,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				if (!tk.empty()) logf("press: key %s", tk.c_str());
 				if (tk == "select") settings.openSearch(lib.searchQuery());
 				else if (tk == "start") settings.open();
+				else if (askedPage(tk, lib, ui, settings)) {}
+				else if (tk == "a" && !(ui.view() == rnds::UI::HOME && openPage(settings, internalPage(lib.shelf(ui.systemIndex()).def)))) ui.press(rnds::UI::A);
 				continue;
 			}
 			// (as the handheld's own loop: no search and no settings while a game is being started, and X only on a game
@@ -1603,6 +1626,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 					for (int i = 0; i < lib.gameCount(); i++) if (lib.gameAt(i).path == path) { ui.setLibrary(sys, i); break; }
 					logf("titles %s: \"%s\" / \"%s\"", settings.gameKey.c_str(), settings.gameName.c_str(), settings.gameSort.c_str());
 				}
+				if (r == Settings::NAMED) ui.named(settings.folderName);
 				if (r == Settings::DELETED) afterDelete(lib, ui, settings.deletedFiles);
 				if (r == Settings::CHANGED || r == Settings::THEME) rnds::endlessHome = readSettings(o.data)["home_endless"] != "off";
 				if (r == Settings::SHELVES) { lib.appsTile = readSettings(o.data)["apps_tile"] != "off"; afterShelves(lib, ui); }
@@ -1780,6 +1804,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				if (!tk.empty()) logf("touch: key %s", tk.c_str());
 				if (tk == "select") settings.openSearch(lib.searchQuery());
 				else if (tk == "start") settings.open();
+				else if (askedPage(tk, lib, ui, settings)) {}
 				else if (tk == "a" && !(ui.view() == rnds::UI::HOME && openPage(settings, internalPage(lib.shelf(ui.systemIndex()).def)))) ui.press(rnds::UI::A);
 			}
 		}
@@ -1801,6 +1826,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				bool used = ui.touch(scr, x * k, y * k, false);
 				logf("touchup %.0f %.0f: %s, view %d sys %d game %d", x, y, used ? "used" : "unused",
 					(int)ui.view(), ui.systemIndex(), ui.gameIndex());
+				askedPage(ui.takeTapKey(), lib, ui, settings);
 			}
 		}
 		else if (op == "gamepanel")
@@ -3245,6 +3271,7 @@ int main(int argc, char** argv)
 			sound.play("select");
 			break;
 		}
+		case Settings::NAMED: ui->named(settingsView.folderName); sound.play("select"); break;
 		case Settings::ACTED: sound.play("select"); break;	// (Files: a copy, a rename... no setting changed)
 		case Settings::SEARCH:
 		{
@@ -3327,22 +3354,25 @@ int main(int argc, char** argv)
 			// X on a game in the library: its own page (Settings' game page): a DS game's emulator and shader, and any
 			// game's name and sort title. (Not with Parental controls on: it deletes and renames)
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			if (lib.parentalOn()) { rep.key = Key::NONE; return; }
-			if (lib.currentShelf() < lib.systemCount() && lib.shelf(lib.currentShelf()).apps) { rep.key = Key::NONE; return; }	// (an app: no game page)
-			int g = ui->gameIndex();
-			if (ui->view() == rnds::UI::LIBRARY && g >= 0 && g < lib.gameCount())
+			if (!ui->takesPress())
 			{
-				const std::string& path = lib.gameAt(g).path;
-				std::string key = lib.gameKey(g);
-				auto t = lib.gameTitles(key);
-				ui->touchCancel();
-				settingsView.setVariant(settings["theme"]);
-				settingsView.openGame(lib.gameAt(g).title, path.substr(path.rfind('/') + 1), lib.systemOf(g).id == "nds", key, t.name, t.sort, path, lib.gameAt(g).scraped,
-					lib.systemOf(g).id, lib.systemOf(g).folder);
-				rep.key = Key::NONE;
-				sound.play("select");
-				dirty = true;
-				return;
+				if (lib.parentalOn()) { rep.key = Key::NONE; return; }
+				if (lib.currentShelf() < lib.systemCount() && lib.shelf(lib.currentShelf()).apps) { rep.key = Key::NONE; return; }	// (an app: no game page)
+				int g = ui->gameIndex();
+				if (ui->view() == rnds::UI::LIBRARY && g >= 0 && g < lib.gameCount())
+				{
+					const std::string& path = lib.gameAt(g).path;
+					std::string key = lib.gameKey(g);
+					auto t = lib.gameTitles(key);
+					ui->touchCancel();
+					settingsView.setVariant(settings["theme"]);
+					settingsView.openGame(lib.gameAt(g).title, path.substr(path.rfind('/') + 1), lib.systemOf(g).id == "nds", key, t.name, t.sort, path, lib.gameAt(g).scraped,
+						lib.systemOf(g).id, lib.systemOf(g).folder);
+					rep.key = Key::NONE;
+					sound.play("select");
+					dirty = true;
+					return;
+				}
 			}
 		}
 		if (ev.type == InputEvent::PRESS && ev.key == Key::SELECT)
@@ -3378,15 +3408,21 @@ int main(int argc, char** argv)
 			{
 				std::lock_guard<std::mutex> l(worker.uiLock);
 				auto before = ui->view();
-				int sysBefore = ui->systemIndex(), gameBefore = ui->gameIndex();
+				int sysBefore = ui->systemIndex(), gameBefore = ui->gameIndex(), choiceBefore = ui->choice();
 				if (ev.type == InputEvent::TOUCH_MOVE) dirty |= ui->touchMove(ev.screen, ev.x, ev.y);
 				else dirty |= ui->touch(ev.screen, ev.x, ev.y, ev.type == InputEvent::TOUCH_DOWN);
 				if (ev.type == InputEvent::TOUCH_UP) k = ui->takeTapKey();
 				const char* s = touchSound(before, sysBefore, gameBefore, ui->view(), ui->systemIndex(), ui->gameIndex());
+				if (!s && ui->choice() != choiceBefore) s = "scroll";
 				if (openGroup(lib, *ui)) dirty = true;
 				// (a tap on one of the menu's own pages' tiles, Files: its page opens with no cartridge going in, as A's select)
 				int at = ui->systemIndex();
 				if (s && before == rnds::UI::HOME && ui->view() == rnds::UI::LAUNCH && at >= 0 && at < lib.systemCount() && !internalPage(lib.shelf(at).def).empty()) s = "select";
+				if (!k.empty() && tappedKey(k) == Key::NONE)
+				{
+					settingsView.setVariant(settings["theme"]);
+					if (askedPage(k, lib, *ui, settingsView)) { s = "select"; rep.key = Key::NONE; dirty = true; }
+				}
 				if (s) sound.play(s);
 			}
 			// a button the menu draws tapped (A, X, START or SELECT): as if pressed
@@ -3414,6 +3450,13 @@ int main(int argc, char** argv)
 					const bool moves = ev.key == Key::LEFT || ev.key == Key::RIGHT || ev.key == Key::UP || ev.key == Key::DOWN || ev.key == Key::L || ev.key == Key::R;
 					rep.key = moves ? ev.key : Key::NONE;
 					rep.since = rep.last = nowMs();
+					if (!k.empty() && tappedKey(k) == Key::NONE)
+					{
+						settingsView.setVariant(settings["theme"]);
+						if (askedPage(k, lib, *ui, settingsView)) sound.play("select");
+						rep.key = Key::NONE;
+						return;
+					}
 					if (k.empty()) return;
 				}
 			}

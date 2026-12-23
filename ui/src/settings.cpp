@@ -4137,7 +4137,7 @@ namespace banana
 			return MOVED;
 		case Key::A: return keyboardKey(krow, kcol);
 		case Key::B:
-			if (pw.empty() && entry == ENTRY_SEARCH) { close(); return CLOSED; }
+			if (pw.empty() && (entry == ENTRY_SEARCH || entry == ENTRY_HOME_FOLDER)) { close(); return CLOSED; }
 			if (pw.empty()) { page = entryBack; message.clear(); return MOVED; }
 			popChar(pw);
 			return MOVED;
@@ -4544,7 +4544,7 @@ namespace banana
 		beginScreen(0);
 		box("screen", false, 0, 0, 640, 480);
 		box("hero", false, 18, 20, 604, 436);
-		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER ? "files" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
+		icon(entry == ENTRY_SEARCH ? "search" : entry == ENTRY_FOLDER || entry == ENTRY_RENAME || entry == ENTRY_SERVER || entry == ENTRY_HOME_FOLDER ? "files" : entry == ENTRY_BSHARE_PIN || entry == ENTRY_BSHARE_MYPIN ? "bshare" : "phone", 50, 56, 3);
 		text(entryTitle, true, 17, 170, 62, p.muted, true, 1.4f);
 		text(fit(entrySub, true, 30, 420), true, 30, 170, 88, p.ink);
 		box("slot", true, 50, 150, 540, 56);
@@ -7835,6 +7835,14 @@ namespace banana
 		startEntry(ENTRY_SEARCH, "Search games", "Type a name", LIST, start);
 	}
 
+	void Settings::openFolderName(const std::string& start)
+	{
+		open();
+		startEntry(ENTRY_HOME_FOLDER, start.empty() ? "New folder" : "Rename folder", "Name", LIST, start);
+		entryMax = 32;
+		entryHelp = start.empty() ? "With nothing typed, no folder is made." : "With nothing typed, it keeps its name.";
+	}
+
 	std::string Settings::account(const char* key)
 	{
 		return getConfValue(data + "/accounts.conf", key, "");
@@ -8118,6 +8126,11 @@ namespace banana
 			pickSel = pickTop = 0;
 			if (!pickQuery.empty()) fprintf(stderr, "get games: \"%s\" finds %zu\n", pickQuery.c_str(), pickList().size());
 			return MOVED;
+		case ENTRY_HOME_FOLDER:
+			folderName = pw;
+			pw.clear();
+			close();
+			return NAMED;
 		case ENTRY_SEARCH:
 			searchText = pw;
 			pw.clear();

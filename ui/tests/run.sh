@@ -1486,6 +1486,7 @@ for size in 640x480 1024x768; do
 done
 # systems.conf's pick (main.cpp pickRun) and its integration with gbaRunFor (#322)
 OUT="$OUT" FX="$FX" sh "$HERE/tests/pick-test.sh" || fail=1
+OUT="$OUT" sh "$HERE/tests/homegrid-test.sh" || fail=1
 # RomM's slotted saves, which the save sync is built on: the stand-in checked against what a real RomM 5.4.1 does
 OUT="$OUT" "$HERE/tests/sync-slots.sh" || fail=1
 OUT="$OUT" "$HERE/tests/romm-interop.sh" || fail=1
