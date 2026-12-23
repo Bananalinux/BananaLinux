@@ -199,7 +199,9 @@ mark "rcS: bananad ready"
     done
     # file sharing, when switched on in the settings
     grep -q '^ *share *= *on' /data/banana/settings.conf 2>/dev/null && /usr/libexec/banana/share up
-    grep -q '^ *ssh *= *on' /data/banana/settings.conf 2>/dev/null && /usr/libexec/banana/ssh up
+    if grep -q '^ *ssh *= *on' /data/banana/settings.conf 2>/dev/null; then
+        /usr/libexec/banana/ssh up || echo '<3>Banana: SSH startup failed' > /dev/kmsg
+    fi
     /usr/libexec/banana/panel-tune
 ) &
 # the boot, to read on a computer (logs/boot.txt, logs/dmesg.txt), once it has settled; rcK writes it again at shutdown

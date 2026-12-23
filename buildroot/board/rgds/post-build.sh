@@ -16,6 +16,9 @@ if [ ! -x "$T/usr/libexec/banana/board" ]; then
     exit 1
 fi
 if [ "$2" = rgdds ]; then
+    for tool in usr/sbin/dropbear usr/bin/dropbearkey usr/libexec/sftp-server usr/libexec/banana/ssh; do
+        [ -x "$T/$tool" ] || { echo "Missing DDS SSH executable: $tool" >&2; exit 1; }
+    done
     sed -i 's/^ttyS2::respawn:.*/ttyMSM0::respawn:\/sbin\/getty -L ttyMSM0 115200 vt100/' "$T/etc/inittab"
     sed -i 's/^ *core\.gba *= *.*/core.gba = mgba/' "$T/etc/banana/settings.conf"
 fi

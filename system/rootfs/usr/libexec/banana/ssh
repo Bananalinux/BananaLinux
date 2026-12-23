@@ -42,7 +42,7 @@ sync() {
     [ -f $A/user ] && want=${want}s
     running && [ "$want" = "$(cat $MODE 2>/dev/null)" ] && return 0
     if running; then
-        # (gone before the next one starts: it fails to listen on 22 otherwise, and only after it has gone into the
+        # (gone before the next one starts: it fails to bind otherwise, and only after it has gone into the
         # background, where this never sees it)
         old=$(cat $PID); kill $old
         for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 $old 2>/dev/null || break; sleep 0.1; done
@@ -54,6 +54,7 @@ sync() {
     # -j -k: no port forwarding (the share's name and password, banana and linux at first, would have made the handheld
     # a way into the network around it). -s: no password logins at all while the share's SFTP is off
     opts="-j -k"
+    [ "$(cat /etc/banana/board 2>/dev/null)" != rgdds ] || opts="$opts -p 2222"
     case $want in *s) ;; *) opts="$opts -s" ;; esac
     dropbear $opts -r $D/host_key_ed25519 -P $PID || return 1
     echo "$want" > $MODE
