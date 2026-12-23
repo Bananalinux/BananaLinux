@@ -1,0 +1,247 @@
+Subject: [PATCH] clk: qcom: let the GP clocks run as a PWM source on Palawan
+
+Backport of Xilin Wu's GP clock series for clk-pwm use: give slow clocks enough
+time to update and toggle, keep N small enough for D to cover the whole duty
+cycle range, avoid the overflow in the duty calculation, and use
+clk_rcg2_gp_ops for GP1-GP3 so they can reach the rates a fan needs.
+
+Without it a 10 kHz GP3 reports a stuck branch or a wrong duty cycle.
+
+Link: https://ratatoskr.run/lkml/2026/04/3500437/t
+Link: https://ratatoskr.run/linux-clk/2026/04/3500455/t
+Tested on the RG DDS (10 kHz on GP3, 12% to 100% duty, tachometer).
+---
+--- a/drivers/clk/qcom/clk-rcg2.c
++++ b/drivers/clk/qcom/clk-rcg2.c
+@@ -111,9 +111,27 @@
+ 	return __clk_rcg2_get_parent(hw, cfg);
+ }
+ 
++static int get_update_timeout_us(const struct clk_rcg2 *rcg)
++{
++	int timeout = 0;
++	unsigned long current_freq;
++
++	/*
++	 * The time it takes an RCG to update is roughly 3 clock cycles of the
++	 * old and new clock rates.
++	 */
++	current_freq = clk_hw_get_rate(&rcg->clkr.hw);
++	if (current_freq)
++		timeout += 3 * (USEC_PER_SEC / current_freq);
++	if (rcg->configured_freq)
++		timeout += 3 * (USEC_PER_SEC / rcg->configured_freq);
++
++	return max(timeout, 500);
++}
++
+ static int update_config(struct clk_rcg2 *rcg)
+ {
+-	int count, ret;
++	int timeout, count, ret;
+ 	u32 cmd;
+ 	struct clk_hw *hw = &rcg->clkr.hw;
+ 	const char *name = clk_hw_get_name(hw);
+@@ -123,8 +141,10 @@
+ 	if (ret)
+ 		return ret;
+ 
++	timeout = get_update_timeout_us(rcg);
++
+ 	/* Wait for update to take effect */
+-	for (count = 500; count > 0; count--) {
++	for (count = timeout; count > 0; count--) {
+ 		ret = regmap_read(rcg->clkr.regmap, rcg->cmd_rcgr + CMD_REG, &cmd);
+ 		if (ret)
+ 			return ret;
+@@ -437,27 +457,35 @@
+ 	int i = 2;
+ 	unsigned int pre_div = 1;
+ 	unsigned long rates_gcd, scaled_parent_rate;
+-	u16 m, n = 1, n_candidate = 1, n_max;
++	u32 n_max, n_candidate = 1;
++	u16 m, n = 1;
+ 
+ 	rates_gcd = gcd(parent_rate, rate);
+ 	m = div64_u64(rate, rates_gcd);
+ 	scaled_parent_rate = div64_u64(parent_rate, rates_gcd);
+-	while (scaled_parent_rate > (mnd_max + m) * pre_div_max) {
++
++	/*
++	 * Limit n so that the D register can represent the full duty cycle
++	 * range. The D register stores values up to 2*(n-m) using mnd_width
++	 * bits. Since m >= 1, n <= (mnd_max + 1) / 2 guarantees
++	 * 2*(n-m) <= mnd_max - 1.
++	 */
++	n_max = (mnd_max + 1) / 2;
++
++	while (scaled_parent_rate > (unsigned long)n_max * pre_div_max) {
+ 		// we're exceeding divisor's range, trying lower scale.
+ 		if (m > 1) {
+ 			m--;
+ 			scaled_parent_rate = mult_frac(scaled_parent_rate, m, (m + 1));
+ 		} else {
+ 			// cannot lower scale, just set max divisor values.
+-			f->n = mnd_max + m;
++			f->n = n_max;
+ 			f->pre_div = pre_div_max;
+ 			f->m = m;
+ 			return;
+ 		}
+ 	}
+ 
+-	n_max = m + mnd_max;
+-
+ 	while (scaled_parent_rate > 1) {
+ 		while (scaled_parent_rate % i == 0) {
+ 			n_candidate *= i;
+@@ -475,7 +503,7 @@
+ 
+ 	f->m = m;
+ 	f->n = n;
+-	f->pre_div = pre_div > 1 ? pre_div : 0;
++	f->pre_div = pre_div;
+ }
+ 
+ static int clk_rcg2_determine_gp_rate(struct clk_hw *hw,
+@@ -594,6 +622,8 @@
+ 	if (ret)
+ 		return ret;
+ 
++	rcg->configured_freq = f->freq;
++
+ 	return update_config(rcg);
+ }
+ 
+@@ -681,6 +711,7 @@
+ 
+ 	clk_rcg2_calc_mnd(parent_rate, rate, f, mnd_max, hid_max / 2);
+ 	convert_to_reg_val(f);
++	rcg->configured_freq = rate;
+ 	ret = clk_rcg2_configure_gp(rcg, f);
+ 
+ 	return ret;
+@@ -775,7 +806,7 @@
+ 	n = (~(notn_m) + m) & mask;
+ 
+ 	/* Calculate 2d value */
+-	d = DIV_ROUND_CLOSEST(n * duty->num * 2, duty->den);
++	d = DIV_ROUND_CLOSEST_ULL((u64)n * duty->num * 2, duty->den);
+ 
+ 	/*
+ 	 * Check bit widths of 2d. If D is too big reduce duty cycle.
+--- a/drivers/clk/qcom/clk-rcg.h
++++ b/drivers/clk/qcom/clk-rcg.h
+@@ -159,6 +159,7 @@
+  * @clkr: regmap clock handle
+  * @cfg_off: defines the cfg register offset from the CMD_RCGR + CFG_REG
+  * @parked_cfg: cached value of the CFG register for parked RCGs
++ * @configured_freq: last configured frequency, used for timeout calculation
+  * @hw_clk_ctrl: whether to enable hardware clock control
+  * @no_update_when_off: on a pixel RCG, write a new rate into the config
+  *			registers without toggling the update bit while the
+@@ -177,6 +178,7 @@
+ 	struct clk_regmap	clkr;
+ 	u8			cfg_off;
+ 	u32			parked_cfg;
++	unsigned long		configured_freq;
+ 	bool			hw_clk_ctrl;
+ 	bool			no_update_when_off;
+ };
+--- a/drivers/clk/qcom/clk-branch.c
++++ b/drivers/clk/qcom/clk-branch.c
+@@ -59,9 +59,27 @@
+ 	return (val & CBCR_CLK_OFF) == (invert ? 0 : CBCR_CLK_OFF);
+ }
+ 
++static int get_branch_timeout_us(const struct clk_branch *br)
++{
++	unsigned long rate;
++	int timeout;
++
++	/*
++	 * The time it takes a clock branch to toggle is roughly 3 clock cycles.
++	 */
++	rate = clk_hw_get_rate(&br->clkr.hw);
++	if (!rate)
++		return 200;
++
++	timeout = 3 * (USEC_PER_SEC / rate);
++
++	return max(timeout, 200);
++}
++
+ static int clk_branch_wait(const struct clk_branch *br, bool enabling,
+ 		bool (check_halt)(const struct clk_branch *, bool))
+ {
++	int count;
+ 	bool voted = br->halt_check & BRANCH_VOTED;
+ 	const char *name = clk_hw_get_name(&br->clkr.hw);
+ 
+@@ -77,9 +95,7 @@
+ 	} else if (br->halt_check == BRANCH_HALT_ENABLE ||
+ 		   br->halt_check == BRANCH_HALT ||
+ 		   (enabling && voted)) {
+-		int count = 200;
+-
+-		while (count-- > 0) {
++		for (count = get_branch_timeout_us(br); count > 0; count--) {
+ 			if (check_halt(br, enabling))
+ 				return 0;
+ 			udelay(1);
+--- a/drivers/clk/qcom/gcc-palawan.c
++++ b/drivers/clk/qcom/gcc-palawan.c
+@@ -387,24 +387,16 @@
+ 	},
+ };
+ 
+-static const struct freq_tbl ftbl_gcc_gp1_clk_src[] = {
+-	F(50000000, P_GCC_GPLL0_OUT_EVEN, 6, 0, 0),
+-	F(100000000, P_GCC_GPLL0_OUT_MAIN, 6, 0, 0),
+-	F(200000000, P_GCC_GPLL0_OUT_MAIN, 3, 0, 0),
+-	{ }
+-};
+-
+ static struct clk_rcg2 gcc_gp1_clk_src = {
+ 	.cmd_rcgr = 0x64004,
+ 	.mnd_width = 16,
+ 	.hid_width = 5,
+ 	.parent_map = gcc_parent_map_1,
+-	.freq_tbl = ftbl_gcc_gp1_clk_src,
+ 	.clkr.hw.init = &(const struct clk_init_data) {
+ 		.name = "gcc_gp1_clk_src",
+ 		.parent_data = gcc_parent_data_1,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_1),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_gp_ops,
+ 	},
+ };
+ 
+@@ -413,12 +405,11 @@
+ 	.mnd_width = 16,
+ 	.hid_width = 5,
+ 	.parent_map = gcc_parent_map_1,
+-	.freq_tbl = ftbl_gcc_gp1_clk_src,
+ 	.clkr.hw.init = &(const struct clk_init_data) {
+ 		.name = "gcc_gp2_clk_src",
+ 		.parent_data = gcc_parent_data_1,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_1),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_gp_ops,
+ 	},
+ };
+ 
+@@ -427,12 +418,11 @@
+ 	.mnd_width = 16,
+ 	.hid_width = 5,
+ 	.parent_map = gcc_parent_map_1,
+-	.freq_tbl = ftbl_gcc_gp1_clk_src,
+ 	.clkr.hw.init = &(const struct clk_init_data) {
+ 		.name = "gcc_gp3_clk_src",
+ 		.parent_data = gcc_parent_data_1,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_1),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_gp_ops,
+ 	},
+ };
+ 

@@ -1,0 +1,47 @@
+RG DDS: drive the fan from the GCC GP3 clock instead of a software PWM.
+
+Anbernic's Android muxes gpio34 to gcc_gp3 (gpio_pwm in its device tree). pwm-gpio toggles the pin from an hrtimer
+and keeps the CPU cluster awake. Needs linux-patches/0108 and CONFIG_PWM_CLK.
+
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
+@@ -111,16 +111,20 @@
+ 		enable-active-high;
+ 	};
+ 
+-	/* the stock DT clocks the fan from a GCC GP clock on gpio34 */
++	/* GCC GP3 clock on gpio34; a software PWM here keeps the CPU cluster awake */
+ 	fan_pwm: pwm-0 {
+-		compatible = "pwm-gpio";
+-		#pwm-cells = <3>;
+-		gpios = <&tlmm 34 GPIO_ACTIVE_HIGH>;
++		compatible = "clk-pwm";
++		#pwm-cells = <2>;
++		clocks = <&gcc GCC_GP3_CLK>;
++		assigned-clocks = <&gcc GCC_GP3_CLK_SRC>;
++		assigned-clock-parents = <&bi_tcxo_div2>;
++		pinctrl-0 = <&fan_pwm_default>;
++		pinctrl-names = "default";
+ 	};
+ 
+ 	fan: pwm-fan {
+ 		compatible = "pwm-fan";
+-		pwms = <&fan_pwm 0 100000 0>;
++		pwms = <&fan_pwm 0 100000>;
+ 		fan-supply = <&fan_pwr>;
+ 		interrupts-extended = <&tlmm 79 IRQ_TYPE_EDGE_FALLING>;
+ 		pulses-per-revolution = <2>;
+@@ -1380,6 +1384,13 @@
+ &tlmm {
+ 	gpio-reserved-ranges = <56 5>;
+ 
++	fan_pwm_default: fan-pwm-default-state {
++		pins = "gpio34";
++		function = "gcc_gp3";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
+ 	amber_led_default: amber-led-default-state {
+ 		pins = "gpio4";
+ 		function = "gpio";

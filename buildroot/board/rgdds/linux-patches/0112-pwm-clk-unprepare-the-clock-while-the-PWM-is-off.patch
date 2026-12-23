@@ -1,0 +1,41 @@
+Subject: [PATCH] pwm: clk: unprepare the clock while the PWM is off
+
+The clock is prepared from probe to remove. On Qualcomm's RPMh clocks prepare
+is what votes for the crystal, so an idle fan PWM keeps that vote in suspend.
+Prepare the clock only while the PWM is enabled.
+---
+--- a/drivers/pwm/pwm-clk.c
++++ b/drivers/pwm/pwm-clk.c
+@@ -48,12 +48,12 @@
+ 
+ 	if (!state->enabled) {
+ 		if (pwm->state.enabled) {
+-			clk_disable(pcchip->clk);
++			clk_disable_unprepare(pcchip->clk);
+ 			pcchip->clk_enabled = false;
+ 		}
+ 		return 0;
+ 	} else if (!pwm->state.enabled) {
+-		ret = clk_enable(pcchip->clk);
++		ret = clk_prepare_enable(pcchip->clk);
+ 		if (ret)
+ 			return ret;
+ 		pcchip->clk_enabled = true;
+@@ -92,7 +92,7 @@
+ 		return PTR_ERR(chip);
+ 	pcchip = to_pwm_clk_chip(chip);
+ 
+-	pcchip->clk = devm_clk_get_prepared(&pdev->dev, NULL);
++	pcchip->clk = devm_clk_get(&pdev->dev, NULL);
+ 	if (IS_ERR(pcchip->clk))
+ 		return dev_err_probe(&pdev->dev, PTR_ERR(pcchip->clk),
+ 				     "Failed to get clock\n");
+@@ -115,7 +115,7 @@
+ 	pwmchip_remove(chip);
+ 
+ 	if (pcchip->clk_enabled)
+-		clk_disable(pcchip->clk);
++		clk_disable_unprepare(pcchip->clk);
+ }
+ 
+ static const struct of_device_id pwm_clk_dt_ids[] = {
