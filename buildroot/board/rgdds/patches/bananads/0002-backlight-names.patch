@@ -1,0 +1,43 @@
+The in-game menu's Brightness row on the Anbernic RG DDS
+
+The menu moves the backlights by the RG DS's names, backlight1 and backlight0. The RG DDS names them by screen,
+backlight-top and backlight-bottom, so its Brightness row moved nothing.
+
+diff --git a/bananads/src/menu.c b/bananads/src/menu.c
+index 8844a23..3f8ee93 100644
+--- a/bananads/src/menu.c
++++ b/bananads/src/menu.c
+@@ -423,21 +423,27 @@ static void when_text(time_t t, char *out, size_t n) {
+  * poked to store it. Before, amixer on the named control: the Plus's "PCM" doesn't exist (its amplifiers are "Left
+  * PCM"/"Right PCM", so nothing changed), and on the RG DS it set the microphone's level too and read another percent
+  * than the keys'. While the menu's settings are open the level is read again twice a second, so the keys show.
+- * The backlights: each panel its own (backlight1 the top, backlight0 the bottom); the row moves both by the same step,
++ * The backlights: each panel its own (backlight1 the top, backlight0 the bottom; the RG DDS names them by screen,
++ * backlight-top and backlight-bottom); the row moves both by the same step,
+  * shows their middle, and "<top> <bottom>" in thousandths goes to /data/banana/backlight for bananad to restore at
+  * boot (before, the first backlight's raw value went there, which bananad read as thousandths). */
+-static const char *BLN[2] = { "backlight1", "backlight0" };   /* top, bottom */
++static const char *bl_name(int i) {  /* 0 the top, 1 the bottom */
++    if (!access("/sys/class/backlight/backlight-top", F_OK)) return i ? "backlight-bottom" : "backlight-top";
++    return i ? "backlight0" : "backlight1";
++}
+ static int bl_read(const char *path) { FILE *f = fopen(path, "r"); int v = -1; if (f) { if (fscanf(f, "%d", &v) != 1) v = -1; fclose(f); } return v; }
+ static int bl_pm(int i) {            /* a panel's level now, thousandths of its maximum (-1: none) */
+-    char p[96]; snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", BLN[i]); int mx = bl_read(p);
+-    snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", BLN[i]); int v = bl_read(p);
++    const char *n = bl_name(i);
++    char p[96]; snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", n); int mx = bl_read(p);
++    snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", n); int v = bl_read(p);
+     return mx > 0 && v >= 0 ? v * 1000 / mx : -1;
+ }
+ static void bl_set_pm(int i, int pm) {
+-    char p[96]; snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", BLN[i]); int mx = bl_read(p);
++    const char *n = bl_name(i);
++    char p[96]; snprintf(p, sizeof p, "/sys/class/backlight/%s/max_brightness", n); int mx = bl_read(p);
+     if (mx <= 0) return;
+     int v = mx * pm / 1000; if (v < 1) v = 1;
+-    snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", BLN[i]);
++    snprintf(p, sizeof p, "/sys/class/backlight/%s/brightness", n);
+     FILE *f = fopen(p, "w"); if (f) { fprintf(f, "%d\n", v); fclose(f); }
+ }
+ static int volume_get(void) {         /* -1: the script gave no level (the refresh then keeps what is shown) */
