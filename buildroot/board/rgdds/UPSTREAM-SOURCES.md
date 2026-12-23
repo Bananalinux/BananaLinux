@@ -18,6 +18,18 @@ below; no ROCKNIX userspace is required at runtime.
   backports, with the upstream commit named in each header.
 - `0107-*` is not from ROCKNIX: it is Shantil Khadatkar's WCN6750 fix from
   <https://github.com/MCC45TR/senemos-uke-kernel-mainline/pull/74> (its first commit).
+- `0108-*` is not from ROCKNIX: it backports Xilin Wu's GP clock changes
+  (<https://ratatoskr.run/lkml/2026/04/3500437/t>), applied to Palawan's GP1-GP3.
+- `0109-*` is BananaOS's own fix for the ROCKNIX `gcc-palawan` driver.
+- `0110-*` is not from ROCKNIX: it is reworked from Manikanta Pubbisetty's ath11k low power
+  patch
+  (<https://patchwork.kernel.org/project/linux-wireless/patch/20230417054145.12359-4-quic_mpubbise@quicinc.com/>),
+  which was not merged upstream.
+- `0111-*` is BananaOS's own fix for the ROCKNIX `pinctrl-palawan-lpass-lpi` driver.
+- `0112-*` is BananaOS's own fix for the upstream `pwm-clk` driver.
+- `0113-*` is Qianhui Xu's `aw86927` suspend fix as carried by ArmadaOS
+  (<https://github.com/ArmadaOS-Freedom/armadaos-freedom/pull/199>, patch `0208f`), with
+  refreshed line offsets. No mainline commit was found.
 
 ## Kernel
 
@@ -32,6 +44,10 @@ below; no ROCKNIX userspace is required at runtime.
 - `dts/qcom/sm7675-anbernic-rg-dds.dts` comes from the same ROCKNIX commit.
   `dts-patches/` holds BananaOS's changes, including disabling UFS and ICE so an SD
   card never claims the internal Android storage.
+- `0006` and `0007` (CPU throttling, fan curve): the 95 C throttle point is the GPU
+  throttle point in Anbernic's Android device tree and the CPU one in Linux's
+  `sm6125-retroid-pocket-duo-lite.dts`; the map layout follows `sm8750.dtsi`. The fan
+  steps follow ROCKNIX's SM7675 `fancontrol` "moderate" curve (off below 55 C).
 
 ## Firmware (`buildroot/package/rgdds-firmware`)
 
