@@ -1,0 +1,20 @@
+Subject: [PATCH] clk: qcom: gcc-palawan: match the clock indices to the binding
+
+palawan.dtsi passes bi_tcxo, bi_tcxo_ao, sleep_clk, ... but the driver's enum
+has no DT_BI_TCXO_AO, so every parent after bi_tcxo is off by one: the sleep
+clock parent resolves to bi_tcxo_ao and the PCIe pipe to the sleep clock.
+---
+--- a/drivers/clk/qcom/gcc-palawan.c
++++ b/drivers/clk/qcom/gcc-palawan.c
+@@ -22,8 +22,9 @@
+ 
+ /* Need to match the order of clocks in DT binding */
+ enum {
+-        DT_BI_TCXO,
+-        DT_SLEEP_CLK,
++	DT_BI_TCXO,
++	DT_BI_TCXO_AO,
++	DT_SLEEP_CLK,
+ 
+         DT_PCIE_0_PIPE,
+ 
