@@ -104,7 +104,7 @@ namespace banana
 		int mNameSlot = 0;
 		std::vector<Glide> glides;
 		bool mLifted = false, mMoved = false;	// the held tile came out of a system's folder; the finger has moved with it
-		static constexpr float GY_OUT = 70, FOOT_OUT = 636;
+		static constexpr float GY_OUT = 82;	// above it: the bar that takes a held tile out of its folder
 		double glideAt = -1e9;
 
 		double now = 0, last = 0;
@@ -141,7 +141,7 @@ namespace banana
 		Rect menuAt() const;
 		Rect rowAt(int i) const;
 		bool overFolder() const;
-		bool outside() const { return mBoard == ON_DIR && (fy < GY_OUT || fy > FOOT_OUT); }	// (off the open folder's panel)
+		bool outside() const { return mBoard == ON_DIR && fy < GY_OUT; }	// (on that bar)
 		Rect heldAt() const;		// where the held tile is drawn
 		const Item* chosen();
 		bool inApps() const { return mBoard == ON_GAMES && mSys < nSys && tiles[mSys].apps; }

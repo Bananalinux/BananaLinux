@@ -20,7 +20,7 @@ bad() { echo "FAIL home menu: $1"; fail=1; }
 # places <n>: 5x3 tiles, the systems on the first five, so what a step does to slots is known
 places() { printf '1 size\n0 nds\n1 gba\n2 snes\n3 gb\n4 recently-played\n13 favorites\n14 storeapps\n' > "$CONF"; [ -z "${1:-}" ] || printf "$1" >> "$CONF"; }
 run() {
-    "$HERE/banana-ui" --headless "$HG/shot-" --size 1200x720+960x720 --assets "$HERE/assets/rnds" --banana "$HERE/assets/banana" \
+    "$HERE/banana-ui" --headless "$HG/shot-" --size 960x720 --top-width 1200 --assets "$HERE/assets/rnds" --banana "$HERE/assets/banana" \
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$HG/roms" --data "$HG/data" --script "$1" 2> "$HG/log" || bad "banana-ui exited $?"
 }
 has() { grep -qxF "$2" "$CONF" || bad "$1: no '$2' in $(tr '\n' '|' < "$CONF")"; }
@@ -59,6 +59,8 @@ places; run "homeid nds; press a; wait 400; touchdown 1 77 117; wait 500; touchm
 has "a game dragged out of its system" "7 game:$G"
 places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 100 30; wait 300; wait 300; touchmove 1 77 346; touchup 1 77 346; wait 300"
 has "a game dragged out of a folder" "10 game:$G"; has "a game dragged out of a folder: the others" "2 in:dir:1 nds/Peel Quest.nds"
+places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 300 30; touchup 1 300 30; wait 300"
+has "a game let go on Take out" "8 game:$G"; hasnt "a game let go on Take out" "in:dir:1 $G"
 
 sums | cmp -s - "$HG/before" || bad "a game's file changed"
 [ "$fail" = 0 ] && echo "home menu: shortcuts and folders ok"

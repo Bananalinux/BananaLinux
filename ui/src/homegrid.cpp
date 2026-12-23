@@ -696,7 +696,8 @@ namespace banana
 	void HomeGrid::takeOut()
 	{
 		if (mHeld < 0 || mBoard != ON_DIR) return;
-		homeSlot = freeFrom(folderSlot);
+		homeSlot = freeNear(folderSlot);
+		edgeAt = -1;
 		close();
 	}
 
@@ -973,13 +974,14 @@ namespace banana
 		}
 		if (y < GY - 4)
 		{
+			if (mHeld >= 0 && mBoard == ON_DIR) return { CLOSE, 0 };	// (the whole bar takes the held tile out)
 			if (Rect{ 744, 0, 96, GY }.has(x, y)) return { SMALLER, 0 };
 			if (Rect{ 840, 0, 120, GY }.has(x, y)) return { LARGER, 0 };
 			if (mBoard != ON_HOME) return x < 230 ? Hit{ CLOSE, 0 } : Hit();
 			int n = (int)((x - 12) / 96);
 			return x >= 12 && n < BAR_N ? Hit{ BAR, n } : Hit();
 		}
-		if (y >= FOOT_Y - 8) return { x >= 489 ? CHIP_A : x >= 279 || (mHeld >= 0 && mBoard != ON_DIR) ? CHIP_Y : CHIP_X, 0 };
+		if (y >= FOOT_Y - 8) return { x >= 489 ? CHIP_A : x >= 279 || mHeld >= 0 ? CHIP_Y : CHIP_X, 0 };
 		if (y >= MARK_Y - 6) return Hit();
 		const Size& z = size();
 		int col = (int)((x - GX) / (GW / z.cols)), row = (int)((y - GY) / (GH / z.rows));
@@ -1033,6 +1035,7 @@ namespace banana
 		{
 			// (one lifted out of a system's folder and let go at once waits for a place to be tapped)
 			if (mLifted && !mMoved) { mFinger = false; return true; }
+			if (outside()) takeOut();	// (let go on the bar: it lands beside its folder)
 			drop(hit(x, y).spot != CHIP_Y);
 			return true;
 		}
@@ -1114,7 +1117,7 @@ namespace banana
 		}
 		if (mFinger && edgeAt >= 0 && now - edgeAt >= EDGE)
 		{
-			if (outside()) { takeOut(); edgeAt = -1; }	// (dragged off its folder's panel)
+			if (outside()) takeOut();	// (kept on the bar: the finger goes on over the home menu)
 			else { turn(fx < W / 2 ? -1 : 1); edgeAt = now; }
 		}
 		if (!glides.empty() && (!motion() || now - glideAt >= GLIDE_MS)) glides.clear();
@@ -1603,7 +1606,23 @@ namespace banana
 			fill(q.x, q.y, q.w, q.h, INK);
 			fill(q.x + 5, q.y + 5, q.w - 10, q.h - 10, PANEL);
 		}
-		if (shown)
+		const bool taking = shown && mBoard == ON_DIR && mHeld >= 0;	// a tile of the open folder is held
+		if (taking)
+		{
+			// where to let go of it to take it out
+			Rect c = { GX, BAR_Y, GW, BAR_H };
+			const bool pr = down(CLOSE), lit = mFinger && outside();
+			button(c, pr, lit, false);
+			const float d = pr ? 4 : 0;
+			const uint32_t ink = lit ? rnds::inkOn(banana()) & 0xffffff : INK;
+			// an arrow up out of a tray
+			const float ax = c.x + d + 214, ay = c.y + d + 12;
+			fill(ax + 15, ay, 8, 26, ink); fill(ax + 9, ay + 5, 20, 5, ink); fill(ax + 4, ay + 10, 30, 5, ink);
+			fill(ax, ay + 24, 5, 17, ink); fill(ax + 33, ay + 24, 5, 17, ink); fill(ax, ay + 36, 38, 5, ink);
+			text("X", true, 34, ax + 60, c.y + d + 13, lit ? ink : banana(), 0, 0, 1, true);
+			text("Take out of this folder", true, 32, ax + 96, c.y + d + 14, ink, 520);
+		}
+		else if (shown)
 		{
 			Rect c = { GX, BAR_Y, 190, BAR_H };
 			button(c, down(CLOSE), false, false);
@@ -1613,6 +1632,10 @@ namespace banana
 			const bool own = mBoard == ON_DIR;
 			if (own) text(dirs[mDir].name, true, 40, 478, 22, INK, 500, 1, 1, true);
 			else if (nSys) text(tiles[mSys].title, true, 40, 478, 22, INK, 500, 1);
+		}
+		if (shown)
+		{
+			const bool own = mBoard == ON_DIR;
 			box(12, GY - 8, W - 24, GH + 16, 18, 5, INK, PANEL, false, 0);
 			if (own && mHeld < 0 && std::all_of(dirs[mDir].at.begin(), dirs[mDir].at.end(), [](int i) { return i < 0; }))
 			{
@@ -1631,7 +1654,7 @@ namespace banana
 		if (mHeld >= 0) tile(tileItem(mHeld), heldAt(), false, true);	// (over the folder it was lifted out of, too)
 
 		// the tiles' size
-		for (int i = 0; i < 2; i++)
+		for (int i = 0; i < 2 && !taking; i++)
 		{
 			const bool can = i ? mSize < 2 : mSize > 0, pr = can && down(i ? LARGER : SMALLER);
 			Rect r = { i ? 858.0f : 762.0f, BAR_Y, BAR_W, BAR_H };
@@ -1644,10 +1667,10 @@ namespace banana
 
 		// what the buttons do now, each one a button to tap
 		const Item* it = chosen();
-		const bool held = mHeld >= 0, menu = !mMenu.empty(), wide = menu || (held && mBoard != ON_DIR);
+		const bool held = mHeld >= 0, menu = !mMenu.empty(), wide = menu || held;
 		const char* what[3] = { "", "", "" };
 		if (menu) { what[1] = "Back"; what[2] = "Choose"; }
-		else if (held) { what[0] = wide ? "" : "Take out"; what[1] = wide ? "Put back" : "Cancel"; what[2] = overFolder() ? "Put in folder" : "Place here"; }
+		else if (held) { what[1] = "Put back"; what[2] = overFolder() ? "Put in folder" : "Place here"; }
 		else if (mBoard == ON_GAMES && it) { what[0] = inApps() ? "" : "Options"; what[1] = "Add"; what[2] = inApps() ? "Open" : "Start"; }
 		else if (it && it->kind == BLANK) what[2] = "New folder";
 		else if (it && (mBoard == ON_HOME || itemAt(dirSlot) >= 0))
@@ -1669,7 +1692,9 @@ namespace banana
 			const uint32_t ink = lit ? rnds::inkOn(banana()) & 0xffffff : INK;
 			const float tx = lit ? r.x + r.w / 2 - 54 : r.x + 20;
 			text(keys[i], true, 34, tx + d, r.y + d + 11, lit ? ink : banana(), 0, 0, 1, true);
-			text(what[i], lit, 30, tx + d + 36, r.y + d + 13, ink, lit ? r.w / 2 : r.w - 68);
+			const bool list = i == 0 && !std::strcmp(what[0], "Options");	// (it opens a list: three lines say so)
+			for (int k = 0; list && k < 3; k++) { fill(r.x + d + 188, r.y + d + 19 + k * 10, 6, 5, INK); fill(r.x + d + 199, r.y + d + 19 + k * 10, 24, 5, INK); }
+			text(what[i], lit, 30, tx + d + 36, r.y + d + 13, ink, lit ? r.w / 2 : r.w - (list ? 120 : 68));
 		}
 		if (menu)
 		{
