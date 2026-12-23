@@ -26,7 +26,7 @@ awk -v dtb="/a/$dtb" '$1=="linux" && $2=="/a/Image.gz" {k++} $1=="devicetree" &&
 [ "$(cat "$work/esp/a/boot-confirm")" = 1 ]
 gzip -dc "$work/esp/a/Image.gz" | cmp - Image
 [ "$(head -c2 Image)" = MZ ]
-pe=$(od -An -tu4 -j60 -N4 Image)
+pe=$(od -An -tu4 -j60 -N4 Image | tr -d ' ')
 [ "$(od -An -tx1 -j "$pe" -N6 Image | tr -d ' \n')" = 5045000064aa ]
 cmp "$work/esp/a/$dtb" "$dtb"
 for node in ufshc@1d84000 phy@1d80000 crypto@1d88000; do
@@ -75,7 +75,7 @@ resume=1 sh "$work/firstboot" --format "$card"
 [ "$(partx -gr --nr 4 -o NAME "$card")" = banana-data ]
 sfdisk --verify "$card"
 # A failed or unrelated p4 must never reach a writable mount, even if exFAT would accept it.
-eval "$(sed -n '/^mount_data() {/,/^}/p' "$repo/system/rootfs/etc/init.d/rcS")"
+eval "$(sed -n '/^check_data() {/,/^}/p; /^mount_data() {/,/^}/p' "$repo/system/rootfs/etc/init.d/rcS")"
 BOARD=rgdds DISK=$card
 data() { echo mounted >> "$work/mounts"; }
 mount_data
