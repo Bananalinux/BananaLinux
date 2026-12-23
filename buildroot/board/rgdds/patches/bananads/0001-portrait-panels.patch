@@ -1,0 +1,473 @@
+Portrait panels mounted a quarter turn round (the Anbernic RG DDS)
+
+The RG DDS's panels are 720x1200 (top) and 720x960 (bottom), both mounted sideways. The display plane can't turn a
+frame, so the shader pass is always on there: each shader draws an upright 960x720 picture turned into a 720x960
+buffer, "none" being a plain pass, and the CPU turns the frames if there is no GPU. The menu, its messages, the
+save pictures and the touchscreen follow. The companion overlay stays off on such panels.
+
+diff --git a/bananads/src/cpugov.cpp b/bananads/src/cpugov.cpp
+index ad6f9d4..253a4ff 100644
+--- a/bananads/src/cpugov.cpp
++++ b/bananads/src/cpugov.cpp
+@@ -477,8 +477,8 @@ void cpugov_start(const Config& cfg, GovFeed* feed) {
+         Log(LogLevel::Info, "[cpugov] off: the governor is %s, not performance\n", gov.empty() ? "unknown" : gov.c_str());
+         return;
+     }
+-    // one clock domain only (the RK3566/RK3568's four A55s)
+-    for (const char* p : {"policy1", "policy2", "policy4", "policy6"})
++    // one clock domain only (the RK3566/RK3568's four A55s; the SM7675 has policy0, 3 and 7)
++    for (const char* p : {"policy1", "policy2", "policy3", "policy4", "policy6", "policy7"})
+         if (access((pol_dir + "../" + p).c_str(), F_OK) == 0) {
+             Log(LogLevel::Info, "[cpugov] off: more than one CPU cluster\n");
+             return;
+diff --git a/bananads/src/frontend_kms.cpp b/bananads/src/frontend_kms.cpp
+index dcd233c..a89f342 100644
+--- a/bananads/src/frontend_kms.cpp
++++ b/bananads/src/frontend_kms.cpp
+@@ -140,6 +140,7 @@ int shader_draw(uint32_t sh, int sw, int shh, int sp, uint64_t sgen, uint32_t dh
+ int shader_viewport(int* v, int pw, int ph);
+ int shader_grid4_lut(unsigned char lut[2][256]);
+ extern int shader_fast;
++extern int shader_portrait;
+ int shader_fast_on(void);
+ extern int clear_first;
+ void dsflip_log(const char* fmt, ...) {
+@@ -169,6 +170,25 @@ static void row_to32(const Buf& b, uint32_t y, uint32_t* dst, uint32_t w) {
+     for (uint32_t x = 0; x < w; x++) dst[x] = Emu::px565(t[x]);
+ }
+ 
++// portrait panels (the RG DDS's, mounted a quarter turn round): an upright picture of sw x sh pixels turned into a
++// panel's buffer, scaled to fill it (nearest). The panel's (nx, ny) shows the upright (ny, height - 1 - nx)
++static void turn32(const uint32_t* src, int pitch, int sw, int sh, const Buf& d) {
++    static thread_local std::vector<uint32_t> row;   // (the panel's buffer is slow memory: written a row at a time)
++    const int dw = (int)d.w, dh = (int)d.h;
++    row.resize(dw);
++    for (int ny = 0; ny < dh; ny++) {
++        const uint32_t* col = src + ny * sw / dh;
++        for (int nx = 0; nx < dw; nx++) row[nx] = col[(size_t)((dw - 1 - nx) * sh / dw) * pitch];
++        memcpy(d.map + (size_t)ny * d.pitch, row.data(), (size_t)dw * 4);
++    }
++}
++static void turn(const Buf& s, const Buf& d) {
++    static thread_local std::vector<uint32_t> px;
++    px.resize((size_t)s.w * s.h);
++    for (uint32_t y = 0; y < s.h; y++) row_to32(s, y, &px[(size_t)y * s.w], s.w);
++    turn32(px.data(), (int)s.w, (int)s.w, (int)s.h, d);
++}
++
+ struct Panel {
+     uint32_t conn = 0, crtc = 0, plane = 0, mode_blob = 0;
+     int crtc_idx = -1;
+@@ -186,7 +206,12 @@ struct Display {
+     // F + SELECT: the DS's top screen on the bottom panel and its bottom screen on the top one (the frames' buffers go to
+     // the other planes at the commit; touch follows the DS's bottom screen, see the input loop)
+     std::atomic<bool> swapped{false};
+-    int W = 0, H = 0;         // the panels' mode
++    int W = 0, H = 0;         // the panels' mode (portrait: the upright picture's size on both, 960x720)
++    // the RG DDS: 720x1200 over 720x960 panels, mounted a quarter turn round. The shader pass turns the frames (always
++    // on: the display plane can't), into H x W buffers shown 1:1; the top panel's picture is centred on it
++    bool portrait = false;
++    int plane_y(const Panel& q) const { return portrait ? (q.mode.vdisplay - W) / 2 : 0; }
++    bool mkpanel(Buf& b) { return portrait ? mkbuf(b, H, W) : mkbuf(b, W, H); }
+     int fw = 0, fh = 0;       // a DS screen's size at render.scale
+     bool hw = true;           // the plane scales the frame; else the CPU does, into panel-sized buffers
+     bool direct = false;      // the emulator draws straight into the buffers (hw, rows packed, the Banana 2D engine)
+@@ -208,6 +233,7 @@ struct Display {
+     }
+     uint32_t* map16(int panel, int s) { return (uint32_t*)buf16[panel][s].map; }
+     Buf mbuf[2][2];           // the in-game menu's pictures: panel-sized, two a panel (one drawn while one shows)
++    std::vector<uint32_t> mpic[2][2];   // (portrait: the menu draws here, upright; turned into mbuf as it is shown)
+     int mnext[2] = {0, 0};
+     SlotState state[NB] = {};
+     // render.2d_lazy: a slot's frame is finished once the 2D thread passes its fence (Emu::frame_fence), which the
+@@ -639,7 +665,10 @@ struct Display {
+     bool menu_bufs() {
+         for (auto& pb : mbuf)
+             for (auto& b : pb)
+-                if (!b.map && !mkbuf(b, W, H)) return false;
++                if (!b.map && !mkpanel(b)) return false;
++        if (portrait)
++            for (auto& pp : mpic)
++                for (auto& v : pp) v.resize((size_t)W * H);
+         return true;
+     }
+     // (blocking commits, with no flip of the game's pending: wait_flips first)
+@@ -652,7 +681,10 @@ struct Display {
+         if (ret) Log(LogLevel::Warn, "[kms] menu commit failed: %s\n", strerror(errno));
+         return ret == 0;
+     }
+-    void show_menu(int panel, int k) { commit_now(panel, 0, &mbuf[panel][k], nullptr); }
++    void show_menu(int panel, int k) {
++        if (portrait) turn32(mpic[panel][k].data(), W, W, H, mbuf[panel][k]);
++        commit_now(panel, 0, &mbuf[panel][k], nullptr);
++    }
+     void show_game() {
+         Lock l(mu);
+         const int t = swapped ? 1 : 0;   // (what each panel showed; the game's buffers, as swapped, before a first commit)
+@@ -666,6 +698,14 @@ struct Display {
+         if (!b.map || !b.w || !b.h) return false;
+         const int sw = (int)b.w, sh = (int)b.h;
+         std::vector<uint32_t> row(sw);
++        if (portrait) {   // (turned back upright: a column of dst from each row of the panel's)
++            for (int x = 0; x < w; x++) {
++                row_to32(b, x * sh / w, row.data(), sw);
++                for (int y = 0; y < h; y++)
++                    *(uint32_t*)((uint8_t*)dst + (size_t)y * pitch + (size_t)x * 4) = row[sw - 1 - y * sw / h] & 0xFFFFFF;
++            }
++            return true;
++        }
+         for (int y = 0; y < h; y++) {
+             const int sy = y * sh / h;
+             row_to32(b, sy, row.data(), sw);  // (one read of the slow buffer a row)
+@@ -683,9 +723,9 @@ struct Display {
+         drmModeAtomicAddProperty(r, q.plane, q.p_sw, (uint64_t)b.w << 16);
+         drmModeAtomicAddProperty(r, q.plane, q.p_sh, (uint64_t)b.h << 16);
+         drmModeAtomicAddProperty(r, q.plane, q.p_cx, 0);
+-        drmModeAtomicAddProperty(r, q.plane, q.p_cy, 0);
++        drmModeAtomicAddProperty(r, q.plane, q.p_cy, plane_y(q));
+         drmModeAtomicAddProperty(r, q.plane, q.p_cw, q.mode.hdisplay);
+-        drmModeAtomicAddProperty(r, q.plane, q.p_ch, q.mode.vdisplay);
++        drmModeAtomicAddProperty(r, q.plane, q.p_ch, portrait ? W : q.mode.vdisplay);
+     }
+ 
+     // each panel lit in its mode on its CRTC (with ALLOW_MODESET: the menu may have switched them off on letting go)
+@@ -757,14 +797,20 @@ struct Display {
+         }
+         W = p[0].mode.hdisplay;
+         H = p[0].mode.vdisplay;
++        if (portrait) {
++            W = 960;
++            H = 720;
++            shader_portrait = 1;
++        }
+         const drmModeModeInfo& md = p[0].mode;
+         if (md.htotal && md.vtotal) period_us = 1e9 / ((double)md.clock * 1000.0 / (md.htotal * md.vtotal)) / 1000.0;
+         fw = 256 * scale;
+         fh = 192 * scale;
+ 
+         // can the plane scale a DS-sized buffer to the panel? (VOP2 can; QEMU's virtio GPU can't)
+-        hw = mkbuf(buf[0][0], fw, fh) && mkbuf(buf[1][0], fw, fh);
+-        if (hw) {
++        // (portrait: the frames never go to a plane themselves, the pass that turns them scales them)
++        hw = portrait || (mkbuf(buf[0][0], fw, fh) && mkbuf(buf[1][0], fw, fh));
++        if (hw && !portrait) {
+             drmModeAtomicReq* r = drmModeAtomicAlloc();
+             add_modeset(r);
+             for (int i = 0; i < 2; i++) add_plane(r, p[i], buf[i][0]);
+@@ -786,6 +832,19 @@ struct Display {
+                 drmModeFreePlaneResources(pres);
+                 return false;
+             }
++        const Buf* first[2] = {&buf[0][0], &buf[1][0]};
++        if (portrait) {
++            for (int i = 0; i < 2; i++) {
++                for (auto& b : sbuf[i])
++                    if (!mkpanel(b)) {
++                        Log(LogLevel::Error, "[kms] can't make the panels' buffers\n");
++                        drmModeFreePlaneResources(pres);
++                        return false;
++                    }
++                first[i] = scanout_out[i] = &sbuf[i][0];
++            }
++            snext = 1;   // (0 is on screen)
++        }
+ 
+         // the first frame (black) on both panels in the mode they have, every other plane on their CRTCs off
+         drmModeAtomicReq* r = drmModeAtomicAlloc();
+@@ -797,7 +856,7 @@ struct Display {
+         }
+         drmModeFreePlaneResources(pres);
+         add_modeset(r);
+-        for (int i = 0; i < 2; i++) add_plane(r, p[i], buf[i][0]);
++        for (int i = 0; i < 2; i++) add_plane(r, p[i], *first[i]);
+         int ret = drmModeAtomicCommit(fd, r, DRM_MODE_ATOMIC_ALLOW_MODESET, nullptr);
+         drmModeAtomicFree(r);
+         if (ret) {
+@@ -863,7 +922,9 @@ struct Display {
+                     found[1].q.mode = m;
+                     break;
+                 }
+-        if (!same()) return false;
++        auto turned = [](const drmModeModeInfo& m) { return m.hdisplay == 720 && (m.vdisplay == 960 || m.vdisplay == 1200); };
++        portrait = turned(found[0].q.mode) && turned(found[1].q.mode);
++        if (!same() && !portrait) return false;
+         p[0] = found[0].q;
+         p[1] = found[1].q;
+         return true;
+@@ -994,7 +1055,7 @@ struct Display {
+         }
+         if (asked) {
+             if (grid_cpu) grid_req = 0;   // (kms.grid_cpu: back to drawing frames without the grid)
+-            if (want == "none") {
++            if (want == "none" && !portrait) {   // (portrait: a pass all the same, shader.c's plain one)
+                 if (shader_on) gpu_floor(false);
+                 shader_on = false;
+                 shader_name.clear();
+@@ -1008,8 +1069,14 @@ struct Display {
+             if (gpu_floor_low) { gpu_floor(false); gpu_floor_low = false; }   // (another shader: the 600 floor again)
+             start_mark("shader: start");
+             shader_on = shader_init(fd, shader_name.c_str()) != 0;
++            if (!shader_on && portrait && shader_name != "none") {
++                Log(LogLevel::Warn, "[kms] shader %s: unavailable, the plain picture instead\n", shader_name.c_str());
++                shader_name = "none";
++                shader_on = shader_init(fd, "none") != 0;
++            }
++            if (!shader_on && portrait) Log(LogLevel::Warn, "[kms] no GPU pass: the CPU turns the frames (slow)\n");
+             for (int i = 0; i < 2 && shader_on; i++)
+-                for (auto& b : sbuf[i]) shader_on = shader_on && (b.fb || mkbuf(b, W, H));  // (made once)
++                for (auto& b : sbuf[i]) shader_on = shader_on && (b.fb || mkpanel(b));  // (made once)
+             if (shader_on && gpu_dir.empty()) gpu_floor(true);
+             Log(LogLevel::Info, "[kms] shader %s: %s\n", shader_name.c_str(), shader_on ? "on (panel-sized, 1:1)" : "unavailable");
+             if (shader_on && grid_cpu && direct && fw == 1024 && fh == 768 && W == 1024 && H == 768 &&
+@@ -1033,7 +1100,22 @@ struct Display {
+         return comp0 ? out[1] : out[0];
+     }
+     void overlay(const Buf* b) {
+-        if (b && b->map && !b->r565) {
++        if (portrait) {   // only when something is to be drawn: the rows it draws into upright, drawn over, turned back
++            if (!b || !b->map || !bmenu_overlay(nullptr, W, W, H)) return;
++            const int rows = bmenu_overlay_rows(W, H);
++            static std::vector<uint32_t> t, strip;
++            t.resize((size_t)W * rows);
++            strip.resize(rows);
++            for (int x = 0; x < W; x++) {   // (the upright column x: the end of the panel's row x)
++                memcpy(strip.data(), b->map + (size_t)x * b->pitch + (size_t)(H - rows) * 4, (size_t)rows * 4);
++                for (int y = 0; y < rows; y++) t[(size_t)y * W + x] = strip[rows - 1 - y];
++            }
++            bmenu_overlay(t.data(), W, W, rows);
++            for (int x = 0; x < W; x++) {
++                for (int y = 0; y < rows; y++) strip[rows - 1 - y] = t[(size_t)y * W + x];
++                memcpy(b->map + (size_t)x * b->pitch + (size_t)(H - rows) * 4, strip.data(), (size_t)rows * 4);
++            }
++        } else if (b && b->map && !b->r565) {
+             bmenu_overlay((uint32_t*)b->map, (int)(b->pitch / 4), (int)b->w, (int)b->h);
+             if (touched) touched(b->map);
+         } else if (b && b->map && bmenu_overlay(nullptr, (int)b->w, (int)b->w, (int)b->h)) {
+@@ -1245,6 +1327,7 @@ struct Display {
+                 const Buf& a = buf[i][s];
+                 Buf& d = sbuf[i][snext];
+                 if (shader_draw(a.handle, a.w, a.h, a.pitch, a.fb, d.handle, d.w, d.h, d.pitch, d.fb, i == 1 || cs) == 0) out[i] = &d;
++                else if (portrait) { turn(a, d); out[i] = &d; }
+             }
+             if (cs) out[1] = &cbuf[cshow];
+             else comp_icon(out[1], s);
+@@ -1274,6 +1357,11 @@ struct Display {
+             if (!ll_early(s) && commit(s, out)) ready = -1;  // the flip had already come
+             return;
+         }
++        if (portrait)   // (no GPU: turned by the CPU)
++            for (int i = 0; i < 2; i++) {
++                turn(*out[i], sbuf[i][snext]);
++                out[i] = &sbuf[i][snext];
++            }
+         if (cs) out[1] = &cbuf[cshow];
+         else comp_icon(out[1], s);
+         if (swapped) std::swap(out[0], out[1]);
+@@ -1282,7 +1370,7 @@ struct Display {
+             Lock l(mu);
+             state[s] = QUEUED;  // back at the head of the queue: tried again at the next wake-up
+             queue.push_front(s);
+-        }
++        } else if (portrait) snext = (snext + 1) % 3;
+     }
+     // with a shader, the GPU's lowest clock raised (its on-demand governor ramps too slowly for a pass every
+     // refresh: frames missed their vblank), and put back at the end
+@@ -1445,7 +1533,21 @@ static uint32_t pad_bit(int code) {
+         default: return 0;
+     }
+ }
+-static bool is_hotkey(int code) { return code == BTN_MODE || code == KEY_F1; }
++static bool is_hotkey(int code) { return code == BTN_MODE || code == KEY_F1 || code == KEY_F11; }   // (F11: the RG DDS's)
++
++// where a touch is on its panel's picture (W x H), in pixels
++static void touch_at(const Display& dp, const InputDev& d, double* px, double* py) {
++    if (dp.portrait) {   // (the RG DDS's touchscreens count from the far corner, as banana-ui's mapTouch has it)
++        const drmModeModeInfo& m = dp.p[d.panel].mode;
++        const double nx = (double)(d.maxx - d.x) * m.hdisplay / (d.maxx - d.minx + 1);
++        const double ny = (double)(d.maxy - d.y) * m.vdisplay / (d.maxy - d.miny + 1) - dp.plane_y(dp.p[d.panel]);
++        *px = ny;
++        *py = dp.H - 1 - nx;
++        return;
++    }
++    *px = d.maxx > d.minx ? (double)(d.x - d.minx) * dp.W / (d.maxx - d.minx + 1) : d.x;
++    *py = d.maxy > d.miny ? (double)(d.y - d.miny) * dp.H / (d.maxy - d.miny + 1) : d.y;
++}
+ 
+ // input.<button> (docs/SETTINGS.md): what each of the pad's buttons does in a game, a DS button (0-11: the bit of
+ // emu.h's Key*) or one of BananaDS's own jobs. F + a button, HOME and the menu's own keys never change, so no setting
+@@ -1621,7 +1723,7 @@ static int menu_key(int code) {
+         case BTN_DPAD_DOWN: case KEY_DOWN: return BM_DOWN;
+         case BTN_DPAD_LEFT: case KEY_LEFT: return BM_LEFT;
+         case BTN_DPAD_RIGHT: case KEY_RIGHT: return BM_RIGHT;
+-        case BTN_THUMBL: case KEY_F2: case KEY_ESC: return BM_MENU;
++        case BTN_THUMBL: case KEY_F2: case KEY_F11: case KEY_ESC: return BM_MENU;
+         default: return -1;
+     }
+ }
+@@ -1699,8 +1801,8 @@ static int mh_canvas(void* c, int panel, uint32_t** px, int* pitch, int* w, int*
+     Display* dp = ((MenuHost*)c)->dp;
+     if (panel < 0 || panel > 1 || !dp->menu_bufs()) return -1;
+     const int k = dp->mnext[panel];
+-    *px = (uint32_t*)dp->mbuf[panel][k].map;
+-    *pitch = (int)dp->mbuf[panel][k].pitch;
++    *px = dp->portrait ? dp->mpic[panel][k].data() : (uint32_t*)dp->mbuf[panel][k].map;
++    *pitch = dp->portrait ? dp->W * 4 : (int)dp->mbuf[panel][k].pitch;
+     *w = dp->W;
+     *h = dp->H;
+     return k;
+@@ -1729,10 +1831,9 @@ static int mh_poll(void* c, bmenu_ev* out) {
+                             d.down = x.value != 0;
+                         else if (x.type == EV_SYN && x.code == SYN_REPORT) {
+                             if (d.down && !d.was && d.panel == 1) {  // (the menu is on the bottom panel)
+-                                const Display* dp = m->dp;
+-                                int px = d.maxx > d.minx ? (int)((double)(d.x - d.minx) * dp->W / (d.maxx - d.minx + 1)) : d.x;
+-                                int py = d.maxy > d.miny ? (int)((double)(d.y - d.miny) * dp->H / (d.maxy - d.miny + 1)) : d.y;
+-                                m->q.push_back({BM_EV_TOUCH, 0, 1, px, py});
++                                double px, py;
++                                touch_at(*m->dp, d, &px, &py);
++                                m->q.push_back({BM_EV_TOUCH, 0, 1, (int)px, (int)py});
+                             }
+                             d.was = d.down;
+                         }
+@@ -2046,6 +2147,7 @@ int run_kms(Emu& emu, const Config& cfg) {
+     {
+         const std::string sh = cfg.str("kms.shader", "none");
+         if (sh != "none" && sh != "bilinear" && !sh.empty()) dp.shader_name = sh;
++        else if (dp.portrait) dp.shader_name = "none";   // (the plain pass: it turns the frames)
+         // kms.shader_fast (on): a shader's faster built-in twin (ds-grid-2x at 4x), used once it drew a test picture
+         // the same, byte for byte (shader.c)
+         shader_fast = cfg.flag("kms.shader_fast", true) ? 1 : 0;
+@@ -2079,7 +2181,7 @@ int run_kms(Emu& emu, const Config& cfg) {
+         // (auto: 3x and 4x; dsreal at 3x, RG DS and Plus, pinned 1608 MHz: every scene's CPU -2..12%, the 2D thread
+         // -10..16%, render.2d_verify 0 of 917,504 lines differ. 2x: on only)
+         const bool at = emu.scale() >= 3 || (emu.scale() == 2 && (v == "on" || v == "1"));
+-        dp.rgb565 = want && dp.direct && at && !ra_n;
++        dp.rgb565 = want && dp.direct && at && !ra_n && !dp.portrait;
+         // (with kms.grid_cpu's grid too, auto and on: the grid's colours packed to 5/6/5 bits, the rule the 3D layer has;
+         // dsreal v2 at 4x on the Plus, ds-grid-2x, pinned 1416 MHz, two pairs: race 56.76/57.23 vs 56.27/56.70 fps,
+         // windows < 59.5 21/20 vs 25/25 of 39, the 2D thread -6..-11% in every scene, sound tap and scene checksums
+@@ -2087,12 +2189,13 @@ int run_kms(Emu& emu, const Config& cfg) {
+         dp.rgb565_grid = true;
+         if (want && at)
+             Log(LogLevel::Info, "[kms] rgb565: %s\n", dp.rgb565 ? "frames drawn as RGB565 (16-bit) while no shader is on" :
+-                !dp.direct ? "no (frames copied, not drawn straight in): 32-bit" : "no (run-ahead): 32-bit");
++                !dp.direct ? "no (frames copied, not drawn straight in): 32-bit" :
++                dp.portrait ? "no (the frames are turned by a shader): 32-bit" : "no (run-ahead): 32-bit");
+     }
+     Log(LogLevel::Info, "[kms] %s top, %s bottom, %dx%d at %.3f Hz; %dx%d frames %s, scaled by %s\n",
+         dp.p[0].name.c_str(), dp.p[1].name.c_str(), dp.W, dp.H, 1e6 / dp.period_us, dp.fw, dp.fh,
+         dp.direct ? "drawn straight into the scanout buffers" : "copied into the scanout buffers",
+-        dp.hw ? "the display plane" : "the CPU");
++        dp.portrait ? "the GPU, a quarter turn round" : dp.hw ? "the display plane" : "the CPU");
+     start_mark("display open");
+     std::vector<InputDev> devs = open_inputs(touch);
+     start_mark("inputs");
+@@ -2218,7 +2321,8 @@ int run_kms(Emu& emu, const Config& cfg) {
+     // the companion overlay (compoverlay.h): banana-ui's BANANA_COMPANION_OVERLAY, else companion.overlay_path (tests);
+     // companion.overlay=off: not attached. companion.taps=<file>: test taps ("x y" a line: a tap at that panel pixel;
+     // "down|move|up x y" for drags), taken as the touchscreen's would be and the file removed (no hands needed)
+-    if (cfg.flag("companion.overlay", true)) {
++    // (not on portrait panels: its picture goes straight to a display plane, which can't turn it)
++    if (cfg.flag("companion.overlay", true) && !dp.portrait) {
+         dp.cfg_icon_plane = cfg.flag("companion.icon_plane", true);
+         const char* ep = getenv(BOVL_ENV);
+         const std::string op = cfg.str("companion.overlay_path", "");
+@@ -2736,8 +2840,9 @@ int run_kms(Emu& emu, const Config& cfg) {
+                                 continue;
+                             }
+                             if (dp.comp.on()) {   // the companion overlay: its icon, and every touch while it is open
+-                                const int px = d.maxx > d.minx ? (int)((int64_t)(d.x - d.minx) * dp.W / (d.maxx - d.minx + 1)) : d.x;
+-                                const int py = d.maxy > d.miny ? (int)((int64_t)(d.y - d.miny) * dp.H / (d.maxy - d.miny + 1)) : d.y;
++                                double tpx, tpy;
++                                touch_at(dp, d, &tpx, &tpy);
++                                const int px = (int)tpx, py = (int)tpy;
+                                 const bool took = dp.comp.touch(d.down, px, py, (uint32_t)(now_us() / 1000));
+                                 if (dp.comp.release_game) {
+                                     dp.comp.release_game = false;
+@@ -2751,8 +2856,8 @@ int run_kms(Emu& emu, const Config& cfg) {
+                             }
+                             if (d.down) {
+                                 // the panel's pixel, then the DS's: where the bottom picture is on the panel
+-                                double px = d.maxx > d.minx ? (double)(d.x - d.minx) * dp.W / (d.maxx - d.minx + 1) : d.x;
+-                                double py = d.maxy > d.miny ? (double)(d.y - d.miny) * dp.H / (d.maxy - d.miny + 1) : d.y;
++                                double px, py;
++                                touch_at(dp, d, &px, &py);
+                                 double rx = dp.hw ? 0 : dp.ox, ry = dp.hw ? 0 : dp.oy;
+                                 double rw = dp.hw ? dp.W : dp.fw * dp.k, rh = dp.hw ? dp.H : dp.fh * dp.k;
+                                 // a shader that draws the DS screen into part of the panel (Integer: 512x384 in the
+diff --git a/bananads/src/shader.c b/bananads/src/shader.c
+index a54015e..187071b 100644
+--- a/bananads/src/shader.c
++++ b/bananads/src/shader.c
+@@ -122,6 +122,13 @@ typedef struct { GLuint prog; GLint u_tex, u_tsize, u_osize, u_fch; int nearest;
+ #define NFAST 4
+ static sprog slow, fastc[NFAST], *fast = &fastc[0]; static int nfast; static const sprog *cur_prog;
+ int shader_fast = 1;
++/* the panels are portrait and mounted turned (the RG DDS): the picture is drawn turned into the panel's buffer, and
++ * the shaders still see it upright (sizes, gl_FragCoord). Set by the caller before shader_init */
++int shader_portrait;
++/* no shader chosen on portrait panels: the pass still runs, as it is what turns the picture */
++static const char *plain_fs =
++    "precision highp float;\nvarying vec2 v_texcoord;\nuniform sampler2D u_texture;\n"
++    "void main() { gl_FragColor = SWIZ(texture2D(u_texture, v_texcoord)); }\n";
+ int clear_first = 1;                                 /* kms.shader_clear: see quad() */                                 /* set by the caller before shader_init (kms.shader_fast) */
+ static int fast_ok, fast_w, fast_h, fast_dw, fast_dh;
+ static struct { int sw, sh, dw, dh; const sprog *p; } seen[4]; static int nseen;   /* pick(): each size's verdict */
+@@ -398,7 +405,14 @@ int shader_init(int fd, const char *name) {
+         snprintf(path, sizeof path, "%s/%s.frag", dirs[i], name);
+         fs = slurp(path, &n); from = path;
+     }
+-    if (!fs) { SLOG("[shader] unknown shader \"%s\" (not built into libdrastouch, no %s.frag in the shader folders)\n", name, name); return 0; }
++    if (!fs && *name && strcmp(name, "none"))
++        SLOG("[shader] unknown shader \"%s\" (not built into libdrastouch, no %s.frag in the shader folders)\n", name, name);
++    if (!fs) {
++        if (!shader_portrait) return 0;
++        name = "plain"; from = "built in";
++        fs = strdup(plain_fs);
++        free(vs); vs = 0;
++    }
+     { const char *m = strstr(fs, "dsflip-viewport:"); char word[16];
+       vp_integer = 0;
+       if (m && sscanf(m + 16, "%d %d %d %d", &vp[0], &vp[1], &vp[2], &vp[3]) == 4)
+@@ -407,16 +421,17 @@ int shader_init(int fd, const char *name) {
+           vp_integer = 1; SLOG("[shader] draws the DS screen at a whole-number scale, centred (touch follows)\n");
+       } else vp[2] = vp[3] = 0; }
+     char *ffs = flip_fragcoord(fs);
+-    const char *pre = up_fmt == 0x1908 && shader_copy_mode ? "#define SWIZ(c) (c).bgra\nuniform highp float dsf_fch;\n"
+-                      "#define dsf_FragCoord() vec4(gl_FragCoord.x, dsf_fch - gl_FragCoord.y, gl_FragCoord.zw)\n"
+-                    : "#define SWIZ(c) (c)\nuniform highp float dsf_fch;\n"
+-                      "#define dsf_FragCoord() vec4(gl_FragCoord.x, dsf_fch - gl_FragCoord.y, gl_FragCoord.zw)\n";
++    char pre[256];
++    snprintf(pre, sizeof pre, "#define SWIZ(c) (c)%s\nuniform highp float dsf_fch;\n#define dsf_FragCoord() %s\n",
++             up_fmt == 0x1908 && shader_copy_mode ? ".bgra" : "",
++             shader_portrait ? "vec4(gl_FragCoord.yx, gl_FragCoord.zw)"
++                             : "vec4(gl_FragCoord.x, dsf_fch - gl_FragCoord.y, gl_FragCoord.zw)");
+     sprog np = make_prog(vs ? vs : default_vs, pre, ffs);
+     /* a faster built-in twin of this shader (shader_fast): used only once a self-test on the GPU has drawn the same
+      * test picture through both, byte for byte, at the frames' sizes (see fast_check) */
+     sprog nf[NFAST] = {{0}};
+     int nn = 0;
+-    if (shader_fast && !strcmp(name, "ds-grid-2x") && !vs)
++    if (shader_fast && !shader_portrait && !strcmp(name, "ds-grid-2x") && !vs)
+         for (size_t i = 0; i < sizeof fast_grid2x_fs / sizeof *fast_grid2x_fs && nn < NFAST; i++)
+             if ((nf[nn] = make_prog(default_vs, pre, fast_grid2x_fs[i])).prog) nn++;
+     free(fs); free(ffs); free(vs);
+@@ -460,14 +475,16 @@ static void bind_src(GLuint tex, const sprog *p) {
+ }
+ static void quad(const sprog *p, int sw, int shh, int dw, int dhh) {
+     static const GLfloat pos[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
+-    static const GLfloat uv[] = { 0, 0, 1, 0, 0, 1, 1, 1 };     /* buffer row 0 (panel top) at GL y = -1 */
++    static const GLfloat flat[] = { 0, 0, 1, 0, 0, 1, 1, 1 };     /* buffer row 0 (panel top) at GL y = -1 */
++    static const GLfloat turned[] = { 0, 1, 0, 0, 1, 1, 1, 0 };   /* buffer row 0 = the picture's left column, bottom up */
++    const GLfloat *uv = shader_portrait ? turned : flat;
+     glViewport(0, 0, dw, dhh);
+     /* a clear first, though the quad covers every pixel: without it the GPU reads each tile's old contents back
+      * from the buffer before drawing (a tile-based GPU keeps what a draw doesn't cover), 3 MB a panel a frame */
+     if (clear_first) glClear(0x4000 /* GL_COLOR_BUFFER_BIT */);
+     use(p);
+     glUniform2f(p->u_tsize, (GLfloat)sw, (GLfloat)shh);
+-    glUniform2f(p->u_osize, (GLfloat)dw, (GLfloat)dhh);
++    glUniform2f(p->u_osize, (GLfloat)(shader_portrait ? dhh : dw), (GLfloat)(shader_portrait ? dw : dhh));
+     glUniform1f(p->u_fch, (GLfloat)dhh);
+     glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, pos); glEnableVertexAttribArray(0);
+     glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, uv); glEnableVertexAttribArray(1);

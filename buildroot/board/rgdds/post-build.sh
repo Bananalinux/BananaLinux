@@ -35,3 +35,19 @@ awk '/^[[:space:]]*\[3ds\][[:space:]]*$/,0' "$CONF" | grep -q '^run = /usr/libex
     echo "The Nintendo 3DS entry was not rewritten in $CONF (did the shared systems.conf change its run line?)" >&2
     exit 1
 }
+
+# Nintendo DS: this image has BananaDS only; the shared run-nds starts SuperDrastic unless the settings name another.
+# Its own clock governor drives one CPU cluster, and the superdrastic profile would leave the SM7675's three at their
+# highest clocks for the whole game: steady showed the same 60 frames/s with none dropped, for 5-8 % less current.
+[ -x "$T/usr/bin/bananads" ] || { echo "Missing the DS emulator: $T/usr/bin/bananads (is BR2_PACKAGE_BANANADS set?)" >&2; exit 1; }
+[ -x "$T/usr/libexec/banana/run-bananads" ] || { echo "Missing the DS launcher: $T/usr/libexec/banana/run-bananads" >&2; exit 1; }
+awk '
+    /^[[:space:]]*\[/ { innds = ($0 ~ /^[[:space:]]*\[nds\][[:space:]]*$/) }
+    innds && /^[[:space:]]*run[[:space:]]*=/ { print "run = /usr/libexec/banana/run-bananads %ROM%"; next }
+    innds && /^[[:space:]]*perf[[:space:]]*=/ { print "perf = steady"; next }
+    { print }
+' "$CONF" > "$CONF.new" && mv -f "$CONF.new" "$CONF"
+grep -q '^run = /usr/libexec/banana/run-bananads %ROM%$' "$CONF" || {
+    echo "The Nintendo DS entry was not rewritten in $CONF (did the shared systems.conf change its run line?)" >&2
+    exit 1
+}

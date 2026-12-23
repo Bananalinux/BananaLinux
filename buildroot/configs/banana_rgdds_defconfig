@@ -125,6 +125,10 @@ BR2_PACKAGE_QT6MULTIMEDIA=y
 BR2_PACKAGE_QT6MULTIMEDIA_ALSA=y
 BR2_PACKAGE_DEJAVU=y
 BR2_PACKAGE_AZAHAR_RF=y
+# Nintendo DS: BananaDS (patches/bananads turns its picture for this handheld's portrait panels)
+BR2_PACKAGE_BANANADS=y
+# run-port starts the ports' scripts with bash
+BR2_PACKAGE_BASH=y
 # iw: the Wi-Fi link's power save and state. On 2026-12-20 the DDS's link showed 60-200 ms round trips on the LAN,
 # roaming between two APs of one SSID and AP-side DISASSOC_LOW_ACK drops; power save is the first thing to read.
 BR2_PACKAGE_IW=y

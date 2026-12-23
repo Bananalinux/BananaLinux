@@ -40,7 +40,11 @@ cmp -n "$(stat -c %s rootfs.squashfs)" -i 83886080:0 "$image" rootfs.squashfs
 [ "$(unsquashfs -cat rootfs.squashfs etc/banana/board)" = rgdds ]
 unsquashfs -cat rootfs.squashfs etc/inittab | grep -q '^::respawn:/usr/bin/banana-ui-session$'
 unsquashfs -ls rootfs.squashfs > "$work/files"
-for bin in banana-ui bananafront bananad fdtget alsaucm ucm.conf AnbernicRGDDS.conf \
+unsquashfs -cat rootfs.squashfs etc/banana/systems.conf |
+    awk '/^\[/ {nds = $0 == "[nds]"}
+        nds && /^(run|perf) = / {n++; ok += $0 == "run = /usr/libexec/banana/run-bananads %ROM%" || $0 == "perf = steady"}
+        END {exit !(n == 2 && ok == 2)}'
+for bin in banana-ui bananafront bananad bananads run-bananads bash fdtget alsaucm ucm.conf AnbernicRGDDS.conf \
     adsp2.mbn wpss.mbn msbtfw12.mbn aw883xx_acf.bin gambatte_libretro.so mgba_libretro.so; do
     grep -Fq "/$bin" "$work/files" || { echo "Missing $bin in rootfs" >&2; exit 1; }
 done
