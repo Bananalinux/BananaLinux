@@ -95,11 +95,12 @@ bls_entry() { echo "$BOOT/loader/entries/banana-$1.conf"; }
 kernel_of() {   # kernel_of <slot>: the kernel file the boot menu starts (OpenABL inflates a gzipped one)
     if [ $SCHEME = bls ] && [ -f "$BOOT/$1/Image.gz" ]; then echo Image.gz; else echo Image; fi
 }
+# OpenABL's default is a glob against the entry's file name, .conf included; one that matches nothing (banana-a, as
+# written up to 0.7.0) boots the first entry by sort-key. Such a default names no slot here.
 default_slot() {
     if [ $SCHEME = bls ]; then
         _d=$(sed -n 's/^default[[:space:]]*//p' "$bls_conf" 2>/dev/null | tail -n 1 | tr -d '\r')
-        _d=${_d##*/}; _d=${_d%%[[:space:]]*}
-        case $_d in banana-a|a) echo a ;; banana-b|b) echo b ;; esac
+        case ${_d%%[[:space:]]*} in banana-a.conf) echo a ;; banana-b.conf) echo b ;; esac
     else
         sed -n 's/^DEFAULT *//p' "$BOOT/extlinux/extlinux.conf" 2>/dev/null | head -n 1
     fi
@@ -127,7 +128,7 @@ bls_entry_ok() {   # bls_entry_ok <slot>: the slot's entry starts its own kernel
 }
 bls_loader_ok() {   # bls_loader_ok <slot> <loader.conf>: its default names the slot's entry, which is whole
     awk -v slot="$1" '
-        $1 == "default" { ok = ($2 == "banana-" slot) }
+        $1 == "default" { ok = ($2 == "banana-" slot ".conf") }
         END { exit !ok }
     ' "$2" || return 1
     bls_entry_ok "$1"
@@ -231,7 +232,7 @@ set_default() {   # set_default <slot>: the menu's default rewritten, the small 
     boot_rw
     if [ $SCHEME = bls ]; then
         E=$bls_conf
-        { grep -v '^default[[:space:]]' "$E" 2>/dev/null; echo "default banana-$1"; } > "$E.new" && sync &&
+        { grep -v '^default[[:space:]]' "$E" 2>/dev/null; echo "default banana-$1.conf"; } > "$E.new" && sync &&
             bls_loader_ok "$1" "$E.new" || { rm -f "$E.new"; fail "can't write loader.conf"; }
     else
     E=$BOOT/extlinux/extlinux.conf
@@ -365,7 +366,8 @@ list)
     done
     ;;
 status)
-    echo "running: $SLOT, default: $(default_slot)"
+    d=$(default_slot)
+    echo "running: $SLOT, default: ${d:-none (the first entry by sort-key starts)}"
     for s in a b; do
         k=$(kernel_of "$s")
         if [ -f "$BOOT/$s/$k" ]; then echo "slot $s: a system (kernel $k, $(wc -c < "$BOOT/$s/$k") bytes)"; else echo "slot $s: empty"; fi
@@ -466,8 +468,9 @@ apply)
     # the slot about to be written isn't a system until its root, kernel and device tree are whole again: not the
     # default (a second apply before the restart writes the slot the first one made the default: cut off, the next
     # boot ran half a system, with no menu to pick another) and no kernel (Previous version, update switch, only goes to
-    # a slot with one: after a cut-off write it went to the half-written root)
-    [ "$(default_slot)" = "$TO" ] && set_default $SLOT
+    # a slot with one: after a cut-off write it went to the half-written root). A default that names no slot is
+    # pointed at the running one too: which slot it starts would change with the entry written below
+    [ "$(default_slot)" = "$SLOT" ] || set_default $SLOT
     boot_rw; rm -f "$BOOT/$TO/$(kernel_of "$TO")"; boot_ro
     # the root, in 16 MB pieces so the progress can be told
     CHUNK=16

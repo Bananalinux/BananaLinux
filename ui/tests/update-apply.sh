@@ -263,7 +263,7 @@ run twocards switch && bad "twocards: Previous version switched slots with a sec
 # compresses the kernel, writes the slot's entry and switches the default; Previous version goes back
 blscard() {
     F=$OUT/$1; rm -rf "${F:?}"; mkdir -p "$F"/{boot/loader/entries,boot/a,dev,run,data/banana/updates,sys/class/block/mmcblk0p2,sys/class/block/mmcblk0p3,bin}
-    printf 'default banana-a\ntimeout 0\n' > "$F/boot/loader/loader.conf"
+    printf 'default banana-a.conf\ntimeout 0\n' > "$F/boot/loader/loader.conf"
     cat > "$F/dds.dts" <<'EOF'
 /dts-v1/;
 / {
@@ -318,7 +318,18 @@ runbls() {
     env PATH="$F/bin:$PATH" BANANA_RUN=$F/run BANANA_DATA=$F/data/banana BANANA_BOOT=$F/boot \
         BANANA_BOARD=rgdds BANANA_VERSION=0.5.2.2 $SH "$F/update" "$@" >/dev/null 2>&1
 }
-dfltbls() { sed -n 's/^default[[:space:]]*//p' "$OUT/$1/boot/loader/loader.conf" | tail -n 1; }
+# dfltbls <case>: the entry OpenABL v1.3 starts: default is a glob against the file names, .conf included, and with no
+# match the first entry by sort-key starts
+dfltbls() {
+    pat=$(sed -n 's/^default[[:space:]]*//p' "$OUT/$1/boot/loader/loader.conf" | tail -n 1)
+    for e in "$OUT/$1"/boot/loader/entries/*.conf; do
+        # shellcheck disable=SC2254
+        case ${e##*/} in $pat) basename "$e" .conf; return ;; esac
+    done
+    for e in "$OUT/$1"/boot/loader/entries/*.conf; do
+        echo "$(sed -n 's/^sort-key //p' "$e") $(basename "$e" .conf)"
+    done | LC_ALL=C sort | head -n 1 | cut -d' ' -f2
+}
 blscard bls; P=$(pkgbls bls 0.5.3 x)
 runbls bls apply "$P" || bad "bls: a good apply failed: $(cat "$OUT/bls/run/update-status" 2>/dev/null)"
 [ "$(dfltbls bls)" = banana-b ] || bad "bls: after a good apply the default is $(dfltbls bls), not banana-b"
@@ -387,6 +398,25 @@ runbls noslot apply "$P" && bad "bls: applied without a valid running slot"
 listed=$(env PATH="$OUT/bls/bin:$PATH" BANANA_RUN="$OUT/bls/run" BANANA_DATA="$OUT/bls/data/banana" \
     BANANA_BOOT="$OUT/bls/boot" BANANA_BOARD=rgdds bash --posix "$OUT/bls/update" list)
 echo "$listed" | grep -q 'banana-rgdds-0.5.5.update.tar.*rgdds$' || bad "bls: local package list doesn't identify rgdds names"
+# a card from up to 0.7.0: its default matches no entry, so b runs by its sort-key. Written over, a must not start
+# before it is whole, and Previous version must reach a slot whatever the sort-keys are
+blscard legacy
+printf 'default banana-a\ntimeout 0\n' > "$OUT/legacy/boot/loader/loader.conf"
+cp -r "$OUT/legacy/boot/a" "$OUT/legacy/boot/b"
+sed -e 's#/a/#/b/#g' -e 's/banana-root-a/banana-root-b/' -e 's/^sort-key .*/sort-key a-first/' \
+    "$OUT/legacy/boot/loader/entries/banana-a.conf" > "$OUT/legacy/boot/loader/entries/banana-b.conf"
+echo b > "$OUT/legacy/run/slot"
+[ "$(dfltbls legacy)" = banana-b ] || bad "legacy: the sort-key doesn't pick b: $(dfltbls legacy)"
+runbls legacy switch a || bad "legacy: switch to a refused"
+[ "$(dfltbls legacy)" = banana-a ] || bad "legacy: b still starts, by its sort-key, after the switch to a"
+printf 'default banana-a\ntimeout 0\n' > "$OUT/legacy/boot/loader/loader.conf"
+sed -i 's/^sort-key .*/sort-key a-first/' "$OUT/legacy/boot/loader/entries/banana-a.conf"
+sed -i 's/^sort-key .*/sort-key z-last/' "$OUT/legacy/boot/loader/entries/banana-b.conf"
+P=$(pkgbls legacy 0.5.9 l)
+DD_FAIL=1 runbls legacy apply "$P" && bad "legacy: the cut-off apply reported success"
+[ "$(dfltbls legacy)" = banana-b ] || bad "legacy: the half-written slot a would start"
+runbls legacy apply "$P" || bad "legacy: the apply failed: $(cat "$OUT/legacy/run/update-status" 2>/dev/null)"
+[ "$(dfltbls legacy)" = banana-a ] || bad "legacy: after the apply $(dfltbls legacy) starts, not banana-a"
 blscard badentry
 mkdir -p "$OUT/badentry/boot/b"
 cp "$OUT/badentry/boot/a/Image.gz" "$OUT/badentry/boot/b/Image.gz"

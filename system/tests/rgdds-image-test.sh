@@ -19,7 +19,7 @@ sfdisk --verify "$image"
 [ "$(sfdisk --part-type "$image" 1)" = C12A7328-F81F-11D2-BA4B-00A0C93EC93B ]
 mkdir "$work/esp"
 mcopy -i "$image@@16777216" -s ::/loader ::/a "$work/esp/"
-[ "$(cat "$work/esp/loader/loader.conf")" = 'default banana-a
+[ "$(cat "$work/esp/loader/loader.conf")" = 'default banana-a.conf
 timeout 0' ]
 entry=$work/esp/loader/entries/banana-a.conf
 awk -v dtb="/a/$dtb" '$1=="linux" && $2=="/a/Image.gz" {k++} $1=="devicetree" && $2==dtb {d++} $1=="options" {for(i=2;i<=NF;i++) opt[$i]++} END {exit !(k==1 && d==1 && opt["root=PARTLABEL=banana-root-a"]==1 && opt["rootfstype=squashfs"] && opt["ro"] && opt["rootwait"])}' "$entry"

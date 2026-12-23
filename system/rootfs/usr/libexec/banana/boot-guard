@@ -41,7 +41,7 @@ kernel_of() { [ $SCHEME = bls ] && [ -f "$BOOT/$1/Image.gz" ] && echo Image.gz |
 bls_entry() { echo "$BOOT/loader/entries/banana-$1.conf"; }
 bls_loader_ok() {   # bls_loader_ok <slot> <loader.conf>: its default names the slot's entry, which is whole
     awk -v slot="$1" '
-        $1 == "default" { ok = ($2 == "banana-" slot) }
+        $1 == "default" { ok = ($2 == "banana-" slot ".conf") }
         END { exit !ok }
     ' "$2" || return 1
     _e=$(bls_entry "$1")
@@ -142,7 +142,7 @@ rollback() {   # rollback <now|clean> <why>; exits once the rollback is written
     if [ $SCHEME = bls ]; then
         [ -f "$CONF" ] || { rollback_failed "loader.conf is missing"; return 1; }
         [ -f "$(bls_entry $prev)" ] || { rollback_failed "slot $prev has no boot entry"; return 1; }
-        { grep -v '^default[[:space:]]' "$CONF" 2>/dev/null; echo "default banana-$prev"; } > "$CONF.new" || {
+        { grep -v '^default[[:space:]]' "$CONF" 2>/dev/null; echo "default banana-$prev.conf"; } > "$CONF.new" || {
             rm -f "$CONF.new"; rollback_failed "the new loader.conf can't be written"; return 1; }
         bls_loader_ok "$prev" "$CONF.new" || {
             rm -f "$CONF.new"; rollback_failed "the new loader.conf is not right"; return 1; }

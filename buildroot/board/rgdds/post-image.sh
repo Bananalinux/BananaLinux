@@ -21,9 +21,9 @@ gzip -9 -c -n Image > Image.gz
 printf '1\n' > boot-confirm
 VERSION=$(cat "$HERE/../../../VERSION")
 sed "s/@VERSION@/$VERSION/g" "$HERE/loader.conf.in" > banana-a.conf
-# the menu's default: entry banana-a, and no menu delay (timeout 0). An update rewrites this line; a trial boot
-# names banana-b and boot-guard goes back to a if the menu doesn't come up
-printf 'default banana-a\ntimeout 0\n' > loader.conf
+# the menu's default: entry banana-a.conf (OpenABL matches the whole file name), and no menu delay (timeout 0). An
+# update rewrites this line; a trial boot names banana-b.conf and boot-guard goes back to a if the menu doesn't come up
+printf 'default banana-a.conf\ntimeout 0\n' > loader.conf
 # the partition layout, from the board's template (no placeholders today, but keep one source of truth)
 sed "s/@VERSION@/$VERSION/g" "$HERE/genimage.cfg.in" > genimage.cfg
 rm -rf "$BUILD_DIR/genimage.tmp"

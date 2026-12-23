@@ -154,7 +154,8 @@ failed writes, trial confirmation and rollback. None of these runs OpenABL or qu
 Requires an already working OpenABL with BLS and gzip EFI support. This is not an installer for
 OpenABL. Do not flash Android, ABL, recovery, UFS or userdata. Test only with a separate backed-up
 microSD. The EFI system partition begins at 16 MiB and is 64 MiB; `loader/loader.conf` selects
-`banana-a` with timeout zero. `loader/entries/banana-a.conf` names `/a/Image.gz`, the matching
+`banana-a.conf` with timeout zero (OpenABL matches the whole file name, and without a match boots the
+first entry by `sort-key`). `loader/entries/banana-a.conf` names `/a/Image.gz`, the matching
 SM7675 DTB and `root=PARTLABEL=banana-root-a`. Each root slot is 256 MiB; B starts empty.
 First boot adds exFAT data at sector 1212416. Only the exact pending `banana-new` layout can
 resume formatting after interruption. Back up games and saves separately; A/B does not back up data.
@@ -175,7 +176,7 @@ before init or an unreadable ESP cannot be repaired by that userspace timer.
 
 For an early failure, power off, remove the SD and back it up. On a PC inspect the FAT partition.
 Choose the last known-good slot only if its entry, matching kernel, DTB and intact root are present.
-Set the single `default` line in `loader/loader.conf` to `default banana-a` (or `banana-b` for a
+Set the single `default` line in `loader/loader.conf` to `default banana-a.conf` (or `banana-b.conf` for a
 known-good B), remove the stale `trial` file from the FAT root, eject cleanly and retry. If neither
 slot is good, use a fresh spare card and restore data from backup. Leave the original card and
 internal Android installation intact. Do not use a blank B slot as recovery.
