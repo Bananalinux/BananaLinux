@@ -100,6 +100,8 @@ namespace banana
 		static void bshareServe(bool want);
 		bool bshareReceiving() const;
 		bool isOpen() const { return mOpen; }
+		rnds::Source* status = nullptr;	// the clock, battery and Wi-Fi, for the home look's status bar
+		bool homeTheme = false;	// the board offers the home menu (theme "grid"): the RG DDS
 		// Sync now waiting for Wi-Fi to come back: update() looks every 250 ms, with Settings closed too (the menu's
 		// loop calls it then); the headless tests give wlan0's state
 		bool syncWaitsForWifi() const { return syncWifiUntil > 0; }
@@ -707,9 +709,10 @@ namespace banana
 		void gameFrame();	// gameRender()'s frame: the game panel, a companion's view or the tiles
 
 		void build();
+		void place3ds();
 		void loadAll();						// every row's value read from its file
 		void load(Item& it);
-		Result change(int dir);
+		Result change(int dir, int to = -1);	// to: that value, for a row with several
 		// the language switch asked first (owner: "Are you sure?"), in the language now and the one picked, No first:
 		// langAsk the picked choice's index on the Language row (-1: not asking), langYes the button on
 		int langAsk = -1;
@@ -1084,6 +1087,32 @@ namespace banana
 		std::vector<Chip> textChips();
 		int readAt(const std::string& path);
 		void keepReadAt(const std::string& path, int line);
+		// the home menu's look (theme "grid"; settings_grid.cpp)
+		bool homeLook = false;
+		int chRow = -1, chAt = 0, chTop = 0;	// the row whose choices are open, the one picked there, the first in view
+		int listRows() const { return homeLook ? 6 : ROWS; }
+		std::string shownSection(const std::string& section) const;
+		bool opensChoices(const Item& it) const;
+		bool choosing() const { return homeLook && !inGroups && page == LIST && chRow == sel && opensChoices(items[sel]); }
+		std::string groupAbout(int g0);
+		std::string rowValue(int i, bool& nameValue);
+		std::string actName();
+		void flat(float x, float y, float w, float h, float radius, float border, uint32_t line, uint32_t bg, float shadow);
+		void solid(float x, float y, float w, float h, uint32_t c);
+		float label(const std::string& t, float size, float x, float cy, float w, uint32_t c, int align = 0, bool picked = false);
+		void iconAt(const std::string& name, float cx, float cy, float size);
+		void ring(float x, float y, float w, float h);
+		void backdrop();
+		void frameBar(const std::string& back, const std::string& title, const std::string& right);
+		void frameFoot(const std::string& a, bool power);
+		void topFrame(uint32_t tint, const std::vector<std::pair<std::string, std::string>>& facts, float& L, float& R);
+		void topAbout(const std::string& iconName, uint32_t tint, const std::string& where, const std::string& name,
+			const std::string& help, float L, float R, bool compact = false);
+		void homeGroups();
+		void homeList();
+		void homeChoices();
+		Result pressChoices(Key k);
+		Result touchGrid(float y);
 		static constexpr int ROWS = 5;
 		static constexpr float SETUP_Y = 82, SETUP_PITCH = 66, SETUP_H = 58;	// the setup's choices on the bottom panel
 	};

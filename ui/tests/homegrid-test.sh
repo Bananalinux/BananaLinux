@@ -62,6 +62,17 @@ has "a game dragged out of a folder" "10 game:$G"; has "a game dragged out of a 
 places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 300 30; touchup 1 300 30; wait 300"
 has "a game let go on Take out" "8 game:$G"; hasnt "a game let go on Take out" "in:dir:1 $G"
 
+# the 3DS page is the first row of the first category here, and first in Other systems in the other themes
+export BANANA_RUN_AZAHAR=/bin/true
+run "press start; wait 400; press a; $W; press a; $W; press right; $W"
+[ -s "$HG/data/3ds.conf" ] || bad "the 3DS page isn't in DS & 3DS"
+rm -f "$HG/data/3ds.conf"; sed -i 's/^theme = grid/theme = dark/' "$HG/data/settings.conf"
+run "press start; wait 400; press a; $W; press a; $W; press right; $W"
+[ ! -e "$HG/data/3ds.conf" ] || bad "the dark theme has the 3DS page in Nintendo DS"
+run "press start; wait 400; press right; press a; $W; press a; $W; press right; $W"
+[ -s "$HG/data/3ds.conf" ] || bad "the dark theme's 3DS page isn't in Other systems"
+unset BANANA_RUN_AZAHAR
+
 sums | cmp -s - "$HG/before" || bad "a game's file changed"
 [ "$fail" = 0 ] && echo "home menu: shortcuts and folders ok"
 exit $fail

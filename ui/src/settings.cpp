@@ -282,6 +282,13 @@ namespace banana
 		std::string v = applyTheme(value, getConfValue(data + "/settings.conf", "accent", "yellow"));
 		bool l = v == "light";
 		light = l;
+		if (homeLook != (value == "grid"))
+		{
+			homeLook = value == "grid";
+			chRow = -1;
+			place3ds();
+			if (!groups.empty()) top = std::max(sel - listRows() + 1, std::min(top, sel));	// (another number of rows in view)
+		}
 		// the boxes, texts and icons drawn again only for another look (theme, accent, a theme file changed): every
 		// Start press comes here, and drawing them all anew made each Settings open ~80 ms slower on the RG DS
 		std::string look = v + "|" + value + "|" + std::to_string(rnds::accentTextMode);
@@ -1387,6 +1394,32 @@ namespace banana
 			const int ra = rank[a.section], rb = rank[b.section];
 			return ra != rb ? ra < rb : place(a.section, a.label) < place(b.section, b.label);
 		});
+		place3ds();
+	}
+
+	// the Nintendo 3DS page's row: first in Nintendo DS in the Home Menu look (shown as DS & 3DS), else first in Other
+	// systems. Those are the first two sections, so the rows after them (Theme, which brings this about) stay in place
+	void Settings::place3ds()
+	{
+		const std::string to = homeLook ? "Nintendo DS" : "Other systems";
+		auto row = std::find_if(items.begin(), items.end(), [](const Item& i) { return i.key == "n3ds"; });
+		if (row == items.end() || row->section == to) return;
+		auto first = std::find_if(items.begin(), items.end(), [&](const Item& i) { return i.section == to; });
+		if (first == items.end()) return;
+		row->section = to;
+		const int from = (int)(row - items.begin()), at = (int)(first - items.begin());
+		if (at < from)
+		{
+			std::rotate(first, row, row + 1);
+			if (sel == from) sel = at;
+			else if (sel >= at && sel < from) sel++;
+		}
+		else
+		{
+			std::rotate(row, row + 1, first);
+			if (sel == from) sel = at - 1;
+			else if (sel > from && sel < at) sel--;
+		}
 	}
 
 	void Settings::load(Item& it)
@@ -1405,6 +1438,7 @@ namespace banana
 			// next time Settings opens (the list was made once, when banana-ui started)
 			it.names = { "Dark", "Light", "Carts" }; it.values = { "dark", "light", "carts" };
 			for (auto& t : userThemes()) { it.names.push_back(t.name); it.values.push_back(t.value); }
+			if (homeTheme || getConfValue(it.file, "theme", "") == "grid") { it.names.insert(it.names.begin(), "Home Menu"); it.values.insert(it.values.begin(), "grid"); }
 		}
 		if (it.key == "DSFLIP_SHADER" || it.key == "kms.shader")
 			shaderChoices(data, it.names, it.values);
@@ -1613,7 +1647,7 @@ namespace banana
 	void Settings::toRow(const std::string& key)
 	{
 		for (int i = 0; i < (int)items.size(); i++) if (items[i].key == key) sel = i;
-		top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
+		top = std::max(groupStart(groupOf(sel)), sel - listRows() + 1);
 		armed = -1;
 	}
 
@@ -1651,6 +1685,7 @@ namespace banana
 	void Settings::close()
 	{
 		mOpen = false;
+		chRow = -1;
 		page = LIST;
 		wizard = false;
 		closeBshare();
@@ -1679,6 +1714,7 @@ namespace banana
 			for (auto& it : items)
 				if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
 		inGroups = true;
+		chRow = -1;
 		devOn = getConfValue(data + "/settings.conf", "developer", "off") == "on";
 		aboutTaps = 0;
 		if (!devOn && (items[sel].key == "developer" || items[sel].section == "Developer options")) sel = 0;
@@ -1844,7 +1880,7 @@ namespace banana
 		return nullptr;
 	}
 
-	Settings::Result Settings::change(int dir)
+	Settings::Result Settings::change(int dir, int to)
 	{
 		Item& it = items[sel];
 		if (it.key == "about" && dir > 0 && !devOn)
@@ -1904,7 +1940,7 @@ namespace banana
 				devOn = false;
 				setConfValue(data + "/settings.conf", "developer", "off");
 				for (size_t i = 0; i < items.size(); i++) if (items[i].key == "about") sel = (int)i;
-				top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
+				top = std::max(groupStart(groupOf(sel)), sel - listRows() + 1);
 				toast("Developer options hidden", "A seven times on System > About brings them back.", 0x6ad07a, 1, 4000);
 				return MOVED;
 			}
@@ -2018,7 +2054,7 @@ namespace banana
 			return it.key == "reboot" ? REBOOT : POWEROFF;
 		}
 		int n = (int)it.values.size();
-		int at = it.at + dir;
+		int at = to >= 0 ? to : it.at + dir;
 		if (it.key == "language" && n > 1)
 		{
 			// a list of the languages (renderLangPick), not one step left or right; the one taken is asked first, in both
@@ -2131,7 +2167,7 @@ namespace banana
 		const std::string action = emulator ? "reset_emulator" : "reset_system";
 		sel = 0;
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == action) { sel = (int)i; break; }
-		top = std::max(0, std::min(sel, std::max(0, groupEnd(groupOf(sel)) - ROWS)));
+		top = std::max(0, std::min(sel, std::max(0, groupEnd(groupOf(sel)) - listRows())));
 		armed = -1;
 
 		toast(emulator ? "Emulator settings reset" : "System settings reset",
@@ -2165,6 +2201,7 @@ namespace banana
 		if (page == PICKGAMES) return pressPickGames(k);
 		if (page == PIN) return pressPin(k);
 		if (page == KIDGAMES) return pressKidGames(k);
+		if (choosing()) return pressChoices(k);
 		if (page == FILES) return pressFiles(k);
 		if (page == SAVES) return pressSaves(k);
 		if (page == TEXT) return pressText(k);
@@ -2183,7 +2220,7 @@ namespace banana
 			sel = b + (sel - b + (k == Key::UP ? -1 : 1) + n) % n;
 			armed = -1;
 			if (sel < top) top = sel;
-			if (sel >= top + ROWS) top = sel - ROWS + 1;
+			if (sel >= top + listRows()) top = sel - listRows() + 1;
 			if (items[sel].kind == Item::INFO) refreshInfo();
 			return MOVED;
 		}
@@ -2191,12 +2228,12 @@ namespace banana
 		{
 			// a page of the group's list at a time (the rows in view), stopping at its first and last rows (the groups
 			// are B's grid; L/R went to the next group's list, one more thing the list didn't say)
-			int to = std::min(e - 1, std::max(b, sel + (k == Key::R ? ROWS : -ROWS)));
+			int to = std::min(e - 1, std::max(b, sel + (k == Key::R ? listRows() : -listRows())));
 			if (to == sel) return NONE;
 			sel = to;
 			armed = -1;
 			if (sel < top) top = sel;
-			if (sel >= top + ROWS) top = sel - ROWS + 1;
+			if (sel >= top + listRows()) top = sel - listRows() + 1;
 			if (items[sel].kind == Item::INFO) refreshInfo();
 			return MOVED;
 		}
@@ -2204,13 +2241,16 @@ namespace banana
 		// an action (Restart, Shut down, Reset...) by A alone: RIGHT repeats while held, and its repeat was the second press
 		// (and Box art's and Sync now's rows: RIGHT on them started the downloads, a held RIGHT included)
 		case Key::RIGHT: return items[sel].kind == Item::ACTION || items[sel].key == "scrape" || items[sel].key == "hs_sync" ? NONE : change(1);
-		case Key::A: if (items[sel].key == "theme") { openThemes(); return MOVED; } return change(1);	// (the gallery)
+		case Key::A:
+			if (items[sel].key == "theme") { openThemes(); return MOVED; }	// (the gallery)
+			if (opensChoices(items[sel])) { chRow = sel; chAt = items[sel].at; chTop = 0; armed = -1; return MOVED; }
+			return change(1);
 		case Key::B:
 			if (const Subpage* s = subpageOf(groups[g]))	// a subpage: back to the row that opened it
 			{
 				message.clear();
 				for (size_t i = 0; i < items.size(); i++) if (items[i].key == s->key) sel = (int)i;
-				top = std::max(groupStart(groupOf(sel)), sel - ROWS + 1);
+				top = std::max(groupStart(groupOf(sel)), sel - listRows() + 1);
 				armed = -1;
 				return MOVED;
 			}
@@ -2249,6 +2289,7 @@ namespace banana
 	}
 	void Settings::openSection(const std::string& section)
 	{
+		chRow = -1;
 		if (!mOpen) open();
 		for (int g = 0; g < (int)groups.size(); g++)
 			if (groups[g] == section)
@@ -2460,6 +2501,7 @@ namespace banana
 			}
 			return NONE;
 		}
+		if (homeLook && page == LIST) return touchGrid(cy);
 		if (inGroups)
 		{
 			if (downY >= 418 && downY <= 466) return pressGroups(downX < 220 ? Key::B : downX < 420 ? Key::Y : Key::A);
@@ -2695,6 +2737,8 @@ namespace banana
 
 	void Settings::box(const std::string& kind, bool on, float x, float y, float w, float h)
 	{
+		if (homeLook && kind == "screen" && x == 0 && w == 640) { backdrop(); return; }
+		if (homeLook && kind == "bubble" && x == 18 && y == 14 && w == 604) return;	// (a page's name stands on the ground itself)
 		if (kind == "screen" && x == 0 && w == 640) screenSpan(x, w);	// a screen's background: all of a wider one
 		if (glassLook.blur > 0 && glassBox(kind, on, x, y, w, h)) return;
 		SPal p = pal(light);
@@ -2765,6 +2809,23 @@ namespace banana
 					c.bg = Color::hex(kind == "hero" ? 0x191a1f : 0x1f2126);
 					c.border = hair;
 					c.borderColor = on ? p.pick : Color(1, 1, 1, kind == "osd" ? 0.5f : 0.08f);
+				}
+				st = c;
+			}
+			if (homeLook && kind.compare(0, 8, "timeleft") != 0)
+			{
+				// the home menu's plates: flat, a cream border, a hard shadow
+				rnds::BoxStyle c;
+				if (kind == "screen") c.bg = Color::hex(0x17161c);
+				else if (kind == "kbd") { c.radius = X(6); c.bg = p.kbdBg; }
+				else
+				{
+					const bool hero = kind == "hero", small = kind == "face" || kind == "osd";
+					c.radius = X(hero ? 14 : 10); c.border = std::max(2.0f, std::round(X(hero ? 4 : 3)));
+					c.borderColor = Color::hex(0xe8e2d3);
+					c.bg = kind == "pick" ? p.pick : Color::hex(hero || small ? 0x1d1b24 : 0x24212c);
+					const float d = std::round(X(hero ? 6 : 3));
+					if (kind != "osd") c.shadows = { outer(d, d, Color::hex(0x0e0d12)) };
 				}
 				st = c;
 			}
@@ -3179,6 +3240,91 @@ namespace banana
 		aMoving = animating();
 	}
 
+	// what a group is for, in a line
+	std::string Settings::groupAbout(int g0)
+	{
+		static const std::pair<const char*, const char*> ABOUT[] = {
+			{ "Look & sound", "Which systems show, the theme, games artworks, brightness, volume and sounds." },
+			{ "Sleep & power", "When the handheld dims, sleeps and turns off, the lid and the LEDs." },
+			{ "Nintendo DS", "The DS emulator, and how DS games look, sound and run." },
+			{ "Other systems", "RetroArch's games: the game panel, achievements, shaders and sound." },
+			{ "Network", "Wi-Fi, Bluetooth, file sharing and your home server." },
+			{ "System", "Language, time zone, updates, the second card, hotkeys and resets." },
+		};
+		// (named after BananaFront or RetroArch there: the line says what is in it)
+		if (homeLook && groups[g0] == "Other systems") return "How games from other consoles run: the game panel, achievements, shaders and sound.";
+		if (homeLook && groups[g0] == "Nintendo DS" && itemByKey("n3ds")) return "The DS emulator, and how DS games run. 3DS games have a page of their own.";
+		std::string about;
+		for (auto& a : ABOUT) if (groups[g0] == a.first) about = a.second;
+		if (about.empty())	// (a group without a line: its rows' names)
+		{
+			for (int i = groupStart(g0); i < groupEnd(g0); i++) about += (about.empty() ? "" : ", ") + lang::tr(items[i].label);
+			about += ".";
+		}
+		return about;
+	}
+
+	// what a row says on its right; nameValue: it is a name (a network, the DS), shown as it is
+	std::string Settings::rowValue(int i, bool& nameValue)
+	{
+		const Item& it = items[i];
+		std::string v;
+		nameValue = false;
+		if (it.kind == Item::CHOICE || it.kind == Item::BRIGHTNESS || it.kind == Item::VOLUME) v = it.names[it.at];
+		else if (it.kind == Item::ACTION) v = armed == i ? "Press A again" : "";
+		else if (it.kind == Item::INFO && !it.mirror.empty())	// (a hotkeys page's L2 to R3: its Buttons row's job now)
+		{
+			if (const Item* b = itemByKey(it.mirror); b && b->at < (int)b->names.size()) v = b->names[b->at];
+		}
+		else if (it.kind == Item::INFO) v = it.key == "hk" && !it.names.empty() ? it.names[0] : "";	// (Hotkeys: what it does)
+		// a page's row: Network the network it is on; Update the packages waiting on the card; the others nothing
+		else if (it.kind == Item::PAGE && it.key == "art_systems")	// how many systems get artworks
+		{
+			int on = 0, all = 0;
+			for (const Item& s : items) if (s.section == "Artwork systems") { all++; if (s.at == 0) on++; }
+			v = on == all ? "All" : std::to_string(on) + " of " + std::to_string(all);
+		}
+		else if (it.kind == Item::PAGE && it.key == "nds_emus")	// the DS emulator in use
+		{
+			const Item* e = itemByKey("nds_emulator");
+			if (e && e->at < (int)e->names.size()) v = e->names[e->at];
+		}
+		else if (it.kind == Item::PAGE && (it.key == "nds_emu_sd" || it.key == "nds_emu_bds"))	// the one in use
+		{
+			const Item* e = itemByKey("nds_emulator");
+			bool bds = e && e->at < (int)e->values.size() && e->values[e->at] == "bananads";
+			if (bds == (it.key == "nds_emu_bds")) v = "In use";
+		}
+		else if (it.kind == Item::PAGE && it.key == "network") { AsNamed named(*this, wstat.connected); v = wstat.connected ? fit(wstat.ssid, true, 19, 300) : (wifiOn() ? "Choose" : ""); nameValue = wstat.connected; }
+		else if (it.kind == Item::PAGE && it.key == "bt_devices") v = btRow();
+		else if (it.kind == Item::PAGE && (it.key == "update" || it.key == "sys_updates")) v = updatesWaiting(updatesDir, runDir, version);	// (and on its page's row)
+		else if (it.kind == Item::PAGE && it.key == "share_account") v = fit(shareUser(), true, 19, 300);
+		else if (it.kind == Item::PAGE && it.key == "igdb_account") v = account("igdb_client_id").empty() || account("igdb_client_secret").empty() ? "Not set" : "Set";
+		else if (it.kind == Item::PAGE && it.key == "ds_name") { v = dsName().empty() ? "Not set" : dsName(); nameValue = v != "Not set"; }
+		else if (it.kind == Item::PAGE && it.key == "ra_account") { AsNamed named(*this, !account("ra_user").empty()); v = account("ra_user").empty() ? "Not set" : fit(account("ra_user"), true, 19, 300); nameValue = !account("ra_user").empty(); }
+		else if (it.kind == Item::PAGE && it.key == "scrape") v = scrapeShort();
+		else if (it.kind == Item::PAGE && it.key == "sys_boxart") v = artShort();
+		else if (it.kind == Item::PAGE && it.key == "homesync" && !hsStep && !homeServer().empty() && !hsSettleShort().empty()) v = hsSettleShort();	// (saves to settle: said a level up too)
+		else if (it.kind == Item::PAGE && (it.key == "homesync" || it.key == "hs_server")) v = hsStep ? "Pairing" : homeServer().empty() ? "Not paired" : fit(homeServer(), true, 19, 300);
+		else if (it.kind == Item::PAGE && it.key == "hs_saves") v = hsSettleShort();
+		else if (it.kind == Item::PAGE && it.key == "hs_name") { homeServer(); v = nameJob.running() ? "Renaming" : fit(hsPairedName, true, 19, 300); }
+		else if (it.kind == Item::PAGE && it.key == "hs_sync") v = syncShort();
+		else if (it.kind == Item::PAGE && it.key == "hs_slot") v = slotShown == "autosave" ? "Autosave" : fit(slotShown, true, 19, 300);
+		else if (it.kind == Item::PAGE && it.key == "hs_get") v = getWaiting > 0 ? std::to_string(getWaiting) + " waiting" : "";
+		else if (const Subpage* s = it.kind == Item::PAGE ? subpageFrom(it.key) : nullptr; s && !s->summary.empty())	// one of its rows' value
+		{
+			if (const Item* r = itemByKey(s->summary); r && r->kind == Item::CHOICE && r->at < (int)r->names.size()) v = r->names[r->at];
+		}
+		return v;
+	}
+
+	// what A does on the picked row; "" for nothing
+	std::string Settings::actName()
+	{
+		const Item& cur = items[sel];
+		return cur.kind == Item::ACTION ? (armed == sel ? "Confirm" : cur.label) : cur.kind == Item::INFO ? "" : cur.key == "scrape" ? (scraping() ? "" : "Start") : cur.key == "hs_sync" ? (syncing() ? "Stop" : "Start") : cur.key == "hs_server" ? (hsStep == 3 && hsKind == "romm" ? "Open" : hsStep ? "" : homeServer().empty() ? "Set up" : "Pair again") : cur.kind == Item::PAGE ? "Open" : "Change";
+	}
+
 	void Settings::renderGroups()
 	{
 		SPal p = pal(light);
@@ -3196,22 +3342,7 @@ namespace banana
 		text(n, true, 22, 170, 130, p.accent);
 		// what the group is for, in a line, as Android's settings list says it (its rows' names, all of them, read as a
 		// wall of text: the user, 2026-10-28)
-		static const std::pair<const char*, const char*> ABOUT[] = {
-			{ "Look & sound", "Which systems show, the theme, games artworks, brightness, volume and sounds." },
-			{ "Sleep & power", "When the handheld dims, sleeps and turns off, the lid and the LEDs." },
-			{ "Nintendo DS", "The DS emulator, and how DS games look, sound and run." },
-			{ "Other systems", "RetroArch's games: the game panel, achievements, shaders and sound." },
-			{ "Network", "Wi-Fi, Bluetooth, file sharing and your home server." },
-			{ "System", "Language, time zone, updates, the second card, hotkeys and resets." },
-		};
-		std::string about;
-		for (auto& a : ABOUT) if (groups[g0] == a.first) about = a.second;
-		if (about.empty())	// (a group without a line: its rows' names)
-		{
-			for (int i = groupStart(g0); i < groupEnd(g0); i++) about += (about.empty() ? "" : ", ") + lang::tr(items[i].label);
-			about += ".";
-		}
-		wrapped(about, 20, 50, 196, 540, 7, p.muted);
+		wrapped(groupAbout(g0), 20, 50, 196, 540, 7, p.muted);
 		be->endScreen();
 
 		beginScreen(1);
@@ -3453,6 +3584,7 @@ namespace banana
 		if (page == BSHARE) { renderBshare(); return; }
 		if (page == SERVERS) { renderServers(); return; }
 		if (page == HOMESRV) { renderHome(); return; }
+		if (homeLook) { if (inGroups) homeGroups(); else if (choosing()) homeChoices(); else homeList(); return; }
 		if (inGroups) { renderGroups(); return; }
 		SPal p = pal(light);
 		const Item& cur = items[sel];
@@ -3545,53 +3677,8 @@ namespace banana
 			const Item& it = items[i];
 			bool on = std::fabs(i - aPick) < 0.5f;
 			float y = 82 + (i - aTop) * 64;
-			std::string v;
 			bool nameValue = false;	// (the value is a network's or the DS's name: as it is)
-			if (it.kind == Item::CHOICE || it.kind == Item::BRIGHTNESS || it.kind == Item::VOLUME) v = it.names[it.at];
-			else if (it.kind == Item::ACTION) v = armed == i ? "Press A again" : "";
-			else if (it.kind == Item::INFO && !it.mirror.empty())	// (a hotkeys page's L2 to R3: its Buttons row's job now)
-			{
-				if (const Item* b = itemByKey(it.mirror); b && b->at < (int)b->names.size()) v = b->names[b->at];
-			}
-			else if (it.kind == Item::INFO) v = it.key == "hk" && !it.names.empty() ? it.names[0] : "";	// (Hotkeys: what it does)
-			// a page's row: Network the network it is on; Update the packages waiting on the card; the others nothing
-			else if (it.kind == Item::PAGE && it.key == "art_systems")	// how many systems get artworks
-			{
-				int on = 0, all = 0;
-				for (const Item& s : items) if (s.section == "Artwork systems") { all++; if (s.at == 0) on++; }
-				v = on == all ? "All" : std::to_string(on) + " of " + std::to_string(all);
-			}
-			else if (it.kind == Item::PAGE && it.key == "nds_emus")	// the DS emulator in use
-			{
-				const Item* e = itemByKey("nds_emulator");
-				if (e && e->at < (int)e->names.size()) v = e->names[e->at];
-			}
-			else if (it.kind == Item::PAGE && (it.key == "nds_emu_sd" || it.key == "nds_emu_bds"))	// the one in use
-			{
-				const Item* e = itemByKey("nds_emulator");
-				bool bds = e && e->at < (int)e->values.size() && e->values[e->at] == "bananads";
-				if (bds == (it.key == "nds_emu_bds")) v = "In use";
-			}
-			else if (it.kind == Item::PAGE && it.key == "network") { AsNamed named(*this, wstat.connected); v = wstat.connected ? fit(wstat.ssid, true, 19, 300) : (wifiOn() ? "Choose" : ""); nameValue = wstat.connected; }
-			else if (it.kind == Item::PAGE && it.key == "bt_devices") v = btRow();
-			else if (it.kind == Item::PAGE && (it.key == "update" || it.key == "sys_updates")) v = updatesWaiting(updatesDir, runDir, version);	// (and on its page's row)
-			else if (it.kind == Item::PAGE && it.key == "share_account") v = fit(shareUser(), true, 19, 300);
-			else if (it.kind == Item::PAGE && it.key == "igdb_account") v = account("igdb_client_id").empty() || account("igdb_client_secret").empty() ? "Not set" : "Set";
-			else if (it.kind == Item::PAGE && it.key == "ds_name") { v = dsName().empty() ? "Not set" : dsName(); nameValue = v != "Not set"; }
-			else if (it.kind == Item::PAGE && it.key == "ra_account") { AsNamed named(*this, !account("ra_user").empty()); v = account("ra_user").empty() ? "Not set" : fit(account("ra_user"), true, 19, 300); nameValue = !account("ra_user").empty(); }
-			else if (it.kind == Item::PAGE && it.key == "scrape") v = scrapeShort();
-			else if (it.kind == Item::PAGE && it.key == "sys_boxart") v = artShort();
-			else if (it.kind == Item::PAGE && it.key == "homesync" && !hsStep && !homeServer().empty() && !hsSettleShort().empty()) v = hsSettleShort();	// (saves to settle: said a level up too)
-			else if (it.kind == Item::PAGE && (it.key == "homesync" || it.key == "hs_server")) v = hsStep ? "Pairing" : homeServer().empty() ? "Not paired" : fit(homeServer(), true, 19, 300);
-			else if (it.kind == Item::PAGE && it.key == "hs_saves") v = hsSettleShort();
-			else if (it.kind == Item::PAGE && it.key == "hs_name") { homeServer(); v = nameJob.running() ? "Renaming" : fit(hsPairedName, true, 19, 300); }
-			else if (it.kind == Item::PAGE && it.key == "hs_sync") v = syncShort();
-			else if (it.kind == Item::PAGE && it.key == "hs_slot") v = slotShown == "autosave" ? "Autosave" : fit(slotShown, true, 19, 300);
-			else if (it.kind == Item::PAGE && it.key == "hs_get") v = getWaiting > 0 ? std::to_string(getWaiting) + " waiting" : "";
-			else if (const Subpage* s = it.kind == Item::PAGE ? subpageFrom(it.key) : nullptr; s && !s->summary.empty())	// one of its rows' value
-			{
-				if (const Item* r = itemByKey(s->summary); r && r->kind == Item::CHOICE && r->at < (int)r->names.size()) v = r->names[r->at];
-			}
+			std::string v = rowValue(i, nameValue);
 			// a theme with "switches": a switch or a slider in place of the value and its arrows (left and right as before)
 			if (rnds::themeFiles.switches)
 			{
@@ -3633,7 +3720,7 @@ namespace banana
 		be->popClip();
 		float bw = faceWidth("B", "Back");
 		face("B", "Back", 18, bw);
-		std::string act = cur.kind == Item::ACTION ? (armed == sel ? "Confirm" : cur.label) : cur.kind == Item::INFO ? "" : cur.key == "scrape" ? (scraping() ? "" : "Start") : cur.key == "hs_sync" ? (syncing() ? "Stop" : "Start") : cur.key == "hs_server" ? (hsStep == 3 && hsKind == "romm" ? "Open" : hsStep ? "" : homeServer().empty() ? "Set up" : "Pair again") : cur.kind == Item::PAGE ? "Open" : "Change";
+		std::string act = actName();
 		if (!act.empty())
 		{
 			// (only B beside it: as wide as the bar leaves, so an action's name - "Reset RetroArch" - fits whole instead
@@ -7415,7 +7502,7 @@ namespace banana
 				if (!si) continue;
 				PgRa r;
 				r.label = sp.label; r.head = sp.head; r.file = std::string(n3ds ? "3ds-per-game-" : "ra-per-game-") + sp.file + ".conf";
-				r.help = joinTr(sp.help, n3ds ? "Same as system: as in Other systems > Nintendo 3DS."
+				r.help = joinTr(sp.help, n3ds ? homeLook ? "Same as system: as in DS & 3DS > Nintendo 3DS." : "Same as system: as in Other systems > Nintendo 3DS."
 					: "Same as system: as on its page in Other systems > Per system configurations.");
 				// what the system has now: its own choice, else (Same as all) the general one
 				Item c = *si;
@@ -8352,7 +8439,7 @@ namespace banana
 		if (wizardBoot) { mOpen = false; setupEnded = true; return; }
 		// from Settings: back on its row in System's list
 		for (int i = 0; i < (int)items.size(); i++) if (items[i].key == "setup") { sel = i; inGroups = false; }
-		top = std::max(0, sel - ROWS + 1);
+		top = std::max(0, sel - listRows() + 1);
 		top = std::max(groupStart(groupOf(sel)), top);
 	}
 
@@ -9041,7 +9128,7 @@ namespace banana
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == key) { sel = (int)i; break; }
 		if (items[sel].key != key && section == "Home server")
 			for (size_t i = 0; i < items.size(); i++) if (items[i].key == "hs_server") { sel = (int)i; break; }
-		top = std::max(groupStart(groupOf(sel)), std::min(sel, std::max(0, groupEnd(groupOf(sel)) - ROWS)));
+		top = std::max(groupStart(groupOf(sel)), std::min(sel, std::max(0, groupEnd(groupOf(sel)) - listRows())));
 		armed = -1;
 	}
 	void Settings::startPairing()
