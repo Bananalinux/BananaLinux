@@ -1,4 +1,5 @@
 #include "sound.h"
+#include "tune.h"
 #include "../rnds/RndsUI.h"
 #include <algorithm>
 #include <chrono>
@@ -75,13 +76,13 @@ namespace banana
 	}
 #endif
 
-	Sound::Sound(const std::string& dir)
+	Sound::Sound(const std::string& dir, const std::string& own)
 	{
-		reload(dir);
+		reload(dir, own);
 		th = std::thread([this] { run(); });
 	}
 
-	void Sound::reload(const std::string& dir)
+	void Sound::reload(const std::string& dir, const std::string& home)
 	{
 		std::map<std::string, std::shared_ptr<const Clip>> got;
 		auto load = [&](const std::string& path, const std::string& key)
@@ -103,9 +104,15 @@ namespace banana
 			auto own = rnds::themeFiles.sounds.find(n);
 			if (own != rnds::themeFiles.sounds.end() && own->second == "off") continue;
 			if (own != rnds::themeFiles.sounds.end() && load(own->second, n)) continue;
+			if (!home.empty() && load(home + "/" + n + ".wav", n)) continue;
 			auto base = got.find(std::string("base:") + n);
 			if (base != got.end()) got[n] = base->second;
 		}
+		// the home menu's tiles; without a sound of their own, the nearest of the above
+		static const char* const TILES[][2] = { { "pickup", "fav" }, { "drop", "select" }, { "folder", "select" } };
+		for (auto& t : TILES)
+			if (home.empty() || !load(home + "/" + t[0] + ".wav", t[0]))
+				if (auto near = got.find(t[1]); near != got.end()) got[t[0]] = near->second;
 		std::lock_guard<std::mutex> l(m);
 		clips.swap(got);
 	}
@@ -129,6 +136,20 @@ namespace banana
 			if (it == clips.end()) return;
 			queued = it->second;
 			closeAfterQueued = closeAfter;
+			if (closeAfter) musicWanted = false;
+		}
+		cv.notify_all();
+	}
+
+	void Sound::music(const std::string& path, float level, bool wanted)
+	{
+		wanted = wanted && !path.empty();
+		{
+			std::lock_guard<std::mutex> l(m);
+			if (musicWanted == wanted && musicLevel == level && musicPath == path) return;
+			musicPath = path;
+			musicLevel = level;
+			musicWanted = wanted;
 		}
 		cv.notify_all();
 	}
@@ -138,6 +159,7 @@ namespace banana
 		{
 			std::lock_guard<std::mutex> l(m);
 			closeNow = true;
+			musicWanted = false;
 			queued.reset();
 		}
 		cv.notify_all();
@@ -166,7 +188,9 @@ namespace banana
 		snd_pcm_t* pcm = nullptr;
 		int openRate = 0, openCh = 0;
 		std::vector<int16_t> silence;
-		auto closeDev = [&] { if (pcm) { snd_pcm_drop(pcm); snd_pcm_close(pcm); pcm = nullptr; } };
+		bool mixing = false;	// the device was opened for the music (48 kHz stereo): every block is mixed below
+		float level = 0;		// the music's gain now, on its way to what is wanted
+		auto closeDev = [&] { if (pcm) { snd_pcm_drop(pcm); snd_pcm_close(pcm); pcm = nullptr; } mixing = false; level = 0; };
 		// Where sound plays (speakers or headphones) is bananad's /run/banana/asound.conf, which it replaces when the
 		// jack changes. alsa-lib reads its configuration once per process (a file it loaded through a hook, as
 		// /etc/asound.conf is, isn't looked at again), so a change means: close, forget the configuration, open again.
@@ -188,22 +212,48 @@ namespace banana
 		const int TAIL = 15;
 		bool closing = false;	// release() asked while a sound played: the close once it has played out
 		auto lastSound = std::chrono::steady_clock::now();
+		// the music
+		const int BLOCK = 480;
+		Tune tune;
+		std::string tuneFrom;		// the file tune has, or the one that didn't open
+		auto retryAt = lastSound;	// the device didn't open, or was lost: the music tries again then
+		std::vector<int16_t> tuned((size_t)BLOCK * 2);
+		auto openDev = [&](int rate, int channels)
+		{
+			if (long long r = routeId(); r != routeLoaded) { snd_config_update_free_global(); routeLoaded = r; }
+			if (snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) < 0) { pcm = nullptr; return false; }
+			if (snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED, channels, rate, 1, 30000) < 0)
+			{
+				snd_pcm_close(pcm); pcm = nullptr; return false;
+			}
+			openRate = rate; openCh = channels;
+			silence.assign((size_t)(openRate / 100) * openCh, 0);
+			return true;
+		};
 		for (;;)
 		{
 			std::shared_ptr<const Clip> next;
+			std::string wantPath;
+			float wantLevel = 0;	// 0: no music now
 			{
 				std::unique_lock<std::mutex> l(m);
-				if (!pcm) cv.wait(l, [this] { return stop || closeNow || queued; });	// closed: nothing to do
+				if (!pcm)	// closed: nothing to do
+				{
+					auto due = [this] { return stop || closeNow || queued; };
+					if (!cv.wait_until(l, retryAt, due)) cv.wait(l, [&] { return due() || musicWanted; });
+				}
 				if (stop) break;
+				wantPath = musicPath;
+				if (musicWanted) wantLevel = musicLevel;
 				if (closeNow)	// a game is starting: the device closed, after the sound still playing (the chime)
 				{
-					if (pcm && (cur || under || tail > 0)) closing = true;
+					if (pcm && (cur || under || tail > 0 || level > 0)) closing = true;
 					else { closeDev(); cur = under = nullptr; tail = -1; closeAfter = closing = false; closeNow = false; continue; }
 				}
 				next = std::move(queued);
 				if (next) { closeAfter = closeAfterQueued; tail = -1; }
 			}
-			if (!next && !cur && !under && tail == 0)
+			if (!next && !cur && !under && tail == 0 && level <= 0)
 			{
 				closeDev();
 				tail = -1;
@@ -213,37 +263,76 @@ namespace banana
 				continue;
 			}
 			auto now = std::chrono::steady_clock::now();
+			if (wantLevel > 0 && !next && !cur && !under && tail < 0 && !mixing)	// the music's own stream
+			{
+				closeDev();
+				mixing = openDev(48000, 2);
+				if (!mixing) { retryAt = now + std::chrono::seconds(1); continue; }
+			}
+			if (level <= 0 && !cur && !under && tail < 0 && tuneFrom != wantPath)	// (between sounds: it reads the card)
+			{
+				tuneFrom = wantPath;
+				if (wantPath.empty()) tune.close();
+				else if (!tune.open(wantPath)) fprintf(stderr, "banana-ui: music: %s can't be played\n", wantPath.c_str());
+			}
 			if (next)
 			{
 				const Clip& c = *next;
+				const bool fits = mixing ? c.rate == 48000 && c.channels <= 2 : openRate == c.rate && openCh == c.channels;
 				// (only a launch's cue plays over the sound before it; any other cuts it, as a held direction's scroll must)
-				bool keep = closeAfter && cur && pcm && openRate == c.rate && openCh == c.channels;
+				bool keep = closeAfter && cur && pcm && fits;
 				if (keep) { under = cur; underAt = at; }
 				else under = nullptr;
-				if (pcm && (openRate != c.rate || openCh != c.channels)) closeDev();
-				if (!pcm)
-				{
-					if (long long r = routeId(); r != routeLoaded) { snd_config_update_free_global(); routeLoaded = r; }
-					if (snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) < 0) { pcm = nullptr; continue; }
-					if (snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED, c.channels, c.rate, 1, 30000) < 0)
-					{
-						snd_pcm_close(pcm); pcm = nullptr; continue;
-					}
-					openRate = c.rate; openCh = c.channels;
-					silence.assign((size_t)(openRate / 100) * openCh, 0);
-				}
+				if (pcm && !fits) closeDev();
+				if (!pcm && !openDev(c.rate, c.channels)) { retryAt = now + std::chrono::seconds(1); continue; }
 				cur = std::move(next);
 				at = 0;
 				lastSound = now;
 			}
-			else if (!cur && !under && now - lastSound >= QUIET) { closeDev(); continue; }
+			else if (!cur && !under && level <= 0 && wantLevel <= 0 && now - lastSound >= QUIET) { closeDev(); continue; }
 			// the jack changed while the stream runs (every 250 ms): the next sound opens where sound plays now
-			if (++routeCheck >= 25) { routeCheck = 0; if (routeId() != routeLoaded) { closeDev(); cur = under = nullptr; continue; } }
+			if (++routeCheck >= 25) { routeCheck = 0; if (routeId() != routeLoaded) { closeDev(); cur = under = nullptr; tail = -1; continue; } }
 			// the next 10 ms: the sound's, or silence
 			const int16_t* p = silence.data();
 			std::shared_ptr<const Clip> playing;	// keep the samples alive until snd_pcm_writei returns
 			snd_pcm_sframes_t frames = (snd_pcm_sframes_t)(silence.size() / openCh);
-			if (cur && !under)
+			if (mixing)
+			{
+				// up in a second, down in a tenth of one; another tune: down first, then the new one
+				const float to = tune.isOpen() && tuneFrom == wantPath ? wantLevel : 0, was = level;
+				level = to > level ? std::min(to, level + 0.01f) : std::max(to, level - 0.1f);
+				mixed.assign((size_t)BLOCK * 2, 0);
+				if (was > 0 || level > 0)
+				{
+					tune.read(tuned.data(), BLOCK);
+					for (int i = 0; i < BLOCK; i++)
+					{
+						const float g = was + (level - was) * i / BLOCK;
+						mixed[i * 2] = (int16_t)(tuned[i * 2] * g);
+						mixed[i * 2 + 1] = (int16_t)(tuned[i * 2 + 1] * g);
+					}
+					lastSound = now;
+				}
+				const float g = gain;
+				const bool sounding = cur || under;
+				auto add = [&](std::shared_ptr<const Clip>& c, size_t& a)
+				{
+					if (!c) return;
+					const int ch = c->channels;
+					const size_t total = c->pcm.size() / ch, k = std::min<size_t>(BLOCK, total - a);
+					const int16_t* s = c->pcm.data() + a * ch;
+					for (size_t i = 0; i < k * 2; i++)
+						mixed[i] = (int16_t)std::min(32767, std::max(-32768, mixed[i] + (int)(s[ch == 2 ? i : i / 2] * g)));
+					a += k;
+					if (a >= total) c = nullptr;
+				};
+				add(cur, at);
+				add(under, underAt);
+				if (sounding && !cur && !under) { lastSound = now; if (closeAfter || closing) tail = TAIL; }
+				else if (!sounding && tail > 0) tail--;
+				p = mixed.data();
+			}
+			else if (cur && !under)
 			{
 				size_t total = cur->pcm.size() / openCh;
 				frames = (snd_pcm_sframes_t)std::min<size_t>((size_t)frames, total - at);
@@ -283,7 +372,7 @@ namespace banana
 			while (frames > 0)
 			{
 				snd_pcm_sframes_t w = snd_pcm_writei(pcm, p, (snd_pcm_uframes_t)frames);	// blocks while the buffer is full
-				if (w < 0) { if (snd_pcm_recover(pcm, (int)w, 1) < 0) { closeDev(); cur = under = nullptr; break; } continue; }
+				if (w < 0) { if (snd_pcm_recover(pcm, (int)w, 1) < 0) { closeDev(); cur = under = nullptr; tail = -1; retryAt = now + std::chrono::seconds(1); break; } continue; }
 				frames -= w; p += w * openCh;
 			}
 		}

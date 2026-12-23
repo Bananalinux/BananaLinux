@@ -49,6 +49,8 @@ namespace banana
 		virtual bool takesPress() const { return false; }
 		// what is chosen now, a number that changes when it does (for the sound of a touch); -1: systemIndex and gameIndex say
 		virtual int choice() const { return -1; }
+		// a sound of the menu's own for what just happened (a tile picked up), once: "" none
+		virtual std::string takeSound() { return ""; }
 		// takeTapKey's "app" (start this app) and "options" (its game page): the game, in the library's current shelf
 		virtual int askedGame() const { return -1; }
 		// takeTapKey's "name": the name the folder being named has now, and the one typed for it

@@ -62,6 +62,23 @@ has "a game dragged out of a folder" "10 game:$G"; has "a game dragged out of a 
 places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 300 30; touchup 1 300 30; wait 300"
 has "a game let go on Take out" "8 game:$G"; hasnt "a game let go on Take out" "in:dir:1 $G"
 
+# Settings: A opens a setting's choices, A there takes one; the music has rows on the RG DDS only
+set_is() { grep -qxF "$2" "$HG/data/settings.conf" || bad "$1: no '$2' in the settings"; }
+places; export BANANA_BOARD=rgdds
+sed -i '/^menu_music/d' "$HG/data/settings.conf"
+run "press start; wait 400; row Sound menu_music; press a; $W; press up; $W; press a; $W; press down; press a; $W; press up; press a; $W"
+set_is "one up from the first tune, Under the Leaves" "menu_music = slow-peel"
+set_is "one down from the first volume, Quiet" "menu_music_volume = lowest"
+run "press start; wait 400; row Sound menu_music; press a; $W; press down; $W; press a; $W; press down; press a; $W; press down; press down; press down; press a; $W"
+set_is "a tune chosen from the list" "menu_music = under-the-leaves"
+set_is "the music's volume" "menu_music_volume = loud"
+run "press start; wait 400; row Sound menu_music; press a; $W; press down; $W; press b; $W"
+set_is "B in the choices" "menu_music = under-the-leaves"
+export BANANA_BOARD=rgds
+run "press start; wait 400; row Sound menu_music; press right; $W"
+set_is "no music rows on another handheld" "menu_music = under-the-leaves"
+unset BANANA_BOARD
+
 # the 3DS page is the first row of the first category here, and first in Other systems in the other themes
 export BANANA_RUN_AZAHAR=/bin/true
 run "press start; wait 400; press a; $W; press a; $W; press right; $W"

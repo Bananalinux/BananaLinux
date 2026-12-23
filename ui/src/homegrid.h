@@ -46,6 +46,7 @@ namespace banana
 		bool takesPress() const override;
 		int choice() const override { return mBoard * 100000 + (mHeld >= 0 ? 50000 : 0) + (mMenu.empty() ? 0 : 5000 * (mMenuAt + 1)) + cursor(); }
 		int askedGame() const override { return mAskGame; }
+		std::string takeSound() override { return std::exchange(mSound, {}); }
 		std::string askedName() const override;
 		void named(const std::string& name) override;
 
@@ -103,6 +104,7 @@ namespace banana
 		std::string mNaming;		// the folder being named ("": a new one, at mNameSlot)
 		int mNameSlot = 0;
 		std::vector<Glide> glides;
+		std::string mSound;		// takeSound's
 		bool mLifted = false, mMoved = false;	// the held tile came out of a system's folder; the finger has moved with it
 		static constexpr float GY_OUT = 82;	// above it: the bar that takes a held tile out of its folder
 		double glideAt = -1e9;

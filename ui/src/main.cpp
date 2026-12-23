@@ -2975,7 +2975,9 @@ int main(int argc, char** argv)
 	if (!speakereq::applySaved(o.data, speakereq::shareDir(o.assets)))
 		logf("speaker EQ: %s can't be written", speakereq::livePath().c_str());
 
-	Sound sound(o.assets + "/sounds");
+	// the home menu (theme "grid") has sounds of its own, and music
+	auto homeSounds = [&] { return settings["theme"] == "grid" ? o.assets + "/sounds/home" : std::string(); };
+	Sound sound(o.assets + "/sounds", homeSounds());
 	FrameStats fstat;
 	ClockBoost boost;
 	sound.enabled = settings["sounds"] != "off"; sound.gain = settings["sounds"] == "quiet" ? 0.4f : 1.0f;
@@ -3257,7 +3259,7 @@ int main(int argc, char** argv)
 			ui->setLog([](const std::string& m) { logf("%s", m.c_str()); });
 			worker.attach(uiPtr);
 			ui->setHome(sys);
-			sound.reload(o.assets + "/sounds");	// the new theme's sounds (a theme's own are only for that theme)
+			sound.reload(o.assets + "/sounds", homeSounds());	// the new theme's sounds (a theme's own are only for that theme)
 			sound.play("select");
 			break;
 		}
@@ -3426,7 +3428,8 @@ int main(int argc, char** argv)
 					settingsView.setVariant(settings["theme"]);
 					if (askedPage(k, lib, *ui, settingsView)) { s = "select"; rep.key = Key::NONE; dirty = true; }
 				}
-				if (s) sound.play(s);
+				if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);
+				else if (s) sound.play(s);
 			}
 			// a button the menu draws tapped (A, X, START or SELECT): as if pressed
 			Key key = tappedKey(k);
@@ -3531,7 +3534,8 @@ int main(int argc, char** argv)
 		if (ui->press(b))
 		{
 			dirty = true;
-			if (const char* s = soundOf(ev.key, before, ui->view())) sound.play(s);
+			if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);
+			else if (const char* s = soundOf(ev.key, before, ui->view())) sound.play(s);
 		}
 		if (openGroup(lib, *ui)) dirty = true;
 		if (fstat.on) logf("press %d: view %d sys %d game %d", (int)ev.key, (int)ui->view(), ui->systemIndex(), ui->gameIndex());
@@ -4237,7 +4241,7 @@ int main(int argc, char** argv)
 	}
 	bool charging = lib.power().charging;
 	int launchWatch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-	if (launchWatch >= 0 && inotify_add_watch(launchWatch, "/run/banana", IN_CLOSE_WRITE | IN_MOVED_TO) < 0)
+	if (launchWatch >= 0 && inotify_add_watch(launchWatch, "/run/banana", IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) < 0)
 	{
 		logf("launch file: can't watch /run/banana: %s", strerror(errno));
 		close(launchWatch);
@@ -4250,6 +4254,25 @@ int main(int argc, char** argv)
 	std::string launchLater;	// a launch file's game not in the library yet (the rescan after a copy), tried again until launchLaterUntil
 	double launchLaterUntil = 0;
 	bool wasTyping = false;
+	// the home menu's music: not while a game starts, nor with the screens dimmed or dark (bananad's /run/banana/dim and
+	// away, looked at when something there changes)
+	bool dimOrDark = false, lookAgain = true;
+	auto menuMusic = [&]
+	{
+		if (lookAgain)
+		{
+			lookAgain = false;
+			std::ifstream f("/run/banana/away");
+			double total = 0, since = 0;
+			f >> total >> since;
+			dimOrDark = since > 0 || access("/run/banana/dim", F_OK) == 0;
+		}
+		const std::string& tune = settings["menu_music"];
+		if (settings["theme"] != "grid" || tune.empty() || tune == "off") { sound.music("", 0, false); return; }
+		const std::string& v = settings["menu_music_volume"];
+		sound.music(o.assets + "/music/" + tune + ".ogg", v == "lowest" ? 0.16f : v == "quiet" ? 0.3f : v == "loud" ? 0.8f : 0.5f,
+			!dimOrDark && !gate.active() && gateGame < 0 && ui->view() != rnds::UI::LAUNCH);
+	};
 	while (!quit)
 	{
 		recordView(*ui, lib);	// (the recorder: the menu's screen when it changed)
@@ -4283,6 +4306,8 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			ui->update(now);
+			if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);	// (a finger held on a tile)
+			menuMusic();
 		}
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
@@ -4629,6 +4654,7 @@ int main(int argc, char** argv)
 				// (the loop's next pass looks for the launch file); banana-fetch's runner's word that a job finished: said over
 				// the top panel, whatever the menu shows (its progress is in a folder of its own, not watched)
 				alignas(inotify_event) char buf[1024];
+				lookAgain = true;	// (the music: dimmed, asleep)
 				for (ssize_t n; (n = read(launchWatch, buf, sizeof buf)) > 0;)
 					for (char* q = buf; q < buf + n;)
 					{
@@ -4685,6 +4711,7 @@ int main(int argc, char** argv)
 	if (shuttingDown && disp.isOpen() && settings["splash"] != "off" && nowMs() - gameEnded > 2000)
 	{
 		logf("shutdown animation");
+		sound.music("", 0, false);
 		playOutro(disp, be, o, variant, sound);
 	}
 	return 0;

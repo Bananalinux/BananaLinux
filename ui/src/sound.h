@@ -8,6 +8,9 @@
 // any other new sound cuts the one playing.
 // The theme's sounds are loaded again when the theme changes (reload); the intro and the outro always play the menu's
 // own sounds (playBase), whichever theme is chosen.
+// The home menu's music (music()) is one more voice on the same stream: with it wanted the device opens at 48 kHz
+// stereo and everything is mixed, so a cue never cuts it. It fades in and out, keeps its place while a game runs, and
+// doesn't follow `enabled` (the menu sounds' switch).
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -23,11 +26,15 @@ namespace banana
 	class Sound
 	{
 	public:
-		explicit Sound(const std::string& dir);
+		explicit Sound(const std::string& dir, const std::string& own = "");
 		~Sound();
 		void play(const std::string& name, bool closeAfter = false);	// closeAfter: the device closed once it has played
 		void playBase(const std::string& name) { play("base:" + name); }	// the menu's own sound, not the theme's
-		void reload(const std::string& dir);	// the theme's sounds again (rnds::themeFiles: the theme changed)
+		// the theme's sounds again (rnds::themeFiles: the theme changed); own: a folder with a built-in theme's own
+		void reload(const std::string& dir, const std::string& own = "");
+		// the music: its .ogg ("": none), its level, and whether it should be heard now. Called at every turn of the
+		// menu's loop; a launch's last cue and release() end it until the next call
+		void music(const std::string& path, float level, bool wanted);
 		// close the device now (a game is starting); wait: until it is closed, else the close goes on in the sound thread
 		// (a game opening the device meanwhile waits in the kernel for it, while everything before its open goes on)
 		void release(bool wait = true);
@@ -42,6 +49,9 @@ namespace banana
 		std::condition_variable cv;
 		std::shared_ptr<const Clip> queued;
 		bool stop = false, closeNow = false, closeAfterQueued = false;
+		std::string musicPath;
+		float musicLevel = 0;
+		bool musicWanted = false;
 		void run();
 	};
 }

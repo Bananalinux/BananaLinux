@@ -618,6 +618,7 @@ namespace banana
 			if (dirSlot >= (int)dirs[mDir].at.size()) dirSlot = 0;
 			folderSlot = homeSlot;
 			folderAt = bannerAt = now; folderOpening = true;
+			mSound = "folder";
 			snap();
 			return true;
 		}
@@ -631,7 +632,7 @@ namespace banana
 		}
 		int g = src->openLibrary(mSys);
 		if (tiles[i].kind == APP) startLaunch(g);
-		else showGames(g);
+		else { showGames(g); mSound = "folder"; }
 		return true;
 	}
 
@@ -686,6 +687,7 @@ namespace banana
 			mHeld = i;
 			mHeldId = tiles[i].id;
 		}
+		mSound = "pickup";
 		mFinger = finger;
 		mLifted = lifted; mMoved = false;
 		edgeAt = -1;
@@ -727,6 +729,7 @@ namespace banana
 		const Rect from = heldAt();
 		int at = 0;
 		Dir* d = holder(id, &at);
+		mSound = "drop";
 		if (!keep) letGo();
 		else if (mBoard == ON_DIR)
 		{

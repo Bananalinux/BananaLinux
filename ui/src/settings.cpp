@@ -635,6 +635,14 @@ namespace banana
 			add(SO, "music", "Menu sounds", "The menu's clicks, and the cartridge sound when a game starts.", menu, "sounds",
 				{ "Normal", "Quiet", "Off" }, { "on", "quiet", "off" });
 			hint({ "The menu plays its sounds.", "The menu's sounds, softer than the games.", "The menu is silent. Games keep their sound." });
+			if (board_() == "rgdds")
+			{
+				add(SO, "music", "Menu music", "A quiet tune in the Home Menu theme. It stops for games and sleep.", menu, "menu_music",
+					{ "Off", "Slow Peel", "Under the Leaves", "Pocket Sunshine" }, { "off", "slow-peel", "under-the-leaves", "pocket-sunshine" });
+				hint({ "No music.", "Slow and warm.", "Calm and airy.", "Bright and playful." });
+				add(SO, "music", "Music volume", "Changes only the menu music. Games and menu sounds stay as they are.", menu, "menu_music_volume",
+					{ "Very quiet", "Quiet", "Normal", "Loud" }, { "lowest", "quiet", "normal", "loud" });
+			}
 			add(SO, "music", "Speaker EQ", "Evens out the speakers. Headphones stay as they are.", "", "speaker_eq_page", {}, {}, Item::PAGE);
 		}
 		add(D, "picture", "Home row", "Which systems are on it, where the apps go, and whether it goes round.", "", "home_row", {}, {}, Item::PAGE);
@@ -1368,7 +1376,7 @@ namespace banana
 			{ "Home row", { "Shown systems", "Arcade systems", "Apps", "Endless row" } },
 			{ "Theme options", { "Accent colour", "Text on accent", "Game pictures", "Motion", "Reset theme options" } },
 			{ "Screens", { "Top brightness", "Bottom brightness", "Screen colours" } },
-			{ "Sound", { "Volume", "Menu sounds", "Speaker EQ" } },
+			{ "Sound", { "Volume", "Menu sounds", "Menu music", "Music volume", "Speaker EQ" } },
 			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server", "Network" } },
 			{ "Sleep & power", { "Sleep when idle", "Closing the lid", "Dim when idle", "Power off after sleeping", "Waking up", "LEDs" } },
 			// (the two rows main gained since: the RetroAchievements account and Apps in play time)
