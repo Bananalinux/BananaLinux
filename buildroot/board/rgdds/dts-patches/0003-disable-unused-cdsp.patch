@@ -1,0 +1,15 @@
+--- a/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
++++ b/arch/arm64/boot/dts/qcom/sm7675-anbernic-rg-dds.dts
+@@ -1302,10 +1302,11 @@
+ 	status = "okay";
+ };
+ 
++/* Nothing in BananaOS uses the compute DSP, and it costs battery in suspend. Anbernic's Android keeps it off too. */
+ &remoteproc_cdsp {
+ 	firmware-name = "qcom/sm7675/anbernic/rgdds/cdsp.mbn",
+ 			"qcom/sm7675/anbernic/rgdds/cdsp_dtb.mbn";
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &remoteproc_wpss {
