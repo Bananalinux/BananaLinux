@@ -507,6 +507,13 @@ MON=$(sed -n '/^video_monitor_index = "\([0-9]\)"/{s//\1/;h};${x;p}' $CFG)
 # general one (Other systems > Screen, retroarch.cfg's). With the game panel banana-ui lent the right one already
 SMON=${MON:-2}
 case $BANANA_SYSTEM in ?*) case $(own ra_screen) in top) SMON=2 ;; bottom) SMON=1 ;; esac ;; esac
+# RetroArch's own number for that screen: the RG DDS's connectors are the other way round (1 the top), and its panels
+# are mounted on their side, which RetroArch doesn't know (banana-turnshim.so turns its picture)
+RMON=$SMON
+if [ "$(cat /etc/banana/board 2>/dev/null)" = rgdds ]; then
+    case $SMON in 2) RMON=1 ;; *) RMON=2 ;; esac
+    PRE=/usr/lib/banana/banana-turnshim.so
+fi
 if [ -n "$BANANA_DRM_LEASE_FD" ]; then
     # the game panel (banana-ui keeps the other panel): RetroArch draws on the panel it was lent (a DRM lease, its
     # only connector, so monitor 1, through banana-leaseshim.so), takes banana-ui's tiles as commands on its stdin,
@@ -520,7 +527,7 @@ if [ -n "$BANANA_DRM_LEASE_FD" ]; then
     # the Pokemon companion (Settings > Other systems): RetroArch's stdout, where it answers the panel's
     # READ_CORE_MEMORY commands, into the pipe banana-ui reads (its log goes to the file above, not there)
     if [ -n "$BANANA_RA_OUT" ] && [ -p "$BANANA_RA_OUT" ]; then exec 4>"$BANANA_RA_OUT"; else exec 4>&1; fi
-    PRE=/usr/lib/banana/banana-leaseshim.so
+    PRE=/usr/lib/banana/banana-leaseshim.so${PRE:+:$PRE}
     ra --config $CFG --appendconfig "$L|$RA$BA$SA$RBA" --verbose \
         --log-file /run/banana/retroarch.log < "${BANANA_RA_CMD:-/dev/null}" >&4 &
     P=$!
@@ -535,7 +542,7 @@ else
     rm -f $FIFO; mkfifo -m 600 $FIFO && exec 3<>$FIFO
     L=/run/banana/retroarch-stdin.cfg
     printf 'stdin_cmd_enable = "true"\n' > $L
-    [ "$SMON" != "${MON:-2}" ] && echo "video_monitor_index = \"$SMON\"" >> $L
+    [ "$RMON" != "${MON:-2}" ] && echo "video_monitor_index = \"$RMON\"" >> $L
     [ $ONCE = 1 ] && echo 'savestate_auto_load = "true"' >> $L
     [ -n "$GBASAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $GBASAVE >> $L
     ra --config $CFG --appendconfig "$L|$RA$BA$SA$RBA" < $FIFO &
@@ -576,7 +583,7 @@ if [ -n "$BANANA_DRM_LEASE_FD" ]; then
 else
     exec 3>&-; rm -f $FIFO
     fix stdin_cmd_enable false
-    [ "$SMON" != "${MON:-2}" ] && fix video_monitor_index ${MON:-2}
+    [ "$RMON" != "${MON:-2}" ] && fix video_monitor_index ${MON:-2}
     one_panel_restore
 fi
 [ -n "$fix_d" ] && sed -i "$fix_d" $CFG && printf '%s' "$fix_l" >> $CFG

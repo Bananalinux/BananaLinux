@@ -1005,6 +1005,7 @@ while [ $# -gt 0 ]; do case $1 in --config) C=$2; shift ;; --appendconfig) A=$2;
 all() { cat "$C"; echo "$A" | tr '|' '\n' | while read -r f; do [ -f "$f" ] && cat "$f"; done; }
 v() { all | sed -n "s/^$1 = \"\(.*\)\"/\1/p" | tail -n 1; }
 echo "$(v savefile_directory) $(v state_slot)" > "$RA_SEEN"
+echo "$(v video_monitor_index) ${LD_PRELOAD##*/}" > "$RA_SEEN.screen"
 { all; printf '%s' "$RA_SET"; } | awk -F' = ' 'NF > 1 { if (!($1 in v)) k[n++] = $1; v[$1] = $0 } END { for (i = 0; i < n; i++) print v[k[i]] }' > "$C.ra" && mv "$C.ra" "$C"
 # the cut: rr kills the launcher on this marker, as a shutdown's KILL does, while the sleep keeps this process alive
 # (never a pid guessed here: $PPID is the caller's shell when a shell in between execs)
@@ -1055,6 +1056,14 @@ RA_SET='state_slot = "-1"' RA_CUT=1 rr snes snes9x Mario.sfc >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "5" "a slot picked in RetroArch since is the one put back"
 rm -f "$RR/data/retroarch/.banana-state-slot"; sed -i 's/^state_slot = .*/state_slot = "-1"/' "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "0" "a card left at -1 before this (no slot kept): 0, RetroArch's first"
+# the screen RetroArch is given, on each board: "<its monitor number> <the library it starts with>, <the setting after>"
+rrscreen() { echo "$1" > "$RR/etc/board"; echo "ra_screen.snes = $2" > "$RR/data/banana/settings.conf"
+    rr snes snes9x Mario.sfc >/dev/null; echo "$(cat "$RR/seen.screen"), $(rcfg video_monitor_index)"; }
+check "$(rrscreen rgds top)" "2 , 2" "the RG DS, top screen: RetroArch's monitor 2, nothing preloaded"
+check "$(rrscreen rgds bottom)" "1 , 2" "... bottom: monitor 1, the setting back after"
+check "$(rrscreen rgdds top)" "1 banana-turnshim.so, 2" "the RG DDS, top screen: monitor 1, its picture turned, the setting back after"
+check "$(rrscreen rgdds bottom)" "2 banana-turnshim.so, 2" "... bottom: monitor 2"
+rm -f "$RR/etc/board"
 echo "run-ps1: three swapchain images for PCSX-ReARMed (R111); the two the other systems get stay"
 # run-ps1 with its paths in a made-up root; run-retroarch is a stand-in that says it was handed over to
 P1="$T/ps1"; mkdir -p "$P1/lib" "$P1/bin" "$P1/root/config/PCSX-ReARMed" "$P1/root/config/Snes9x"
