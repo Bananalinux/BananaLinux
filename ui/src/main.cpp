@@ -37,6 +37,7 @@
 #include "vkbd.h"
 #include "colors.h"
 #include "zip.h"
+#include "buzz.h"
 #include "sound.h"
 #include "menu.h"
 #include "carts.h"
@@ -3307,6 +3308,16 @@ int main(int argc, char** argv)
 
 	ResumeLater resumeLater;	// (Power off after sleeping's game on the second card: resumeAfterPoweroff)
 	std::function<void(const InputEvent&)> handleAgain;	// (handle, for a tapped button the menu hands back)
+	// the home menu's own sound for what just happened, and the tap under the fingers with a tile picked up or put down
+	Buzz buzz;
+	auto homeCue = [&]
+	{
+		const std::string own = ui->takeSound();
+		if (own.empty()) return false;
+		sound.play(own);
+		if ((own == "pickup" || own == "drop") && settings["menu_vibration"] != "off") buzz.play(own == "pickup" ? Buzz::PICKUP : Buzz::DROP);
+		return true;
+	};
 	auto handle = [&](const InputEvent& ev)
 	{
 		// (the bottom screen's idle dim is a game-panel thing only, so its touch handling is in gamePanel's own sink)
@@ -3428,8 +3439,7 @@ int main(int argc, char** argv)
 					settingsView.setVariant(settings["theme"]);
 					if (askedPage(k, lib, *ui, settingsView)) { s = "select"; rep.key = Key::NONE; dirty = true; }
 				}
-				if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);
-				else if (s) sound.play(s);
+				if (!homeCue() && s) sound.play(s);
 			}
 			// a button the menu draws tapped (A, X, START or SELECT): as if pressed
 			Key key = tappedKey(k);
@@ -3534,8 +3544,8 @@ int main(int argc, char** argv)
 		if (ui->press(b))
 		{
 			dirty = true;
-			if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);
-			else if (const char* s = soundOf(ev.key, before, ui->view())) sound.play(s);
+			if (!homeCue())
+				if (const char* s = soundOf(ev.key, before, ui->view())) sound.play(s);
 		}
 		if (openGroup(lib, *ui)) dirty = true;
 		if (fstat.on) logf("press %d: view %d sys %d game %d", (int)ev.key, (int)ui->view(), ui->systemIndex(), ui->gameIndex());
@@ -4306,7 +4316,7 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			ui->update(now);
-			if (std::string own = ui->takeSound(); !own.empty()) sound.play(own);	// (a finger held on a tile)
+			homeCue();	// (a finger held on a tile)
 			menuMusic();
 		}
 		{

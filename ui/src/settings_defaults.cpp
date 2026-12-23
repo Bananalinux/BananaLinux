@@ -73,6 +73,7 @@ namespace banana
 			{ "sounds", "on", ENUM, SOUNDS, 0, 0 },
 			{ "menu_music", "under-the-leaves", ENUM, MENU_MUSIC, 0, 0 },
 			{ "menu_music_volume", "quiet", ENUM, MUSIC_VOLUME, 0, 0 },
+			{ "menu_vibration", "on", ENUM, ON_OFF, 0, 0 },
 			{ "speaker_eq", "on", ENUM, ON_OFF, 0, 0 },
 			{ "speaker_eq_profile", "tuned", TEXT, nullptr, 0, 0 },
 			{ "speaker_eq_bands", "0,0,0,0,0,0,0", TEXT, nullptr, 0, 0 },
