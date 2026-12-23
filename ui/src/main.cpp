@@ -40,6 +40,7 @@
 #include "sound.h"
 #include "menu.h"
 #include "carts.h"
+#include "homegrid.h"
 #include "layout.h"
 #include "nas.h"
 #include "gamesync.h"
@@ -1311,11 +1312,18 @@ struct ContentFrames
 };
 static ContentFrames gContent;
 
+// the button a tap in the menu stands for (Menu::takeTapKey)
+static Key tappedKey(const std::string& k)
+{
+	return k == "a" ? Key::A : k == "x" ? Key::X : k == "start" ? Key::START : k == "select" ? Key::SELECT : Key::NONE;
+}
+
 static int runHeadless(const Options& o, Host& lib, const std::string& variant, const std::string& theme)
 {
 	SoftBackend be(o.topW > 0 ? o.topW : o.w, o.w, o.h);
 	std::string layout = themePath(theme);
 	std::unique_ptr<Menu> uiPtr(theme == "carts" ? (Menu*)new CartMenu(&lib, &be, o.banana + "/fonts", o.h / 480.0f)
+		: theme == "grid" ? (Menu*)new HomeGrid(&lib, &be, o.assets + "/fonts", o.data + "/home-grid.conf", o.h / 480.0f)
 		: isLayoutTheme(layout) ? (Menu*)new LayoutMenu(&lib, &be, layout, o.h / 480.0f, o.assets + "/fonts", o.banana + "/fonts")
 		: new RndsMenu(&lib, &be, o.assets, o.h / 480.0f, variant));
 	Menu& ui = *uiPtr;
@@ -1535,6 +1543,16 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (it == keys.end()) { logf("unknown button %s", b.c_str()); return 2; }
 			if (low.hide(now)) logf("press %s: notice hidden", b.c_str());
 			if (gate.active()) { gate.press(it->second == Key::B ? 'b' : it->second == Key::A ? 'a' : it->second == Key::X ? 'x' : 0); gamePlays(); continue; }
+			rnds::UI::Button own;
+			if (!settings.isOpen() && ui.takesPress() && uiButton(it->second, own))
+			{
+				logf("press %s: the menu's own, %s", b.c_str(), ui.press(own) ? "used" : "unused");
+				std::string tk = ui.takeTapKey();
+				if (!tk.empty()) logf("press: key %s", tk.c_str());
+				if (tk == "select") settings.openSearch(lib.searchQuery());
+				else if (tk == "start") settings.open();
+				continue;
+			}
 			// (as the handheld's own loop: no search and no settings while a game is being started, and X only on a game
 			// that is there - a search with no result has none; a script that did either crashed the test run)
 			if (!settings.isOpen() && ui.view() == rnds::UI::LAUNCH && (it->second == Key::SELECT || it->second == Key::START)) { logf("press %s: ignored (launching)", b.c_str()); continue; }
@@ -1762,6 +1780,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				if (!tk.empty()) logf("touch: key %s", tk.c_str());
 				if (tk == "select") settings.openSearch(lib.searchQuery());
 				else if (tk == "start") settings.open();
+				else if (tk == "a" && !(ui.view() == rnds::UI::HOME && openPage(settings, internalPage(lib.shelf(ui.systemIndex()).def)))) ui.press(rnds::UI::A);
 			}
 		}
 		else if (op == "touchdown" || op == "touchmove" || op == "touchup")
@@ -2941,6 +2960,7 @@ int main(int argc, char** argv)
 	auto makeMenu = [&](const std::string& theme, float sc) -> Menu*
 	{
 		if (theme == "carts") return new CartMenu(&lib, &be, o.banana + "/fonts", sc);
+		if (theme == "grid") { applyTheme(theme, settings["accent"]); return new HomeGrid(&lib, &be, o.assets + "/fonts", o.data + "/home-grid.conf", sc); }
 		std::string layout = themePath(theme);
 		if (isLayoutTheme(layout)) { applyTheme(theme, settings["accent"]); return new LayoutMenu(&lib, &be, layout, sc, o.assets + "/fonts", o.banana + "/fonts"); }
 		return new RndsMenu(&lib, &be, o.assets, sc, applyTheme(theme, settings["accent"]) == "light" ? "light" : "dark");
@@ -3369,12 +3389,40 @@ int main(int argc, char** argv)
 				if (s && before == rnds::UI::HOME && ui->view() == rnds::UI::LAUNCH && at >= 0 && at < lib.systemCount() && !internalPage(lib.shelf(at).def).empty()) s = "select";
 				if (s) sound.play(s);
 			}
-			// a layout theme's X, START or SELECT button tapped: as if pressed
-			Key key = k == "x" ? Key::X : k == "start" ? Key::START : k == "select" ? Key::SELECT : Key::NONE;
+			// a button the menu draws tapped (A, X, START or SELECT): as if pressed
+			Key key = tappedKey(k);
 			if (key != Key::NONE && handleAgain) { InputEvent p; p.type = InputEvent::PRESS; p.key = key; p.t = ev.t; handleAgain(p); }
 			return;
 		}
 		if (ev.type == InputEvent::RELEASE) { if (rep.key == ev.key) rep.key = Key::NONE; return; }
+		rnds::UI::Button own;
+		if (ev.type == InputEvent::PRESS && uiButton(ev.key, own))
+		{
+			// (a tile being moved, a shortcut chosen: none of the host's own meanings for the button)
+			std::string k;
+			{
+				std::lock_guard<std::mutex> l(worker.uiLock);
+				if (ui->takesPress())
+				{
+					ui->update(nowMs());
+					if (ui->press(own))
+					{
+						dirty = true;
+						k = ui->takeTapKey();
+						if (k.empty()) sound.play(ev.key == Key::A || ev.key == Key::Y ? "select" : ev.key == Key::B ? "back" : "scroll");
+					}
+					const bool moves = ev.key == Key::LEFT || ev.key == Key::RIGHT || ev.key == Key::UP || ev.key == Key::DOWN || ev.key == Key::L || ev.key == Key::R;
+					rep.key = moves ? ev.key : Key::NONE;
+					rep.since = rep.last = nowMs();
+					if (k.empty()) return;
+				}
+			}
+			if (Key key = tappedKey(k); key != Key::NONE)
+			{
+				if (handleAgain) { InputEvent p; p.type = InputEvent::PRESS; p.key = key; p.t = ev.t; handleAgain(p); }
+				return;
+			}
+		}
 		if (ev.type == InputEvent::PRESS && ev.key == Key::A)
 		{
 			// A on an app in the Apps tile's list: straight in, no game's ready screen (the main loop opens its page, or
@@ -4263,9 +4311,9 @@ int main(int argc, char** argv)
 			if (!page.empty())
 			{
 				// an internal page's entry launched (a touch, the Carts and layout themes): its page, the shelf behind it
-				// on the tile
+				// on the tile (the home grid keeps the Apps folder open, as after an app that ran)
 				std::lock_guard<std::mutex> l(worker.uiLock);
-				ui->setHome(lib.currentShelf());
+				if (settings["theme"] != "grid" || !lib.shelf(lib.currentShelf()).apps) ui->setHome(lib.currentShelf());
 				settingsView.setVariant(settings["theme"]);
 				if (openPage(settingsView, page)) { rep.key = Key::NONE; dirty = true; }
 				else logf("launch: no page %s", page.c_str());

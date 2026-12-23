@@ -44,6 +44,9 @@ namespace banana
 		virtual bool ownLocking() const { return false; }
 		// a tapped button the host handles itself (a layout theme's "x", "start", "select"), once: "" none
 		virtual std::string takeTapKey() { return ""; }
+		// the next button is the menu's own whatever it is on (a tile being moved, a shortcut chosen): the host opens
+		// nothing of its own on it
+		virtual bool takesPress() const { return false; }
 	};
 
 	// ROCKNIXDS Pixel's engine, the Dark and Light themes
