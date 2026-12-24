@@ -592,8 +592,8 @@
       "players": "1",
       "releasedate": "20261117T000000",
       "accent": "#d2463c",
-      "summary": "Plays 3DS games rebuilt for the handheld on a PC: the program behind the Nintendo 3DS shelf.",
-      "description": "Pocket Native plays Nintendo 3DS games that its kit has rebuilt, on a PC, into programs made for this handheld: no emulated CPU, so games like Pokémon X/Y run here. It comes with BananaOS: install it here to get the newest version. No games come with it. On a Windows or Linux PC, get the kit from github.com/whovian64/pocket-native (its START_HERE guide), drop your own game dumps on Build a game, and copy the Pocket Native folder it makes as it is into roms/3ds on the card (the banana share's roms\\3ds folder): the games are on the Nintendo 3DS shelf, both screens, the bottom one touchable. Each game builds its shaders the first time it starts, so that start is slow. Your saves and settings stay in the card's Pocket Native folder. Made by whovian64, a fork of fearkov's Zakuro (free software, MIT); the Store follows its releases.",
+      "summary": "Your own 3DS games, rebuilt for the handheld: right on it, or on a PC.",
+      "description": "Pocket Native plays Nintendo 3DS games rebuilt from your own dumps into programs made for this handheld: no emulated CPU, so games like Pokémon X/Y run here. No games come with it. Put your dumps in roms/3ds on the card (the banana share's roms\\3ds folder), open Pocket Native on the Nintendo 3DS shelf and add them there. Or build them on a Windows or Linux PC with the kit from github.com/whovian64/pocket-native and copy the Pocket Native folder it makes into roms/3ds. The games are on the Nintendo 3DS shelf, both screens, the bottom one touchable. Each game builds its shaders once, after you add it or the first time it starts, and that takes a while. Installing or updating it here also moves the games and saves of any older version into its new folders. Removing it leaves your games and saves in the card's Pocket Native folder, and the app too while there are games. Made by whovian64, a fork of fearkov's Zakuro (free software, MIT, its multiplayer code GPL-3.0-or-later); the Store follows its releases.",
       "icon": "apps/pocketnative/icon.png",
       "screenshots": [
         "apps/pocketnative/screen.png"
@@ -608,21 +608,19 @@
       "release": {
         "github": "whovian64/pocket-native",
         "tag_prefix": "v",
-        "asset": "pocket-native-kit-{version}.zip"
+        "asset": "pocket-native-handheld-{version}-aarch64.zip"
       },
       "package": {
         "root": ".",
         "dest": "/storage/.config/rocknixds/pocketnative",
         "check": "pocket-native",
         "setup": [
-          "/bin/sh",
-          "-c",
-          "set -eu; pkg=$1 dest=$2 ver=$3; src=\"$pkg/pocket-native-kit-$ver\"; [ -d \"$src\" ] || src=$pkg; [ -f \"$src/bin/aarch64/pocket-native\" ] && [ -f \"$src/scripts/device/power.sh\" ] && [ -d \"$src/titles\" ] || { echo 'Package incomplete'; exit 1; }; new=\"$dest.new\" old=\"$dest.old\"; rm -rf \"$new\" \"$old\"; trap 'rm -rf \"$new\"' EXIT; mkdir -p \"$new/titles\"; cp \"$src/bin/aarch64/pocket-native\" \"$new/pocket-native\"; cp \"$src/scripts/device/power.sh\" \"$new/power.sh\"; for p in \"$src\"/titles/*/profile.toml; do [ -f \"$p\" ] || continue; tid=${p%/*}; tid=${tid##*/}; mkdir -p \"$new/titles/$tid\"; cp \"$p\" \"$new/titles/$tid/profile.toml\"; done; for f in bin/aarch64/THIRD_PARTY_LICENSES.txt LICENSE CREDITS.md assets/fonts/OFL.txt; do [ ! -f \"$src/$f\" ] || cp \"$src/$f\" \"$new/\"; done; printf '%s\\n' \"$ver\" > \"$new/VERSION\"; chmod 0755 \"$new/pocket-native\" \"$new/power.sh\"; if [ -d \"$dest\" ]; then mv \"$dest\" \"$old\"; if ! mv \"$new\" \"$dest\"; then mv \"$old\" \"$dest\" 2>/dev/null || true; exit 1; fi; rm -rf \"$old\"; else mv \"$new\" \"$dest\"; fi; trap - EXIT",
-          "sh",
+          "/bin/bash",
+          "{package}/Pocket Native/engine/store",
           "{package}",
-          "{dest}",
-          "{version}"
-        ]
+          "{dest}"
+        ],
+        "pre_remove": "remove"
       }
     },
     {
