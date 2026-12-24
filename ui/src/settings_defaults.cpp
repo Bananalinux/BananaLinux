@@ -30,6 +30,7 @@ namespace banana
 		const char* const SOUNDS[] = { "on", "quiet", "off", nullptr };
 		const char* const MENU_MUSIC[] = { "off", "slow-peel", "under-the-leaves", "pocket-sunshine", nullptr };
 		const char* const MUSIC_VOLUME[] = { "lowest", "quiet", "normal", "loud", nullptr };
+		const char* const GHOSTING[] = { "off", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100", "110", "120", nullptr };
 		const char* const DS_CART_ART[] = { "box", "icon", nullptr };
 		const char* const ALL_CHOSEN[] = { "all", "chosen", nullptr };
 		const char* const BSHARE_RECEIVE[] = { "off", "ask", "auto", nullptr };
@@ -83,6 +84,7 @@ namespace banana
 			{ "home_endless", "on", ENUM, ON_OFF, 0, 0 },
 			{ "apps_tile", "on", ENUM, ON_OFF, 0, 0 },
 			{ "splash", "on", ENUM, ON_OFF, 0, 0 },
+			{ "ghosting", "off", ENUM, GHOSTING, 0, 0 },
 			{ "arcade_tile", "on", ENUM, ON_OFF, 0, 0 },
 			{ "bottom_idle_mode", "dim", ENUM, IDLE, 0, 0 },
 			{ "bottom_idle_seconds", "30", INTEGER, nullptr, 0, 3600 },

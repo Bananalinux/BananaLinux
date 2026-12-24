@@ -60,6 +60,13 @@ start "$game"
 check "$(value driver)$(env_of LD_LIBRARY_PATH)" system "no A22 on the image: the system's driver"
 check "$(cksum < "$ini")" "$sum" "Azahar's own configuration isn't touched"
 
+for set in "off:" "50:50" "junk:"; do
+    printf '# ghosting: off, or 10 to 120\nghosting = %s\n' "${set%%:*}" > "$T/data/banana/settings.conf"
+    start "$game"
+    check "$(value ghosting)" "${set#*:}" "Less ghosting ${set%%:*}"
+done
+check "$(env_of BANANA_SETTINGS_CONF)" "$T/data/banana/settings.conf" "the in-game menu keeps it in settings.conf"
+
 save=$T/data/saves/azahar/data/azahar-emu/sdmc/save
 mkdir -p "${save%/*}" "$T/data/saves/azahar/data/azahar-emu/shaders/vulkan"
 : > "$save"; : > "$T/data/saves/azahar/cache/mesa/x"

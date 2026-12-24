@@ -624,6 +624,21 @@ namespace banana
 				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
 			add(SC, "picture", "Bottom brightness", "How bright the bottom screen is. F + volume changes both screens, in games too.", "", "bottom",
 				{ "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }, { "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" }, Item::BRIGHTNESS);
+			if (board_() == "rgdds")
+			{
+				// (run-azahar hands it to Azahar RF, whose in-game menu writes the same key)
+				std::vector<std::string> names = { "Off" }, values = { "off" }, hints = { "The picture goes to the screens as it is." };
+				for (int s = 10; s <= 120; s += 10)
+				{
+					values.push_back(std::to_string(s));
+					names.push_back(values.back() + "%");
+					hints.push_back(s < 50 ? "A light touch." : s == 50 ? "Recommended: start here, then adjust to your screens."
+						: s <= 80 ? "Stronger, for a screen that still smears." : "Very strong. Moving edges may glow.");
+				}
+				add(SC, "picture", "Less ghosting", "Sharpens what moves, as these screens change slowly. For now in 3DS games with the Vulkan renderer.", menu, "ghosting",
+					names, values);
+				hint(hints);
+			}
 			add(SC, "picture", "Screen colours", "", "", "colors", {}, {}, Item::PAGE);
 		}
 		add(D, "music", "Sound", "The volume, the menu's sounds and the speakers' EQ.", "", "sound_page", {}, {}, Item::PAGE);
@@ -1377,7 +1392,7 @@ namespace banana
 			{ "Look & sound", { "Theme", "Theme options", "Home row", "Scrape artworks", "Screens", "Sound", "Clock", "Date", "Battery", "Boot animation" } },
 			{ "Home row", { "Shown systems", "Arcade systems", "Apps", "Endless row" } },
 			{ "Theme options", { "Accent colour", "Text on accent", "Game pictures", "Motion", "Reset theme options" } },
-			{ "Screens", { "Top brightness", "Bottom brightness", "Screen colours" } },
+			{ "Screens", { "Top brightness", "Bottom brightness", "Less ghosting", "Screen colours" } },
 			{ "Sound", { "Volume", "Menu sounds", "Menu music", "Music volume", "Vibration", "Speaker EQ" } },
 			{ "Network", { "Wi-Fi", "Bluetooth", "File sharing", "Home server", "Network" } },
 			{ "Sleep & power", { "Sleep when idle", "Closing the lid", "Dim when idle", "Power off after sleeping", "Waking up", "LEDs" } },

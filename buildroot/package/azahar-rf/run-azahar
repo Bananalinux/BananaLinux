@@ -18,8 +18,12 @@ mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$MESA_SHADER_CACHE_DIR" "$
 # BananaOS's 3DS settings: 3ds.conf, then this game's own values over it (the last line of a key counts). Azahar reads
 # the result on top of its own configuration and never saves it there. A key in neither file stays as Azahar has it.
 S=$R/data/banana
+# Look & sound > Screens > Less ghosting is every game's: from settings.conf, where the in-game menu keeps it too.
 export BANANA_3DS_CONF=$R/run/banana/azahar.conf BANANA_3DS_SAVE=$S/3ds-per-game- BANANA_3DS_GAME="3ds/${1##*/}"
+export BANANA_SETTINGS_CONF=$S/settings.conf
 {
+    [ ! -f "$BANANA_SETTINGS_CONF" ] || awk '$1 == "ghosting" && $2 == "=" { v = $3 }
+        END { if (v ~ /^[0-9]+$/) print "ghosting = " v }' "$BANANA_SETTINGS_CONF"
     [ ! -f "$S/3ds.conf" ] || { cat "$S/3ds.conf"; echo; }
     for file in "$BANANA_3DS_SAVE"*.conf; do
         [ -f "$file" ] || continue
