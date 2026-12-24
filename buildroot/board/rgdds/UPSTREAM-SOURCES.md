@@ -14,8 +14,10 @@ below; no ROCKNIX userspace is required at runtime.
 - Each patch keeps its own header: author, `Signed-off-by`, upstream commit reference
   and `GPL-2.0` (or the license it states). Those notices are the attribution and must
   not be stripped when a patch is rebased or dropped.
-- The `9001-*` .. `9007-*` patches are not from ROCKNIX: they are upstream Linux
-  backports, with the upstream commit named in each header.
+- The `9001-*` .. `9015-*` patches are not from ROCKNIX: they are upstream Linux
+  backports, with the upstream commit named in each header. `9009-*` .. `9015-*` are from
+  the `drm-msm-fixes-2026-10-27` pull for 7.4-rc5; `9008-*` came later, in
+  `drm-msm-next-2026-12-08`, so a rebase to 7.4 still needs it unless a stable release has it.
 - `0107-*` is not from ROCKNIX: it is Shantil Khadatkar's WCN6750 fix from
   <https://github.com/MCC45TR/senemos-uke-kernel-mainline/pull/74> (its first commit).
 - `0108-*` is not from ROCKNIX: it backports Xilin Wu's GP clock changes

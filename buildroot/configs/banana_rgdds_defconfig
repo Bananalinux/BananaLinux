@@ -28,7 +28,7 @@ BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/post-image
 BR2_ROOTFS_POST_SCRIPT_ARGS="rgdds"
 
 # kernel: OHC 7.4-rc3 base + ROCKNIX's SM7675 RG DDS series (vendored in board/rgdds/linux-patches; provenance in
-# board/rgdds/UPSTREAM-SOURCES.md), plus the Campaign 4/5 upstream backports in linux-patches/9001-*.patch .. 9007-*.patch
+# board/rgdds/UPSTREAM-SOURCES.md), plus the Campaign 4/5 upstream backports in linux-patches/9001-*.patch .. 9015-*.patch
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/OpenHandheldCollective/linux/archive/66fca582bc040f959280a73546b35dc264697185.tar.gz"
