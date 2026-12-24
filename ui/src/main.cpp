@@ -4059,9 +4059,6 @@ int main(int argc, char** argv)
 				// which card the lease is of: banana-leaseshim.so hands the lease out for this path only (the RG DS's
 				// card0, the RG DDS's card1; a program that opens another card gets it as it is)
 				setenv("BANANA_DRM_LEASE_DEV", disp.devicePath().c_str(), 1);
-				// the panel's turn: the menu turns the frames it draws itself (clockwise degrees, 0 when the panel
-				// is not turned); a program that draws unrotated (RetroArch) turns its own by this
-				setenv("BANANA_DRM_LEASE_ROTATION", std::to_string(disp.touchTransform(gameScreen).rotation).c_str(), 1);
 				setenv("BANANA_RA_CMD", FIFO, 1);
 				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
 				if (outFd >= 0) setenv("BANANA_RA_OUT", OUT, 1);

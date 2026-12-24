@@ -1082,6 +1082,13 @@ rm -f "$P1/root/.banana-psx-swapchain-1"; sed -i '/^ *video_max_swapchain_images
 psxrun >/dev/null
 check "$(sed -n 's/^video_max_swapchain_images = //p' "$PCfg")" '"3"' "a card from before this: three, its PS1 defaults already written"
 check "$(sed -n 's/^video_max_swapchain_images = //p' "$P1/root/config/Snes9x/Snes9x.cfg")" '"2"' "a non-PS1 core's override: still two"
+echo "run-ps1-swan (RG DDS): the turn shim turns the picture, so RetroArch must not turn it again"
+: > "$P1/lib/swanstation_libretro.so"; mkdir -p "$P1/root/config/SwanStation"
+printf 'video_rotation = "3"\nvideo_smooth = "true"\n' > "$P1/root/config/SwanStation/SwanStation.cfg"; touch "$P1/root/.banana-ps1-swan-1"
+sed -e "s|/usr/lib/libretro/|$P1/lib/|g" -e "s|/data/retroarch|$P1/root|g" -e "s|/usr/libexec/banana/|$P1/bin/|g" \
+    "$R/buildroot/package/rgdds-ps1-swanstation/run-ps1-swan" > "$P1/run-ps1-swan"
+check "$(sh "$P1/run-ps1-swan" "$P1/game.chd" 2>/dev/null)" "run-retroarch swanstation $P1/game.chd" "the game goes to run-retroarch"
+check "$(grep -c '^video_rotation' "$P1/root/config/SwanStation/SwanStation.cfg") $(grep -c '^video_smooth' "$P1/root/config/SwanStation/SwanStation.cfg")" "0 1" "an earlier image's saved turn is dropped, the other settings stay"
 check "$(sed -n 's/^video_max_swapchain_images = //p' "$R/system/rootfs/etc/banana/retroarch.cfg")" '"2"' "retroarch.cfg, every other system's: still two"
 sed -i 's/^video_max_swapchain_images = "3"/video_max_swapchain_images = "2"/' "$PCfg"
 psxrun >/dev/null
