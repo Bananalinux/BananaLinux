@@ -1181,8 +1181,11 @@ namespace banana
 		if (romm)
 		{
 			// RomM: games come by Get games, a download each, and are the owner's from then on; the sync is the saves.
-			// The most used first: syncing, getting games, when it syncs, then the saves' own pages and the rarer rows
-			add(HS, "phone", "Sync now", "Syncs saves both ways and downloads the games waiting in Get games.",
+			// The saves' rows are a page of their own, Save sync, under one switch: a server kept only for its games
+			// turns Sync saves off and sees none of them but Manage saves, where the copies earlier syncs kept can
+			// still be put back. All of them on this page made twelve rows, the games' lost among the saves'
+			const bool savesOn = getConfValue(menu, "homesync_saves", "on") != "off";
+			add(HS, "phone", "Sync now", savesOn ? "Syncs saves both ways and downloads the games waiting in Get games." : "Downloads the games waiting in Get games.",
 				"", "hs_sync", {}, {}, Item::PAGE);
 			add(HS, "phone", "Get games", "Downloads the server's games, one at a time. Once on the card a game is yours: nothing updates or removes it.",
 				"", "hs_get", {}, {}, Item::PAGE);
@@ -1192,22 +1195,33 @@ namespace banana
 					menu, "homesync_roms_to", { "This card", "Second SD card" }, { "card", "sd2" });
 				items.back().hints = { "This card's roms folder.", "The second card's roms folder. With the card out, a game waits for the next sync." };
 			}
-			add(HS, "phone", "Auto sync", "When syncing happens by itself.",
-				menu, "homesync_auto", { "Off", "Leaving a game", "And on Wi-Fi" }, { "off", "quit", "both" });
-			items.back().hints = { "Only when you choose Sync now.", "After you leave a game, and before one with Sync before playing on (B skips the wait).", "Also every save and the waiting games when Wi-Fi connects. Never while a game runs." };
-			add(HS, "phone", "Sync before playing", "Whether a game's save is brought up to date before it starts.",
-				menu, "homesync_launch", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "The game starts at once.", "With Auto sync on. B plays at once." };
-			add(HS, "phone", "Save states", "Whether save states sync too.",
-				menu, "homesync_states", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "Only the games' own saves.", "Save states too. One from RomM is kept in Manage saves, never loaded by itself. Quick-resume states never sync." };
-			add(HS, "phone", "Manage saves", "Settle conflicts and held-back saves, or put back an older copy of any save the sync replaced.", "", "hs_saves", {}, {}, Item::PAGE);
-			add(HS, "phone", "Systems", "Which systems' saves sync. For one game: X on it in the library, then Save sync.", "", "hs_systems", {}, {}, Item::PAGE);
-			add(HS, "phone", "Device name", "This handheld's name in RomM, shown on the saves it sends.", "", "hs_name", {}, {}, Item::PAGE);
+			add(HS, "phone", "Save sync", "Whether saves sync with RomM, when they do, and the saves to settle.", "", "hs_savesync", {}, {}, Item::PAGE);
+			const char* SV = "Save sync";
+			add(SV, "phone", "Sync saves", "Whether this handheld's saves sync with RomM.",
+				menu, "homesync_saves", { "Off", "On" }, { "off", "on" });
+			items.back().hints = { "RomM is only where the games come from. No save is sent or fetched.", "Saves sync both ways, as the rows below say." };
+			if (savesOn)
+			{
+				add(SV, "phone", "Auto sync", "When syncing happens by itself.",
+					menu, "homesync_auto", { "Off", "Leaving a game", "And on Wi-Fi" }, { "off", "quit", "both" });
+				items.back().hints = { "Only when you choose Sync now.", "After you leave a game, and before one with Sync before playing on (B skips the wait).", "Also every save and the waiting games when Wi-Fi connects. Never while a game runs." };
+				add(SV, "phone", "Sync before playing", "Whether a game's save is brought up to date before it starts.",
+					menu, "homesync_launch", { "Off", "On" }, { "off", "on" });
+				items.back().hints = { "The game starts at once.", "With Auto sync on. B plays at once." };
+				add(SV, "phone", "Save states", "Whether save states sync too.",
+					menu, "homesync_states", { "Off", "On" }, { "off", "on" });
+				items.back().hints = { "Only the games' own saves.", "Save states too. One from RomM is kept in Manage saves, never loaded by itself. Quick-resume states never sync." };
+			}
+			add(SV, "phone", "Manage saves", "Settle conflicts and held-back saves, or put back an older copy of any save the sync replaced.", "", "hs_saves", {}, {}, Item::PAGE);
 			// (a RomM before 5.4 has no slots to choose among)
 			slotShown = hsSlot();
-			if (hsSlotsKept())
-				add(HS, "phone", "Save slot", "The RomM slot this handheld's saves sync with. Grout and RomM's own page use Autosave.", "", "hs_slot", {}, {}, Item::PAGE);
+			if (savesOn)
+			{
+				add(SV, "phone", "Systems", "Which systems' saves sync. For one game: X on it in the library, then Save sync.", "", "hs_systems", {}, {}, Item::PAGE);
+				add(SV, "phone", "Device name", "This handheld's name in RomM, shown on the saves it sends.", "", "hs_name", {}, {}, Item::PAGE);
+				if (hsSlotsKept())
+					add(SV, "phone", "Save slot", "The RomM slot this handheld's saves sync with. Grout and RomM's own page use Autosave.", "", "hs_slot", {}, {}, Item::PAGE);
+			}
 			// (Check certificate is on Server's RomM form only, where the address is: changed there it holds at once)
 		}
 		else if (!hsRowsFor.empty())
@@ -1726,6 +1740,7 @@ namespace banana
 				{ "ds_buttons", "DS buttons" },
 				{ "homesync", "Home server" },
 				{ "hs_systems", "Home server systems" },
+				{ "hs_savesync", "Save sync", "homesync_saves" },	// (RomM: the saves' rows; its row says On or Off)
 				{ "developer", "Developer options" },	// (PR #94: System's last row, once unlocked)
 			};
 			// each system's page (Other systems > Per system configurations), its row showing its emulator
@@ -1935,6 +1950,9 @@ namespace banana
 		}
 		it.at = at;
 		save(it);
+		// (Sync saves: the rows under it come or go, and Sync now's line says what it does now. The rows are made
+		// again, so nothing of this one is read after)
+		if (it.key == "homesync_saves") { hsRebuild(); return CHANGED; }
 		if (it.key == "parental") return SHELVES;	// (the home row read again: only the allowed games, or all of them)
 		if (it.key == "language") return LANGUAGE;	// (saved above; the menu starts again in it)
 		if (it.key == "arcade_tile") return SHELVES;	// (the home row read again: the arcade systems in their tile, or not)
@@ -3166,7 +3184,11 @@ namespace banana
 				// (Get games' own run, sync --games-only, says so first: the saves weren't looked at)
 				const bool gamesOnly = why.compare(0, 10, "games only") == 0;
 				if (gamesOnly) why = why.size() > 12 ? why.substr(12) : "";
-				if (gamesOnly) help = "Last sync, Get games' downloads: " + std::to_string(g) + " files of games down. The saves weren't synced: Sync now syncs them" +
+				// (and with Sync saves off every sync is one of those: nothing to send the owner to)
+				if (gamesOnly && getConfValue(data + "/settings.conf", "homesync_saves", "on") == "off")
+					help = "Last sync: " + std::to_string(g) + " files of games down. Saves aren't synced with this server (Save sync)" +
+						(er ? ". " + std::to_string(er) + " didn't work: " + why + "." : ".");
+				else if (gamesOnly) help = "Last sync, Get games' downloads: " + std::to_string(g) + " files of games down. The saves weren't synced: Sync now syncs them" +
 					(er ? ". " + std::to_string(er) + " didn't work: " + why + "." : ".");
 				else help = "Last sync: " + std::to_string(g) + " files of games down, " + std::to_string(rm) + " removed; saves " + std::to_string(up) + " up, " + std::to_string(dn) + " down" +
 					(cf ? "; " + std::to_string(cf) + (hsBackend() == "romhost" ? " in conflict (decide in Homeport)" : " in conflict (both are kept and the save is held: choose on Manage saves)") : "") +
@@ -3449,6 +3471,7 @@ namespace banana
 			else if (it.kind == Item::PAGE && it.key == "sys_boxart") v = artShort();
 			else if (it.kind == Item::PAGE && it.key == "homesync" && !hsStep && !homeServer().empty() && !hsSettleShort().empty()) v = hsSettleShort();	// (saves to settle: said a level up too)
 			else if (it.kind == Item::PAGE && (it.key == "homesync" || it.key == "hs_server")) v = hsStep ? "Pairing" : homeServer().empty() ? "Not paired" : fit(homeServer(), true, 19, 300);
+			else if (it.kind == Item::PAGE && it.key == "hs_savesync" && !hsSettleShort().empty()) v = hsSettleShort();	// (and on the page Manage saves is on)
 			else if (it.kind == Item::PAGE && it.key == "hs_saves") v = hsSettleShort();
 			else if (it.kind == Item::PAGE && it.key == "hs_name") { homeServer(); v = nameJob.running() ? "Renaming" : fit(hsPairedName, true, 19, 300); }
 			else if (it.kind == Item::PAGE && it.key == "hs_sync") v = syncShort();
@@ -8839,6 +8862,7 @@ namespace banana
 		// off among them, and pairing it again, or with another server, leaves them so)
 		if (hsWasPaired) return false;
 		const std::string f = data + "/settings.conf";
+		if (getConfValue(f, "homesync_saves", "on") == "off") return false;	// (Sync saves off: nothing to turn on)
 		if (getConfValue(f, "homesync_auto", "off") != "off") return false;
 		setConfValue(f, "homesync_auto", "quit");
 		fprintf(stderr, "home server: Auto sync on (Leaving a game)\n");
@@ -8854,6 +8878,7 @@ namespace banana
 		const std::string ver = j && j->isObj() ? j->str("serverVersion") : "";
 		if (ver.empty() || !bsync::versionAtLeast(ver, 5, 4, 0)) return false;
 		const std::string f = data + "/settings.conf";
+		if (getConfValue(f, "homesync_saves", "on") == "off") return false;
 		if (getConfValue(f, "homesync_launch", "off") != "off") return false;
 		setConfValue(f, "homesync_launch", "on");
 		fprintf(stderr, "home server: Sync before playing on\n");
@@ -8877,6 +8902,10 @@ namespace banana
 		items.clear();
 		build();
 		loadAll();
+		// (the pages too: RomM's Save sync is one only a RomM pairing has. Left as they were, a pairing's new page
+		// wasn't one until Settings was opened again, and A on its row went nowhere)
+		groups.clear();
+		for (auto& it : items) if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
 		// (the same row, else the Server row when it was this page's, else the first)
 		sel = 0;
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == key) { sel = (int)i; break; }

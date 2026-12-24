@@ -218,7 +218,7 @@ if boot prompt && wait_ssh prompt; then
     for i in $(seq 120); do grep -q 'game ended' "$OUT/serial.log" && break; sleep 0.5; done
     sleep 3
     # Cut 2 the same, left held by a sync: Settings > Network (the fourth tile) > Home server (the row above its last) >
-    # Saves (the eleventh row) lists it first (conflicts come first); A opens it, Down and A uses the server's
+    # Save sync > Manage saves lists it first (conflicts come first); A opens it, Down and A uses the server's
     vm "head -c $CUT_SAVE /dev/urandom > '$(cutsave "$C2")'"; mine=$(vmd5 "$(cutsave "$C2")")
     head -c $CUT_SAVE /dev/urandom > "$OUT/p2-server.srm"; newhead "$FU" "$FTC" "$C2" "$OUT/p2-server.srm"
     # (the menu's sync after Cut 1's game may still have the saves: banana-sync waits 10 s for them, then says so)
@@ -229,10 +229,10 @@ if boot prompt && wait_ssh prompt; then
     vm 'banana-sync saves' > "$OUT/saves-1.tsv"
     head -n 1 "$OUT/saves-1.tsv" | grep -q "^conflict	$C2/" && ok "Cut 2 held, first on the list" || bad "Cut 2 not held first: $(head -n 3 "$OUT/saves-1.tsv")"
     # (Home server's page on RomM 5.4, opened on its first row: Up goes round to the last, Forget this server, and on
-    # past Save slot, Device name and Systems to Manage saves. Counted from the end, which those rows are, not from the
-    # top, where rows come and go with the second card; counted down from the top when Manage saves was the last row,
-    # the presses ended on Forget, twice)
-    key s pgdn pgdn pgdn ret up up ret up up up up up ret
+    # to Save sync, the saves' page; there Up from its first row goes round past Save slot, Device name and Systems to
+    # Manage saves. Counted from each page's end, which those rows are, not from the top, where rows come and go with
+    # the second card; counted down from the top when Manage saves was the last row, the presses ended on Forget, twice)
+    key s pgdn pgdn pgdn ret up up ret up up ret up up up up ret
     # (the page reads banana-sync saves in the background, which takes the VM a few seconds or more)
     wait_for "saves: the list read" 60 "Saves: the page has read the card"; sleep 1; shot saves-list
     key ret; sleep 1; shot saves-game

@@ -1091,7 +1091,15 @@ if [ -x "$HERE/banana-ui" ]; then
     # port and a folder: they go to their rows. START connects: the stand-in's RomM, then its code and QR code, approved
     # 2 s later; A then goes to Sync now on the paired page, with RomM's rows
     sed -i '/^homesync_auto/d; /^homesync_launch/d' "$FX/data/settings.conf"; printf 'homesync_auto = off\nhomesync_launch = off\n' >> "$FX/data/settings.conf"
-    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after; press up; press up; press up; press up; press up; press up; press up; press right"
+    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after; press up; press up; press up; press a; press down; press down; press down; press right; press up; press up; press up; press left; press down; press right"
+    # (RomM's page ends Save sync, Forget this server, and none of Romhost's rows after them: three Ups from Sync now,
+    # by Server, are on Save sync. A opens the saves' rows: three Downs from Sync saves are on Save states, and RIGHT
+    # turns it on. Back up, LEFT turns Sync saves off, and the rows under it go but Manage saves: Down and RIGHT
+    # change nothing, where Auto sync was)
+    grep -q '^homesync_states = on' "$FX/data/settings.conf" || bad "RomM paired: Save states isn't the fourth row of Save sync: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    grep -q '^homesync_saves = off' "$FX/data/settings.conf" || bad "RomM paired: Sync saves isn't the first row of Save sync: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    grep -q '^homesync_auto = quit' "$FX/data/settings.conf" || bad "RomM paired: Sync saves off left Auto sync's row under it: $(grep '^homesync_auto' "$FX/data/settings.conf")"
+    sed -i 's/^homesync_states = on$/homesync_states = off/; s/^homesync_saves = off$/homesync_saves = on/' "$FX/data/settings.conf"
     grep -q 'probe --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the form's address not asked as one URL: $(cat "$SL")"
     grep -q 'pair --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the device flow not started at the address checked: $(cat "$SL")"
     grep -q 'discover' "$SL" && bad "RomM: looked on the LAN for Romhost"
@@ -1119,20 +1127,16 @@ if [ -x "$HERE/banana-ui" ]; then
     rlog romm-launch "home server: Auto sync on (Leaving a game)"
     grep -q 'sync --auto launch --rom' "$SL" || bad "RomM: the game after a pairing had no sync before it: $(cat "$SL")"
     sed -i '/^homesync_launch/d' "$FX/data/settings.conf"
-    # (Device name, the paired page's row after Systems: typed, renamed in RomM by banana-sync rename, the new name on the row)
+    # (Device name, on Save sync, the paired page's fourth row, after Systems: typed, renamed in RomM by banana-sync rename, the new name on the row)
     env BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
         --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press down; press down; press down; press down; press down; shot hs-namerow; press a; press b; press b; press b; press b; press b; type Den DS; press start; sleep 300; wait 600; wait 600; shot hs-renamed" \
+        --roms "$FX/roms" --data "$FX/data" --script "home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press a; press down; press down; press down; press down; press down; press down; shot hs-namerow; press a; press b; press b; press b; press b; press b; type Den DS; press start; sleep 300; wait 600; wait 600; shot hs-renamed" \
         2> "$OUT/ui-rename.log" || bad "banana-ui (rename) exited $?"
     grep -q ' rename Den DS$' "$SL" || bad "Device name: no rename asked: $(tail -3 "$SL")"
     grep -q '"name": "Den DS"' "$FX/data/romsync.json" || bad "Device name: the name not kept: $(cat "$FX/data/romsync.json")"
     rlog rename "home server: rename ok"
     for s in hs-namerow hs-renamed; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     grep -q '"backend": "romm"' "$FX/data/romsync.json" 2>/dev/null || bad "RomM: no pairing written"
-    # (RomM's page ends Save states, Manage saves, Systems, Device name, Save slot, Forget this server, each once and
-    # none of Romhost's after them: seven Ups from Sync now, by Server, are on Save states, and RIGHT turns it on)
-    grep -q '^homesync_states = on' "$FX/data/settings.conf" || bad "RomM paired: Save states isn't the sixth row from the page's end: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
-    sed -i 's/^homesync_states = on$/homesync_states = off/' "$FX/data/settings.conf"
     for s in hs-choose-romm hs-form0 hs-urlkeys hs-form hs-pair hs-paired-r hs-after; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     cmp -s "$OUT/ui-hs-form-bot.png" "$OUT/ui-hs-pair-bot.png" && bad "RomM: the pairing screen shows no QR code"
     cmp -s "$OUT/ui-hs-pair-top.png" "$OUT/ui-hs-paired-r-top.png" && bad "RomM: the approval not shown"
@@ -1402,18 +1406,20 @@ if [ -x "$HERE/banana-ui" ]; then
     ug "$GET; wait 100"
     [ "$(grep -c ' games$' "$SL")" = 1 ] || bad "Get games: another server's kept list was shown: $(cat "$SL")"
     rm -f "$GKF"
-    # (saves to settle: counted on Manage saves' row and on Network's Home server row, nothing said with none)
+    # (saves to settle: counted on Manage saves' row and on the rows that lead to it, Save sync's and Network's Home
+    # server row, nothing said with none)
     NET="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; wait 100"
-    ug "$NET; shot net-settle0; press a; press down; press down; press down; press down; press down; press down; wait 100; shot hs-settle0"
+    ug "$NET; shot net-settle0; press a; press down; press down; press down; wait 100; shot hs-savesync-settle0; press a; press down; press down; press down; press down; wait 100; shot hs-settle0"
     cp "$FX/data/romsync.json" "$OUT/romsync-plain.json"
     printf '{"backend": "romm", "server": "https://romm.example.com", "token": "rmm_test", "serverName": "RomM 5.4.1", "conflicts": {"5/autosave": {"path": "saves/gba/Orchard Tactics.srm", "why": "both changed"}}, "held": {"6/autosave": {"path": "saves/gba/Aaa.srm", "why": "a format this handheld doesn'"'"'t read"}}}\n' > "$FX/data/romsync.json"
-    ug "$NET; shot net-settle1; press a; press down; press down; press down; press down; press down; press down; wait 100; shot hs-settle1"
+    ug "$NET; shot net-settle1; press a; press down; press down; press down; wait 100; shot hs-savesync-settle1; press a; press down; press down; press down; press down; wait 100; shot hs-settle1"
     cp "$OUT/romsync-plain.json" "$FX/data/romsync.json"
     cmp -s "$OUT/ui-net-settle0-bot.png" "$OUT/ui-net-settle1-bot.png" && bad "Network's Home server row: saves to settle not counted"
+    cmp -s "$OUT/ui-hs-savesync-settle0-bot.png" "$OUT/ui-hs-savesync-settle1-bot.png" && bad "Save sync's row: saves to settle not counted"
     cmp -s "$OUT/ui-hs-settle0-bot.png" "$OUT/ui-hs-settle1-bot.png" && bad "Manage saves' row: saves to settle not counted"
-    # (Save slot, below Device name, on a RomM that keeps slots only: a name typed is the slot's, both settings written and said; one no
+    # (Save slot, below Device name on Save sync, on a RomM that keeps slots only: a name typed is the slot's, both settings written and said; one no
     # slot can have refused, nothing written; emptied, Autosave again)
-    SLOTROW="$NET; press a; press down; press down; press down; press down; press down; press down; press down; press down; press down; wait 100"
+    SLOTROW="$NET; press a; press down; press down; press down; press a; press down; press down; press down; press down; press down; press down; press down; wait 100"
     SCF=$FX/data/settings.conf
     printf '{"backend": "romm", "server": "https://romm.example.com", "token": "rmm_test", "serverName": "RomM 5.3.1", "serverVersion": "5.3.1"}\n' > "$FX/data/romsync.json"
     ug "$SLOTROW; shot hs-slot-old"

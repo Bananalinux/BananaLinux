@@ -1407,6 +1407,16 @@ sed -i '/^homesync_launch/d' "$SA4"; hr a --auto launch --rom "gba/Solo (USA).gb
     bad "slots: a sync before playing with Auto sync off, Sync before playing off, or no game: $(cat "$OUT/hr-a.log")"
 hr a --auto launch --rom "gba/Solo (USA).gba"
 [ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" = "$(m "$GA/Solo (USA).srm")" ] || bad "slots: the sync before playing: $(cat "$OUT/hr-a.log")"
+# Sync saves off (homesync_saves = off), the server kept for its games only: no sync that starts by itself asks the
+# server anything, and one asked for leaves the saves alone and says so. On again, the save played meanwhile goes
+echo 'homesync_saves = off' >> "$SA4"; head -c 8192 /dev/urandom > "$GA/Solo (USA).srm"; n=$(logc "GET /api/")
+hr a --auto launch --rom "gba/Solo (USA).gba"; hr a --auto quit --rom "gba/Solo (USA).gba"; hr a --auto wifi
+[ "$(logc "GET /api/")" = "$n" ] || bad "slots: Sync saves off, a sync by itself asked the server: $(cat "$OUT/hr-a.log")"
+hr a
+grep -q 'saves: not synced with this server' "$OUT/hr-a.log" && [ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" != "$(m "$GA/Solo (USA).srm")" ] ||
+    bad "slots: Sync saves off, a sync asked for touched the saves: $(cat "$OUT/hr-a.log")"
+sed -i '/^homesync_saves/d' "$SA4"; hr a --auto launch --rom "gba/Solo (USA).gba"
+[ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" = "$(m "$GA/Solo (USA).srm")" ] || bad "slots: Sync saves on again: $(cat "$OUT/hr-a.log")"
 # (the saves held by another sync as it starts, the one after the last game still placing: said as waiting in its
 # status, so the menu waits that out rather than counting it against the server; the run done once they are free)
 head -c 8192 /dev/urandom > "$GA/Solo (USA).srm"; rm -f "$OUT/h-a/run/launch.status"

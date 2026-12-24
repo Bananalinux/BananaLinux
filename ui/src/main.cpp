@@ -1338,6 +1338,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 	// the sync before a game as on the device, with its files under the output prefix and Wi-Fi as "wifi" says; its two
 	// settings read from the card at each game, as the device's are (a pairing turns Auto sync on)
 	auto homesync = [&](const char* key) { return getConfValue(o.data + "/settings.conf", key, "off"); };
+	// (Auto sync, off for a RomM whose saves aren't synced: Save sync's Sync saves)
+	auto homesyncAuto = [&] { return gamesync::autoFor(homesync("homesync_auto"), getConfValue(o.data + "/settings.conf", "homesync_saves", "on"), o.data + "/romsync.json"); };
 	gamesync::Wait gate;
 	gamesync::WifiFacts testWifi;
 	const std::string testRun = o.headless + "run";
@@ -1485,7 +1487,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				lastLaunch = -1;
 			}
 			if (gamesync::gamePlayed(gateSys, gateRom)) logf("game end: nds-saves told");
-			if (gamesync::syncsAfterGame(homesync("homesync_auto")) && !gamesync::shutdownAtGameEnd(o.data, testRun))
+			if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, testRun))
 			{
 				gameEnd.arm(testRun, gameTitle(lib, gateRom), now);
 				if (gamesync::syncAfterGame(gamesync::syncTool(), gateRom, testRun, gameEnd.file)) logf("game end: home server sync started");
@@ -2174,7 +2176,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				}
 				if (!decided) pickRun(sd, rom);	// (the system's pick, if it has one, as a launch runs it: logged)
 				gateRom = lib.gameAt(g).path; gateSys = lib.systemOf(g).id;
-				if (gamesync::wanted(homesync("homesync_auto"), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, gateRom, testRun + "/resume-once", gamesync::sd2Roms(testRun)))
+				if (gamesync::wanted(homesyncAuto(), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, gateRom, testRun + "/resume-once", gamesync::sd2Roms(testRun)))
 					gate.begin(gamesync::syncTool(), gateRom, testRun, now);
 				unlink((testRun + "/resume-once").c_str());	// (its launcher's to remove)
 				gamePlays();
@@ -2804,6 +2806,8 @@ int main(int argc, char** argv)
 	// the home server's Auto sync and Sync before playing, read from the card at each game: a pairing turns Auto sync on
 	// without the settings above being read again
 	auto homesync = [&](const char* key) { return getConfValue(o.data + "/settings.conf", key, "off"); };
+	// (Auto sync, off for a RomM whose saves aren't synced: Save sync's Sync saves)
+	auto homesyncAuto = [&] { return gamesync::autoFor(homesync("homesync_auto"), getConfValue(o.data + "/settings.conf", "homesync_saves", "on"), o.data + "/romsync.json"); };
 	if (!o.theme.empty()) settings["theme"] = "file:" + o.theme;	// --theme: the theme being made (headless render)
 	// the menu's language (Settings > System > Language): every text laid out goes through its translations; the lines
 	// with none stay English and are listed in /run/banana/lang-missing.txt (for the translator's next round)
@@ -4068,7 +4072,7 @@ int main(int argc, char** argv)
 		// over the saves)
 		// (not when the game's end is a shutdown, bananad's own or Power off after sleeping: the handheld turns off
 		// now, which would cut the sync; the game's next start sends the save)
-		if (gamesync::syncsAfterGame(homesync("homesync_auto")) && !gamesync::shutdownAtGameEnd(o.data, "/run/banana"))
+		if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, "/run/banana"))
 		{
 			gameEnd.arm("/run/banana", gameTitle(lib, rom), nowMs());
 			if (gamesync::syncAfterGame(gamesync::syncTool(), rom, "/run/banana", gameEnd.file)) logf("game end: home server sync started");
@@ -4228,7 +4232,7 @@ int main(int argc, char** argv)
 			// the game's save first, while the menu still has the panels (the game waits, the menu goes on drawing)
 			gateGame = g;
 			const std::string& path = lib.gameAt(g).path;
-			if (gamesync::wanted(homesync("homesync_auto"), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, path, "/run/banana/resume-once", gamesync::sd2Roms("/run/banana")))
+			if (gamesync::wanted(homesyncAuto(), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, path, "/run/banana/resume-once", gamesync::sd2Roms("/run/banana")))
 			{
 				rep.key = Key::NONE;
 				gate.begin(gamesync::syncTool(), path, "/run/banana", nowMs());

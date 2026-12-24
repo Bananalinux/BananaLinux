@@ -326,6 +326,14 @@ in `romsync.json` (a sync's write-back never puts back a name it read before). O
 that kind of server (RomM's states, its sync before a game and its Save slot, Romhost's games and its certificate check;
 none hedged for the other), made again when a pairing or a Forget changes it.
 
+RomM's page keeps the games' rows (Sync now, Get games, Games go to) and puts the saves' on a page of their own, Save
+sync: Sync saves first, then Auto sync, Sync before playing, Save states, Manage saves, Systems, Device name and Save
+slot. Sync saves off (`homesync_saves = off`) is for a RomM kept only for its games. `banana-sync` then runs none of
+the syncs that start by themselves (`--auto quit`, `launch`, `wifi`), a sync asked for is a `--games-only` one, the
+menu neither waits before a game nor starts a sync after it (`gamesync::autoFor` takes Auto sync as off), and the
+page shows only Sync saves and Manage saves, so the copies earlier syncs kept can still be put back. Auto sync and
+the rest keep their values for when it is turned on again. Romhost has no such row: Homeport decides its saves.
+
 On RomM, games and saves are apart, as in Grout. Games come by Get games, a store's download: the server's games a
 system at a time (`banana-sync games`), A putting one on the download list (`banana/homesync-get.txt`, written under
 `/run/banana/get.lock` by the list code the menu and `banana-sync get [--drop] <key>` share) and starting a sync of its
@@ -398,8 +406,8 @@ members' CRCs against RomM's `archive_members`; any other file by its hash.
 
 The sync never replaces a save without keeping it: `banana/save-vault` holds a copy of every save it replaced, and on
 RomM what it won't decide alone it holds. A save changed on both sides stays as it is on each until its owner chooses,
-before the game starts or on Settings > Network > Home server > Manage saves, whose row (and the Home server row a level
-up) counts the conflicts and the saves held back. That page also lists the kept copies, which it can put back; nothing
+before the game starts or on Settings > Network > Home server > Save sync > Manage saves, whose row (and the rows that
+lead to it) counts the conflicts and the saves held back. That page also lists the kept copies, which it can put back; nothing
 on the handheld removes one. All of it goes through `banana-sync` (`saves`, `resolve`, `restore`), under
 `/run/banana/save.lock` and never under a running game. Choosing the server's works with no network, from the vault,
 and is recorded at once as the version both sides hold, so a game played on it before any sync sends its save as a

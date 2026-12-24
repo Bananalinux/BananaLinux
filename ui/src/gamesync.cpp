@@ -46,6 +46,12 @@ namespace gamesync
 		return f;
 	}
 
+	std::string autoFor(const std::string& autoSync, const std::string& saves, const std::string& conf)
+	{
+		if (saves != "off") return autoSync;
+		banana::JPtr j = banana::readJsonFile(conf);
+		return j && j->isObj() && j->str("backend") == "romm" ? "off" : autoSync;
+	}
 	bool wanted(const std::string& autoSync, const std::string& beforePlaying, const std::string& conf,
 		const std::string& roms, const std::string& rom, const std::string& resumeOnce, const std::string& sd2Roms)
 	{

@@ -36,6 +36,9 @@ namespace gamesync
 	// whether this game waits for a sync: Auto sync on, Sync before playing on (off when not set), paired with RomM, a game under the card's
 	// ROMs folder or the second SD card's (sd2Roms, "" when it isn't in), and not the game started again after a
 	// power-off, whose resume state belongs to the save on the card
+	// Auto sync as the syncs around a game take it: off whatever it says when a RomM pairing's saves aren't synced at
+	// all (saves: homesync_saves), so no game waits for a sync or is followed by one. Romhost has no such choice
+	std::string autoFor(const std::string& autoSync, const std::string& saves, const std::string& conf);
 	bool wanted(const std::string& autoSync, const std::string& beforePlaying, const std::string& conf,
 		const std::string& roms, const std::string& rom, const std::string& resumeOnce, const std::string& sd2Roms = "");
 	// the second SD card's roms folder, as the sd2 script names it in <run>/sd2/roms ("" when it isn't in)

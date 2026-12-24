@@ -47,7 +47,7 @@
 //   banana-sync trust                          the certificate cert last showed, trusted for that server from here on
 //   banana-sync blank <file> [<folder>]        exit 0 when the save is blank (a core's fresh one); folder: under saves/
 // The card: --root /data (saves/, states/, drastic/), --roms <root>/roms, --conf <root>/banana/romsync.json,
-// --settings <root>/banana/settings.conf (homesync_roms, homesync_roms_to, homesync_states, homesync_auto,
+// --settings <root>/banana/settings.conf (homesync_roms, homesync_roms_to, homesync_saves, homesync_states, homesync_auto,
 // homesync_launch, homesync.<system>, homesync_ca: a PEM file of the CA that signed an https server's certificate,
 // homesync_tls = off: no certificate checked (banana/homesync-server.pem, written by trust: the one certificate a
 // server of its own making is checked against); homesync_slot = custom with homesync_slot_name: the RomM slot saves sync
@@ -1309,6 +1309,12 @@ namespace
 		bool queued = false;
 		Conf c = loadConf();
 		if (!c.paired()) { if (autoWhy.empty()) status("error not paired"); return 2; }
+		// RomM kept for its games only (homesync_saves = off, Save sync's Sync saves): the saves are left alone. The syncs
+		// that start by themselves are the saves', so none runs; one asked for brings the games waiting in Get games
+		// and nothing else. A save settled from Manage saves, or one game's asked for by name, still goes
+		const bool savesOff = c.backend == "romm" && get("homesync_saves", "on") == "off";
+		if (savesOff && !autoWhy.empty()) return 0;
+		if (savesOff && !savesOnly && onlyRom.empty() && settleKey.empty()) gamesOnly = true;
 		if (!autoWhy.empty())
 		{
 			std::string a = get("homesync_auto", "off");
@@ -1469,7 +1475,7 @@ namespace
 			return had;
 		};
 		// (Get games' own run, --games-only: the games asked for and nothing else, the saves left to the syncs that are for them)
-		if (gamesOnly) say("saves: left to the syncs for them (--games-only)");
+		if (gamesOnly) say(savesOff ? "saves: not synced with this server (homesync_saves)" : "saves: left to the syncs for them (--games-only)");
 		// (the games' part stopped, nothing of it recorded any more: the saves aren't looked at for a pairing that may be
 		// gone, with a token only this run still holds, none of what it did there to be kept)
 		else if (stopped) say("saves: left alone, the run stopped");

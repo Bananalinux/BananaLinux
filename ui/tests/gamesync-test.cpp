@@ -46,6 +46,7 @@ int main(int argc, char** argv)
 	expect(!wanted("quit", "", conf, roms, rom, once), "Sync before playing not set: off, its default");
 	expect(!wanted("off", "on", conf, roms, rom, once), "Auto sync off");
 	expect(!wanted("quit", "off", conf, roms, rom, once), "Sync before playing off");
+	expect(autoFor("quit", "off", conf) == "off" && autoFor("both", "on", conf) == "both", "RomM, Sync saves off: Auto sync taken as off");
 	expect(!wanted("quit", "on", conf, roms, "/run/banana/sd2/roms/gba/a.gba", once), "a game outside the ROMs folder");
 	expect(!wanted("quit", "on", conf, roms, roms + "2/gba/a.gba", once), "a folder that only starts like the ROMs folder");
 	expect(wanted("quit", "on", conf, roms, "/run/sd2/roms/gba/a.gba", once, "/run/sd2/roms"), "a game on the second SD card, while it is in");
@@ -56,6 +57,7 @@ int main(int argc, char** argv)
 	unlink(once.c_str());
 	std::ofstream(conf) << "{\"backend\": \"romhost\", \"token\": \"t\"}\n";
 	expect(!wanted("quit", "on", conf, roms, rom, once), "Romhost");
+	expect(autoFor("quit", "off", conf) == "quit", "Romhost: Sync saves isn't its choice, Auto sync as it is");
 	unlink(conf.c_str());
 	expect(!wanted("quit", "on", conf, roms, rom, once), "not paired");
 
