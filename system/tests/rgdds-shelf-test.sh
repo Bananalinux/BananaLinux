@@ -1,5 +1,6 @@
 #!/bin/sh
-# The RG DDS image's shelf: board/rgdds/post-build.sh rewrites the shared systems.conf for what this image carries.
+# The RG DDS image's shelf and theme: board/rgdds/post-build.sh rewrites the shared systems.conf for what this image
+# carries, and names the home menu in settings.conf.
 #   sh system/tests/rgdds-shelf-test.sh
 cd "$(dirname "$0")/../.." || exit 1
 T=$(mktemp -d) || exit 1
@@ -23,13 +24,19 @@ mkdir -p "$T/etc/banana" "$T/usr/libexec/banana" "$T/usr/bin"
 for f in usr/libexec/banana/run-ps1-swan usr/libexec/banana/run-azahar usr/libexec/banana/run-bananads usr/bin/bananads; do
     : > "$T/$f"; chmod +x "$T/$f"
 done
-cp system/rootfs/etc/banana/systems.conf "$T/etc/banana/systems.conf"
+cp system/rootfs/etc/banana/systems.conf system/rootfs/etc/banana/settings.conf "$T/etc/banana/"
 
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
 check $? 0 "post-build.sh takes the shared systems.conf"
 check "$(value 3ds run)" "/usr/libexec/banana/run-azahar %ROM%" "3DS games start Azahar RF"
 check "$(value 3ds perf)" superdrastic "with the profile that holds full speed"
 check "$(value nds perf)" steady "DS games keep theirs"
+check "$(sed -n 's/^theme = //p' "$T/etc/banana/settings.conf")" grid "a new card starts in the home menu"
+check "$(diff system/rootfs/etc/banana/settings.conf "$T/etc/banana/settings.conf" | grep -c '^>')" 2 "and only the theme and its comment change"
+check "$(sed -n 's/^theme = //p' system/rootfs/etc/banana/settings.conf)" dark "the other boards' theme stays"
+# Buildroot runs the script again on a target it has already changed
+sh buildroot/board/rgdds/post-build.sh "$T" rgdds
+check $? 0 "post-build.sh runs again on its own result"
 
 echo "rgdds-shelf-test: $passed passed, $failed failed"
 [ $failed = 0 ]

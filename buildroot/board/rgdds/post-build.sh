@@ -39,6 +39,17 @@ awk '/^[[:space:]]*\[3ds\][[:space:]]*$/,0' "$CONF" | grep -q '^run = /usr/libex
     exit 1
 }
 
+# The home menu is the RG DDS's own theme. A new card copies this file on its first boot, and Settings' reset goes back
+# to it; a card that has a settings.conf keeps the theme it names.
+SET=$T/etc/banana/settings.conf
+[ -f "$SET" ] || { echo "Missing $SET" >&2; exit 1; }
+sed -i -e 's/^theme = dark$/theme = grid/' \
+    -e "s/^# theme: dark or light.*/# theme: grid (the home menu), dark or light (ROCKNIXDS Pixel's two palettes)/" "$SET"
+grep -q '^theme = grid$' "$SET" || {
+    echo "The theme was not set in $SET (did the shared settings.conf change its theme line?)" >&2
+    exit 1
+}
+
 # Nintendo DS: this image has BananaDS only; the shared run-nds starts SuperDrastic unless the settings name another.
 # Its own clock governor drives one CPU cluster, and the superdrastic profile would leave the SM7675's three at their
 # highest clocks for the whole game: steady showed the same 60 frames/s with none dropped, for 5-8 % less current.
