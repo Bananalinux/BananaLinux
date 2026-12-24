@@ -6383,6 +6383,10 @@ namespace banana
 				// (a choice to make outranks being held: a game's two notes share a line here)
 				if (can == "none" && f[0] == "held" && !g.tag.empty()) continue;
 				g.tag = can == "none" && f[0] == "held" ? "Held back" : "Conflict";
+				// (keeping this handheld's sends it to the server, which RomM's Sync saves off never does: the choice isn't
+				// offered then, where it could only be refused, and the line says what brings it back. The server's is
+				// the copy in the vault, no network needed)
+				const bool savesSent = hsBackend() != "romm" || getConfValue(data + "/settings.conf", "homesync_saves", "on") != "off";
 				// (a fixed line by kind; banana-sync's own reason is in its log)
 				if (can == "both")
 				{
@@ -6397,6 +6401,7 @@ namespace banana
 						server = bytes(f[7]), from = device.empty() ? "" : lang::tr(", from " + device),
 						when = f[9].size() >= 19 && strptime(f[9].c_str(), "%Y-%m-%dT%H:%M:%S", &sv) ? stamp(timegm(&sv)) : "";
 					g.detail = "This handheld: " + here + ". The server: " + server + from + when + ". The one not chosen stays in the vault.";
+					if (!savesSent) g.detail += " Sync saves is off: turn it on to keep this handheld's.";
 				}
 				else if (kind == "both") g.detail = "Changed here and on the server. The next sync that reaches the server fetches its copy to choose from.";
 				else if (kind == "gone") g.detail = "Missing or blank here since the last sync. Nothing is put back by itself.";
@@ -6404,7 +6409,7 @@ namespace banana
 				else if (kind == "unread") g.detail = "DraStic's save here can't be read. The game isn't synced until it can.";
 				else g.detail = "The server's save is in a format or size this handheld can't use. It stays on the server.";
 				std::vector<SaveAct> acts;
-				if (can == "both") acts.push_back({ "Keep this handheld's", "resolve " + q(f[1]) + " card" + rom });
+				if (can == "both" && savesSent) acts.push_back({ "Keep this handheld's", "resolve " + q(f[1]) + " card" + rom });
 				if (can == "both" || can == "server") acts.push_back({ "Use the server's", "resolve " + q(f[1]) + " server" + rom });
 				g.acts.insert(g.acts.begin(), acts.begin(), acts.end());
 			}

@@ -331,7 +331,8 @@ sync: Sync saves first, then Auto sync, Sync before playing, Save states, Manage
 slot. Sync saves off (`homesync_saves = off`) is for a RomM kept only for its games. `banana-sync` then runs none of
 the syncs that start by themselves (`--auto quit`, `launch`, `wifi`), a sync asked for is a `--games-only` one, a run
 only for saves is refused (`--saves-only`, `--rom`, and `resolve <key> card`, Manage saves' Keep this handheld's,
-which would send the save; Use the server's and a kept copy put back need no network and stay), the
+which would send the save and isn't offered on that page meanwhile; Use the server's and a kept copy put back need
+no network and stay), the
 menu neither waits before a game nor starts a sync after it (`gamesync::autoFor` takes Auto sync as off), and the
 page shows only Sync saves and Manage saves, so the copies earlier syncs kept can still be put back. A game's own
 page (X on it) has no Save sync row meanwhile. Auto sync and the rest keep their values for when it is turned on

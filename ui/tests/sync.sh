@@ -1055,6 +1055,15 @@ if [ -x "$HERE/banana-ui" ]; then
     grep -q "restore /v/a.srm" "$SL" && ! grep -q "resolve 6/autosave" "$SL" || bad "Saves: the game open changed under a choice: $(cat "$SL")"
     : > "$SL"; FAKE_SYNC_RESOLVE=slow uis conflict "press a; wait 100; press a; press b; press b; press a; wait 100; wait 2200; wait 300"
     grep -q "resolve 5/autosave card" "$SL" || bad "Saves: leaving during a choice: $(cat "$SL")"
+    # (RomM with Sync saves off, Manage saves the second row of Save sync: a conflict offers the server's alone, as
+    # keeping this handheld's would send it. A on the game's first choice takes the server's)
+    cp "$FX/data/romsync.json" "$OUT/romsync-sv.json"; SAVESCRIPT0=$SAVESCRIPT
+    printf '{"backend": "romm", "server": "https://romm.example.com", "token": "rmm_test", "serverName": "RomM 5.4.1", "serverVersion": "5.4.1"}\n' > "$FX/data/romsync.json"
+    echo 'homesync_saves = off' >> "$FX/data/settings.conf"
+    SAVESCRIPT="home 0; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; press down; press down; press down; press a; press down; press a; wait 300"
+    : > "$SL"; uis conflict "press a; wait 100; press a; wait 300"
+    grep -q "resolve 5/autosave server" "$SL" && ! grep -q "resolve 5/autosave card" "$SL" || bad "Saves, Sync saves off: Keep this handheld's still offered: $(cat "$SL")"
+    SAVESCRIPT=$SAVESCRIPT0; cp "$OUT/romsync-sv.json" "$FX/data/romsync.json"; sed -i '/^homesync_saves = off$/d' "$FX/data/settings.conf"
     # (a save held for its format, DraStic's and BananaDS's apart, DraStic's unreadable, or gone here: a line of its own
     # for each, and A on the first three, which have nothing to choose, runs nothing)
     for k in format ds unread server; do
