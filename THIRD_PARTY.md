@@ -68,7 +68,8 @@ Mupen64Plus-Next: GPL-2.0; mGBA: MPL-2.0; libretro's GLSL shaders: per shader, m
 (proprietary freeware by Exophase, the build ROCKNIX packages; not redistributed by this repository).
 
 Azahar RF (RG DDS only: `buildroot/package/azahar-rf`, the 3DS emulator; GPL-3.0-or-later, by rfandango on the Azahar
-Emulator Project's Azahar) is built from source with the patches in that folder. Turnip A22 (RG DDS only:
+Emulator Project's Azahar) is built from source with the patches in that folder; patch 0013's Original ghosting mode
+uses the formula and table of [ctyldsley/rg-dds-overdrive](https://github.com/ctyldsley/rg-dds-overdrive) (MIT). Turnip A22 (RG DDS only:
 `buildroot/package/turnip-a22`; MIT) is Mesa's Vulkan driver for Adreno, built from Mesa 26.3.1 with patches from
 [marlupatrocinio/turnip-a22](https://github.com/marlupatrocinio/turnip-a22) v26.3.1-a22.6.
 
