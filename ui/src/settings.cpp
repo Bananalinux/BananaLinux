@@ -1244,21 +1244,6 @@ namespace banana
 		{
 			add(HS, "phone", "Forget this server", "Unpairs the handheld. Games and saves stay on the card. Press A twice.", "", "hs_forget", { "" }, { "" }, Item::ACTION);
 		}
-		add(HS, "phone", "Save states", "Whether save states sync too.",
-			menu, "homesync_states", { "Off", "On" }, { "off", "on" });
-		items.back().hints = { "Only the games' own saves.", "Save states too (RomM). Quick-resume states never sync." };
-		add(HS, "phone", "Auto sync", "When syncing happens by itself.",
-			menu, "homesync_auto", { "Off", "Leaving a game", "And on Wi-Fi" }, { "off", "quit", "both" });
-		items.back().hints = { "Only when you choose Sync now.", "After you leave a game.", "After a game, and when Wi-Fi connects." };
-		add(HS, "phone", "Systems", "Which systems sync here. Skipped systems stay as they are.", "", "hs_systems", {}, {}, Item::PAGE);
-		add(HS, "phone", "Games to sync", "Which of the server's games come to the card.",
-			menu, "homesync_games", { "All", "Chosen" }, { "all", "chosen" });
-		items.back().hints = { "Every game of the systems above.", "Only the games ticked in Choose games." };
-		add(HS, "phone", "Choose games", "The server's games, a system at a time. A ticks one, X ticks them all.", "", "hs_pick", {}, {}, Item::PAGE);
-		add(HS, "phone", "Check certificate", "Whether an https server's certificate is checked.",
-			menu, "homesync_tls", { "On", "Off" }, { "on", "off" });
-		items.back().hints = { "Checked, as a browser does.", "Not checked: for a server with its own certificate. Only on a network you trust." };
-		add(HS, "phone", "Forget this server", "Unpairs the handheld. Games and saves stay on the card. Press A twice.", "", "hs_forget", { "" }, { "" }, Item::ACTION);
 		{
 			const char* HSS = "Home server systems";
 			for (auto& s : HOME_SYSTEMS) add(HSS, "phone", s.name, romm ? "Sync: its games' saves sync with RomM. Skip: they stay on this handheld." : "Sync: its games and saves sync with the home server. Skip: they stay as they are on this handheld.", menu, (std::string("homesync.") + s.id).c_str(), { "Sync", "Skip" }, { "on", "off" });
