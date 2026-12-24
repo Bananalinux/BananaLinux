@@ -94,6 +94,8 @@ fi
 echo "run-gw: $SCREENS screen(s), side by side $SIDE, panel ${PW}x${PH}, view $VIEW"
 
 cd $D
+# F or L2 pressed before MAME has its handlers in place: ignored (the signals' default ends the game as it starts)
+trap '' USR1 USR2
 "$MAME" "$GAME" \
     -rompath "$ROMS" -artpath "$ART" -ctrlrpath /usr/share/banana/mame-gnw -ctrlr banana \
     -inipath $D/ini -cfg_directory $D/cfg -nvram_directory /data/saves/gameandwatch \
