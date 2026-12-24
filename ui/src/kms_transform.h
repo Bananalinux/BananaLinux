@@ -1,4 +1,8 @@
 #pragma once
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 namespace banana
 {
@@ -45,6 +49,46 @@ namespace banana
 		case 180: return { width - 1 - x, height - 1 - y };
 		case 270: return { y, width - 1 - x };
 		default: return { x, y };
+		}
+	}
+
+	// Copy the part x0,y0 - x1,y1 of a logical frame into a turned panel's buffer, each pixel where rotatePixel puts it.
+	// The buffer is uncached: its rows are put together in "rows" (cached, room for TURN_ROWS rows of the longer side)
+	// and copied out whole. Written pixel by pixel in the frame's order, every pixel went to another row of the buffer.
+	// fix(row, n) corrects a finished row in place (the colour table).
+	constexpr int TURN_ROWS = 8;
+	template <class Fix>
+	inline void copyTurned(int rotation, uint8_t* dst, size_t pitch, int ox, int oy, const uint32_t* src, int width, int height,
+		int x0, int y0, int x1, int y1, uint32_t* rows, const Fix& fix)
+	{
+		auto put = [&](uint32_t* row, int nx, int ny, int n)
+		{
+			fix(row, n);
+			memcpy(dst + (size_t)(ny + oy) * pitch + (size_t)(nx + ox) * 4, row, (size_t)n * 4);
+		};
+		if (rotation == 180)
+		{
+			const int n = x1 - x0;
+			for (int y = y0; y < y1; y++)
+			{
+				const uint32_t* s = src + (size_t)y * width;
+				for (int i = 0; i < n; i++) rows[i] = s[x1 - 1 - i];
+				put(rows, width - x1, height - 1 - y, n);
+			}
+			return;
+		}
+		const bool cw = rotation == 90;
+		const int n = y1 - y0;
+		for (int x = x0; x < x1; x += TURN_ROWS)
+		{
+			const int c = std::min(TURN_ROWS, x1 - x);
+			for (int y = y0; y < y1; y++)
+			{
+				const uint32_t* s = src + (size_t)y * width + x;
+				uint32_t* to = rows + (cw ? y1 - 1 - y : y - y0);
+				for (int k = 0; k < c; k++) to[(size_t)k * n] = s[k];
+			}
+			for (int k = 0; k < c; k++) put(rows + (size_t)k * n, cw ? height - y1 : y0, cw ? x + k : width - 1 - x - k, n);
 		}
 	}
 }

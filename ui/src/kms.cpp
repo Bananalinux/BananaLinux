@@ -2,6 +2,7 @@
 #include "kms_retry.h"
 #include "kms_transform.h"
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cmath>
 #include <cstdarg>
@@ -536,20 +537,10 @@ namespace banana
 			const int ox = (pn.mw - (turned ? H : W)) / 2, oy = (pn.mh - (turned ? W : H)) / 2;
 			if (pn.rot)
 			{
-				// a turned panel: the logical damage one row at a time, each pixel placed where the turn puts it
-				static thread_local std::vector<uint32_t> row;
-				if (s == softScreen) row.resize((size_t)W);
-				for (int y = d.y0; y < d.y1; y++)
-				{
-					const uint32_t* src = screens[s] + (size_t)y * W;
-					if (s == softScreen) { softTable.row(row.data(), src, W); src = row.data(); }
-					for (int x = d.x0; x < d.x1; x++)
-					{
-						const RotatedPixel q = rotatePixel(pn.rot, x, y, W, H);
-						int nx = q.x, ny = q.y;
-						*reinterpret_cast<uint32_t*>(bf.map + (size_t)(ny + oy) * bf.pitch + (size_t)(nx + ox) * 4) = src[x];
-					}
-				}
+				static thread_local std::vector<uint32_t> rows;
+				rows.resize((size_t)TURN_ROWS * std::max(W, H));
+				copyTurned(pn.rot, bf.map, bf.pitch, ox, oy, screens[s], W, H, d.x0, d.y0, d.x1, d.y1, rows.data(),
+					[&](uint32_t* row, int len) { if (s == softScreen) softTable.row(row, row, len); });
 			}
 			else if (s == softScreen)
 			{
@@ -600,6 +591,8 @@ namespace banana
 	// the display controller's interrupts so far (/proc/interrupts: fe040000.vop, all CPUs), -1 if not found
 	static long long vopIrqs()
 	{
+		static std::atomic<bool> none{false};	// another chip (the RG DDS): looked for once, not every few seconds
+		if (none) return -1;
 		FILE* f = fopen("/proc/interrupts", "r");
 		if (!f) return -1;
 		char line[512];
@@ -614,6 +607,7 @@ namespace banana
 			break;
 		}
 		fclose(f);
+		none = n < 0;
 		return n;
 	}
 

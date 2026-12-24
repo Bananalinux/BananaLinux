@@ -1,5 +1,6 @@
 #include "kms_transform.h"
 #include <cstdio>
+#include <vector>
 using namespace banana;
 
 static int fails;
@@ -46,6 +47,28 @@ int main()
 	PanelTouchTransform rotated{ 3, 2, 2, 3, panelRotation(3), 0, 0 };
 	mapTouch(2, 0, 0, 2, 0, 1, rotated, false, x, y);
 	check(x == 0 && y == 0, "touch inverse follows actual right-up clockwise quarter-turn");
+	// the copy into a turned buffer: every pixel of the part where rotatePixel puts it, nothing written outside it
+	{
+		const int W = 21, H = 13, MARGIN = 3;
+		std::vector<uint32_t> src(W * H), rows(TURN_ROWS * W);
+		for (int i = 0; i < W * H; i++) src[i] = 0x1000u + i;
+		const int parts[][4] = { { 0, 0, W, H }, { 0, 0, 1, 1 }, { W - 1, H - 1, W, H }, { 2, 3, 19, 11 }, { 5, 0, 13, H }, { 0, 4, W, 5 } };
+		for (int rot : { 90, 180, 270 })
+			for (auto& d : parts)
+			{
+				const int nw = rot == 180 ? W : H, nh = rot == 180 ? H : W, stride = nw + 2 * MARGIN + 5;
+				std::vector<uint32_t> want((size_t)stride * (nh + 2 * MARGIN), 7), got = want;
+				for (int y = d[1]; y < d[3]; y++)
+					for (int x = d[0]; x < d[2]; x++)
+					{
+						const RotatedPixel q = rotatePixel(rot, x, y, W, H);
+						want[(size_t)(q.y + MARGIN) * stride + q.x + MARGIN] = src[y * W + x] ^ 0xff00;
+					}
+				copyTurned(rot, reinterpret_cast<uint8_t*>(got.data()), (size_t)stride * 4, MARGIN, MARGIN, src.data(), W, H,
+					d[0], d[1], d[2], d[3], rows.data(), [](uint32_t* r, int n) { for (int i = 0; i < n; i++) r[i] ^= 0xff00; });
+				check(got == want, "turned copy: the same picture as rotatePixel's");
+			}
+	}
 	if (fails) return 1;
 	puts("kms-transform-test: ok");
 	return 0;
