@@ -234,7 +234,12 @@ namespace banana
 			if (stopped()) return Result(Err::STOPPED, "Stopped.");
 			if (other) { be.reset(); return Result(Err::NO_RESUME, "The part on the card is another file's."); }
 			if (!r) return r;
-			if (same < tail.size()) return Result(Err::NETWORK, "The connection closed before the file was complete.");
+			if (same < tail.size())
+			{
+				// (with no size known the file may be shorter than the part: going on would end here every time)
+				if (it.size < 0) return Result(Err::NO_RESUME, "The part on the card is longer than the file.");
+				return Result(Err::NETWORK, "The connection closed before the file was complete.");
+			}
 			if (syncErr) return Result(Err::LOCAL, std::string("Writing to the card: ") + strerror(syncErr));
 			if (it.size >= 0 && offset + n < it.size) return Result(Err::NETWORK, "The connection closed before the file was complete.");
 			return Result();
