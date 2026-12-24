@@ -899,7 +899,9 @@ namespace
 			if (now() - stateAt > 0.5) { stateAt = now(); receiveState(*session, "receiving"); }
 			return true;
 		}, size);
-		bool ok = fclose(out) == 0 && n >= 0 && n == size;
+		// (on the card before the sender is told it arrived)
+		bool ok = n >= 0 && n == size && fflush(out) == 0 && fsync(fileno(out)) == 0;
+		ok &= fclose(out) == 0;
 		testHold(ok ? "finish" : "cleanup");
 		// (the file stays busy until its .part is gone: freed first, a retry opened the same .part meanwhile, this
 		// unlinked it under the retry, and the retry's rename found nothing yet answered 200)

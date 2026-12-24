@@ -342,6 +342,19 @@ namespace
 
 	// ---- pictures: decoded, made no larger than max x max (area average), written as JPEG (png: as PNG, its
 	// transparency kept: a game's logo, drawn over the theme's own colour) -------------------------------------------
+	void toString(void* out, void* data, int size) { ((std::string*)out)->append((const char*)data, (size_t)size); }
+	// (stb's own file writers don't look at whether the bytes went out: a full card kept half a picture for good)
+	bool keepPicture(const std::string& bytes, const std::string& path)
+	{
+		std::string tmp = path + ".part";
+		FILE* f = fopen(tmp.c_str(), "wb");
+		if (!f) return false;
+		bool ok = fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+		ok &= fclose(f) == 0;
+		if (ok && rename(tmp.c_str(), path.c_str()) == 0) return true;
+		unlink(tmp.c_str());
+		return false;
+	}
 	bool savePicture(const std::string& data, const std::string& path, int max, bool png = false)
 	{
 		int w, h, n;
@@ -366,18 +379,16 @@ namespace
 		stbi_image_free(px);
 		if (png)
 		{
-			std::string tmp = path + ".part";
-			bool ok = stbi_write_png(tmp.c_str(), ow, oh, 4, out.data(), ow * 4) != 0;
-			return ok && rename(tmp.c_str(), path.c_str()) == 0;
+			std::string bytes;
+			return stbi_write_png_to_func(toString, &bytes, ow, oh, 4, out.data(), ow * 4) != 0 && keepPicture(bytes, path);
 		}
 		// JPEG (quality 90, over black where the picture had transparency): a PNG's compression took most of a second
 		// a picture on these cores, and the JPEG is a third of the size on the card
 		for (size_t i = 0; i < out.size(); i += 4) { unsigned a = out[i + 3]; for (int c = 0; c < 3; c++) out[i + c] = (unsigned char)(out[i + c] * a / 255); }
 		std::vector<unsigned char> rgb((size_t)ow * oh * 3);
 		for (size_t i = 0, j = 0; i < out.size(); i += 4, j += 3) { rgb[j] = out[i]; rgb[j + 1] = out[i + 1]; rgb[j + 2] = out[i + 2]; }
-		std::string tmp = path + ".part";
-		bool ok = stbi_write_jpg(tmp.c_str(), ow, oh, 3, rgb.data(), 90) != 0;
-		return ok && rename(tmp.c_str(), path.c_str()) == 0;
+		std::string bytes;
+		return stbi_write_jpg_to_func(toString, &bytes, ow, oh, 3, rgb.data(), 90) != 0 && keepPicture(bytes, path);
 	}
 
 	// ---- the card ---------------------------------------------------------------------------------------------------
