@@ -3564,6 +3564,8 @@ int main(int argc, char** argv)
 				want = true;
 				logf("panel tap %s %.0f %.0f", w.c_str(), tx, ty);
 			}
+			// a pad came or went (its dead fd would wake the poll below at once, a core busy for the rest of the game)
+			if (input.rescanDue()) input.open(o.touch, disp.width(), disp.height());
 			pollfd fds[40];
 			int in[32], ni = input.fds(in, 32), nf = 0;
 			int outAt = -1, pidAt = -1;
@@ -4270,13 +4272,15 @@ int main(int argc, char** argv)
 		{
 			// the display controller's interrupt storm, looked at every 10 s without waiting: over 20000 a second on
 			// average since the last look, the full check (it measures again and switches the panels off and on)
-			static double stormAt = 0;
+			// (a game in between makes the time since then longer)
+			static double stormAt = 0, stormFrom = 0;
 			static long long stormIrqs = -1;
 			if (now >= stormAt)
 			{
 				long long c = Display::vopIrqCount();
-				if (stormIrqs >= 0 && c >= 0 && stormAt > 0 && (c - stormIrqs) / 10 > 20000) disp.stormCheck();
+				if (stormIrqs >= 0 && c >= 0 && stormAt > 0 && (c - stormIrqs) * 1000 / (now - stormFrom) > 20000) disp.stormCheck();
 				stormIrqs = Display::vopIrqCount();
+				stormFrom = now;
 				stormAt = now + 10000;
 			}
 		}
