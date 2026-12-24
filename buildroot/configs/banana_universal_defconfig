@@ -35,7 +35,7 @@ BR2_ROOTFS_POST_SCRIPT_ARGS="universal"
 # kernel: mainline with ROCKNIX's RK3566 patches (board/rgds/ROCKNIX), from GitHub's stable mirror
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
-BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/gregkh/linux/archive/refs/tags/v7.2.7.tar.gz"
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/gregkh/linux/archive/refs/tags/v7.2.15.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/linux-rocknix.config"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/linux-banana.fragment $(BR2_EXTERNAL_BANANA_PATH)/board/rgds/linux-banana-otg.fragment"
