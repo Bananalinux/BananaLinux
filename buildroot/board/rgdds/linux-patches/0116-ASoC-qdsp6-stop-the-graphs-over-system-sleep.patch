@@ -1,0 +1,136 @@
+From: BananaOS
+Subject: [PATCH] ASoC: qdsp6: stop the graphs over system sleep
+
+A started graph keeps the audio DSP awake, and with it CX and DDR. Nothing
+stopped it over suspend: the suspend trigger is empty, and graphs and ports
+are only stopped by the next prepare or by close. 15 s sleeps on the RG DDS
+(sm7675), with a stream held on hw:0,0:
+
+  closed, open or hw_params done	CXSD and DDR collapse
+  prepared, running or dropped		neither, the DSP doesn't sleep either
+
+So stop them from the components' suspend callbacks. The trigger isn't the
+place: a dropped or paused stream gets none, and it holds the stream lock,
+which the thread that handles the DSP's replies takes too. The port's clocks
+are left alone; they don't prevent the collapse (the hw_params case).
+
+The graph is only started again by prepare, so a stream can't be resumed in
+place. Don't claim SNDRV_PCM_INFO_RESUME: snd_pcm_resume() then says so and
+the program prepares the stream, as alsa-lib's snd_pcm_recover() does.
+
+ASoC doesn't suspend compressed streams, so an open one keeps its graph, and
+the DSP, running and loses its port until it is set up again. The RG DDS has
+none.
+
+---
+--- a/sound/soc/qcom/qdsp6/q6apm-dai.c
++++ b/sound/soc/qcom/qdsp6/q6apm-dai.c
+@@ -199,7 +199,7 @@ static void q6apm_dai_reserved_mem_release(void *data)
+ static const struct snd_pcm_hardware q6apm_dai_hardware_capture = {
+ 	.info =                 (SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_BLOCK_TRANSFER |
+ 				 SNDRV_PCM_INFO_MMAP_VALID | SNDRV_PCM_INFO_INTERLEAVED |
+-				 SNDRV_PCM_INFO_PAUSE | SNDRV_PCM_INFO_RESUME |
++				 SNDRV_PCM_INFO_PAUSE |
+ 				 SNDRV_PCM_INFO_NO_REWINDS | SNDRV_PCM_INFO_SYNC_APPLPTR |
+ 				 SNDRV_PCM_INFO_BATCH),
+ 	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE),
+@@ -219,7 +219,7 @@ static const struct snd_pcm_hardware q6apm_dai_hardware_capture = {
+ static const struct snd_pcm_hardware q6apm_dai_hardware_playback = {
+ 	.info =                 (SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_BLOCK_TRANSFER |
+ 				 SNDRV_PCM_INFO_MMAP_VALID | SNDRV_PCM_INFO_INTERLEAVED |
+-				 SNDRV_PCM_INFO_PAUSE | SNDRV_PCM_INFO_RESUME |
++				 SNDRV_PCM_INFO_PAUSE |
+ 				 SNDRV_PCM_INFO_NO_REWINDS | SNDRV_PCM_INFO_SYNC_APPLPTR |
+ 				 SNDRV_PCM_INFO_BATCH),
+ 	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE),
+@@ -1168,6 +1168,49 @@ static const struct snd_compress_ops q6apm_dai_compress_ops = {
+ 	.copy		= q6apm_compr_copy,
+ };
+ 
++/*
++ * A started graph keeps the DSP awake, also when the stream was stopped or
++ * paused. Stop them all here rather than in the trigger: userspace is frozen
++ * and the streams are already suspended, but no stream lock is held, which the
++ * DSP's replies may need. The next prepare sets the graph up again.
++ */
++static int q6apm_dai_suspend(struct snd_soc_component *component)
++{
++	struct snd_pcm_substream *substream;
++	struct snd_soc_pcm_runtime *rtd;
++	struct q6apm_dai_rtd *prtd;
++	int stream, ret;
++
++	for_each_card_rtds(component->card, rtd) {
++		/* the runtime of a back end belongs to its front end */
++		if (rtd->dai_link->no_pcm || rtd->compr || !rtd->pcm ||
++		    snd_soc_rtdcom_lookup(rtd, DRV_NAME) != component)
++			continue;
++
++		for_each_pcm_streams(stream) {
++			substream = rtd->pcm->streams[stream].substream;
++			if (!substream || !substream->runtime)
++				continue;
++
++			prtd = substream->runtime->private_data;
++			if (!prtd || prtd->state == Q6APM_STREAM_IDLE)
++				continue;
++
++			/* before the stop, so no more capture buffers are queued */
++			prtd->state = Q6APM_STREAM_STOPPED;
++			prtd->queue_ptr = 0;
++			prtd->last_pos_index = 0;
++
++			ret = q6apm_graph_stop(prtd->graph);
++			if (ret)
++				dev_err(component->dev, "%s: failed to stop graph: %d\n",
++					rtd->dai_link->name, ret);
++		}
++	}
++
++	return 0;
++}
++
+ static const struct snd_soc_component_driver q6apm_fe_dai_component = {
+ 	.name		= DRV_NAME,
+ 	.open		= q6apm_dai_open,
+@@ -1179,6 +1222,7 @@ static const struct snd_soc_component_driver q6apm_fe_dai_component = {
+ 	.pointer	= q6apm_dai_pointer,
+ 	.trigger	= q6apm_dai_trigger,
+ 	.ack		= q6apm_dai_ack,
++	.suspend	= q6apm_dai_suspend,
+ 	.compress_ops	= &q6apm_dai_compress_ops,
+ 	.use_dai_pcm_id = true,
+ 	.remove_order   = SND_SOC_COMP_ORDER_EARLY,
+--- a/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c
++++ b/sound/soc/qcom/qdsp6/q6apm-lpass-dais.c
+@@ -446,10 +446,30 @@ static const struct snd_soc_dai_ops q6tdm_ops = {
+ 	.trigger	= q6apm_lpass_dai_trigger,
+ };
+ 
++/* A started port keeps the DSP awake. Prepare and trigger start it again. */
++static int q6apm_lpass_dai_suspend(struct snd_soc_component *component)
++{
++	struct q6apm_lpass_dai_data *dai_data = dev_get_drvdata(component->dev);
++	int i, ret;
++
++	for (i = 0; i < APM_PORT_MAX; i++) {
++		if (!dai_data->is_port_started[i])
++			continue;
++
++		ret = q6apm_graph_stop(dai_data->graph[i]);
++		dai_data->is_port_started[i] = false;
++		if (ret)
++			dev_err(component->dev, "failed to stop APM port %d: %d\n", i, ret);
++	}
++
++	return 0;
++}
++
+ static const struct snd_soc_component_driver q6apm_lpass_dai_component = {
+ 	.name = "q6apm-be-dai-component",
+ 	.of_xlate_dai_name = q6dsp_audio_ports_of_xlate_dai_name,
+ 	.be_pcm_base = AUDIOREACH_BE_PCM_BASE,
++	.suspend = q6apm_lpass_dai_suspend,
+ 	.use_dai_pcm_id = true,
+ 	.remove_order   = SND_SOC_COMP_ORDER_FIRST,
+ };

@@ -1,0 +1,30 @@
+From: BananaOS
+Subject: [PATCH] ASoC: qcom: sc8280xp: suspend the card over system sleep
+
+ASoC tells the PCM core to leave its streams to the card, but this card has no
+PM ops, so they ran on through suspend and no component was suspended. Use
+snd_soc_pm_ops, as sc7180 and sc7280 do ("ASoC: qcom: sc7180: Add missing PM
+ops"), and clear the ignore_suspend that qcom_snd_parse_of() sets on its
+DPCM links: the front ends hold the streams, the back ends the DSP's ports.
+
+---
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -533,6 +533,9 @@ static void sc8280xp_add_be_ops(struct snd_soc_card *card)
+ 	int i;
+ 
+ 	for_each_card_prelinks(card, i, link) {
++		/* the streams have to stop for the DSP to sleep */
++		link->ignore_suspend = 0;
++
+ 		if (link->no_pcm == 1) {
+ 			link->init = sc8280xp_snd_init;
+ 			link->exit = sc8280xp_snd_exit;
+@@ -792,6 +795,7 @@ static struct platform_driver snd_sc8280xp_driver = {
+ 	.driver = {
+ 		.name = "snd-sc8280xp",
+ 		.of_match_table = snd_sc8280xp_dt_match,
++		.pm = &snd_soc_pm_ops,
+ 	},
+ };
+ module_platform_driver(snd_sc8280xp_driver);

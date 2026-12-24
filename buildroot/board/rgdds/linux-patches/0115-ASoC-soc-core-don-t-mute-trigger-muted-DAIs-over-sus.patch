@@ -1,0 +1,30 @@
+From: BananaOS
+Subject: [PATCH] ASoC: soc-core: don't mute trigger-muted DAIs over suspend
+
+A DAI that sets mute_unmute_on_trigger is muted and unmuted by the stream's
+triggers, because its unmute needs a running bit clock. snd_soc_suspend() and
+the resume work muted and unmuted it anyway. The clock only comes back when
+the stream starts again, so at resume an aw88166 would try to start its
+amplifier without one. The triggers cover both directions; leave them to it,
+as soc-pcm.c does.
+
+---
+--- a/sound/soc/soc-core.c
++++ b/sound/soc/soc-core.c
+@@ -487,8 +487,14 @@ static void soc_playback_digital_mute(struct snd_soc_card *card, int mute)
+ 			continue;
+ 
+ 		for_each_rtd_dais(rtd, i, dai) {
+-			if (snd_soc_dai_stream_active(dai, playback))
+-				snd_soc_dai_digital_mute(dai, mute, playback);
++			if (!snd_soc_dai_stream_active(dai, playback))
++				continue;
++
++			/* these follow the stream's triggers instead */
++			if (snd_soc_dai_mute_is_ctrled_at_trigger(dai))
++				continue;
++
++			snd_soc_dai_digital_mute(dai, mute, playback);
+ 		}
+ 	}
+ }

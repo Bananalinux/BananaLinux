@@ -33,6 +33,9 @@ below; no ROCKNIX userspace is required at runtime.
   (<https://github.com/ArmadaOS-Freedom/armadaos-freedom/pull/199>, patch `0208f`), with
   refreshed line offsets. No mainline commit was found.
 - `0114-*` is BananaOS's own fix on top of `0113-*`.
+- `0115-*` to `0118-*` are BananaOS's own fixes for system sleep with an open sound stream.
+  Mainline, broonie's `for-next` and linux-next had none on 2026-12-25. The card's PM ops
+  follow `sc7180.c` and `sc7280.c`.
 
 ## Kernel
 
