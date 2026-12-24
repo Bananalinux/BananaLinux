@@ -2130,9 +2130,10 @@ static int uevent_read(int fd)
  * alone, isn't idle. Each touchscreen and stick gets a second descriptor that takes only EV_ABS, stamped with the
  * monotonic clock and never polled: quiet_scan() reads what piled up when the timers are looked at, and moves
  * last_input to the newest touch, or the newest time a stick was pushed at least halfway out (not its jitter round
- * the centre; a stick held out counts as now). */
-#define QUIET_AXES 4
-static const int quiet_axis[QUIET_AXES] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
+ * the centre; a stick held out counts as now). The RG DDS's d-pad is a hat, two axes and no keys: it is heard here
+ * too, or the menu dimmed and slept under it. */
+#define QUIET_AXES 6
+static const int quiet_axis[QUIET_AXES] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_HAT0X, ABS_HAT0Y };
 static struct quiet { int fd, touch; int lo[QUIET_AXES], hi[QUIET_AXES]; int x, y, down, pend; } quiet[MAXDEV];
 static int nquiet;
 
