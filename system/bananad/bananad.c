@@ -2124,6 +2124,18 @@ static int uevent_read(int fd)
 	return hit;
 }
 
+/* charger_online() for the idle sleep, which asks on every turn of the main loop: a "yes" is good for 5 s. On the
+ * RG DDS each look is a message to the audio DSP and back, five a second for as long as the dimmed menu charged. The
+ * kernel's word of a change on the supplies ends it at once */
+static double charging_until;
+static int charging_lately(double now)
+{
+	if (now < charging_until) return 1;
+	if (!charger_online()) return 0;
+	charging_until = now + 5;
+	return 1;
+}
+
 /* ---- input the idle timers can't hear on devfd ------------------------------------------------------------------
  * The timers count from the last input, and devfd carries only keys and switches: the touchscreen's and the sticks'
  * motion woke bananad 60-200 times a second (open_inputs). But a DS game played with the stylus alone, or a stick
@@ -2650,7 +2662,7 @@ int main(int argc, char **argv)
 			while ((r = read(devfd[i], ev, sizeof ev)) > 0)
 				for (int k = 0; k < r / (ssize_t)sizeof ev[0]; k++) handle(&ev[k]);
 		}
-		if (uev_at >= 0 && (pf[uev_at].revents & POLLIN) && uevent_read(uev)) { leds_update(); rec_charger(); }
+		if (uev_at >= 0 && (pf[uev_at].revents & POLLIN) && uevent_read(uev)) { charging_until = 0; leds_update(); rec_charger(); }
 		if (rs_at >= 0 && (pf[rs_at].revents & POLLIN)) rec_sock_read(recsock);
 		save_settings(now);
 		if (ino_at >= 0 && (pf[ino_at].revents & POLLIN)) {
@@ -2682,7 +2694,7 @@ int main(int argc, char **argv)
 		if (recst.on && now >= recst.flush_at) { rec_flush(); recst.flush_at = now + 30; }
 		if (cfg.dim_min > 0 && !dimmed && !game && !lid_closed && now - last_input >= cfg.dim_min * 60.0) dim();
 		/* (not while charging: a sleep would put the charging light out; the menu stays dimmed instead) */
-		if (cfg.autosleep_min > 0 && !game && now - last_input >= cfg.autosleep_min * 60.0 && !charger_online() &&
+		if (cfg.autosleep_min > 0 && !game && now - last_input >= cfg.autosleep_min * 60.0 && !charging_lately(now) &&
 		    !pid_of("/run/banana/awake.pid") && !pid_of("/run/banana/files.pid") && !transfer_hold())
 			suspend_now("idle");
 		if (lid_sleep_at > 0 && now >= lid_sleep_at) { lid_sleep_at = 0; if (lid_closed) suspend_now("lid closed"); }
