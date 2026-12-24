@@ -188,6 +188,9 @@ tests/pico8-art-test: tests/pico8-art-test.cpp src/library.cpp src/library.h src
 # PortMaster's installed gameinfo artwork and its precedence against gamelist.xml
 tests/portmaster-art-test: tests/portmaster-art-test.cpp src/library.cpp src/library.h src/parental.cpp src/parental.h src/lang.cpp src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/portmaster-art-test.cpp src/library.cpp src/parental.cpp src/lang.cpp -lpthread
+# a Pocket Native game's own icon on the 3DS shelf, and the art that goes before it
+tests/kit-icon-test: tests/kit-icon-test.cpp src/library.cpp src/library.h src/parental.cpp src/parental.h src/lang.cpp src/lang.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/kit-icon-test.cpp src/library.cpp src/parental.cpp src/lang.cpp -lpthread
 
 # the arcade systems in one tile on the home row (systems.conf's group =); library.cpp with what it reads (parental.cpp,
 # lang.cpp)
