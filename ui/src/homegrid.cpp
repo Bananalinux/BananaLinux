@@ -60,9 +60,7 @@ namespace banana
 
 	HomeGrid::~HomeGrid()
 	{
-		std::string text;
-		{ std::lock_guard<std::mutex> l(jm); text.swap(unsaved); }
-		if (!text.empty()) write(text);
+		writeUnsaved();
 	}
 
 	// ---- the saved places ----------------------------------------------------------------------------------------------
@@ -132,6 +130,18 @@ namespace banana
 		}
 		{ std::lock_guard<std::mutex> l(jm); unsaved.swap(s); }
 		if (mQueued) mQueued();
+	}
+
+	// the order file's next text, if there is one, on the card. The text is taken with the file's turn: two workers, each
+	// with a text, wrote the same .tmp at once, and the older text could be the one that stayed
+	bool HomeGrid::writeUnsaved()
+	{
+		{ std::lock_guard<std::mutex> l(jm); if (unsaved.empty()) return false; }
+		std::lock_guard<std::mutex> turn(wm);
+		std::string text;
+		{ std::lock_guard<std::mutex> l(jm); text.swap(unsaved); }
+		if (!text.empty()) write(text);
+		return true;
 	}
 
 	void HomeGrid::write(const std::string& text)
@@ -1175,10 +1185,8 @@ namespace banana
 	// ---- pictures: the worker fits them ------------------------------------------------------------------------------
 	bool HomeGrid::workOnce()
 	{
+		if (writeUnsaved()) return true;
 		Job j;
-		std::string places;
-		{ std::lock_guard<std::mutex> l(jm); places.swap(unsaved); }
-		if (!places.empty()) { write(places); return true; }
 		{
 			std::lock_guard<std::mutex> l(jm);
 			if (jobs.empty()) return false;

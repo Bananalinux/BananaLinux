@@ -151,6 +151,7 @@ namespace banana
 		void sync();
 		void save();
 		void write(const std::string& text);
+		bool writeUnsaved();
 		Dir& dirOf(const std::string& id);
 		Dir* holder(const std::string& id, int* slot);
 		void forget(const std::string& id);
@@ -178,6 +179,7 @@ namespace banana
 		bool motion() const { return src->topMotion(); }
 
 		struct Job { std::string key, art, rom, icon; int box = 0, zoom = 1; bool whole = false; };
+		std::mutex wm;			// one writer of the order file at a time; taken before jm
 		std::mutex jm;
 		std::string unsaved;		// the order file's next text
 		std::deque<Job> jobs;
