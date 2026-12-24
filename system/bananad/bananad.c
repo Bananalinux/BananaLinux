@@ -1274,7 +1274,7 @@ static void suspend_now(const char *why)
 	sync();
 	if (sleep_fallback > 1) sleep_fallback = 1;	/* deep again (devices one at a time), see sleep_fallback */
 	sleep_mode();
-	int cycles = 0, rtc_wakes = 0, failures = 0, dark = 0, dark_active = 0, dark_lid = 0;
+	int cycles = 0, rtc_wakes = 0, failures = 0, dark = 0, dark_active = 0;
 	double asleep = 0, dark_from = 0, led_at = 0;
 	int events = 0;	/* suspends in a row a wakeup event stopped, see wakeup_count */
 	int dark_cap = -1;	/* the battery when the charger was last found (one that can't keep up: it falls from there) */
@@ -1299,7 +1299,7 @@ static void suspend_now(const char *why)
 			 * picked up charged; unplugged, the deadline starts at the real sleep) */
 			off_at = 0;
 			if (!dark) {
-				dark = 1; dark_from = mono(); dark_lid = lid_closed;
+				dark = 1; dark_from = mono();
 				backlights_power(0);
 				inputs_grab(1);
 				sleep_log("%s while charging: dark and awake, so the charging light stays on%s", why, game ? ", game paused" : "");
@@ -1322,8 +1322,8 @@ static void suspend_now(const char *why)
 			 * sleep then: a press in a bag mustn't run the game) */
 			if (power_pressed(500)) { read_lid(); if (!(lid_closed && cfg.lid_sleep)) { woke = "power button"; break; } }
 			read_lid();
-			if (dark_lid && !lid_closed) { woke = "lid opened"; break; }
-			if (!dark_lid && lid_closed) dark_lid = 1;	/* shut meanwhile: opening it wakes too */
+			lid_shut |= lid_closed;	/* shut meanwhile: opening it wakes too */
+			if (lid_shut && !lid_closed) { woke = "lid opened"; break; }
 			continue;
 		}
 		/* unplugged after dark while charging: measure "ms to suspend" from unplug, not from dark entry */
