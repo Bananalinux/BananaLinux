@@ -208,6 +208,21 @@ static int write_file(const char *path, const char *s)
 	return n == (ssize_t)strlen(s) ? 0 : -1;
 }
 
+/* a small file on the card replaced whole: a power cut leaves the old one or the new one, never an empty one */
+static int replace_file(const char *path, const char *text)
+{
+	char tmp[256];
+	snprintf(tmp, sizeof tmp, "%s.new", path);
+	FILE *f = fopen(tmp, "w");
+	if (!f) return -1;
+	int bad = fputs(text, f) < 0;
+	bad |= fflush(f) != 0;
+	bad |= fsync(fileno(f)) != 0;
+	bad |= fclose(f) != 0;
+	if (bad || rename(tmp, path)) { unlink(tmp); return -1; }
+	return 0;
+}
+
 static int read_int(const char *path, int def)
 {
 	FILE *f = fopen(path, "r");
@@ -1838,8 +1853,9 @@ static void save_settings(double now)
 		save_backlight_at = 0;
 		int t = backlight_permille(0), b = backlight_permille(1);
 		if (t >= BL_FLOOR_PM && (b <= 0 || b >= BL_FLOOR_PM)) {
-			FILE *f = fopen("/data/banana/backlight", "w");
-			if (f) { fprintf(f, "%d %d\n", t, b > 0 ? b : t); fclose(f); }
+			char v[32];
+			snprintf(v, sizeof v, "%d %d\n", t, b > 0 ? b : t);
+			replace_file("/data/banana/backlight", v);
 		}
 	}
 	if (save_volume_at > 0 && now >= save_volume_at) {
@@ -2076,8 +2092,8 @@ static int uevent_read(int fd)
  * monotonic clock and never polled: quiet_scan() reads what piled up when the timers are looked at, and moves
  * last_input to the newest touch, or the newest time a stick was pushed at least halfway out (not its jitter round
  * the centre; a stick held out counts as now). */
-#define QUIET_AXES 4
-static const int quiet_axis[QUIET_AXES] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
+#define QUIET_AXES 6
+static const int quiet_axis[QUIET_AXES] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_HAT0X, ABS_HAT0Y };	/* (the hat: an outside pad's d-pad) */
 static struct quiet { int fd, touch; int lo[QUIET_AXES], hi[QUIET_AXES]; int x, y, down, pend; } quiet[MAXDEV];
 static int nquiet;
 
@@ -2508,7 +2524,7 @@ int main(int argc, char **argv)
 	leds_update();
 	last_input = mono();
 	double next_battery = 0, pt_due = -1;	/* pt_due: when Parental controls' play time wants a look (playtime_step) */
-	int low_count = 0;
+	int low_count = 0, plugged_cap = -1;	/* (the battery when the charger was plugged in) */
 	say("running: lid %s, auto-sleep %g min, %s", cfg.lid_sleep ? "sleeps" : "ignored", cfg.autosleep_min, cfg.mem_sleep);
 	/* the power and volume keys heard from here: rcS waits for this before the menu (and its boot animation) starts */
 	boot_mark("bananad: buttons live");
@@ -2654,6 +2670,12 @@ int main(int argc, char **argv)
 			leds_update();	/* a capacity change has no uevent on every gauge */
 			rec_minute();
 			int pct = battery_discharging_pct();
+			/* a charger too weak for a game: battery_discharging_pct says nothing with one plugged in, and the
+			 * battery ran flat under it. Only below the level it was plugged in at, as when dark on the charger */
+			int cap = battery_capacity();
+			if (!charger_online()) plugged_cap = -1;
+			else if (plugged_cap < 0) plugged_cap = cap;
+			else if (cap >= 0 && cap < plugged_cap) pct = cap;
 			low_count = pct >= 0 && pct <= cfg.battery_off_pct ? low_count + 1 : 0;
 			if (low_count >= 2) shutdown_now("battery empty");	/* two readings in a row: not a load spike */
 		}
