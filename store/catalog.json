@@ -933,6 +933,63 @@
           "image": "images/icon-256.png"
         }
       }
+    },
+    {
+      "id": "bananos-pc98",
+      "name": "BananOS-PC98",
+      "tile": "BananOS-PC98",
+      "kind": "app",
+      "developer": "zjz1012",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261223T013000",
+      "accent": "#c8503c",
+      "summary": "PC-98 emulator with a touch keyboard and trackpad on the lower screen.",
+      "description": "Play NEC PC-9801 games on the top screen and use the lower screen as a keyboard and trackpad. Put your own disk images in /data/roms/pc98/ and open the app to choose a game. The installer adds a PC-98 shelf if you do not already have one. F + R saves a state, F + L loads it and F + Start quits. Based on Kairo98 with an HLE BIOS. No games or system ROMs included.",
+      "icon": "apps/bananos-pc98/icon.png",
+      "screenshots": [
+        "apps/bananos-pc98/screen-device.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "zjz1012/bananos-pc98",
+        "tag_prefix": "v",
+        "asset": "bananos-pc98-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "bananos-pc98",
+        "dest": "/storage/.config/rocknixds/bananos-pc98",
+        "check": "bin/kairo98",
+        "keep": [
+          "kairo98.conf",
+          "firmware",
+          "home",
+          "states"
+        ],
+        "executable": [
+          "launch.sh",
+          "install.sh",
+          "store-remove.sh",
+          "bin/kairo98"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+(?:[.][0-9]+)*)",
+        "post_install": "install.sh",
+        "pre_remove": "store-remove.sh"
+      },
+      "menu": {
+        "system": "bananaspc98",
+        "folder": "/storage/.config/rocknixds/apps/bananaspc98",
+        "entry": "BananOS-PC98.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
     }
   ]
 }
