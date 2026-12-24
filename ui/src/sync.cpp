@@ -1309,12 +1309,20 @@ namespace
 		bool queued = false;
 		Conf c = loadConf();
 		if (!c.paired()) { if (autoWhy.empty()) status("error not paired"); return 2; }
-		// RomM kept for its games only (homesync_saves = off, Save sync's Sync saves): the saves are left alone. The syncs
-		// that start by themselves are the saves', so none runs; one asked for brings the games waiting in Get games
-		// and nothing else. A save settled from Manage saves, or one game's asked for by name, still goes
+		// RomM kept for its games only (homesync_saves = off, Save sync's Sync saves): no save is sent or fetched, by
+		// any run. The syncs that start by themselves are the saves', so none runs; one asked for brings the games
+		// waiting in Get games and nothing else; and a run that is only for saves (--saves-only, one game's by --rom,
+		// a save settled) is refused. A settled save still going was a sync of every save on a RomM before 5.4,
+		// where such a run can't be kept to one game
 		const bool savesOff = c.backend == "romm" && get("homesync_saves", "on") == "off";
 		if (savesOff && !autoWhy.empty()) return 0;
-		if (savesOff && !savesOnly && onlyRom.empty() && settleKey.empty()) gamesOnly = true;
+		if (savesOff && (savesOnly || !onlyRom.empty() || !settleKey.empty()))
+		{
+			say("saves: not synced with this server (homesync_saves)");
+			status("error Sync saves is off");
+			return 2;
+		}
+		if (savesOff) gamesOnly = true;
 		if (!autoWhy.empty())
 		{
 			std::string a = get("homesync_auto", "off");
@@ -1781,6 +1789,13 @@ int main(int argc, char** argv)
 		std::string can = choiceOf(from == &c.conflicts, n);
 		if (heldForDs(c, args[1])) return answer("DraStic's and BananaDS's saves differ: start the game first");
 		if (can != "both" && !bothHeld(n)) return answer("not a conflict: " + n.why);
+		// (keeping the card's sends it: not with Sync saves off, when nothing goes to the server. The server's, from the
+		// vault, and a kept copy put back need no network and stay)
+		{
+			auto set = readConf(SETTINGS);
+			auto sv = set.find("homesync_saves");
+			if (c.backend == "romm" && sv != set.end() && sv->second == "off") return answer("Sync saves is off: turn it on to send this handheld's save");
+		}
 		if (c.device.empty() && c.backend == "romm") return answer("this handheld's can be kept once it is a RomM device (pair again)");
 		settleKey = args[1];
 		STATUS = RUN + "/resolve.status";	// (the menu's Sync row is another run's)

@@ -1043,6 +1043,11 @@ BN=$(s4 "/api/devices/$(devof4 b)" | jget '["name"]')
 [ -n "$BN" ] && [ "$(grep "^conflict	$SKEY	" "$OUT/list" | cut -f9)" = "$BN" ] ||
     bad "slots: the conflict's other side not named by B's device name ($BN): $(grep "^conflict	$SKEY	" "$OUT/list" | cut -f9)"
 "$BIN" --root "$OUT/h-a" --run "$OUT/h-a/run" saves --rom "gba/Other Game.gba" | grep -q "^conflict" && bad "slots: --rom listed another game's conflict"
+# (not with Sync saves off, when nothing goes to the server: keeping the card's is refused, the server not asked)
+echo 'homesync_saves = off' >> "$OUT/h-a/banana/settings.conf"; n=$(apic)
+[ "$(rv a resolve "$SKEY" card)" = "error Sync saves is off: turn it on to send this handheld's save" ] && [ "$(apic)" = "$n" ] ||
+    bad "slots: Sync saves off, Keep this handheld's not refused: $(rv a resolve "$SKEY" card)"
+sed -i '/^homesync_saves/d' "$OUT/h-a/banana/settings.conf"
 # (the card's: sent, no overwrite, the server's stays in the vault, and the other handheld takes it)
 [ "$(rv a resolve "$SKEY" card)" = ok ] && [ "$(head4 "Shared (USA).gba" | cut -d' ' -f1)" = "$(m "$OUT/sa.srm")" ] && [ "$(rs a '"'"$SKEY"'" in c["conflicts"]')" = False ] ||
     bad "slots: keeping this handheld's: $(head4 "Shared (USA).gba") $(rs a 'c["conflicts"]')"
@@ -1412,6 +1417,9 @@ hr a --auto launch --rom "gba/Solo (USA).gba"
 echo 'homesync_saves = off' >> "$SA4"; head -c 8192 /dev/urandom > "$GA/Solo (USA).srm"; n=$(logc "GET /api/")
 hr a --auto launch --rom "gba/Solo (USA).gba"; hr a --auto quit --rom "gba/Solo (USA).gba"; hr a --auto wifi
 [ "$(logc "GET /api/")" = "$n" ] || bad "slots: Sync saves off, a sync by itself asked the server: $(cat "$OUT/hr-a.log")"
+# (nor does a run that is only for saves, asked for by hand: refused, and said)
+hr a --saves-only; hr a --rom "gba/Solo (USA).gba"
+[ "$(logc "GET /api/")" = "$n" ] && grep -q 'saves: not synced with this server' "$OUT/hr-a.log" || bad "slots: Sync saves off, a run for saves asked the server: $(cat "$OUT/hr-a.log")"
 hr a
 grep -q 'saves: not synced with this server' "$OUT/hr-a.log" && [ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" != "$(m "$GA/Solo (USA).srm")" ] ||
     bad "slots: Sync saves off, a sync asked for touched the saves: $(cat "$OUT/hr-a.log")"
