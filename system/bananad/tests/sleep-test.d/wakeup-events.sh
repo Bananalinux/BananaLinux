@@ -71,3 +71,30 @@ ev $EV_KEY $KEY_POWER 1; ev $EV_KEY $KEY_POWER 0
 soon we_has 'awake (power button)' && ok "a press wakes it" || bad "still dark: $(bd_state)"
 rm -rf /sys/class/power_supply/charger
 stop
+
+echo "wakeup-events 7. asleep from the charger at 50%, unplugged, run down to 4%, plugged in again: it charges, no shutdown"
+we_new; rm -f $WE; POWEROFF=0
+C=/sys/class/power_supply/charger CAP=/sys/class/power_supply/battery/capacity; CAP0=$(cat $CAP)
+mkdir -p $C; echo USB > $C/type; echo 1 > $C/online; echo 50 > $CAP
+start "sleep_poweroff_percent = 5"
+ev $EV_KEY $KEY_POWER 1; ev $EV_KEY $KEY_POWER 0
+soon we_has 'dark and awake' && ok "dark on the charger" || bad "not dark: $(bd_state)"
+echo 0 > $C/online; asleep && ok "asleep unplugged" || bad "no sleep: $(bd_state)"
+echo 4 > $CAP; echo 1 > $C/online; wake
+sleep 11      # (the battery is looked at every 10 s)
+[ $POWEROFF = 0 ] && ! we_has 'shutting down' && ok "left to charge" || bad "shut down on a good charger"
+echo 3 > $CAP
+for i in $(seq 120); do [ $POWEROFF = 1 ] && break; sleep 0.1; done
+[ $POWEROFF = 1 ] && ok "falling on the charger: shut down" || bad "ran flat on a weak charger"
+stop; POWEROFF=0; rm -rf $C; echo "$CAP0" > $CAP
+
+echo "wakeup-events 8. a power-button sleep, the lid shut during it and opened just before it sleeps again: awake"
+we_new; rm -f $WE
+start
+ev $EV_KEY $KEY_POWER 1; ev $EV_KEY $KEY_POWER 0
+asleep && ok "asleep" || bad "no sleep"
+echo 1 > /run/test/lid; mkfifo $WE
+timeout 10 head -c 3 /sys/power/state > /dev/null || bad "nothing wrote mem"
+( exec > $WE; echo 0 > /run/test/lid; rm -f $WE; echo 7 )     # (the lid was seen shut: opened while the count is read)
+soon we_has ': awake\|awake (lid' && ok "awake with the lid open" || { bad "asleep with the lid open: $(bd_state)"; asleep && wake; }
+stop

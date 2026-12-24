@@ -1224,6 +1224,8 @@ static void sleep_poweroff(pid_t game, pid_t pg, double asleep)
 	for (;;) pause();	/* init is shutting down: nothing more to do (not a sleep again with the lid shut) */
 }
 
+static int plugged_cap = -1;	/* the battery when the charger was plugged in, see the loop's battery look */
+
 static void on_alarm(int s) { (void)s; }
 /* The kernel's count of wakeup events, for a suspend that must not miss one: written back just before "mem", it makes
  * the kernel refuse (or break off) a suspend that an event came in before. Reading it waits while an event is still
@@ -1267,11 +1269,11 @@ static void suspend_now(const char *why)
 	int cycles = 0, rtc_wakes = 0, failures = 0, dark = 0, dark_active = 0, dark_lid = 0;
 	double asleep = 0, dark_from = 0, led_at = 0;
 	int events = 0;	/* suspends in a row a wakeup event stopped, see wakeup_count */
-	int dark_cap = -1;	/* the battery when the dark state began (a charger that can't keep up: it falls from there) */
+	int dark_cap = -1;	/* the battery when the charger was last found (one that can't keep up: it falls from there) */
 	const char *woke = "?";
 	/* the lid's sleeps ("lid closed", "lid still closed", "lid closed, the download done"): the lid looked at again
 	 * before each suspend, below */
-	int by_lid = !strncmp(why, "lid", 3);
+	int lid_shut = !strncmp(why, "lid", 3);	/* (any other sleep's too, once it was seen shut) */
 	/* Power off after sleeping: the wall clock's deadline (it goes on while asleep), from the first real sleep */
 	time_t off_at = 0;
 	for (;;) {
@@ -1283,12 +1285,13 @@ static void suspend_now(const char *why)
 		 * from a sleep), or the charger is pulled out (then a real sleep). Since 0.4.2 a power-button sleep too, not
 		 * only the lid's (#8: the light went out when the handheld was put to sleep on the charger). */
 		if (charger_online()) {
+			if (!dark_active) dark_cap = battery_capacity();
 			dark_active = 1;
 			/* (no Power off after sleeping here: nothing drains, the charging light would go out, and the handheld is
 			 * picked up charged; unplugged, the deadline starts at the real sleep) */
 			off_at = 0;
 			if (!dark) {
-				dark = 1; dark_from = mono(); dark_lid = lid_closed; dark_cap = battery_capacity();
+				dark = 1; dark_from = mono(); dark_lid = lid_closed;
 				backlights_power(0);
 				inputs_grab(1);
 				sleep_log("%s while charging: dark and awake, so the charging light stays on%s", why, game ? ", game paused" : "");
@@ -1296,7 +1299,7 @@ static void suspend_now(const char *why)
 			if (mono() >= led_at) {
 				leds_update(); led_at = mono() + 10;	/* (it goes out when the battery is full) */
 				/* a charger too weak for the handheld: shut down cleanly before the battery is empty. Only once the
-				 * level has fallen since the dark state began: a low battery on a good charger (plugged in at 4%, the
+				 * level has fallen since it was plugged in: a low battery on a good charger (plugged in at 4%, the
 				 * lid shut) charges, and shutting down then cut the game and the charging light for nothing */
 				int cap = battery_capacity();
 				if (cap >= 0 && cap <= cfg.sleep_poweroff_pct && dark_cap >= 0 && cap < dark_cap) {
@@ -1324,7 +1327,7 @@ static void suspend_now(const char *why)
 		int counted = events < 5 && wakeup_count(count, sizeof count);
 		drain_inputs();	/* clear pre-suspend events so an earlier KEY_POWER is not misattributed on wake */
 		read_lid();
-		int lid_at_sleep = lid_closed;
+		lid_shut |= lid_closed;
 		/* the RTC alarm: the sooner of the battery check and the deadline (passed: woken for it, or anything else
 		 * after it with the lid shut, and the game is saved and the handheld shut down). One reading of the clock for
 		 * the check and the alarm: read again for the alarm, a second that ticked over in between gave an alarm of 0 s,
@@ -1336,11 +1339,11 @@ static void suspend_now(const char *why)
 			sleep_poweroff(game, pg, asleep);
 			return;
 		}
-		/* a sleep the lid started: the lid as it is now, just before the suspend. Opened again while the hooks took
+		/* a sleep with the lid shut: the lid as it is now, just before the suspend. Opened again while the hooks took
 		 * Wi-Fi down (a second or more), its edge has gone by when the SoC suspends, and nothing but the power button
 		 * would wake it, the panels going dark under the user's eyes; its event is drained after the wake, so it is
 		 * read here. Open: awake as from a sleep (the game goes on, the post hooks bring Wi-Fi back) */
-		if (by_lid && !lid_closed) {
+		if (lid_shut && !lid_closed) {
 			sleep_log("lid opened again before the suspend (%s): awake", why);
 			woke = "lid opened before the suspend";
 			break;
@@ -1369,7 +1372,8 @@ static void suspend_now(const char *why)
 				events++;
 				read_lid();
 				sleep_log("suspend stopped by an event");
-				if (lid_at_sleep && !lid_closed) { woke = "lid opened"; break; }
+				lid_shut |= lid_closed;
+				if (lid_shut && !lid_closed) { woke = "lid opened"; break; }
 				if (pressed && !(lid_closed && cfg.lid_sleep)) { woke = "power button"; break; }
 				usleep(100000);
 				continue;
@@ -1408,8 +1412,9 @@ static void suspend_now(const char *why)
 			continue;	/* enough battery: back to sleep at once */
 		}
 		read_lid();
+		lid_shut |= lid_closed;
 		if (lid_closed && cfg.lid_sleep) { woke = "lid shut"; continue; }	/* not meant: back to sleep */
-		if (lid_at_sleep && !lid_closed) { woke = "lid opened"; break; }
+		if (lid_shut && !lid_closed) { woke = "lid opened"; break; }
 		int pressed = drain_inputs();
 		/* the charger plugged in woke it: dark and awake from here, as a sleep that began on the charger (#8) */
 		if (!pressed && charger_online()) continue;
@@ -1444,6 +1449,7 @@ static void suspend_now(const char *why)
 	/* a sleep the menu asked for half a second before this one began (Power > Sleep, then the lid shut at once) is
 	 * this sleep: left pending, it put the handheld back to sleep the moment the lid opened */
 	menu_sleep_at = 0;
+	plugged_cap = -1;	/* (the charger may have been out meanwhile) */
 	leds_update();
 	if (headphones_in() != headphones) { headphones = !headphones; if (!sound_child) audio_route(); }	/* (else sound_poll routes) */
 	ignore_power_until = mono() + 1.0;
@@ -2568,7 +2574,7 @@ int main(int argc, char **argv)
 	leds_update();
 	last_input = mono();
 	double next_battery = 0, pt_due = -1;	/* pt_due: when Parental controls' play time wants a look (playtime_step) */
-	int low_count = 0, plugged_cap = -1;	/* (the battery when the charger was plugged in) */
+	int low_count = 0;
 	say("running: lid %s, auto-sleep %g min, %s", cfg.lid_sleep ? "sleeps" : "ignored", cfg.autosleep_min, cfg.mem_sleep);
 	/* the power and volume keys heard from here: rcS waits for this before the menu (and its boot animation) starts */
 	boot_mark("bananad: buttons live");

@@ -702,8 +702,8 @@ Two idle minutes in the menu dim both panels to 30% (`dim_minutes`, `dim_percent
 back, and a game is never dimmed. bananad itself sleeps in `poll()` until something is due (the battery look once a
 minute, the dim or sleep deadline, a pending save), so an idle handheld wakes it about once a minute. Hold power
 2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at
-`battery_shutdown_percent` or under and discharging (0 as shipped, the gauge's own empty) shuts down
-cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
+`battery_shutdown_percent` or under (0 as shipped, the gauge's own empty) and discharging, or falling with a
+charger plugged in, shuts down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
 (the settings screen writes it and sends SIGHUP).
 
 ## What it costs
