@@ -44,6 +44,9 @@ for cpu in /sys/devices/system/cpu/cpufreq/policy*; do
     echo "$gov" > "$cpu/scaling_governor"
 done
 for g in /sys/class/devfreq/*.gpu; do
+    # no floor (0): BananaDS sets one and puts it back when it closes, so one that crashed or was killed left the
+    # GPU at 600 MHz or more on the RG DDS until the next restart
+    [ -w "$g/min_freq" ] && echo 0 > "$g/min_freq"
     [ -r "$g/available_governors" ] && read -r governors < "$g/available_governors" || continue
     case " $governors " in *" $gpu "*) echo "$gpu" > "$g/governor" ;; esac
 done

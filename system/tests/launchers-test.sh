@@ -598,6 +598,7 @@ gpu=$T/perf/class/devfreq/test.gpu
 mkdir -p "$gpu"
 echo msm-adreno-tz > "$gpu/available_governors"
 echo msm-adreno-tz > "$gpu/governor"
+echo 600000000 > "$gpu/min_freq"
 for p in 0 4 7; do
     mkdir -p "$cpu/policy$p"
     echo 'performance schedutil' > "$cpu/policy$p/scaling_available_governors"
@@ -613,6 +614,7 @@ check "$(cat "$cpu/policy4/scaling_max_freq")" 1300000 "big cluster uses its own
 check "$(cat "$cpu/policy7/scaling_max_freq")" 2400000 "no frequency table: don't pin to minimum"
 check "$(cat "$cpu/policy7/scaling_governor")" schedutil "all clusters leave performance mode"
 check "$(cat "$gpu/governor")" msm-adreno-tz "leave an unsupported GPU governor alone"
+check "$(cat "$gpu/min_freq")" 0 "a GPU floor left by a killed emulator is taken away"
 sh "$T/perf.sh" steady
 check "$(cat "$cpu/policy4/scaling_min_freq")" 900000 "steady uses this cluster's floor"
 sh "$T/perf.sh" ui
