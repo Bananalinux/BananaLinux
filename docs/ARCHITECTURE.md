@@ -331,8 +331,10 @@ sync: Sync saves first, then Auto sync, Sync before playing, Save states, Manage
 slot. Sync saves off (`homesync_saves = off`) is for a RomM kept only for its games. `banana-sync` then runs none of
 the syncs that start by themselves (`--auto quit`, `launch`, `wifi`), a sync asked for is a `--games-only` one, the
 menu neither waits before a game nor starts a sync after it (`gamesync::autoFor` takes Auto sync as off), and the
-page shows only Sync saves and Manage saves, so the copies earlier syncs kept can still be put back. Auto sync and
-the rest keep their values for when it is turned on again. Romhost has no such row: Homeport decides its saves.
+page shows only Sync saves and Manage saves, so the copies earlier syncs kept can still be put back. A game's own
+page (X on it) has no Save sync row meanwhile. Auto sync and the rest keep their values for when it is turned on
+again. Romhost has no such row: Homeport decides its saves, and a Sync saves left off by a RomM paired before it
+changes nothing there.
 
 On RomM, games and saves are apart, as in Grout. Games come by Get games, a store's download: the server's games a
 system at a time (`banana-sync games`), A putting one on the download list (`banana/homesync-get.txt`, written under

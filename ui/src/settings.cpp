@@ -7342,8 +7342,10 @@ namespace banana
 			pgRows.push_back(PG_ART_TOP); pgRows.push_back(PG_ART_BOTTOM);
 		}
 		if (!key.empty() && !path.empty()) pgRows.push_back(PG_ART);	// (after the screens' rows: "find it by name")
-		// (Save sync: only paired with RomM, for a game in a system folder of the card's; Romhost's own rules decide there)
-		pgLocalKey = !folder.empty() && folder[0] != '/' && hsBackend() == "romm" ? folder + "/" + romName : "";
+		// (Save sync: only paired with RomM, for a game in a system folder of the card's; Romhost's own rules decide there.
+		// Not with Sync saves off, when no game's save syncs: the row said On all the same)
+		pgLocalKey = !folder.empty() && folder[0] != '/' && hsBackend() == "romm" && getConfValue(data + "/settings.conf", "homesync_saves", "on") != "off"
+			? folder + "/" + romName : "";
 		pgLocal = false;
 		if (!pgLocalKey.empty())
 		{
@@ -8862,7 +8864,9 @@ namespace banana
 		// off among them, and pairing it again, or with another server, leaves them so)
 		if (hsWasPaired) return false;
 		const std::string f = data + "/settings.conf";
-		if (getConfValue(f, "homesync_saves", "on") == "off") return false;	// (Sync saves off: nothing to turn on)
+		// (Sync saves off: nothing to turn on. RomM's switch alone: left off by a RomM kept for its games, it kept a
+		// Romhost paired after it from syncing by itself, with no such row on its page to say why)
+		if (hsBackend() == "romm" && getConfValue(f, "homesync_saves", "on") == "off") return false;
 		if (getConfValue(f, "homesync_auto", "off") != "off") return false;
 		setConfValue(f, "homesync_auto", "quit");
 		fprintf(stderr, "home server: Auto sync on (Leaving a game)\n");
@@ -8906,10 +8910,15 @@ namespace banana
 		// wasn't one until Settings was opened again, and A on its row went nowhere)
 		groups.clear();
 		for (auto& it : items) if (std::find(groups.begin(), groups.end(), it.section) == groups.end()) groups.push_back(it.section);
-		// (the same row, else the Server row when it was this page's, else the first)
+		// (the same row, else the Server row when it was this page's or Save sync's under it, else the first. A pairing
+		// gone while Save sync was open left the cursor on Settings' first row, the Nintendo DS page's)
 		sel = 0;
 		for (size_t i = 0; i < items.size(); i++) if (items[i].key == key) { sel = (int)i; break; }
-		if (items[sel].key != key && section == "Home server")
+		const bool rowGone = items[sel].key != key && (section == "Home server" || section == "Save sync");
+		// (the systems' page keeps its rows whatever is paired, but no Systems row leads to it once the pairing is gone:
+		// left on it, B went back to a row that isn't there, and only START got off the page)
+		const bool pageCut = section == "Home server systems" && !itemByKey("hs_systems");
+		if (rowGone || pageCut)
 			for (size_t i = 0; i < items.size(); i++) if (items[i].key == "hs_server") { sel = (int)i; break; }
 		top = std::max(groupStart(groupOf(sel)), std::min(sel, std::max(0, groupEnd(groupOf(sel)) - ROWS)));
 		armed = -1;

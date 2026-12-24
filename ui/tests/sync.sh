@@ -993,6 +993,9 @@ if [ -x "$HERE/banana-ui" ]; then
     hsend hs-end0 "press up; press right"
     grep -q '^homesync_tls = off' "$FX/data/settings.conf" || bad "Home server, not paired: Check certificate isn't its last row"
     sed -i '/^homesync_tls/d' "$FX/data/settings.conf"
+    # (Sync saves off, as a RomM kept for its games leaves it: RomM's switch, which says nothing of the Romhost paired
+    # below, whose pairing turns Auto sync on all the same)
+    sed -i '/^homesync_saves/d' "$FX/data/settings.conf"; printf 'homesync_saves = off\n' >> "$FX/data/settings.conf"
     # Settings > Network (the fifth tile) > its last row (Home server) > Server, not paired: A asks which kind, Romhost
     # (DOWN, A) looks on the LAN, finds the stand-in's server and asks for its code (typed: 1, START); then Sync now
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
@@ -1006,6 +1009,7 @@ if [ -x "$HERE/banana-ui" ]; then
     # (a pairing turns Auto sync on, Leaving a game, when it is off, and says so)
     grep -q '^homesync_auto = quit' "$FX/data/settings.conf" || bad "pairing didn't turn Auto sync on: $(grep homesync_auto "$FX/data/settings.conf")"
     grep -q 'home server: Auto sync on' "$OUT/ui.log" || bad "Auto sync turned on not said: $(grep 'home server' "$OUT/ui.log")"
+    sed -i 's/^homesync_saves = off$/homesync_saves = on/' "$FX/data/settings.conf"
     for s in hs-row hs-page hs-choose hs-code hs-paired hs-sync; do
         [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"
     done
@@ -1417,6 +1421,18 @@ if [ -x "$HERE/banana-ui" ]; then
     cmp -s "$OUT/ui-net-settle0-bot.png" "$OUT/ui-net-settle1-bot.png" && bad "Network's Home server row: saves to settle not counted"
     cmp -s "$OUT/ui-hs-savesync-settle0-bot.png" "$OUT/ui-hs-savesync-settle1-bot.png" && bad "Save sync's row: saves to settle not counted"
     cmp -s "$OUT/ui-hs-settle0-bot.png" "$OUT/ui-hs-settle1-bot.png" && bad "Manage saves' row: saves to settle not counted"
+    # (the pairing gone while Save sync is open, as banana-sync forget run by hand leaves it: the page goes with it, and
+    # the cursor is on Server, not on Settings' first row: Up from Server is Check certificate, which RIGHT turns off)
+    ug "$NET; press a; press down; press down; press down; press a; unlink $FX/data/romsync.json; sleep 600; wait 600; press up; press right"
+    cp "$OUT/romsync-plain.json" "$FX/data/romsync.json"
+    grep -q '^homesync_tls = off' "$FX/data/settings.conf" || bad "Save sync open as the pairing went: the cursor isn't on Server: $(grep '^homesync_tls' "$FX/data/settings.conf")"
+    sed -i '/^homesync_tls/d' "$FX/data/settings.conf"
+    # (and its Systems page, the sixth row's, which no row leads to once the pairing is gone: on Server too, where B on a
+    # page left standing went nowhere)
+    ug "$NET; press a; press down; press down; press down; press a; press down; press down; press down; press down; press down; press a; unlink $FX/data/romsync.json; sleep 600; wait 600; press up; press right"
+    cp "$OUT/romsync-plain.json" "$FX/data/romsync.json"
+    grep -q '^homesync_tls = off' "$FX/data/settings.conf" || bad "Systems open as the pairing went: the cursor isn't on Server: $(grep '^homesync' "$FX/data/settings.conf" | tr '\n' ' ')"
+    sed -i '/^homesync_tls/d' "$FX/data/settings.conf"
     # (Save slot, below Device name on Save sync, on a RomM that keeps slots only: a name typed is the slot's, both settings written and said; one no
     # slot can have refused, nothing written; emptied, Autosave again)
     SLOTROW="$NET; press a; press down; press down; press down; press a; press down; press down; press down; press down; press down; press down; press down; wait 100"
@@ -1463,6 +1479,10 @@ if [ -x "$HERE/banana-ui" ]; then
     grep -qx 'nds/Banana Kart DS.nds' "$LC" 2>/dev/null || bad "Save sync: the game's line not written: $(cat "$LC" 2>&1)"
     ug "lib 0 0; press x; wait 300; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press left; wait 300; press b; wait 300"
     grep -q 'Banana Kart' "$LC" && bad "Save sync on again left the line: $(cat "$LC")"
+    # (Sync saves off: no game's save syncs, so its page has no Save sync row to say On, and the same presses write no line)
+    sed -i '/^homesync_saves/d' "$SCF"; printf 'homesync_saves = off\n' >> "$SCF"
+    ug "lib 0 0; press x; wait 300; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press down; press left; wait 300; press b; wait 300"
+    grep -q 'Banana Kart' "$LC" 2>/dev/null && bad "Save sync: the game's page kept its row with Sync saves off: $(cat "$LC")"
     rm -f "$FX/data/romsync.json"
     unset BANANA_RUN
 fi
