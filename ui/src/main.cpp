@@ -914,7 +914,7 @@ struct EventNotice
 		return came;
 	}
 };
-// The home-server game sync has its own end-of-game notice.
+// The home server sync after a game (gamesync::syncAfterGame, in the background): what it did, said in the banner at
 // the top as Files' and Bshare's news are, so leaving a game says whether its save reached the server. banana-sync
 // writes its lines to a file of this game end's own, <run>/gameend-<ms>.status ("running ..." then "done <games>
 // <removed> <up> <down> <conflicts> <errors>|<first error or note>"), so an earlier game's sync still going, which
@@ -3107,12 +3107,11 @@ int main(int argc, char** argv)
 		if (access("/run/banana/recording", F_OK) == 0)
 			be.fill(std::round(disp.width() - 16 * scale), std::round(6 * scale), std::round(6 * scale), std::round(6 * scale), rnds::Color::hex(0xff3b30));
 		if (!settingsView.isOpen()) drawTimeLeft(lib, *ui, settingsView);	// (under the notices)
-		if (drawNotice(t)) {}
+		// one thing at the top at a time: the wait before a game, else a notice, else the sync after a game, else the
+		// rest. As separate statements a notice was drawn twice, and the level, a popup or the toast over it
 		std::string gl1, gl2;
 		if (gate.text(gl1, gl2)) settingsView.popup(gl1, gl2);
-		else if (low.showing(t)) settingsView.notice(low.title, low.body, low.percent);
-		else if (bsNotice.showing(t)) settingsView.banner(bsNotice.title, bsNotice.body, bsNotice.sign, bsNotice.accent);
-		else if (fetchNotice.showing(t)) settingsView.banner(fetchNotice.title, fetchNotice.body, fetchNotice.sign, fetchNotice.accent);
+		else if (drawNotice(t)) {}
 		else if (gameEnd.showing(t)) settingsView.banner(gameEnd.title, gameEnd.body, gameEnd.sign, gameEnd.accent);
 		else if (osdUntil > t) settingsView.level(osdLabel, osdPercent);
 		else if (int k = looking())
@@ -3232,8 +3231,8 @@ int main(int argc, char** argv)
 		if (ev.type == InputEvent::PRESS || ev.type == InputEvent::TOUCH_DOWN)
 		{
 			double t = nowMs();
-			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t);	// (all hidden, whichever showed)
-			if (lowWas || bsWas || fetchWas || eventWas) dirty = true;
+			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t), endWas = gameEnd.hide(t);	// (all hidden, whichever showed)
+			if (lowWas || bsWas || fetchWas || eventWas || endWas) dirty = true;
 		}
 		// the sync before a game: the menu is waiting, not listening. B plays now, a press ends a notice, and a question
 		// takes A, X and B
@@ -4312,7 +4311,6 @@ int main(int argc, char** argv)
 		}
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; sound.play("notify"); }
 		if (events.check(now)) { logf("notice: %s", events.title.c_str()); recordEvent("notice", "%s", events.title.c_str()); dirty = true; sound.play("notify"); }
-		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; }
 		if (gameEnd.check(now)) { logf("notice: %s: %s", gameEnd.title.c_str(), gameEnd.body.c_str()); dirty = true; }
 		if (fetchDone)
 		{
