@@ -449,6 +449,13 @@ static void rec_start(void);
 static void rec_flush(void)
 {
 	if (!recst.len) return;
+	/* the signals held back meanwhile: a second TERM while stopping (the first came during the loop's own work) ended
+	 * the open with EINTR, and the last lines were lost */
+	sigset_t hold, before;
+	sigemptyset(&hold);
+	sigaddset(&hold, SIGHUP);
+	sigaddset(&hold, SIGTERM);
+	sigprocmask(SIG_BLOCK, &hold, &before);
 	FILE *f = fopen(recst.path, "a");
 	if (f) {
 		fwrite(recst.buf, 1, recst.len, f);
@@ -457,6 +464,7 @@ static void rec_flush(void)
 		fclose(f);
 		recst.written += (long long)recst.len;
 	}
+	sigprocmask(SIG_SETMASK, &before, NULL);
 	recst.len = 0;
 	if (recst.written > 8LL * 1024 * 1024) rec_start();	/* (a new file past 8 MB) */
 }
