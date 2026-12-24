@@ -102,6 +102,19 @@ namespace banana
 		return r;
 	}
 
+	// a file's new text beside it and renamed over
+	static void replaceFile(const std::string& path, const std::string& out)
+	{
+		std::string tmp = path + ".new";
+		FILE* w = fopen(tmp.c_str(), "w");
+		if (!w) return;
+		// (a full card: the short copy is dropped and the old file kept, RetroArch's whole retroarch.cfg among them)
+		bool ok = fwrite(out.data(), 1, out.size(), w) == out.size();
+		ok &= fflush(w) == 0 && fsync(fileno(w)) == 0;
+		ok &= fclose(w) == 0;
+		if (!ok || rename(tmp.c_str(), path.c_str()) != 0) unlink(tmp.c_str());
+	}
+
 	void setConfValue(const std::string& path, const std::string& key, const std::string& value, const char* sep)
 	{
 		std::ifstream f(path);
@@ -119,14 +132,7 @@ namespace banana
 			done |= mine;
 		}
 		if (!done) out += key + sep + value + "\n";
-		std::string tmp = path + ".new";
-		FILE* w = fopen(tmp.c_str(), "w");
-		if (!w) return;
-		// (a full card: the short copy is dropped and the old file kept, RetroArch's whole retroarch.cfg among them)
-		bool ok = fwrite(out.data(), 1, out.size(), w) == out.size();
-		ok &= fflush(w) == 0 && fsync(fileno(w)) == 0;
-		ok &= fclose(w) == 0;
-		if (!ok || rename(tmp.c_str(), path.c_str()) != 0) unlink(tmp.c_str());
+		replaceFile(path, out);
 	}
 
 	// the key's lines taken out of a key = value file (a system's own value set back to Same as all): written beside
@@ -144,13 +150,7 @@ namespace banana
 			out += ln + "\n";
 		}
 		if (!had) return;
-		std::string tmp = path + ".new";
-		FILE* w = fopen(tmp.c_str(), "w");
-		if (!w) return;
-		bool ok = fwrite(out.data(), 1, out.size(), w) == out.size();
-		ok &= fflush(w) == 0 && fsync(fileno(w)) == 0;
-		ok &= fclose(w) == 0;
-		if (!ok || rename(tmp.c_str(), path.c_str()) != 0) unlink(tmp.c_str());
+		replaceFile(path, out);
 	}
 
 	static std::string readLine(const std::string& path)
@@ -1658,7 +1658,7 @@ namespace banana
 			// (never a 0: the other panel switched off or idle-dimmed to black just now made bananad throw the whole
 			// file away at the next boot, both panels back at the kernel's 50%)
 			if (other <= 0 || other > 1000) other = pm;
-			std::ofstream(data + "/backlight") << (i == 0 ? pm : other) << " " << (i == 0 ? other : pm) << "\n";
+			replaceFile(data + "/backlight", std::to_string(i == 0 ? pm : other) + " " + std::to_string(i == 0 ? other : pm) + "\n");
 			return;
 		}
 		// a system's own value set back to Same as all: its line taken out (the launchers then read the general one)
@@ -1716,7 +1716,7 @@ namespace banana
 		if (it.key == "ssh") spawn("/usr/libexec/banana/ssh", v == "on" ? "up" : "down");
 		if (it.key == "share") spawn("/usr/libexec/banana/share", v == "on" ? "up" : "down");
 		if (it.key == "share_login") spawn("/usr/libexec/banana/share", "restart");	// (nothing when it is off)
-		if (it.key == "sd2_roms") spawn("/usr/libexec/banana/sd2", "scan");
+		if (it.key == "sd2_roms") sd2Scan();
 	}
 
 	// the subpages: a section with no tile on the groups' grid, opened by A (or RIGHT) on a PAGE row of another
@@ -2017,7 +2017,7 @@ namespace banana
 				}
 				closedir(d);
 			}
-			std::ofstream(data + "/backlight") << "1000\n";
+			replaceFile(data + "/backlight", "1000\n");
 			if (system((volumeTool + " set 50 2>/dev/null").c_str()) != 0) {}
 			// the side effects save() runs for keys that live outside settings.conf
 			std::map<std::string, std::string> rs = readSettings(data);
@@ -2025,7 +2025,7 @@ namespace banana
 			spawn("/usr/libexec/banana/wifi", rs["wifi"] == "off" ? "down" : "up");
 			spawn("/usr/libexec/banana/ssh", rs["ssh"] == "on" ? "up" : "down");
 			spawn("/usr/libexec/banana/share", rs["share"] == "on" ? "up" : "down");
-			spawn("/usr/libexec/banana/sd2", "scan");
+			sd2Scan();
 			poke("bananad");
 		}
 
@@ -8232,7 +8232,7 @@ namespace banana
 
 	void Settings::setupDone()
 	{
-		std::ofstream(data + "/setup-done") << SETUP_MARK << "\n";
+		replaceFile(data + "/setup-done", std::string(SETUP_MARK) + "\n");
 		unlink((data + "/setup-step").c_str());
 		wizard = false;
 		page = LIST;
