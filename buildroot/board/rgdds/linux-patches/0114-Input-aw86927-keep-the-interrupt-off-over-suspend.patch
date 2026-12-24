@@ -1,0 +1,45 @@
+From: BananaOS
+Subject: [PATCH] Input: aw86927 - keep the interrupt off over suspend
+
+Device interrupts are enabled again before runtime PM is, so an interrupt
+pending at wake-up runs the handler while the I2C controller can't be resumed.
+On the RG DDS such a wake-up logged
+
+  geni_i2c a80000.i2c: error turning SE resources:-13
+  aw86927-haptics 0-005a: Failed to read SYSINT register: -13
+
+and the interrupt was returned as not handled. Disable it once playback has
+stopped and enable it in our own resume, when the bus works again; a pending
+one is handled then.
+---
+--- a/drivers/input/misc/aw86927.c
++++ b/drivers/input/misc/aw86927.c
+@@ -911,6 +911,14 @@
+ 			WRITE_ONCE(haptics->level, 0);
+ 	}
+ 
++	/*
++	 * The handler reads the chip over I2C. Device interrupts are back on
++	 * before the I2C controller can be resumed, so an interrupt pending at
++	 * wake-up would fail with -EACCES: keep it off until our own resume.
++	 */
++	if (!err)
++		disable_irq(haptics->client->irq);
++
+ 	return err;
+ }
+ 
+@@ -919,9 +927,11 @@
+ 	struct aw86927_data *haptics = dev_get_drvdata(dev);
+ 
+ 	guard(mutex)(&haptics->input_dev->mutex);
+-	guard(spinlock_irq)(&haptics->input_dev->event_lock);
+-	haptics->suspended = false;
++	scoped_guard(spinlock_irq, &haptics->input_dev->event_lock)
++		haptics->suspended = false;
+ 
++	enable_irq(haptics->client->irq);
++
+ 	return 0;
+ }
+ 

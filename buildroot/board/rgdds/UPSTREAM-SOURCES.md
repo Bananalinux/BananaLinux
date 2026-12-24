@@ -32,6 +32,7 @@ below; no ROCKNIX userspace is required at runtime.
 - `0113-*` is Qianhui Xu's `aw86927` suspend fix as carried by ArmadaOS
   (<https://github.com/ArmadaOS-Freedom/armadaos-freedom/pull/199>, patch `0208f`), with
   refreshed line offsets. No mainline commit was found.
+- `0114-*` is BananaOS's own fix on top of `0113-*`.
 
 ## Kernel
 
