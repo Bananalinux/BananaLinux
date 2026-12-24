@@ -50,6 +50,8 @@ cannot be caught:
   the guard's rollback check; the updater also refuses a package whose device tree isn't the one the slot's
   `extlinux.conf` names, and the rollback checks the previous slot's. A device tree removed after the update, or
   a kernel that starts and dies before `rcS`, never reaches the guard, so nothing can choose the other slot.
+  On the RG DDS a panic restarts after 5 s, so a panic before the guard line (its display driver loads earlier)
+  repeats until the device is powered off.
 - **A hang in `rcS` before the guard line**: mounting `/proc`, `/sys`, `/dev`, `/run`, finding the card's disk,
   mounting `/boot` itself, or the first-boot code. The guard is placed as early as it can write `/boot`, but it
   cannot run before its own interpreter, the shell, or the root filesystem are readable.

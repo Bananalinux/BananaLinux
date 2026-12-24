@@ -46,6 +46,10 @@ CONFIG_LEDS_QCOM_LPG=y
 CONFIG_PSTORE=y
 CONFIG_PSTORE_RAM=y
 CONFIG_PSTORE_CONSOLE=y
+# a panic restarts after 5 s (the base config's 0 stays on a black screen for good). A new slot that panics after rcS
+# has run "boot-guard early" is counted and goes back to the last good one; one that panics before it (msm loads
+# earlier) restarts again and again until it is powered off
+CONFIG_PANIC_TIMEOUT=5
 # no swap on a read-only handheld image
 # CONFIG_SWAP is not set
 # CONFIG_ZRAM is not set
