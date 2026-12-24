@@ -24,6 +24,8 @@ mkdir -p "$T/etc/banana" "$T/usr/libexec/banana" "$T/usr/bin"
 for f in usr/libexec/banana/run-ps1-swan usr/libexec/banana/run-azahar usr/libexec/banana/run-bananads usr/bin/bananads; do
     : > "$T/$f"; chmod +x "$T/$f"
 done
+mkdir -p "$T/usr/lib/libretro"
+for c in mupen64plus_next dosbox_pure ppsspp flycast scummvm; do : > "$T/usr/lib/libretro/${c}_libretro.so"; done
 cp system/rootfs/etc/banana/systems.conf system/rootfs/etc/banana/settings.conf "$T/etc/banana/"
 
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
@@ -31,6 +33,9 @@ check $? 0 "post-build.sh takes the shared systems.conf"
 check "$(value 3ds run)" "/usr/libexec/banana/run-azahar %ROM%" "3DS games start Azahar RF"
 check "$(value 3ds perf)" superdrastic "with the profile that holds full speed"
 check "$(value nds perf)" steady "DS games keep theirs"
+check "$(value dreamcast run)" "/usr/libexec/banana/run-retroarch flycast %ROM%" "Dreamcast games start in RetroArch"
+check "$(value psp run)" "/usr/libexec/banana/run-retroarch ppsspp %ROM%" "and PSP games"
+for s in n64 psp dreamcast dos; do check "$(value $s perf)" superdrastic "$s doesn't hold the GPU at its highest"; done
 check "$(sed -n 's/^theme = //p' "$T/etc/banana/settings.conf")" grid "a new card starts in the home menu"
 check "$(diff system/rootfs/etc/banana/settings.conf "$T/etc/banana/settings.conf" | grep -c '^>')" 2 "and only the theme and its comment change"
 check "$(sed -n 's/^theme = //p' system/rootfs/etc/banana/settings.conf)" dark "the other boards' theme stays"

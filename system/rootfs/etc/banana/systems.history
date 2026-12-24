@@ -4,6 +4,7 @@
 arcade	perf	balanced
 cps1	perf	balanced
 cps2	perf	balanced
+gameandwatch	ext	zip
 gb	ext	gb zip
 gba	ext	gba zip
 gbc	ext	gbc gb zip

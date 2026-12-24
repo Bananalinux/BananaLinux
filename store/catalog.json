@@ -42,7 +42,7 @@
      "bin/qmunana"
     ],
     "version_file": "VERSION",
-    "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+    "version_match": "([0-9]+(?:[.][0-9]+)*)"
    },
    "menu": {
     "system": "qmunana",
@@ -636,7 +636,7 @@
       "releasedate": "20261202T000000",
       "accent": "#e0a526",
       "summary": "Pokémon games from Game Boy to DS with a companion: party, Pokédex, routes and more beside the game.",
-      "description": "An emulator made for the Pokémon games (Game Boy, Game Boy Color, Game Boy Advance and DS) with a companion beside the game: your party and its stats, the Pokédex, what can be caught on the route you're on, type match-ups in battle. It lists the Pokémon games in your roms/gb, gbc, gba and nds folders by itself (and its own folder, /data/apps/pokedaisy/roms). The Menu button opens its menu, where you quit. Its saves are its own (in /data/apps/pokedaisy, with its states and settings; removing it leaves them): they are not the saves the other emulators keep, copy a .sav in to carry on with a game. It runs on the top screen; a BananaOS that comes with it shows the companion on the bottom screen, and there removing it takes its tile off the menu, installing it puts the tile back. Made by the PokeDaisy team (pokedaisy.com, free software, GPL-3.0); the Store follows its releases.",
+      "description": "An emulator made for the Pokémon games (Game Boy, Game Boy Color, Game Boy Advance and DS) with a companion beside the game: your party and its stats, the Pokédex, what can be caught on the route you're on, type match-ups in battle. It lists the Pokémon games in your roms/gb, gbc, gba and nds folders by itself (and its own folder, /data/apps/pokedaisy/roms). The Menu button opens its menu, where you quit. Its saves are its own (in /data/apps/pokedaisy, with its states and settings; removing it leaves them): they are not the saves the other emulators keep, copy a .sav in to carry on with a game. It runs on the bottom screen; a BananaOS that comes with it shows the game on the top screen and the companion on the bottom screen, and there removing it takes its tile off the menu, installing it puts the tile back. Made by the PokeDaisy team (pokedaisy.com, free software, GPL-3.0); the Store follows its releases.",
       "icon": "apps/pokedaisy/icon.png",
       "screenshots": [
         "apps/pokedaisy/screen.png"
@@ -764,7 +764,7 @@
           "bin/bilinana"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bilinana",
@@ -816,7 +816,7 @@
           "bin/manganana"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "manganana",
@@ -921,7 +921,7 @@
           "launch.sh"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bananafilemanager",

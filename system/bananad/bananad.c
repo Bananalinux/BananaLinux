@@ -511,6 +511,22 @@ static void rec_start(void)
 	if (n >= 0) free(list);
 	char board[32] = "", slot[8] = "";
 	read_str("/etc/banana/board", board, sizeof board);
+	if (strcmp(board, "rgds") != 0 && strcmp(board, "rgds-plus") != 0) {
+		char model[128] = "";
+		read_str("/proc/device-tree/model", model, sizeof model);
+		if (!model[0])
+			read_str("/sys/firmware/devicetree/base/model", model, sizeof model);
+		for (char *p = model; *p; p++)
+			if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
+		if (strstr(model, "plus")) snprintf(board, sizeof board, "rgds-plus");
+		else if (strstr(model, "rg ds")) snprintf(board, sizeof board, "rgds");
+		else {
+			char cmdline[512] = "";
+			read_str("/proc/cmdline", cmdline, sizeof cmdline);
+			if (strstr(cmdline, "banana.board=rgds-plus")) snprintf(board, sizeof board, "rgds-plus");
+			else if (strstr(cmdline, "banana.board=rgds")) snprintf(board, sizeof board, "rgds");
+		}
+	}
 	read_str("/run/banana/slot", slot, sizeof slot);
 	char head[256];
 	int k = snprintf(head, sizeof head, "# BananaOS flight recorder: %s, slot %s, %04d-%02d-%02d\n"
