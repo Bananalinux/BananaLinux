@@ -387,8 +387,8 @@ apply)
     # device trees the package doesn't have would be old ones: they go
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
     boot_ro
+    rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot (before the switch: a cut between)
     set_default $TO
-    rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot
     [ -d "$UPDATES/.unpack" ] && rm -rf "$UPDATES/.unpack"
     mkdir -p $DATA/logs; echo "$(date '+%Y-%m-%d %H:%M:%S') $PV to slot $TO from $(basename "$P")" >> $DATA/logs/updates.log
     status "done $PV"
