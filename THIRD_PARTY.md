@@ -90,6 +90,11 @@ in the image: the Store downloads its release from pokedaisy.com.
 DOSBox Pure, the DOS core (`buildroot/package/libretro-dosbox-pure`, GPL-2.0, by Bernhard Schelling on DOSBox by the
 DOSBox Team), is downloaded at build time.
 
+The RG DDS image has three more libretro cores, each built from its project's source, downloaded at build time: PPSSPP
+(`buildroot/package/libretro-ppsspp`, GPL-2.0-or-later, by Henrik Rydgård and the PPSSPP project), Flycast
+(`buildroot/package/libretro-flycast`, GPL-2.0, by flyinghead and the reicast authors) and ScummVM
+(`buildroot/package/libretro-scummvm`, GPL-3.0-or-later, by the ScummVM Team, libretro's port).
+
 Not in the image and not downloaded at build time: EasyPSP and EasyCast (github.com/artmanul7/easypsp,
 github.com/artmanul7/easycast; PPSSPP and Flycast, GPL-2.0-or-later, with Arm's Mali userspace driver under Arm's
 end-user licence and the GPL-2.0 mali_kbase kernel module). The handheld fetches their author's own release, with

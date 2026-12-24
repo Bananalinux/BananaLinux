@@ -472,6 +472,25 @@ lit. On the RG DS EasyCast starts nothing (the emulators were made and tested fo
 starts in the image's PPSSPP (`run-psp`: its saves, states and settings in `saves/ppsspp/PSP`). Quit:
 Select + Menu (EasyPSP), the emulator's own menu (EasyCast). The game is on one screen, the other is dark.
 
+## PSP, Dreamcast and ScummVM on the RG DDS
+
+The RG DDS image has PPSSPP's, Flycast's and ScummVM's libretro cores (`buildroot/package/libretro-ppsspp`,
+`libretro-flycast`, `libretro-scummvm`), and its `systems.conf` (`buildroot/board/rgdds/post-build.sh`) starts the
+three systems with `run-retroarch`: the turned panels, the game panel's tiles, the states, the screen settings and the
+game companion are the ones every RetroArch system has. Quit: F + START or the panel's Quit.
+
+- **PSP** (`roms/psp`): no BIOS. PPSSPP's fonts and lists are copied to `bios/PPSSPP` at the first start. Saves are in
+  `saves/ppsspp`, the memory stick of the standalone PPSSPP too. Drawn at 960x544, twice the PSP's picture.
+- **Dreamcast** (`roms/dreamcast`): Flycast's own BIOS replacement, or `dc_boot.bin` in `bios/dc`. Each game
+  has its own memory cards, `saves/<game's id>.<port>.bin`. Drawn at 960x720.
+- **ScummVM** (`roms/scummvm`): each game's files in a folder of its own, with a text file `<name>.scummvm` holding the
+  game's ScummVM id (`sky`, `queen`), or an empty `<name>.svm` to have the game recognised. The left stick moves the
+  pointer. Its themes and engine data are unpacked to `bios/scummvm` at the first start; saves are in `saves/scummvm`.
+  There are no RetroArch states: save in the game.
+
+The home server's save sync leaves these three alone (their saves aren't one `.srm` a game). DOS and ScummVM games have
+the game panel's Keys tile there, an on-screen keyboard.
+
 ## Game & Watch (MAME)
 
 Nintendo's Game & Watch through MAME's own driver (`hh_sm510`), with the user's MAME ROM zips and MAME artwork zips

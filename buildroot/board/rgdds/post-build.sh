@@ -65,3 +65,54 @@ grep -q '^run = /usr/libexec/banana/run-bananads %ROM%$' "$CONF" || {
     echo "The Nintendo DS entry was not rewritten in $CONF (did the shared systems.conf change its run line?)" >&2
     exit 1
 }
+
+# PSP and Dreamcast: this image has PPSSPP's and Flycast's libretro cores, so both run through RetroArch as the other
+# systems do (EasyPSP and EasyCast, the shared entries' programs, are made for the RG DS Plus's Mali GPU). ScummVM: only
+# this image has its core. A .scummvm or .svm file beside a game's files (the game's id in it, or nothing in an .svm)
+# is the game in the library.
+for core in mupen64plus_next dosbox_pure ppsspp flycast scummvm; do
+    [ -f "$T/usr/lib/libretro/${core}_libretro.so" ] || { echo "Missing the core $T/usr/lib/libretro/${core}_libretro.so (is its package set in the defconfig?)" >&2; exit 1; }
+done
+awk '
+    /^[[:space:]]*\[/ {
+        core = ""
+        if ($0 ~ /^[[:space:]]*\[psp\][[:space:]]*$/) core = "ppsspp"
+        if ($0 ~ /^[[:space:]]*\[dreamcast\][[:space:]]*$/) core = "flycast"
+    }
+    core != "" && /^[[:space:]]*display[[:space:]]*=/ { next }
+    core != "" && /^[[:space:]]*run[[:space:]]*=/ {
+        print "run = /usr/libexec/banana/run-retroarch " core " %ROM%"
+        print "display = " (core == "ppsspp" ? "handheld" : "console")
+        next
+    }
+    { print }
+' "$CONF" > "$CONF.new" && mv -f "$CONF.new" "$CONF"
+for core in ppsspp flycast; do
+    grep -q "^run = /usr/libexec/banana/run-retroarch $core %ROM%$" "$CONF" || {
+        echo "The entry for $core was not rewritten in $CONF (did the shared systems.conf change its run line?)" >&2
+        exit 1
+    }
+done
+# The GPU on demand for the 3D systems and DOS, as for the 3DS: performance holds it at 950 MHz (a PSP demo drew 3.6 W
+# with it, 3.2 W with superdrastic, the processor at its highest in both).
+awk '
+    /^[[:space:]]*\[/ { on = ($0 ~ /^[[:space:]]*\[(n64|psp|dreamcast|dos)\][[:space:]]*$/) }
+    on && /^[[:space:]]*perf[[:space:]]*=/ { print "perf = superdrastic"; next }
+    { print }
+' "$CONF" > "$CONF.new" && mv -f "$CONF.new" "$CONF"
+for s in n64 psp dreamcast dos; do
+    sed -n "/^\[$s\]/,/^\$/p" "$CONF" | grep -q '^perf = superdrastic$' || {
+        echo "The clock profile of [$s] was not set in $CONF" >&2
+        exit 1
+    }
+done
+grep -q '^\[scummvm\]' "$CONF" || cat >> "$CONF" <<'EOF'
+
+[scummvm]
+name = ScummVM
+maker = PC
+ext = scummvm svm
+run = /usr/libexec/banana/run-retroarch scummvm %ROM%
+perf = balanced
+aliases = scumm, scummvm games, adventure games
+EOF

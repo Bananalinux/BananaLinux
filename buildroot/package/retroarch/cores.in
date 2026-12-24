@@ -98,6 +98,24 @@ config BR2_PACKAGE_LIBRETRO_DOSBOX_PURE
 	  DOS games, run from their zip with DOSBox Pure: its own start
 	  menu, on-screen keyboard (L3) and ARM64 recompiler.
 
+# The next three are for the RG DDS (banana_rgdds_defconfig): no default, the RG DS plays the PSP and the Dreamcast
+# with EasyPSP and EasyCast (run-easy)
+config BR2_PACKAGE_LIBRETRO_PPSSPP
+	bool "libretro-ppsspp"
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	help
+	  PSP: PPSSPP's own libretro core, with GLES.
+
+config BR2_PACKAGE_LIBRETRO_FLYCAST
+	bool "libretro-flycast"
+	help
+	  Dreamcast: Flycast's own libretro core, with GLES 3.
+
+config BR2_PACKAGE_LIBRETRO_SCUMMVM
+	bool "libretro-scummvm"
+	help
+	  Adventure games: ScummVM's libretro core.
+
 config BR2_PACKAGE_LIBRETRO_FAKE08
 	bool "libretro-fake08"
 	default y

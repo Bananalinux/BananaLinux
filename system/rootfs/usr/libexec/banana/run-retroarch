@@ -63,10 +63,11 @@ c64_vice_defaults() {
 # Settings > Other systems > Frontend (ra_frontend): BananaOS's own BananaFront instead of RetroArch for the 2D
 # systems (the same cores, saves, states and settings; RetroArch stays as the fallback). Auto: BananaFront only for the
 # systems checked on it (BF_SYSTEMS, both handhelds: stress ROM at least as fast, saves carried over, a game played);
-# RetroArch: never. N64 and PlayStation always stay on RetroArch (their cores draw with the GPU).
+# RetroArch: never. N64, PlayStation, PSP and Dreamcast always stay on RetroArch (their cores draw with the GPU), and
+# ScummVM (its data and saves are set up below).
 BF_SYSTEMS="gb gbc gba megadrive pico-8 nes snes"    # (checked 2026-11-01 on both handhelds: front in overnight-findings)
 case $BANANA_SYSTEM in
-n64|psx|"") ;;
+n64|psx|psp|dreamcast|scummvm|"") ;;
 *)
     case $(setting ra_frontend) in
     bananafront) bf=1 ;;
@@ -171,6 +172,50 @@ if [ ! -f $M ]; then
     grep -q '^video_max_swapchain_images = ' $OV 2>/dev/null || echo 'video_max_swapchain_images = "3"' >> $OV
     touch $M
 fi
+# The RG DDS (Adreno 735, a 1200x720 top panel): the 3D systems drawn at the whole multiple of their own picture that
+# fits it, once each (a change in RetroArch's Core Options afterwards is kept): N64 3x and Dreamcast 1.5x (its own is
+# 640x480), both 960x720, PSP 2x, 960x544 (all 272 lines: the core's default
+# cuts two). Dreamcast memory cards: each game its own, in saves/ (Flycast's default is one
+# set for all games in bios/dc). The RG DS's N64 defaults above are for its Mali-G52 and 640x480.
+#   dds_opts <marker> <core's folder> <key> <value> [<key> <value>...]
+dds_opts() {
+    M=/data/retroarch/.banana-defaults-dds-$1; O=/data/retroarch/config/$2/$2.opt
+    [ -f "$M" ] && return 0
+    shift 2
+    mkdir -p "${O%/*}"
+    while [ $# -gt 1 ]; do
+        sed -i "/^$1 = /d" "$O" 2>/dev/null
+        printf '%s = "%s"\n' "$1" "$2" >> "$O"
+        shift 2
+    done
+    touch "$M"
+}
+if [ "$(cat /etc/banana/board 2>/dev/null)" = rgdds ]; then
+    case ${CORE##*/} in
+    mupen64plus_next_*) dds_opts n64-1 Mupen64Plus-Next mupen64plus-43screensize 960x720 mupen64plus-EnableNativeResFactor 3 ;;
+    flycast_*) dds_opts dreamcast-1 Flycast reicast_internal_resolution 960x720 \
+        reicast_per_content_vmus "All VMUs" ;;
+    ppsspp_*) dds_opts psp-1 PPSSPP ppsspp_internal_resolution 960x544 ppsspp_cropto16x9 disabled ;;
+    esac
+fi
+# What two cores read from RetroArch's system folder (bios/, on the card: the cores look nowhere else), put there from
+# the image and again when the image has another version. A copy cut short has no version file, so it is made again.
+#   core_data <folder in bios/> <the image's version file>: true when it has to be made
+core_data() { ! cmp -s "$2" "/data/bios/$1/banana-version"; }
+case ${CORE##*/} in
+ppsspp_*)
+    D=/usr/share/ppsspp-libretro
+    if [ -f $D/banana-version ] && core_data PPSSPP $D/banana-version; then
+        mkdir -p /data/bios/PPSSPP && rm -f /data/bios/PPSSPP/banana-version && cp -r $D/assets/. /data/bios/PPSSPP/ &&
+            sync && cp $D/banana-version /data/bios/PPSSPP/banana-version
+    fi ;;
+scummvm_*)
+    D=/usr/share/scummvm-libretro
+    if [ -f $D/banana-version ] && core_data scummvm $D/banana-version; then
+        mkdir -p /data/bios/scummvm && rm -f /data/bios/scummvm/banana-version && unzip -oq $D/scummvm.zip -d /data/bios &&
+            sync && cp $D/banana-version /data/bios/scummvm/banana-version
+    fi ;;
+esac
 # Shaders: Shaders > Load Preset opens the image's libretro GLSL presets (/usr/share/libretro/shaders/glsl), read
 # where they are: copied to the card they took 238 MB (a few thousand small files in exFAT's large clusters) and a long
 # first start. The Online Updater is shown (the core downloader since .banana-assets-1, below).
@@ -371,10 +416,11 @@ case $BANANA_SYSTEM in
     done
     # (no file made for nothing: an empty one would still be appended and its keys kept below)
     sw=$(swap_binds "$BANANA_SYSTEM"); [ -n "$sw" ] && printf '%s\n' "$sw" >> $RBCFG
-    # the left stick as the d-pad (#142) on every system whose pad had no stick: all but N64. RetroArch's "Left Analog"
+    # the left stick as the d-pad (#142) on every system whose pad had no stick: all but N64, PSP and Dreamcast, and not
+    # in ScummVM, where it moves the pointer. RetroArch's "Left Analog"
     # (1), not the forced one: it only applies while the core's pad is digital, so a PlayStation game with the core's
     # DualShock keeps its analog stick
-    [ "$BANANA_SYSTEM" != n64 ] && echo 'input_player1_analog_dpad_mode = "1"' >> $RBCFG
+    case $BANANA_SYSTEM in n64|psp|dreamcast|scummvm) ;; *) echo 'input_player1_analog_dpad_mode = "1"' >> $RBCFG ;; esac
     if [ -f $RBCFG ]; then
         grep -E "$RBKEYS" $CFG > $RBKEEP.new; mv -f $RBKEEP.new $RBKEEP && sync
         RBA="|$RBCFG"
@@ -477,17 +523,19 @@ GKEEP=/data/retroarch/.banana-savefile-dir.keep
 if [ -f $GKEEP ]; then
     if grep -q '^savefile_directory = "' $GKEEP; then
         sed -i '/^savefile_directory = /d' $CFG && cat $GKEEP >> $CFG
-        echo "run-retroarch: the save folder of a GBA game cut short put back" >&2
+        echo "run-retroarch: the save folder of a game cut short put back" >&2
     fi
     rm -f $GKEEP; sync
 fi
-grep -qx 'savefile_directory = "/data/saves/gba"' $CFG && set_cfg savefile_directory /data/saves
-GBASAVE=
-if [ "$BANANA_SYSTEM" = gba ]; then
-    GBASAVE=/data/saves/gba
-    mkdir -p $GBASAVE
+grep -qxE 'savefile_directory = "/data/saves/(gba|ppsspp|scummvm)"' $CFG && set_cfg savefile_directory /data/saves
+# (the PSP's and ScummVM's cores write whole folders or many files of their own there, not one <game>.srm: each in its
+# own folder too, by the same means. saves/ppsspp is where run-psp's PPSSPP has its memory stick)
+OWNSAVE=
+case $BANANA_SYSTEM in gba) OWNSAVE=/data/saves/gba ;; psp) OWNSAVE=/data/saves/ppsspp ;; scummvm) OWNSAVE=/data/saves/scummvm ;; esac
+if [ -n "$OWNSAVE" ]; then
+    mkdir -p $OWNSAVE
     # (gba-seed: the copy from a core's folder, written under a name of its own and synced before its rename)
-    /usr/libexec/banana/gba-seed "$2"
+    [ "$BANANA_SYSTEM" = gba ] && /usr/libexec/banana/gba-seed "$2"
     SVD=$(sed -n '/^savefile_directory = "\(.*\)"/{s//\1/;h};${x;p}' $CFG)
     SVS=$(sed -n '/^sort_savefiles_enable = "\(.*\)"/{s//\1/;h};${x;p}' $CFG)
     printf 'savefile_directory = "%s"\n' "${SVD:-/data/saves}" > $GKEEP.new && mv -f $GKEEP.new $GKEEP && sync
@@ -522,7 +570,7 @@ if [ -n "$BANANA_DRM_LEASE_FD" ]; then
     L=/run/banana/retroarch-panel.cfg
     printf 'video_monitor_index = "1"\nstdin_cmd_enable = "true"\n' > $L
     [ $ONCE = 1 ] && echo 'savestate_auto_load = "true"' >> $L
-    [ -n "$GBASAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $GBASAVE >> $L
+    [ -n "$OWNSAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $OWNSAVE >> $L
     rm -f /run/banana/retroarch.log
     # the Pokemon companion (Settings > Other systems): RetroArch's stdout, where it answers the panel's
     # READ_CORE_MEMORY commands, into the pipe banana-ui reads (its log goes to the file above, not there)
@@ -544,7 +592,7 @@ else
     printf 'stdin_cmd_enable = "true"\n' > $L
     [ "$RMON" != "${MON:-2}" ] && echo "video_monitor_index = \"$RMON\"" >> $L
     [ $ONCE = 1 ] && echo 'savestate_auto_load = "true"' >> $L
-    [ -n "$GBASAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $GBASAVE >> $L
+    [ -n "$OWNSAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $OWNSAVE >> $L
     ra --config $CFG --appendconfig "$L|$RA$BA$SA$RBA" < $FIFO &
     P=$!
 fi
@@ -559,7 +607,7 @@ fix() { fix_d="$fix_d/^$1 = /d;"; fix_l="$fix_l$1 = \"$2\"
 "; }
 [ -n "$SLOT" ] && [ "$SLOT" != -1 ] && grep -qx 'state_slot = "-1"' $CFG && fix state_slot "$SLOT"
 [ $ONCE = 1 ] && fix savestate_auto_load ${q:-false}
-if [ -n "$GBASAVE" ]; then
+if [ -n "$OWNSAVE" ]; then
     fix savefile_directory "${SVD:-/data/saves}"
     fix sort_savefiles_enable "${SVS:-true}"
 fi
@@ -589,5 +637,5 @@ fi
 [ -n "$fix_d" ] && sed -i "$fix_d" $CFG && printf '%s' "$fix_l" >> $CFG
 sync    # (the slot, save folder and hotkeys are back on the card before the menu returns)
 # (after that sync: a power cut before it puts the folder back at the next start; this rm lost only does it again)
-[ -n "$GBASAVE" ] && rm -f $GKEEP
+[ -n "$OWNSAVE" ] && rm -f $GKEEP
 exit $S

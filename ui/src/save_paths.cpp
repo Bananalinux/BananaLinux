@@ -239,7 +239,10 @@ namespace bsync
 		}
 		std::string core = coreFor(system, s.err);
 		if (core.empty()) return s;
-		s.ext = "srm"; s.label = label(core);
+		// (these keep memory cards or folders of their own in the save folder, no <game>.srm)
+		const std::string name = label(core);
+		if (name == "ppsspp" || name == "flycast" || name == "scummvm") { s.err = system + ": " + name + "'s saves aren't one file a game"; return s; }
+		s.ext = "srm"; s.label = name;
 		return s;
 	}
 

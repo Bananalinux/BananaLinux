@@ -3888,7 +3888,8 @@ int main(int argc, char** argv)
 		// in; and only when the game panel's screen has a touchscreen (the RG DS Plus's top one has none: its games'
 		// panel is the bottom one)
 		keysOn = false;	// (the last game's: only a computer's game has the Keys tile)
-		if (panel && (sd.id == "c64" || sd.id == "zxspectrum"))
+		// (and on the RG DDS a DOS or ScummVM game's, for its prompts and names)
+		if (panel && (sd.id == "c64" || sd.id == "zxspectrum" || (board == "rgdds" && (sd.id == "dos" || sd.id == "scummvm"))))
 		{
 			if (!input.hasTouch(1 - gameScreen))
 				logf("on-screen keyboard: the game panel's screen (%d) has no touchscreen", 1 - gameScreen);

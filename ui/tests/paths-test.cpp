@@ -53,6 +53,16 @@ int main(int argc, char** argv)
 	expect(!s.known() && has(s.err, "snes9x isn't installed"), true, "no core installed: " + s.err);
 	put(D + "/lib/snes9x_libretro.so", "");
 
+	// the RG DDS's PSP, Dreamcast and ScummVM cores: no <game>.srm to send, and none to take a PlayStation game's place
+	for (const char* c : { "ppsspp", "flycast", "scummvm" })
+	{
+		put(D + "/lib/" + c + "_libretro.so", "");
+		put(SETTINGS, std::string("core.psp = ") + c + "\n");
+		SysSaves o = systemSaves("psp");
+		expect(!o.known() && has(o.err, "aren't one file a game"), true, std::string(c) + "'s saves: " + o.err);
+	}
+	put(SETTINGS, "");
+
 	// RetroArch's settings, as run-retroarch and RetroArch leave them: sorting by core makes no difference (run-retroarch
 	// turns it off at every start, saves-flat empties the core's folders), the save folder does
 	put(ROOT + "/retroarch/retroarch.cfg", "savefile_directory = \"/data/saves\"\nsort_savefiles_enable = \"false\"\n");
