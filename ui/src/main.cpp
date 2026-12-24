@@ -929,10 +929,12 @@ struct GameEndNotice
 	uint32_t accent = 0x6ad07a;
 	double until = 0, from = 0, lookedAt = -1e9;
 	bool watching = false, running = false, quiet = false;
+	bool romm = false;	// the server is a RomM: Manage saves is on its Save sync page, Romhost's on the Home server page
 	bool showing(double now) const { return until > now; }
 	bool hide(double now) { bool was = showing(now); until = 0; if (running) quiet = true; return was; }
-	void arm(const std::string& runDir, const std::string& name, double now)
+	void arm(const std::string& runDir, const std::string& name, double now, bool rommServer)
 	{
+		romm = rommServer;
 		run = runDir;
 		file = run + "/gameend-" + std::to_string((long long)now) + ".status";
 		unlink(file.c_str());
@@ -1027,6 +1029,9 @@ struct GameEndNotice
 			// (sync.cpp's line for a game whose saves stay on this handheld: nothing to say)
 			if (rest == "its saves stay on this handheld") { bool was = showing(now); until = 0; return was; }	// ("Syncing the save" taken down if it was up)
 			if (er) show("Save not synced", about, 2, 0xffb340, 4000);
+			// (where Manage saves is for the server paired, each a whole line, so a translation has the sentence entire:
+			// RomM's is on Save sync, and Romhost's line sent a RomM's owner to a page with no such row)
+			else if (cf && romm) show("Save conflict", game + ": settle it in Settings > Network > Home server > Save sync > Manage saves.", 3, 0xffb340, 5000);
 			else if (cf) show("Save conflict", game + ": settle it in Settings > Network > Home server > Manage saves.", 3, 0xffb340, 5000);
 			// (a note beside it, a state kept in the vault or a save held back: said, with "!" rather than the tick)
 			else show(up || dn ? "Save synced" : "Save up to date", about, why.empty() ? 1 : 3, why.empty() ? 0x6fdc87 : 0xffb340, why.empty() ? 3000 : 4000);
@@ -1489,7 +1494,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (gamesync::gamePlayed(gateSys, gateRom)) logf("game end: nds-saves told");
 			if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, testRun))
 			{
-				gameEnd.arm(testRun, gameTitle(lib, gateRom), now);
+				gameEnd.arm(testRun, gameTitle(lib, gateRom), now, gamesync::isRomm(o.data + "/romsync.json"));
 				if (gamesync::syncAfterGame(gamesync::syncTool(), gateRom, testRun, gameEnd.file)) logf("game end: home server sync started");
 				else gameEnd.watching = false;
 			}
@@ -4074,7 +4079,7 @@ int main(int argc, char** argv)
 		// now, which would cut the sync; the game's next start sends the save)
 		if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, "/run/banana"))
 		{
-			gameEnd.arm("/run/banana", gameTitle(lib, rom), nowMs());
+			gameEnd.arm("/run/banana", gameTitle(lib, rom), nowMs(), gamesync::isRomm(o.data + "/romsync.json"));
 			if (gamesync::syncAfterGame(gamesync::syncTool(), rom, "/run/banana", gameEnd.file)) logf("game end: home server sync started");
 			else gameEnd.watching = false;
 		}

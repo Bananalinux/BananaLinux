@@ -50,6 +50,8 @@ namespace gamesync
 	void releaseSaves(int fd);
 
 	std::string syncTool();
+	// the server in conf (romsync.json) is a RomM: false for Romhost, and with no pairing
+	bool isRomm(const std::string& conf);
 	bool syncsAfterGame(const std::string& autoSync);
 	// the game's end is a shutdown: bananad quit the game to turn the handheld off (it writes <run>/powering-off before
 	// it asks, as rcK does first of all, and for Power off after sleeping names the game in <data>/resume-boot). No

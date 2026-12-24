@@ -1634,7 +1634,8 @@ if [ -x "$HERE/banana-ui" ]; then
     called "a game's end with the game named in resume-boot"
     # what it did, said in the banner: sent, nothing to send, a conflict, the server out of reach; a slow one says it
     # is syncing first, and its outcome after
-    for q in sent:"Save synced" same:"Save up to date" conflict:"Save conflict" note:"Save up to date: Orchard Tactics: 1 state from the server" \
+    # (a conflict's line names the page Manage saves is on for RomM, Save sync)
+    for q in sent:"Save synced" same:"Save up to date" conflict:"Save conflict: Orchard Tactics: settle it in Settings > Network > Home server > Save sync > Manage saves" note:"Save up to date: Orchard Tactics: 1 state from the server" \
         away:"Save not synced: Orchard Tactics: the server's name wasn't found (no connection yet?); kept to send with the next sync"; do
         FAKE_SYNC_QUIT=${q%%:*} gs answer "wifi none; launchpath $ROM; wait 100; gameend; sleep 300; wait 600; shot ge-${q%%:*}"
         has "notice: ${q#*:}" "the sync after a game, ${q%%:*}"
