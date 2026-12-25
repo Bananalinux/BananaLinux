@@ -1,5 +1,6 @@
 // Quick settings > Shader (menu_host.c's opt_set): a shader that came up is kept for the system; one this image can't
-// show (no shader files, no GL) is not, or every later start would try it again. menu_host.c is built into the test (its
+// show (no shader files, no GL) is not, or every later start would try it again, and the Off it leaves is kept over the
+// one before it. menu_host.c is built into the test (its
 // functions are static); the linker drops the parts not called here.
 //   make test
 #include <unistd.h>
@@ -36,6 +37,16 @@ int main(void)
     opt_set(NULL, 0, 0);
     CHECK(opt_get(NULL, 0) == 0);
     CHECK(bf_shader_load(d, "gba") == 0);  // Off is a choice: kept
+
+    opt_set(NULL, 0, 2);
+    available = false;
+    opt_set(NULL, 0, 3);                   // one that fails while another is on: Off on the panel, in the menu, kept
+    CHECK(opt_get(NULL, 0) == 0);
+    CHECK(bf_shader_load(d, "gba") == 0);
+
+    CHECK(bf_shader_store(d, "gba", 2));   // kept from before, but it didn't come up at this start; nor does another
+    opt_set(NULL, 0, 3);
+    CHECK(bf_shader_load(d, "gba") == 0);
 
     snprintf(f, sizeof f, "%s/picture.conf", d);
     unlink(f);

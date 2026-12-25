@@ -195,8 +195,14 @@ static void opt_set(void* ctx, int i, int v)
         if (!bf_scale_store(bf_data_dir(), sys, v % 3)) bf_log("menu: couldn't keep the picture size in %s", bf_data_dir());
         return;
     }
+    const bool was_on = bf_video_shader_name()[0] != 0;
     if (v <= 0) bf_video_shader_off();
-    else if (!bf_video_shader(bf_shader_name(v & 3))) return;  // (none here: no shader files, no GL. Nothing to keep)
+    else if (!bf_video_shader(bf_shader_name(v & 3))) {
+        // (it can't come up here, and the one before it is off now: that Off is kept, or the next start brings the old
+        //  one back. None on and none kept - no shader files, no GL - is left so)
+        if (!was_on && bf_shader_load(bf_data_dir(), sys) <= 0) return;
+        v = 0;
+    }
     if (!bf_shader_store(bf_data_dir(), sys, v & 3)) bf_log("menu: couldn't keep the shader in %s", bf_data_dir());
 }
 
