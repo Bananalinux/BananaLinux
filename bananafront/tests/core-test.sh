@@ -98,4 +98,11 @@ if grep -q "menu: couldn't open" "$T/errf"; then echo "skip the clock in the men
 elif [ "$seen" = " high low high" ]; then echo "ok   the clock is let go in the menu, fast-forward's back after it"
 else echo "FAIL the clock in the menu:$seen (high low high)"; grep -i cpugov "$T/errf"; f=1; fi
 echo QUIT >&7; sleep 0.5; exec 7>&-; wait
+# a quit that comes as the menu opens (it hung there, and the automatic state was lost)
+(sleep 0.7; printf 'MENU_TOGGLE\nQUIT\n'; sleep 4) | BANANAFRONT_DATA="$T/df" ASAN_OPTIONS=detect_leaks=0 BANANAFRONT_INPUT=/dev/null \
+    timeout -s KILL 4 ./build/host/bananafront --saves "$T/s" --states "$T/st" --shots "$T/sh" --config "$T/c" \
+    build/host/testcore.so "$T/game.tst" > /dev/null 2> "$T/errq"
+if grep -q "menu: couldn't open" "$T/errq"; then echo "skip a quit as the menu opens: no fonts for it here (BANANA_RNDS_FONTS)"
+elif grep -q "\[menu\] closed" "$T/errq" && grep -q "quit after" "$T/errq"; then echo "ok   a quit as the menu opens"
+else echo "FAIL a quit as the menu opens: hung"; tail -3 "$T/errq"; f=1; fi
 exit $f
