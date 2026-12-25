@@ -50,6 +50,11 @@ int main(void)
 
     snprintf(f, sizeof f, "%s/picture.conf", d);
     unlink(f);
+    available = true;
+    CHECK(bf_video_shader(bf_shader_name(1)));  // the launcher's (--shader), none kept: a failed pick keeps nothing over it
+    available = false;
+    opt_set(NULL, 0, 3);
+    CHECK(bf_shader_load(d, "gba") == -1);
     rmdir(d);
     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
     printf("menu shader tests passed\n");
