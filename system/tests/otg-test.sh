@@ -34,6 +34,8 @@ for d in rk3568-anbernic-rg-ds rk3568-anbernic-rg-ds-plus; do
 done
 echo "kernel"
 check "$(grep -l '^+.*"vbus"' $B/linux-patches/*.patch | wc -l)" 1 "one patch has the PHY take vbus-supply"
+check "$(grep -c '^+.*extcon_get_state(.*EXTCON_USB_HOST) != host' $B/linux-patches/5-mainline-rockchip-012-*.patch)" 1 \
+    "... and tells of a role only when it changed (else its work queues itself every 2 s, for ever)"
 check "$(grep -l '^+.*RK817_OTG_SWITCH_EN' $B/linux-patches/*.patch | wc -l)" 1 "one patch keeps that 5V from counting as a charger"
 for c in USB_DWC3_DUAL_ROLE USB_GADGET EXTCON; do
     check "$(grep -c "^CONFIG_$c=y" $B/linux-banana-otg.fragment)" 1 "CONFIG_$c=y"

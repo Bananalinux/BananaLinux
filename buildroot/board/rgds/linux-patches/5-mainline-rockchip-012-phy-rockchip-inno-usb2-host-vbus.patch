@@ -17,6 +17,9 @@ The ID interrupts are edges, disabled over system sleep. Read the pin again
 in the state machine work phy_init() queues, or an adapter unplugged during
 sleep would leave the port a host, with its 5V on.
 
+Turn the supply off at shutdown: a reboot may not reset the PMIC, and the
+next boot would find the switch on and take it for a charger.
+
 ---
 diff --git a/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml b/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
 index f50fc69..c1b6736 100644
@@ -35,7 +38,7 @@ index f50fc69..c1b6736 100644
        - "#phy-cells"
  
 diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
-index 7d8a533..18d06fa 100644
+index 7d8a533..fb84de7 100644
 --- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 +++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 @@ -22,6 +22,7 @@
@@ -106,23 +109,27 @@ index 7d8a533..18d06fa 100644
  	.owner		= THIS_MODULE,
  };
  
-@@ -680,6 +715,15 @@ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
+@@ -678,7 +713,18 @@ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
+ 	struct rockchip_usb2phy *rphy = dev_get_drvdata(rport->phy->dev.parent);
+ 	static unsigned int cable;
  	unsigned long delay;
- 	bool vbus_attach, sch_work, notify_charger;
- 
+-	bool vbus_attach, sch_work, notify_charger;
++	bool vbus_attach, sch_work, notify_charger, host;
++
 +	/*
 +	 * The id interrupts are edges and system sleep loses them. phy_init()
-+	 * queues this work on resume, so catch up with the pin here.
++	 * queues this work on resume, so catch up with the pin here. Only on a
++	 * change: the sync always notifies, and rockchip_otg_event() would queue
++	 * this work again.
 +	 */
-+	if (!of_property_present(rphy->dev->of_node, "extcon"))
-+		extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST,
-+				      !property_enabled(rphy->grf,
-+							&rport->port_cfg->utmi_id));
-+
++	host = !property_enabled(rphy->grf, &rport->port_cfg->utmi_id);
++	if (!of_property_present(rphy->dev->of_node, "extcon") &&
++	    extcon_get_state(rphy->edev, EXTCON_USB_HOST) != host)
++		extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST, host);
+ 
  	vbus_attach = property_enabled(rphy->grf,
  				       &rport->port_cfg->utmi_bvalid);
- 
-@@ -1315,6 +1359,15 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
+@@ -1315,6 +1361,15 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
  		goto out;
  	}
  
@@ -138,3 +145,23 @@ index 7d8a533..18d06fa 100644
  	INIT_DELAYED_WORK(&rport->chg_work, rockchip_chg_detect_work);
  	INIT_DELAYED_WORK(&rport->otg_sm_work, rockchip_usb2phy_otg_sm_work);
  
+@@ -2385,8 +2440,19 @@ static const struct of_device_id rockchip_usb2phy_dt_match[] = {
+ };
+ MODULE_DEVICE_TABLE(of, rockchip_usb2phy_dt_match);
+ 
++/* A reboot may leave the PMIC as it is: don't hand the next boot a live port. */
++static void rockchip_usb2phy_shutdown(struct platform_device *pdev)
++{
++	struct rockchip_usb2phy *rphy = platform_get_drvdata(pdev);
++	int i;
++
++	for (i = 0; i < rphy->phy_cfg->num_ports; i++)
++		phy_set_mode(rphy->ports[i].phy, PHY_MODE_USB_DEVICE);
++}
++
+ static struct platform_driver rockchip_usb2phy_driver = {
+ 	.probe		= rockchip_usb2phy_probe,
++	.shutdown	= rockchip_usb2phy_shutdown,
+ 	.driver		= {
+ 		.name	= "rockchip-usb2phy",
+ 		.of_match_table = rockchip_usb2phy_dt_match,

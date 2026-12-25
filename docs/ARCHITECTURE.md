@@ -809,4 +809,5 @@ The OTG port (`usb_host0_xhci` on `usb2phy0_otg`; the DC port only charges) is d
 host while a host cable or adapter is in, and an idle device otherwise, so its xHCI is not there to fail a suspend.
 Its 5 V is the RK817's `OTG_SWITCH`, on only as a host (`vbus-supply`, `linux-patches/5-mainline-rockchip-012`) and
 off in sleep. While it is on the RK817 can't charge from the DC port, and `013` keeps the 5 V from counting as a
-charger. The connector's CC pins have no driver: a cable or adapter that doesn't ground the ID pin does nothing.
+charger. Neither tree describes the connector's CC pins, so which adapters pull the ID pin low is for a handheld to
+say.
