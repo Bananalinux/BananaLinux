@@ -49,6 +49,9 @@ static int map_key(int code)
     }
 }
 
+// (the menu's loop doesn't wait on the video's fd; only a window has events of its own to look at then: video_sdl.c)
+__attribute__((weak)) void bf_video_idle(void) {}
+
 static int poll_ev(void* ctx, bmenu_ev* ev)
 {
     (void)ctx;
@@ -63,6 +66,7 @@ static int poll_ev(void* ctx, bmenu_ev* ev)
     const double t = bf_now_ms();
     if (t >= next_service) {
         next_service = t + 250;
+        bf_video_idle();
         bf_commands_poll();
         frontend_paused();
     }

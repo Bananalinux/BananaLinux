@@ -21,6 +21,7 @@ bool bf_video_commit(bool dupe);
 bool bf_video_flip_pending(void);
 int bf_video_fd(void);           // poll() it for flip events (-1: none, use bf_video_wait)
 void bf_video_events(void);      // after the fd is readable: the flip done
+void bf_video_idle(void);        // a few times a second while the menu is up: a window's own events (SDL; else nothing)
 double bf_video_refresh(void);   // Hz
 bool bf_video_match_rate(double fps);   // the panel's refresh to the game's (50 Hz games), its own mode back at close
 int bf_video_size(int* w, int* h);  // the panel

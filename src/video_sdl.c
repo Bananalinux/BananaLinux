@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "bf.h"
+#include "frontend.h"
 #include "video.h"
 
 static SDL_Window* win;
@@ -35,8 +36,10 @@ static bool canvas_up;
 static void pump(void)
 {
     SDL_Event e;
-    while (SDL_PollEvent(&e)) {}
+    while (SDL_PollEvent(&e))
+        if (e.type == SDL_QUIT) { bf_log("video: SDL: the window was closed"); bf_quit(false); }  // (as the menu's Quit)
 }
+void bf_video_idle(void) { pump(); }
 
 bool bf_video_open(const bf_video_opts* o)
 {
