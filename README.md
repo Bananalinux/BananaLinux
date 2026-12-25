@@ -512,6 +512,6 @@ Much of the code, tests and documentation was developed with Claude as a coding 
 
 ### Licenses
 
-BananaOS is MIT licensed ([LICENSE](LICENSE)); bundled components keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md). BananaOS contains no games, ROMs or BIOS files.
+BananaOS is MIT licensed ([LICENSE](LICENSE)), except BananaFront in `bananafront/`, which is GPL-3.0 ([bananafront/LICENSE](bananafront/LICENSE)); other bundled components keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md). BananaOS contains no games, ROMs or BIOS files.
 
 <p align="center"><a href="https://discord.gg/3wf73cK2Qq"><b>Questions, reports, setups: join the Discord</b></a></p>
