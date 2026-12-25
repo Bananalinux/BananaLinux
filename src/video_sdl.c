@@ -55,9 +55,10 @@ bool bf_video_open(const bf_video_opts* o)
     tfd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
     struct itimerspec t = { 0 };
     t.it_interval.tv_nsec = t.it_value.tv_nsec = (long)(1e9 / hz);
-    timerfd_settime(tfd, 0, &t, NULL);
     t_start = bf_now_ms();
-    period_ms = 1000.0 / hz;
+    timerfd_settime(tfd, 0, &t, NULL);
+    period_ms = t.it_interval.tv_nsec / 1e6;  // (the timer's own whole ns: 1000 / hz runs ahead of it, and after some
+                                              //  20 minutes every tick counted as the one before: half the frame rate)
     int w, h;
     SDL_GetRendererOutputSize(ren, &w, &h);
     bf_log("video: SDL (%s), %dx%d at %.0f Hz", SDL_GetCurrentVideoDriver(), w, h, hz);
