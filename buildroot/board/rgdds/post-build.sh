@@ -20,6 +20,11 @@ grep -q '^run = /usr/libexec/banana/run-ps1-swan %ROM%$' "$CONF" || {
     exit 1
 }
 
+# BananaFront's shaders: without the files its Shader setting and Quick settings do nothing, and no error shows.
+for s in zfast-lcd zfast-crt sharp-bilinear; do
+    [ -s "$T/usr/lib/superdrastic/shaders/$s.frag" ] || { echo "Missing the shader $T/usr/lib/superdrastic/shaders/$s.frag (is BR2_PACKAGE_SUPERDRASTIC set?)" >&2; exit 1; }
+done
+
 # Nintendo 3DS: this image carries Azahar RF and no Pocket Native program, which the shared run-3ds needs; its shelf
 # entry lists the kit's .sh launchers. Here the entry takes Azahar's own launcher and the game's own extensions, and
 # only inside the [3ds] section (other systems have an "ext = sh" of their own). Clocks: the processor at its highest

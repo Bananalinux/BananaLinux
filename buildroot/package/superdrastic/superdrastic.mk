@@ -9,6 +9,17 @@
 SUPERDRASTIC_VERSION = 38ddea84c8326b3ef298afa0307957fb971e5e39
 SUPERDRASTIC_SITE = https://github.com/Bananalinux/SuperDrastic.git
 SUPERDRASTIC_SITE_METHOD = git
+ifeq ($(BR2_PACKAGE_SUPERDRASTIC_SHADERS_ONLY),y)
+# the shaders BananaFront's menu and run-bananafront name, for an image without DraStic (the RG DDS)
+SUPERDRASTIC_LICENSE = GPL-2.0+ (zfast-lcd, zfast-crt), public domain (sharp-bilinear)
+SUPERDRASTIC_LICENSE_FILES = THIRD_PARTY.md shaders/zfast-lcd.frag shaders/zfast-crt.frag shaders/sharp-bilinear.frag
+
+define SUPERDRASTIC_INSTALL_TARGET_CMDS
+	$(foreach s,zfast-lcd zfast-crt sharp-bilinear,
+		$(INSTALL) -D -m 0644 $(@D)/shaders/$(s).frag $(TARGET_DIR)/usr/lib/superdrastic/shaders/$(s).frag
+	)
+endef
+else
 SUPERDRASTIC_LICENSE = MIT
 SUPERDRASTIC_LICENSE_FILES = LICENSE THIRD_PARTY.md
 SUPERDRASTIC_DEPENDENCIES = libdrm host-python3
@@ -48,5 +59,6 @@ define SUPERDRASTIC_INSTALL_TARGET_CMDS
 	cp $(@D)/shaders/*.frag $(TARGET_DIR)/usr/lib/superdrastic/shaders/
 	cp $(@D)/VERSION $(TARGET_DIR)/usr/lib/superdrastic/VERSION
 endef
+endif
 
 $(eval $(generic-package))

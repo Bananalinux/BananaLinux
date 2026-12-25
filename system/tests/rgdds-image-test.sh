@@ -48,6 +48,10 @@ for bin in banana-ui bananafront bananad bananads run-bananads bash fdtget alsau
     adsp2.mbn wpss.mbn msbtfw12.mbn aw883xx_acf.bin gambatte_libretro.so mgba_libretro.so; do
     grep -Fq "/$bin" "$work/files" || { echo "Missing $bin in rootfs" >&2; exit 1; }
 done
+for s in zfast-lcd zfast-crt sharp-bilinear; do
+    unsquashfs -cat rootfs.squashfs "usr/lib/superdrastic/shaders/$s.frag" | grep -q gl_FragColor ||
+        { echo "Missing the shader $s in rootfs" >&2; exit 1; }
+done
 if grep -Ei '/(ghost|rocknix|ufshcd[^/]*)$' "$work/files"; then exit 1; fi
 u=banana-rgdds-$(cat "$repo/VERSION").update
 tar -xf "$u.tar" -C "$work"

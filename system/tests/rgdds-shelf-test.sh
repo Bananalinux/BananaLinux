@@ -26,6 +26,8 @@ for f in usr/libexec/banana/run-ps1-swan usr/libexec/banana/run-azahar usr/libex
 done
 mkdir -p "$T/usr/lib/libretro"
 for c in mupen64plus_next dosbox_pure ppsspp flycast scummvm; do : > "$T/usr/lib/libretro/${c}_libretro.so"; done
+mkdir -p "$T/usr/lib/superdrastic/shaders"
+for s in zfast-lcd zfast-crt sharp-bilinear; do echo x > "$T/usr/lib/superdrastic/shaders/$s.frag"; done
 cp system/rootfs/etc/banana/systems.conf system/rootfs/etc/banana/settings.conf "$T/etc/banana/"
 
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
@@ -42,6 +44,14 @@ check "$(sed -n 's/^theme = //p' system/rootfs/etc/banana/settings.conf)" dark "
 # Buildroot runs the script again on a target it has already changed
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
 check $? 0 "post-build.sh runs again on its own result"
+
+# an image without one of BananaFront's shaders isn't built (0.7.0 and 0.8.0's had none, and nothing said so)
+for s in zfast-lcd zfast-crt sharp-bilinear; do
+    mv "$T/usr/lib/superdrastic/shaders/$s.frag" "$T/kept"
+    sh buildroot/board/rgdds/post-build.sh "$T" rgdds 2>/dev/null
+    check $? 1 "no image without $s"
+    mv "$T/kept" "$T/usr/lib/superdrastic/shaders/$s.frag"
+done
 
 echo "rgdds-shelf-test: $passed passed, $failed failed"
 [ $failed = 0 ]
