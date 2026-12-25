@@ -132,8 +132,8 @@ check "$(benv)" "a= b= x=y y=x" "BananaDS: X/Y alone"
 printf 'nds_swap_ab = on\n' > "$T/settings.conf"
 check "$(benv)" "a=b b=a x=y y=x" "BananaDS: a card from before swaps both"
 fn "$L/run-retroarch" swap_binds
-# (run-retroarch's setting(): the card's line, then the template's; here a made-up card)
-setting() { sed -n "/^ *$1 *= */{s///;h};\${x;p}" "$T/settings.conf"; }
+# (run-retroarch's setting(): the card's line, then the template's, in v; here a made-up card)
+setting() { v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" "$T/settings.conf"); }
 rab() { swap_binds "$1" | tr '\n' ' '; }
 printf 'ra_swap_ab.snes = on\nra_swap_xy.snes = off\nra_swap_ab.gba = on\nra_swap_xy.nes = on\n' > "$T/settings.conf"
 check "$(rab snes)" 'input_player1_a_btn = "0" input_player1_b_btn = "1" ' "RetroArch SNES: A/B alone"
@@ -1022,6 +1022,44 @@ RA_SET='state_slot = "-1"' RA_CUT=1 rr snes snes9x Mario.sfc >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "5" "a slot picked in RetroArch since is the one put back"
 rm -f "$RR/data/retroarch/.banana-state-slot"; sed -i 's/^state_slot = .*/state_slot = "-1"/' "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "0" "a card left at -1 before this (no slot kept): 0, RetroArch's first"
+echo "run-retroarch: Settings read in one awk (E4): what RetroArch is started with pinned"
+# run-retroarch whole on a made-up card of its own; retroarch a stand-in that notes its arguments and the configs
+# appended to retroarch.cfg; run-bananafront a stand-in that says it was handed the game
+RP=$T/rp; mkdir -p "$RP/data/banana" "$RP/data/roms/snes" "$RP/run/banana" "$RP/lx" "$RP/lr" "$RP/etc" "$RP/bin"
+cp "$R/system/rootfs/etc/banana/settings.conf" "$R/system/rootfs/etc/banana/retroarch.cfg" "$RP/etc/"
+: > "$RP/lr/snes9x_libretro.so"; : > "$RP/lr/bananasnes_libretro.so"; : > "$RP/data/roms/snes/Mario.sfc"
+for s in ra-secrets saves-flat gba-seed ra-coreopts board; do printf '#!/bin/sh\nexit 0\n' > "$RP/lx/$s"; done
+printf '#!/bin/sh\necho "${2:-off}"\n' > "$RP/lx/shader-look"
+printf 'one_panel_dark() { echo "dark $1" >> "%s/seen"; }\none_panel_restore() { :; }\n' "$RP" > "$RP/lx/one-panel"
+printf '#!/bin/sh\nexit 0\n' > "$RP/lx/bananafront"
+cat > "$RP/lx/run-bananafront" <<EOS
+#!/bin/sh
+echo "run-bananafront \$*" >> "$RP/seen"
+EOS
+cat > "$RP/bin/retroarch" <<EOS
+#!/bin/sh
+{ echo "retroarch \$*"; while [ \$# -gt 0 ]; do case \$1 in --appendconfig) A=\$2; shift ;; esac; shift; done
+  echo "\$A" | tr '|' '\n' | while read -r f; do [ -f "\$f" ] && cat "\$f"; done; } >> "$RP/seen"
+EOS
+chmod +x "$RP/lx/"* "$RP/bin/retroarch"
+sed -e "s|/data/|$RP/data/|g" -e "s|/run/banana|$RP/run/banana|g" -e "s|/usr/libexec/banana|$RP/lx|g" \
+    -e "s|/usr/lib/libretro|$RP/lr|g" -e "s|/etc/banana|$RP/etc|g" "$L/run-retroarch" > "$RP/run-retroarch"
+# rp <system> <core>: one game as banana-ui starts it (no game panel); what was started, with the configs appended,
+# and four of the lines Banana wrote into retroarch.cfg, the card's paths taken out
+rp() { rm -f "$RP/seen"
+    BANANA_SYSTEM=$1 PATH="$RP/bin:$PATH" sh "$RP/run-retroarch" "$2" "$RP/data/roms/snes/Mario.sfc" >/dev/null 2>&1
+    for k in audio_latency video_vsync user_language video_shader_enable; do
+        sed -n "s/^$k = \"\(.*\)\"/$k=\1/p" "$RP/data/retroarch/retroarch.cfg" | tail -n 1
+    done >> "$RP/seen"
+    sed "s|$RP||g" "$RP/seen" | tr '\n' ' '; }
+echo 'ra_frontend = retroarch' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "dark top retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg|/run/banana/retroarch-buttons.cfg -L /lr/snes9x_libretro.so /data/roms/snes/Mario.sfc stdin_cmd_enable = \"true\" input_player1_r2_btn = \"31\" input_player1_analog_dpad_mode = \"1\" audio_latency=64 video_vsync=true user_language=0 video_shader_enable=false " "the template's values: R2 fast-forwards, the left stick as the d-pad"
+printf 'ra_frontend = retroarch\nlanguage = fi\nra_shader = lcd\n# ra_shader = x\nxra_shader = x\nra_shader.snes = crt\nra_audio_latency = 32\nra_audio_latency = \n  ra_vsync   =   off\nra_swap_ab.snes = on\nra_btn_l2.snes = save\nra_btn_r2.snes = none\nra_btn_r3.snes = companion\nra_scale = fit\nra_scale.snes = full\nra_screen.snes = bottom\ncore.snes = bananasnes\n' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "dark bottom retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg|/run/banana/retroarch-scale.cfg|/run/banana/retroarch-buttons.cfg -L /lr/bananasnes_libretro.so /data/roms/snes/Mario.sfc stdin_cmd_enable = \"true\" video_monitor_index = \"1\" aspect_ratio_index = \"0\" video_scale_integer = \"false\" input_player1_l2_btn = \"30\" input_player1_r2_btn = \"31\" input_player1_r3_btn = \"33\" input_player1_a_btn = \"0\" input_player1_b_btn = \"1\" input_player1_x_btn = \"3\" input_player1_y_btn = \"2\" input_player1_analog_dpad_mode = \"1\" audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "every row set: the system's own over the general ones (Swap X and Y follows A and B with no row of its own), an empty last line the template's, its core"
+check "$(rp '' --menu)" "dark top retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg --menu stdin_cmd_enable = \"true\" audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "RetroArch's menu: no system's own rows (nor a commented line's or a longer key's)"
+printf 'core.snes = bananasnes\n' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "run-bananafront snes9x /data/roms/snes/Mario.sfc audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "Frontend Auto with BananaSNES picked: handed to BananaFront (retroarch.cfg as the last game left it)"
+seds_same "$RP/run-retroarch" "$RP" "its settings_load and setting: every key as the seds read it, as run-bananafront's"
 echo "run-ps1: three swapchain images for PCSX-ReARMed (R111); the two the other systems get stay"
 # run-ps1 with its paths in a made-up root; run-retroarch is a stand-in that says it was handed over to
 P1="$T/ps1"; mkdir -p "$P1/lib" "$P1/bin" "$P1/root/config/PCSX-ReARMed" "$P1/root/config/Snes9x"
