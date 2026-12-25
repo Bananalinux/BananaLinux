@@ -112,7 +112,7 @@ for l in green:power red:status amber:charging; do mkdir -p /sys/class/leds/$l; 
 for b in backlight0 backlight1; do mkdir -p /sys/class/backlight/$b; echo 255 > /sys/class/backlight/$b/max_brightness; echo 200 > /sys/class/backlight/$b/brightness; echo 0 > /sys/class/backlight/$b/bl_power; done
 mkfifo /sys/power/state /dev/input/event0
 exec 3<>/dev/input/event0       # a writer that stays, so bananad's poll doesn't see a hang-up
-mkfifo /run/test/touch; exec 4<>/run/test/touch     # the stand-in touchscreen bananad reads unpolled (BANANAD_TEST_TOUCH)
+mkfifo /run/test/touch; exec 4<>/run/test/touch     # the stand-in touchscreen (BANANAD_TEST_TOUCH): read on the side, polled only while dimmed
 echo 0 > /run/test/lid
 
 pass=0 fail=0
