@@ -427,15 +427,15 @@
       "developer": "Noctil Patchworks (ievy3)",
       "genre": "Emulator",
       "players": "1",
-      "releasedate": "20261213T000000",
+      "releasedate": "20261225T000000",
       "accent": "#ff9f2e",
       "summary": "3DS games on both screens: Azahar with a core and a graphics driver tuned for the RG DS Plus.",
-      "description": "A Nintendo 3DS emulator made for BananaOS: Azahar with a core and a Mesa graphics driver of its own, tuned for the RG DS Plus's Mali-G52 (only Peel loads that driver), and a game library on both screens: browse on the top screen, start a game or mark a favorite with a touch, and set the resolution, the top screen's fit and the upscaling for each game. Put your own decrypted games or homebrew in roms/3ds on either card (the banana share's roms\\3ds folder); it comes with no games and no console keys. In a game, F pauses and opens its menu and F + Start goes back to the library. It is a pre-release: tested on the RG DS Plus, experimental on the RG DS. It can also update itself (X, R twice, Start in its library), and the Store then shows that version. Its saves, settings and shader cache are in peel on the card and stay there when it is removed.",
+      "description": "A Nintendo 3DS emulator made for BananaOS: Azahar with a core and a Mesa graphics driver of its own, tuned for the RG DS Plus's Mali-G52 (only Peel loads that driver), and a game library on both screens: browse on the top screen, start a game or mark a favorite with a touch, and set the resolution, the top screen's fit, the upscaling, cheats and mods for each game. Put your own decrypted games or homebrew in roms/3ds on either card (the banana share's roms\\3ds folder); it comes with no games, no console keys and no system files. In a game, F pauses and opens its menu and F + Start goes back to the library. Each game has five save slots, and Quick resume (off by default, in the library's F, Down) picks a game up where you left it. OpenGL is the default; the Vulkan renderer is experimental, needs the BananaOS kernel its driver was built for and uses Arm's Mali driver, under Arm's end-user licence. Tested on the RG DS Plus, experimental on the RG DS. It can also update itself (X, L twice, Start in its library), and the Store then shows that version. Its saves, settings and shader cache are in peel on the card and stay there when it is removed. By Noctil Patchworks (ievy3), GPL-3.0-or-later, on Azahar and Mesa.",
       "icon": "apps/peel3ds/icon.png",
       "screenshots": [
-        "apps/peel3ds/screen-top.png",
-        "apps/peel3ds/screen-bottom.png",
-        "apps/peel3ds/screen-settings.png"
+        "apps/peel3ds/library-top.png",
+        "apps/peel3ds/library-bottom.png",
+        "apps/peel3ds/quick-resume.png"
       ],
       "devices": [
         "rgds-plus",
@@ -445,7 +445,7 @@
         "bananaos": "0.7.0"
       },
       "release": {
-        "github": "ievy3/Peel-3DS",
+        "github": "ievy3/Peel",
         "tag_prefix": "v",
         "asset": "Peel-3DS-v{version}-BananaOS-aarch64.zip"
       },
@@ -927,6 +927,117 @@
         "ports": false,
         "media": {
           "image": "images/icon-256.png"
+        }
+      }
+    },
+    {
+      "id": "bananaair",
+      "name": "Banana Air",
+      "tile": "Banana Air",
+      "kind": "app",
+      "developer": "Noctil Patchworks (ievy3)",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261225T000000",
+      "accent": "#ffce5f",
+      "summary": "Internet TV and radio: the broadcast on the top screen, your channels on the bottom one.",
+      "description": "Internet TV and radio for the RG DS and the RG DS Plus. Pick a channel on the bottom screen and it plays on the top one, and you can keep looking through the list while it plays; everything works with the buttons and by touch. It comes without any channels: load a public list for a country (TV from iptv-org, radio from Radio Browser), add an address or an M3U file from your phone with a QR code, or copy M3U files to the card. Search, favorites, recent channels and groups, fill screen, screen off, a sleep timer and five themes, in English, Korean and Simplified Chinese. It plays up to 720p; channels with DRM or an account don't play, and some in the public lists are offline or only open in their own country. Watch and listen only to what you are allowed to use. It asks GitHub for a new version when it starts (this can be turned off in Settings) and can update itself, and the Store then shows that version. Channels, favorites and settings are in banana/air on the card and stay there when it is removed. Needs Wi-Fi. MIT; FFmpeg is bundled under the LGPL.",
+      "icon": "apps/bananaair/icon.png",
+      "screenshots": [
+        "apps/bananaair/screen-top.png",
+        "apps/bananaair/screen-bottom.png",
+        "apps/bananaair/screen-radio.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "ievy3/Banana-Air",
+        "tag_prefix": "v",
+        "asset": "Banana-Air-v{version}-rgds.zip"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/.config/rocknixds/bananaair",
+        "check": "bin/banana-air",
+        "setup": [
+          "/bin/sh",
+          "-c",
+          "set -e; p=\"$1/store\"; d=\"$2\"; test -f \"$p/apps/bananaair/bin/banana-air\"; test -f \"$p/apps/bananaair/launch.sh\"; rm -rf \"$d.new\" \"$d.old\"; mv \"$p/apps/bananaair\" \"$d.new\"; cp \"$p/tiles/media/box/Banana Air.png\" \"$d.new/box.png\"; chmod 755 \"$d.new/bin/banana-air\" \"$d.new\"/*.sh; if [ -e \"$d\" ]; then mv \"$d\" \"$d.old\"; fi; mv \"$d.new\" \"$d\"; rm -rf \"$d.old\"; sync",
+          "bananaair",
+          "{package}",
+          "{dest}"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "bananaair",
+        "folder": "/storage/.config/rocknixds/apps/bananaair",
+        "entry": "Banana Air.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "box.png"
+        }
+      }
+    },
+    {
+      "id": "twinana",
+      "name": "Twinana",
+      "tile": "Twinana",
+      "kind": "app",
+      "developer": "Noctil Patchworks (ievy3)",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261224T000000",
+      "accent": "#4c3680",
+      "summary": "Twitch on both screens: the stream on top, channels and live chat below.",
+      "description": "An unofficial Twitch viewer for the RG DS and the RG DS Plus. The top screen plays the stream and previews the channel chosen; the bottom touch screen has popular streams, categories, favorites, search by channel id, and the live chat with emotes (Twitch's, 7TV's, BetterTTV's and FrankerFaceZ's). It is made for both buttons and touch. Watching and reading chat need no account; signing in (with a code on your phone, no password on the handheld) adds the channels you follow, full search and writing in chat, with on-screen keyboards for 18 languages. The app speaks BananaOS's languages and starts in the one the handheld is set to. Light and dark colors, a sleep timer, recently watched channels, and an alert, while the app is open, when a favorite goes live. Both handhelds play 720p smoothly; Auto takes 480p on the RG DS and up to 720p30 on the RG DS Plus. Ads Twitch puts in a stream are played. It is an early version, tried for a few minutes at a time on both handhelds; sound, touch by finger, closing the lid and writing in chat are still to be checked there. On the RG DS Plus it has the home menu give back memory it no longer uses when it starts (BananaOS 0.7.0 to 0.8.1; it can be turned off in Settings). It can also update itself, and the Store then shows that version. Settings, favorites, watch history and the sign-in stay in home/.config/twinana on the card when it is removed: if someone else will have the card, sign out and delete that folder. Needs Wi-Fi. Not affiliated with Twitch. GPL-3.0-or-later; FFmpeg is bundled under the LGPL.",
+      "icon": "apps/twinana/icon.png",
+      "screenshots": [
+        "apps/twinana/screen-top.png",
+        "apps/twinana/screen-bottom.png",
+        "apps/twinana/screen-chat.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.7.0"
+      },
+      "release": {
+        "github": "ievy3/Twinana",
+        "tag_prefix": "v",
+        "asset": "Twinana-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "Twinana",
+        "dest": "/storage/.config/rocknixds/twinana",
+        "check": "bin/twinana",
+        "executable": [
+          "launch.sh",
+          "run.sh",
+          "put.sh",
+          "bin/twinana",
+          "bin/menutrim"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "twinana",
+        "folder": "/storage/.config/rocknixds/apps/twinana",
+        "entry": "Twinana.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "share/twinana/twinana-tile.png"
         }
       }
     }
