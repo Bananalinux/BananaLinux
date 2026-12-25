@@ -1492,7 +1492,9 @@ int bmenu_run(int start) {
     play(SND_SELECT);
     if (start) { sel_main = start == 1 ? 1 : start == 2 ? 2 : start == 3 ? 3 : 5; activate(); }
     long long clock_t0 = now_ms();
-    { bmenu_ev e; while (H.poll(H.ctx, &e)) {} }   /* the press that opened it */
+    /* the press that opened it. (Bounded: on a quit the host answers every poll with the START that closes the menu, for
+     * the loop below; taken here it never ended) */
+    { bmenu_ev e; for (int i = 0; i < 64 && H.poll(H.ctx, &e); i++) {} }
     while (open_) {
         bmenu_ev e;
         while (open_ && H.poll(H.ctx, &e)) handle(&e);
