@@ -298,6 +298,14 @@ printf 'begin\trec.1\tinstall\tsaves/gba/Blank Card (USA).srm\t%s\t\t\t\t%s\t202
     "$(md5sum < "$OUT/blank-ff.srm" | cut -c1-32)" >> "$C/banana/logs/sync/journal.log"; bs
 grep -q 'journal: unchanged saves/gba/Blank Card (USA).srm' "$OUT/bs.log" || bad "an open operation not recovered at the start: $(cat "$OUT/bs.log")"
 grep -q '^end	rec\.1	recovered unchanged	' "$C/banana/logs/sync/journal.log" || bad "the recovered operation not closed in the journal"
+# (and with Sync saves off, when no run comes to the saves: a sync asked for still closes it, from the card alone)
+printf 'begin\trec.2\tinstall\tsaves/gba/Blank Card (USA).srm\t%s\t\t\t\t%s\t20260101T000000Z\n' "$(md5sum < "$S/Blank Card (USA).srm" | cut -c1-32)" \
+    "$(md5sum < "$OUT/blank-ff.srm" | cut -c1-32)" >> "$C/banana/logs/sync/journal.log"
+echo 'homesync_saves = off' >> "$C/banana/settings.conf"
+"$BIN" --root "$C" --run "$C/run" --status "$C/run/sync.status" sync > "$OUT/bs-off.log" 2>&1
+grep -q 'journal: unchanged saves/gba/Blank Card (USA).srm' "$OUT/bs-off.log" && grep -q '^end	rec\.2	recovered unchanged	' "$C/banana/logs/sync/journal.log" ||
+    bad "Sync saves off: an open operation not recovered by a sync asked for: $(cat "$OUT/bs-off.log")"
+sed -i '/^homesync_saves = off$/d' "$C/banana/settings.conf"
 # killed in the middle of a download: the save as it was, no operation left open; the next run takes it, the old one
 # kept, so every version is still somewhere
 head -c 8192 /dev/urandom > "$S/Killed (USA).srm"; cp "$S/Killed (USA).srm" "$OUT/k1.srm"; bs

@@ -1483,7 +1483,25 @@ namespace
 			return had;
 		};
 		// (Get games' own run, --games-only: the games asked for and nothing else, the saves left to the syncs that are for them)
-		if (gamesOnly) say(savesOff ? "saves: not synced with this server (homesync_saves)" : "saves: left to the syncs for them (--games-only)");
+		if (gamesOnly)
+		{
+			say(savesOff ? "saves: not synced with this server (homesync_saves)" : "saves: left to the syncs for them (--games-only)");
+			// (Sync saves off: no run comes to the saves' part below, where a save's write that a power cut left half
+			// done is finished. A kept copy put back and the server's taken from the vault still write saves, so one
+			// cut short stayed so, the save missing with its new file beside it. Finished here, from the card's own
+			// files and their record: nothing is asked of the server)
+			if (savesOff && !dryRun && !stopped && !gameRunning() && lockSaves(0))
+			{
+				if (gameRunning()) unlockSaves();
+				else
+				{
+					takeSaves(c, loadConf());
+					holdSaves = true;
+					std::string rec = journalRecover(&c, [&] { return saveConf(c); });
+					for (size_t a = 0, e; (e = rec.find('\n', a)) != std::string::npos; a = e + 1) say("  journal: %s", rec.substr(a, e - a).c_str());
+				}
+			}
+		}
 		// (the games' part stopped, nothing of it recorded any more: the saves aren't looked at for a pairing that may be
 		// gone, with a token only this run still holds, none of what it did there to be kept)
 		else if (stopped) say("saves: left alone, the run stopped");
