@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stands in for bananafront in E4's argument check: writes the arguments run-bananafront gave it, one a line, to
+# $AB_ARGV_OUT, and starts nothing.
+for a in "$@"; do printf '%s\n' "$a"; done > "${AB_ARGV_OUT:-/dev/null}"
