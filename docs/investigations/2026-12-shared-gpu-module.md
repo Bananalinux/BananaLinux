@@ -54,8 +54,12 @@ already out there. For both, in `compat.py`:
 ```
 
 and in `run.py`, `insmod` with `compat.usable(...)` around the module's path (EasyPSP: `KO`; EasyCast:
-`HERE / 'mali_kbase.ko'`). The module in their package stays, for 0.8.1 and older. Peel 3DS needs nothing: it installs
-without the check, and `mali-module` covers its start.
+`HERE / 'mali_kbase.ko'`). The module in their package stays, for 0.8.1 and older.
+
+Peel 3DS installs and updates without that check. But after an update from its own menu, until it is closed and opened
+again, its games draw with OpenGL and "Restore previous version" says the old one is invalid (it hashes the module, and
+reads the system's). Nothing is lost. The lasting fix is Peel's: `vulkan.sh` taking the system's module when it is the
+running kernel's. Then `run-store-app` no longer needs its `Peel*.sh` line.
 
 This change was run on a PC against both `compat.py` files with made-up modules; the authors have not seen it yet.
 
