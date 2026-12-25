@@ -1185,7 +1185,7 @@ namespace banana
 			// turns Sync saves off and sees none of them but Manage saves, where the copies earlier syncs kept can
 			// still be put back. All of them on this page made twelve rows, the games' lost among the saves'
 			const bool savesOn = getConfValue(menu, "homesync_saves", "on") != "off";
-			add(HS, "phone", "Sync now", savesOn ? "Syncs saves both ways and downloads the games waiting in Get games." : "Downloads the games waiting in Get games.",
+			add(HS, "phone", "Sync now", savesOn ? "Syncs saves both ways and downloads the games waiting in Get games." : "Downloads any games still waiting in Get games. A game chosen there downloads by itself.",
 				"", "hs_sync", {}, {}, Item::PAGE);
 			add(HS, "phone", "Get games", "Downloads the server's games, one at a time. Once on the card a game is yours: nothing updates or removes it.",
 				"", "hs_get", {}, {}, Item::PAGE);
@@ -1204,7 +1204,7 @@ namespace banana
 			{
 				add(SV, "phone", "Auto sync", "When syncing happens by itself.",
 					menu, "homesync_auto", { "Off", "Leaving a game", "And on Wi-Fi" }, { "off", "quit", "both" });
-				items.back().hints = { "Only when you choose Sync now.", "After you leave a game, and before one with Sync before playing on (B skips the wait).", "Also every save and the waiting games when Wi-Fi connects. Never while a game runs." };
+				items.back().hints = { "Only when you choose Sync now.", "After you leave a game, and before one with Sync before playing on (B skips the wait).", "Also every save and the waiting games when Wi-Fi connects. No save moves while a game runs." };
 				add(SV, "phone", "Sync before playing", "Whether a game's save is brought up to date before it starts.",
 					menu, "homesync_launch", { "Off", "On" }, { "off", "on" });
 				items.back().hints = { "The game starts at once.", "With Auto sync on. B plays at once." };
@@ -6105,7 +6105,7 @@ namespace banana
 			if (pickLevel == 1) { pickLevel = 0; return MOVED; }
 			page = LIST;
 			int on = 0; for (auto& g : pickGames) on += g.on;
-			if (on) message = std::to_string(on) + (on == 1 ? " game waits" : " games wait") + " to download: Sync now brings them, and every sync until they're in.";
+			if (on) message = std::to_string(on) + (on == 1 ? " game waits" : " games wait") + " to download. If a download fails or is stopped, Sync now tries it again.";
 			return MOVED;
 		}
 		if (k == Key::B)
@@ -6386,7 +6386,7 @@ namespace banana
 				// (keeping this handheld's sends it to the server, which RomM's Sync saves off never does: the choice isn't
 				// offered then, where it could only be refused, and the line says what brings it back. The server's is
 				// the copy in the vault, no network needed)
-				const bool savesSent = hsBackend() != "romm" || getConfValue(data + "/settings.conf", "homesync_saves", "on") != "off";
+				const bool savesSent = hsSavesSent();
 				// (a fixed line by kind; banana-sync's own reason is in its log)
 				if (can == "both")
 				{
@@ -6403,7 +6403,8 @@ namespace banana
 					g.detail = "This handheld: " + here + ". The server: " + server + from + when + ". The one not chosen stays in the vault.";
 					if (!savesSent) g.detail += " Sync saves is off: turn it on to keep this handheld's.";
 				}
-				else if (kind == "both") g.detail = "Changed here and on the server. The next sync that reaches the server fetches its copy to choose from.";
+				else if (kind == "both") g.detail = hsSavesSent() ? "Changed here and on the server. The next sync that reaches the server fetches its copy to choose from."
+					: "Changed here and on the server. Sync saves is off: turn it on and sync to fetch the server's copy.";
 				else if (kind == "gone") g.detail = "Missing or blank here since the last sync. Nothing is put back by itself.";
 				else if (kind == "ds") g.detail = "DraStic's and BananaDS's saves differ. Starting the game brings them together.";
 				else if (kind == "unread") g.detail = "DraStic's save here can't be read. The game isn't synced until it can.";
@@ -6477,7 +6478,7 @@ namespace banana
 		text("Home server", true, 17, 170, 62, p.muted, true, 1.4f);
 		text("Saves", true, 30, 170, 88, p.ink);
 		std::string help = !savesMsg.empty() ? savesMsg : savesBusy ? "Reading the card..." : saveGames.empty() ? "Nothing here: no conflicts, nothing held, and no kept copies."
-			: one ? (saveGames[savesGame].detail.empty() ? std::string("A puts a kept copy back, and the save it replaces is kept too. The next sync sends it.") : saveGames[savesGame].detail)
+			: one ? (saveGames[savesGame].detail.empty() ? std::string(hsSavesSent() ? "A puts a kept copy back, and the save it replaces is kept too. The next sync sends it." : "A puts a kept copy back, and the save it replaces is kept too. Sync saves is off: it isn't sent.") : saveGames[savesGame].detail)
 			: "A opens a game. A conflict stays as it is until you settle it: nothing is lost meanwhile.";
 		wrapped(help, 20, 50, 196, 540, 6, p.muted);
 		be->endScreen();
@@ -8893,6 +8894,8 @@ namespace banana
 		fprintf(stderr, "home server: Sync before playing on\n");
 		return true;
 	}
+	// (RomM's Sync saves off is the one case: Romhost has no such switch)
+	bool Settings::hsSavesSent() { return hsBackend() != "romm" || getConfValue(data + "/settings.conf", "homesync_saves", "on") != "off"; }
 	bool Settings::hsSlotsKept()
 	{
 		JPtr j = readJsonFile(data + "/romsync.json");

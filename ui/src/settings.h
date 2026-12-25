@@ -803,6 +803,7 @@ namespace banana
 		bool hsWasPaired = false;	// a server was paired already when the pairing running began
 		double hsGoneAt = 0;		// when RomM's pairing was first seen with no process left and no last word (0: not)
 		bool hsTurnLaunchOn();
+		bool hsSavesSent();			// a sync sends and fetches saves: always, but for a RomM with Sync saves off
 		bool hsSlotsKept();			// the paired RomM keeps save slots (5.4 and newer, as the pairing found it)
 		std::string hsSlot();		// the slot saves sync with, as Settings names it: autosave unless a custom one
 		std::string slotShown = "autosave";	// (the Save slot row's value, read when the page is built and when it is set)	// a RomM 5.4 pairing's: Sync before playing on when it was off (true: it was)

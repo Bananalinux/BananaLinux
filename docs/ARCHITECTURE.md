@@ -371,7 +371,7 @@ file name>` in `banana/homesync-local.txt`: neither sent nor taken, and the sync
 once.
 
 On RomM 5.4 and newer each game's save is its ROM's `autosave` slot, the one Grout and RomM's own page use, unless Save
-slot (a row on RomM's page, there for 5.4 and newer) names another: `homesync_slot = custom` and `homesync_slot_name`, 1
+slot (a row on Save sync, there for 5.4 and newer) names another: `homesync_slot = custom` and `homesync_slot_name`, 1
 to 64 ASCII letters, digits, spaces, `-` and `_` (no colon, so `<rom id>/<slot>` in `romsync.json` can't be taken for a
 state's `<rom id>/state:<name>`; a name that isn't one is said in the log and autosave used). There is no slotless
 choice: RomM keeps a slotless save as one row per file name and emulator, written over in place, with no versions, no
