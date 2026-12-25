@@ -14,6 +14,24 @@ check() { if [ "$1" = "$2" ]; then passed=$((passed + 1)); echo "  ok: $3"; else
 sleepbin() { local s; s=$(command -v sleep); case $s in /*) echo "$s";; *) for d in /usr/bin /bin; do [ -x "$d/sleep" ] && { echo "$d/sleep"; return; }; done;; esac; }
 # fn <file> <name>...: those shell functions out of a launcher, defined here
 fn() { f=$1; shift; for n; do eval "$(sed -n "/^$n() {/,/^}/p" "$f")"; done; }
+# seds_same <launcher> <root> <label>: settings_load and setting out of a launcher whose paths were moved under <root>
+# (E4), a hard card in <root>/data/banana, every key compared with what the sed each lookup ran before read there (the
+# card's last line, else the template's)
+seds_same() {
+    fn "$1" settings_load setting; NL='
+'
+    printf 'ra_scale = fit\nra_scale = \n  ra_shader.gba   =   crt  \nra_border=on\nra_shaderX = lcd\n# ra_shader = x\nxra_shader = x\ntheme = user:a "b" $c `d` \\e\ttab\ncore.gba = mgba\r\nra_audio_latency = 32\nra_audio_latency = 128\n' > "$2/data/banana/settings.conf"
+    keys="ra_scale ra_shader.gba ra_shader ra_border theme core.gba ra_audio_latency bananafront_lowlat ra_screen.gba"
+    settings_load "$keys"
+    got= want=
+    for k in $keys ra_vsync; do
+        setting "$k"; got="$got$k=[$v] "
+        v=$(sed -n "/^ *$k *= */{s///;h};\${x;p}" "$2/data/banana/settings.conf")
+        [ -n "$v" ] || v=$(sed -n "/^ *$k *= */{s///;h};\${x;p}" "$2/etc/settings.conf"); want="$want$k=[$v] "
+    done
+    check "$got" "$want" "$3"
+    unset -f settings_load setting; unset SETTINGS_READ
+}
 
 echo "run-bananads: the dsi timing and Settings' DS CPU speed"
 fn "$L/run-bananads" dsi_arm9
@@ -1036,6 +1054,37 @@ echo "run-bananafront: the panel at the game's rate for the C64 on the RG DS Plu
 fn "$L/run-bananafront" match_rate
 printf 'Anbernic RG DS Plus\0' > "$T/model-plus"; printf 'Anbernic RG DS\0' > "$T/model-rgds"
 check "$(match_rate c64 "$T/model-plus")/$(match_rate c64 "$T/model-rgds")/$(match_rate nes "$T/model-plus")/$(match_rate c64 "$T/none")" "1///" "c64 on the Plus: 1; the RG DS, another system, no model: none"
+echo "run-bananafront: Settings read in one awk (E4): the same values as the seds, the command line and environment pinned"
+# run-bananafront whole, its paths on a made-up card; bananafront a stand-in that notes its arguments and the
+# environment it was given
+BFR=$T/bfr; mkdir -p "$BFR/data/banana" "$BFR/data/roms/gba" "$BFR/run/banana" "$BFR/lx" "$BFR/lr" "$BFR/etc" "$BFR/sd/shaders"
+cp "$R/system/rootfs/etc/banana/settings.conf" "$BFR/etc/"
+: > "$BFR/lr/gpsp_libretro.so"; : > "$BFR/lr/mgba_libretro.so"
+for s in saves-flat gba-seed ra-coreopts; do printf '#!/bin/sh\nexit 0\n' > "$BFR/lx/$s"; done
+printf '#!/bin/sh\necho "${2:-off}"\n' > "$BFR/lx/shader-look"
+cat > "$BFR/bananafront" <<EOS
+#!/bin/sh
+{ echo "\$*"; env | grep -E '^(BANANAFRONT_|DSFLIP_)' | sort; } > "$BFR/seen"
+EOS
+chmod +x "$BFR/lx/"* "$BFR/bananafront"
+sed -e "s|/data/|$BFR/data/|g" -e "s|/run/banana|$BFR/run/banana|g" -e "s|/usr/libexec/banana|$BFR/lx|g" \
+    -e "s|/usr/lib/libretro|$BFR/lr|g" -e "s|/etc/banana|$BFR/etc|g" -e "s|/usr/lib/superdrastic|$BFR/sd|g" \
+    "$L/run-bananafront" > "$BFR/run-bananafront"
+seds_same "$BFR/run-bananafront" "$BFR" "every key as the seds read it: the last line, an empty last one falls back, spaces, odd values, CR, a comment and a longer key, a key not loaded"
+# bfargs <system> <core>: one game on the game panel (the lease's path, as banana-ui starts it); its command line and
+# environment, the card's paths taken out
+bfargs() { rm -f "$BFR/seen"
+    ( unset BANANAFRONT_BORDER BANANAFRONT_LOWLAT_SET BANANAFRONT_SHADER BANANAFRONT_STATS BANANAFRONT_MATCH_RATE
+      BANANA_DRM_LEASE_FD=5 BANANA_SYSTEM=$1 BANANAFRONT_BIN=$BFR/bananafront sh "$BFR/run-bananafront" "$2" "$BFR/data/roms/gba/Game.gba" 2>/dev/null )
+    sed "s|$BFR||g" "$BFR/seen" | tr '\n' ' '; }
+rm -f "$BFR/data/banana/settings.conf"
+check "$(bfargs gba gpsp)" "--lowlat --audio-latency 64 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront " "no card file: the template's values"
+printf 'ra_audio_latency = 32\nra_shader = lcd\n# ra_shader = x\nxra_shader = x\nra_shader.gba = crt\nra_scale = fit\nra_scale.gba = integer\nbananafront_lowlat = off\nbananafront_cpugov = on\ncore.gba = mgba\n' > "$BFR/data/banana/settings.conf"
+check "$(bfargs gba gpsp)" "--cpugov --scale integer --shader zfast-crt --audio-latency 32 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/mgba_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "every row set: the system's own values over the general ones, its core"
+check "$(bfargs snes gpsp)" "--cpugov --scale fit --shader zfast-lcd --audio-latency 32 --save-dir /data/saves --system snes --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "...another system: the general values (not a commented line's or a longer key's)"
+printf 'ra_audio_latency = 128\nra_audio_latency = \n  ra_scale.gba   =   full\nbananafront_cpugov=on\nra_shaderX = crt\n' > "$BFR/data/banana/settings.conf"
+printf 'gba/Game.gba = sharp\ngba/Other.gba = lcd\n' > "$BFR/data/banana/ra-per-game-shader.conf"
+check "$(bfargs gba gpsp)" "--cpugov --lowlat --scale stretch --shader sharp-bilinear --audio-latency 64 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "an empty last line falls back to the template, spaces around =, the game's own shader"
 echo "board: the model this image booted, for a universal card too"
 printf 'universal\n' > "$T/board-universal"; printf 'rgds\n' > "$T/board-rgds"
 printf 'console=ttyS2 banana.board=rgds-plus root=/dev/mmcblk0p5\n' > "$T/cmdline-plus"
