@@ -6,8 +6,9 @@ pass=0; fail=0
 ok() { echo "  ok: $1"; pass=$((pass+1)); }
 bad() { echo "  FAIL: $1"; fail=$((fail+1)); }
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
-# busybox for every applet, as on the handheld, but flock (util-linux's there: busybox's has no -o)
-for a in $(/opt/busybox --list-full | grep -v flock); do ln -sf /opt/busybox /$a; done
+# busybox for every applet, as on the handheld (the fragment leaves flock out: Debian's util-linux one stays, as the
+# handheld has util-linux's; busybox's has no -o)
+for a in $(/opt/busybox --list-full); do ln -sf /opt/busybox /$a; done
 mkdir -p /data /run/banana /run/sd2 /usr/libexec/banana
 mount -t tmpfs data /data && chmod 777 /data
 mount -t tmpfs sd2 /run/sd2 && chmod 777 /run/sd2

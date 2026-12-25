@@ -1467,5 +1467,21 @@ SC=$R/system/rootfs/etc/banana/systems.conf
 sysrun() { sed -n "/^\[$1\]/,/^\[/{s/^run = //p}" "$SC"; }
 check "$(sysrun psp) / $(sysrun dreamcast)" "/usr/libexec/banana/run-easy easypsp %ROM% / /usr/libexec/banana/run-easy easycast %ROM%" "systems.conf: the PSP's games to EasyPSP, the Dreamcast's to EasyCast"
 
+echo "busybox: no program ahead in PATH under the name of a command busybox keeps"
+# with FEATURE_SH_STANDALONE (busybox.fragment) sh runs busybox's own copy of a command before searching PATH, so a
+# wrapper put ahead in PATH is passed over wherever it is reached through sh: run-pico8's wget (PICO-8's Splore runs it
+# through sh -c) was busybox's, which has no https. Each file in these folders is taken for a busybox command unless
+# the fragment leaves that command out or it is listed here with why: dd and fallocate (banana-noswap) are found by
+# BananaBrowser.sh, which runs under bash (run-store-app), not sh; busybox has no zip.
+kept=
+for w in "$L/pico8-bin" "$NSB" "$R/system/rootfs/usr/share/banana/portmaster/bin"; do
+    for f in "$w"/*; do
+        n=${f##*/}
+        case " dd fallocate zip " in *" $n "*) continue ;; esac
+        c=CONFIG_$(echo "$n" | tr 'a-z.-' 'A-Z__')
+        grep -qx "# $c is not set" "$R/buildroot/board/rgds/busybox.fragment" || kept="$kept $n"
+    done
+done
+check "[$kept]" "[]" "pico8-bin's wget is the one found: busybox's left out (the fragment)"
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]

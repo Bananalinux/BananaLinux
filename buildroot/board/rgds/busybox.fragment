@@ -26,3 +26,38 @@ CONFIG_FEATURE_STAT_FORMAT=y
 CONFIG_FEATURE_FIND_DELETE=y
 # bzip2 -d: VCMI unpacks the libicudata.so.63 it links against with `bzip2 -fd` (only bunzip2 was there)
 CONFIG_BZIP2=y
+# The shell runs busybox's own commands without looking each one up in PATH, and the NOEXEC ones (awk, head, cut, date,
+# ls, mkdir...) in the forked shell itself, with no exec of /bin/<name> and no second start-up of busybox; the
+# others (sed, grep, cat, tr, sleep, mount...) are still an exec, of busybox itself (/proc/self/exe), with the PATH
+# search saved. A game's launch or the boot runs dozens of them. busybox's own helpers (xargs, timeout, env) do the
+# same. SH_NOFORK (a few commands with no fork at all) stays off: one that fails badly there takes the script down too.
+CONFIG_FEATURE_PREFER_APPLETS=y
+CONFIG_FEATURE_SH_STANDALONE=y
+# With that, a program put ahead in PATH under a busybox command's name is passed over by sh scripts and by sh -c (a
+# program's system() or popen()), which run busybox's copy: busybox's has to be left out for such a wrapper to be
+# found (launchers-test checks the wrapper folders). PICO-8's Splore fetches with wget through sh: run-pico8's
+# pico8-bin/wget (curl, with https) has to be the wget it finds, and nothing else on the image uses busybox's
+# (banana-ui's downloads are libcurl's).
+# CONFIG_WGET is not set
+# With that, busybox's copy of a command wins over another package's program of the same name, though Buildroot
+# installs busybox's links without overwriting those (install-noclobber). util-linux's basic set installs these 17, so
+# busybox's copies are left out and the shell still finds util-linux's in PATH, as it does now: busybox's flock has no
+# -w or -o, which wifi, bluetooth, sleep.d, ssh and share lock with, and the others aren't checked option for option.
+# No other package on the image (the three defconfigs) installs a program busybox has a copy of.
+# CONFIG_BLKID is not set
+# CONFIG_DMESG is not set
+# CONFIG_FDISK is not set
+# CONFIG_FLOCK is not set
+# CONFIG_FSFREEZE is not set
+# CONFIG_FSTRIM is not set
+# CONFIG_GETOPT is not set
+# CONFIG_HEXDUMP is not set
+# CONFIG_LINUX32 is not set
+# CONFIG_LINUX64 is not set
+# CONFIG_MKSWAP is not set
+# CONFIG_READPROFILE is not set
+# CONFIG_RENICE is not set
+# CONFIG_SETARCH is not set
+# CONFIG_SETSID is not set
+# CONFIG_SWAPOFF is not set
+# CONFIG_SWAPON is not set
