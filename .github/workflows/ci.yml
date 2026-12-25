@@ -76,6 +76,8 @@ jobs:
         run: |
           make -C bananafront test
           make -C bananafront device BOARD=ci A55_CFLAGS=-O2 A55_DRM_CFLAGS="$(pkg-config --cflags libdrm)"
+      - name: BananaFront with the RG DDS's patches (the same tests, its portrait panels and guide keys)
+        run: sh system/tests/bananafront-rgdds-test.sh
       - name: bananad (native and aarch64)
         run: |
           make -C system/bananad CFLAGS="-O2 -Werror"

@@ -1,0 +1,339 @@
+BananaOS: RG DDS, the picture stays upright when the shader goes off, and the tests
+
+On top of 0001. With a shader the game's buffer is the core's own size and the
+shader turns it for the portrait panel. When the shader goes off (Quick settings,
+or it failed) that buffer went on the plane as it was, sideways or refused, until
+the next new frame, which a paused game never draws. That picture is now scaled
+and turned into a panel-sized buffer first, and main.c follows it there: a core
+that drew in place left its pointer into the old one.
+
+tests/test_dds_scanout.c is part of `make test`, and the fake ALSA knows the
+call 0001 adds.
+
+diff -r a/Makefile b/Makefile
+--- a/Makefile	2026-12-24 20:38:58.348413394 -0500
++++ b/Makefile	2026-12-24 20:49:19.115978466 -0500
+@@ -97,8 +97,14 @@
+ 	@mkdir -p $(@D)
+ 	$(HOSTCC) -O1 -g -std=gnu11 -ffunction-sections -fdata-sections $(WARN) $(MENU_WARN) $(DEFS) -Isrc -o $@ \
+ 		tests/test_menu_shader.c src/util.c -Wl,--gc-sections -lz -lm
+-test: build/host/test_menu_shader build/host/test_unit build/host/test_cpugov build/host/test_gpufloor build/host/test_menu_cjk build/host/test_menu_accent build/host/bananafront build/host/testcore.so build/host/vkbd_tap build/host/test_input build/host/test_audio_mute
++# the RG DDS's portrait panels: kms.c built into the test, its commits counted
++build/host/test_dds_scanout: tests/test_dds_scanout.c tests/stub_core.c src/kms.c src/util.c src/resample.c src/*.h
++	@mkdir -p $(@D)
++	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 $(WARN) -Isrc $(shell pkg-config --cflags libdrm) -o $@ \
++		tests/test_dds_scanout.c tests/stub_core.c src/util.c src/resample.c $(shell pkg-config --libs libdrm) -lz -lm
++test: build/host/test_dds_scanout build/host/test_menu_shader build/host/test_unit build/host/test_cpugov build/host/test_gpufloor build/host/test_menu_cjk build/host/test_menu_accent build/host/bananafront build/host/testcore.so build/host/vkbd_tap build/host/test_input build/host/test_audio_mute
+ 	./build/host/test_unit
++	./build/host/test_dds_scanout
+ 	./build/host/test_input
+ 	./build/host/test_menu_accent
+ 	./build/host/test_menu_shader
+diff -r a/src/kms.c b/src/kms.c
+--- a/src/kms.c	2026-12-24 20:39:24.813469015 -0500
++++ b/src/kms.c	2026-12-24 20:53:51.393840431 -0500
+@@ -584,6 +584,34 @@
+     drmModeAtomicAddProperty(r, K.plane, K.p_ch, b->h);
+ }
+ 
++// The game's buffers are the core's own size, a shader's input, but the shader is off now (or just failed): only the
++// shader or upright() turns a picture for these panels, so K.b[k] can't go up as it is.
++static bool unturned(void) { return portrait() && K.hw && !K.shader; }
++
++// that picture again, scaled and turned into a new panel-sized buffer: its index, or -1 (the next frame shows then)
++static int turned(int k)
++{
++    const buf_t* b = &K.b[k];
++    const unsigned w = K.src_w, h = K.src_h;
++    const size_t row = (size_t)w * (b->fmt == DRM_FORMAT_RGB565 ? 2 : 4);
++    uint8_t* last = malloc(row * h);  // (the buffers are made anew: what they hold goes)
++    if (!last) return -1;
++    for (unsigned y = 0; y < h; y++) memcpy(last + y * row, (const uint8_t*)b->map + (size_t)y * b->pitch, row);
++    const void* was[NBUF];
++    for (int i = 0; i < NBUF; i++) was[i] = K.b[i].map;
++    int pitch = 0;
++    uint8_t* p = bf_video_begin(w, h, K.core_fmt, K.aspect, &pitch);
++    if (p)
++        for (unsigned y = 0; y < h; y++) memcpy(p + (size_t)y * (size_t)pitch, last + y * row, row);
++    for (int i = 0; i < NBUF; i++) bf_frame_moved(was[i], p, (size_t)pitch);
++    free(last);
++    if (!p) return -1;
++    k = K.drawing;
++    K.drawing = -1;
++    cpu_scale(&K.b[k]);
++    return k;
++}
++
+ bool bf_video_commit(bool dupe)
+ {
+     if (K.fd < 0 || K.pending >= 0) return false;
+@@ -593,6 +621,7 @@
+     if (implicit_sync < 0) implicit_sync = getenv("BANANAFRONT_SHADER_SYNC") && !strcmp(getenv("BANANAFRONT_SHADER_SYNC"), "implicit");
+     drmModeAtomicReq* r = drmModeAtomicAlloc();
+     int fence = -1;
++    bool out = false;
+     if (K.shader && ensure_out(K.src_w, K.src_h)) {
+         // the shader pass: the game's buffer -> an output buffer the size of its place on the panel (GPU, waited for:
+         // the commit must not show a half-drawn picture)
+@@ -614,9 +643,13 @@
+         if (K.shader) {
+             add_plane_out(r, &K.out[o]);
+             if (fence >= 0) drmModeAtomicAddProperty(r, K.plane, K.p_infence, (uint64_t)fence);
+-        } else add_plane(r, &K.b[k], K.src_w, K.src_h);
+-    } else
++            out = true;
++        }
++    }
++    if (!out) {
++        if (unturned() && (k = turned(k)) < 0) { drmModeAtomicFree(r); return false; }
+         add_plane(r, &K.b[k], K.src_w, K.src_h);
++    }
+     add_overlay(r);
+     uint32_t flags = DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT;
+     if (K.need_modeset) flags = DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_ALLOW_MODESET;
+@@ -824,11 +857,13 @@
+ void bf_video_canvas_done(void)
+ {
+     if (K.fd < 0) return;
+-    if (K.shown >= 0) {
++    int k = K.shown;
++    if (k >= 0 && unturned()) k = turned(k);
++    if (k >= 0) {
+         drmModeAtomicReq* r = drmModeAtomicAlloc();
+         if (K.shader && K.out_shown >= 0) add_plane_out(r, &K.out[K.out_shown]);
+-        else add_plane(r, &K.b[K.shown], K.src_w, K.src_h);
+-        drmModeAtomicCommit(K.fd, r, 0, NULL);
++        else add_plane(r, &K.b[k], K.src_w, K.src_h);
++        if (drmModeAtomicCommit(K.fd, r, 0, NULL) == 0) K.shown = k;
+         drmModeAtomicFree(r);
+     }
+     K.canvas_shown = -1;
+diff -r a/src/main.c b/src/main.c
+--- a/src/main.c	2026-12-24 20:38:58.350779037 -0500
++++ b/src/main.c	2026-12-24 20:53:51.394354678 -0500
+@@ -216,6 +216,14 @@
+     return true;
+ }
+ 
++// (a frame drawn in place is read again for a screenshot or a state's picture)
++void bf_frame_moved(const void* from, const void* to, size_t pitch)
++{
++    if (!from || last.data != from) return;
++    last.data = to;
++    last.pitch = pitch;
++}
++
+ static void video_frame_(const void* data, unsigned w, unsigned h, size_t pitch);
+ void bf_video_frame(const void* data, unsigned w, unsigned h, size_t pitch)
+ {
+diff -r a/src/video.h b/src/video.h
+--- a/src/video.h	2026-12-24 20:38:58.357630996 -0500
++++ b/src/video.h	2026-12-24 20:53:51.394136365 -0500
+@@ -16,6 +16,8 @@
+ // the core's next picture: a buffer of w x h in the core's format (fmt: RETRO_PIXEL_FORMAT_*) to write into
+ // (pitch in bytes); NULL on error. aspect: the picture's display aspect (w/h when 0)
+ void* bf_video_begin(unsigned w, unsigned h, int fmt, float aspect, int* pitch);
++// main.c: a buffer bf_video_begin gave is gone, its picture is at `to` now (NULL: nowhere)
++void bf_frame_moved(const void* from, const void* to, size_t pitch);
+ // show the buffer from bf_video_begin (dupe: the previous picture again) at the next refresh; false if it failed
+ bool bf_video_commit(bool dupe);
+ bool bf_video_flip_pending(void);
+diff -r a/tests/fake_alsa/alsa/asoundlib.h b/tests/fake_alsa/alsa/asoundlib.h
+--- a/tests/fake_alsa/alsa/asoundlib.h	2026-12-24 20:38:58.358489952 -0500
++++ b/tests/fake_alsa/alsa/asoundlib.h	2026-12-24 20:39:50.537393954 -0500
+@@ -29,6 +29,7 @@
+ int snd_pcm_open(snd_pcm_t** pcm, const char* name, int stream, int mode);
+ int snd_pcm_close(snd_pcm_t* pcm);
+ const char* snd_strerror(int err);
++int snd_config_update_free_global(void);
+ 
+ int snd_pcm_hw_params_any(snd_pcm_t* pcm, snd_pcm_hw_params_t* hw);
+ int snd_pcm_hw_params_set_access(snd_pcm_t* pcm, snd_pcm_hw_params_t* hw, int access);
+diff -r a/tests/fake_alsa.c b/tests/fake_alsa.c
+--- a/tests/fake_alsa.c	2026-12-24 20:38:58.358412156 -0500
++++ b/tests/fake_alsa.c	2026-12-24 20:39:50.537509765 -0500
+@@ -26,6 +26,7 @@
+ }
+ int snd_pcm_close(snd_pcm_t* pcm) { (void)pcm; g.open = false; return 0; }
+ const char* snd_strerror(int err) { (void)err; return "fake"; }
++int snd_config_update_free_global(void) { return 0; }
+ 
+ int snd_pcm_hw_params_any(snd_pcm_t* pcm, snd_pcm_hw_params_t* hw)
+ {
+diff -r a/tests/test_dds_scanout.c b/tests/test_dds_scanout.c
+--- a/tests/test_dds_scanout.c	2026-12-24 20:39:24.813754840 -0500
++++ b/tests/test_dds_scanout.c	2026-12-24 20:53:51.394523482 -0500
+@@ -1,6 +1,164 @@
++#define _GNU_SOURCE
++#include <stdbool.h>
++#include <stdint.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <xf86drm.h>
++#include <xf86drmMode.h>
++// no card: a memfd holds the dumb buffers, one after the other, and the commits are counted
++static int commits;
++static uint64_t dumb_end;
++static uint32_t dumb_n;
++static int fake_ioctl(int fd, unsigned long req, void* arg)
++{
++    if (req == DRM_IOCTL_MODE_CREATE_DUMB) {
++        struct drm_mode_create_dumb* c = arg;
++        c->pitch = (c->width * c->bpp / 8 + 63) & ~63u;
++        c->size = ((uint64_t)c->pitch * c->height + 4095) & ~4095ull;
++        c->handle = ++dumb_n;
++        dumb_end += c->size;
++        return ftruncate(fd, (off_t)dumb_end);
++    }
++    if (req == DRM_IOCTL_MODE_MAP_DUMB) {
++        struct drm_mode_map_dumb* m = arg;
++        m->offset = dumb_end;  // (the end of the last one made: fake_mmap takes its size off)
++    }
++    return 0;
++}
++static int fake_addfb(int fd, uint32_t w, uint32_t h, uint32_t fmt, const uint32_t* hs, const uint32_t* ps, const uint32_t* os,
++                      uint32_t* id, uint32_t flags)
++{
++    (void)fd; (void)w; (void)h; (void)fmt; (void)ps; (void)os; (void)flags;
++    *id = 100 + hs[0];
++    return 0;
++}
++static int fake_rmfb(int fd, uint32_t id) { (void)fd; (void)id; return 0; }
++static int count_commit(int fd, drmModeAtomicReqPtr r, uint32_t flags, void* data)
++{
++    (void)fd; (void)r; (void)flags; (void)data;
++    commits++;
++    return 0;
++}
++static void* fake_mmap(void* at, size_t size, int prot, int flags, int fd, off_t end) { return mmap(at, size, prot, flags, fd, end - (off_t)size); }
++#define mmap fake_mmap
++#define drmIoctl fake_ioctl
++#define drmModeAddFB2 fake_addfb
++#define drmModeRmFB fake_rmfb
++#define drmModeAtomicCommit count_commit
+ #include "../src/kms.c"
++#undef NDEBUG
+ #include <assert.h>
+ 
++int shader_fast;
++uint32_t shader_src_fourcc;
++int shader_portrait;
++int shader_init(int fd, const char* name) { (void)fd; (void)name; return 0; }
++int shader_draw(uint32_t sh, int sw, int shh, int sp, uint64_t sgen, uint32_t dh, int dw, int dhh, int dp, uint64_t dgen, int finish)
++{
++    (void)sh; (void)sw; (void)shh; (void)sp; (void)sgen; (void)dh; (void)dw; (void)dhh; (void)dp; (void)dgen; (void)finish;
++    return -1;
++}
++int shader_fence(void) { return -1; }
++void shader_flush(void) {}
++
++static uint16_t want[1200][720];
++// main.c's pointer to the last picture, which a core may have drawn straight into the buffer
++static const void* last;
++static size_t last_pitch;
++void bf_frame_moved(const void* from, const void* to, size_t pitch)
++{
++    if (from && from == last) { last = to; last_pitch = pitch; }
++}
++static void check_last(void)
++{
++    for (int y = 0; y < 160; y++)
++        for (int x = 0; x < 240; x++) assert(((const uint16_t*)((const uint8_t*)last + (size_t)y * last_pitch))[x] == (uint16_t)(y * 240 + x + 1));
++}
++static void check_shown(int k)  // K.b[k] holds the picture of frame(), scaled and turned
++{
++    assert(!K.hw && k >= 0 && K.b[k].w == 720 && K.b[k].h == 1200);
++    for (int y = 0; y < 1200; y++) assert(!memcmp((uint8_t*)K.b[k].map + (size_t)y * K.b[k].pitch, want[y], sizeof want[y]));
++}
++static void frame(void)  // a game's frame, drawn as main.c does
++{
++    int pitch = 0;
++    uint8_t* p = bf_video_begin(240, 160, RETRO_PIXEL_FORMAT_RGB565, 1.5f, &pitch);
++    assert(p);
++    for (int y = 0; y < 160; y++)
++        for (int x = 0; x < 240; x++) ((uint16_t*)(p + y * pitch))[x] = (uint16_t)(y * 240 + x + 1);
++    last = p;
++    last_pitch = (size_t)pitch;
++}
++// a frame in a shader's core-sized buffer, on the panel; then the shader goes
++static void shader_then_off(void)
++{
++    K.shader = true;
++    frame();
++    assert(K.hw && K.b[K.drawing].w == 256);
++    K.shown = K.drawing;
++    K.drawing = K.pending = -1;
++    bf_video_shader_off();
++}
++
++// The shader goes off with the picture still in a core-sized buffer, which nothing has turned for the panel. A paused
++// or still game draws no new frame, so closing the menu or repeating the frame must show that picture, turned.
++static void test_shader_off(void)
++{
++    K.fd = memfd_create("dumb", 0);
++    assert(K.fd >= 0);
++    K.mode.hdisplay = 720;
++    K.mode.vdisplay = 1200;
++    g_core.av.geometry.max_width = 256;
++    g_core.av.geometry.max_height = 224;
++    K.shown = K.drawing = K.pending = K.out_shown = K.out_pending = -1;
++
++    frame();  // no shader: what the panel should hold
++    assert(bf_video_commit(false) && commits == 1);
++    for (int y = 0; y < 1200; y++) memcpy(want[y], (uint8_t*)K.b[K.pending].map + (size_t)y * K.b[K.pending].pitch, sizeof want[y]);
++    bool drawn = false;
++    for (int y = 0; y < 1200; y++) for (int x = 0; x < 720; x++) drawn |= want[y][x] != 0;
++    assert(drawn);
++    K.pending = -1;
++
++    shader_then_off();  // the menu closes over a paused game
++    commits = 0;
++    bf_video_canvas_done();
++    assert(commits == 1);
++    check_shown(K.shown);
++    check_last();
++
++    shader_then_off();  // a repeated frame
++    commits = 0;
++    assert(bf_video_commit(true) && commits == 1);
++    check_shown(K.pending);
++    check_last();
++    K.shown = K.pending;
++    K.pending = -1;
++    frame();  // and the next one as ever
++    assert(bf_video_commit(false) && commits == 2);
++    check_shown(K.pending);
++    K.pending = -1;
++
++    K.shader = true;  // the shader fails on a new frame (shader_draw above)
++    frame();
++    commits = 0;
++    assert(bf_video_commit(false) && commits == 1 && !K.shader);
++    check_shown(K.pending);
++    check_last();
++    K.pending = K.shown = -1;
++
++    K.mode.hdisplay = 1024;  // a landscape panel's plane scales a core-sized one as it is
++    K.mode.vdisplay = 768;
++    shader_then_off();
++    const int k = K.shown;
++    commits = 0;
++    bf_video_canvas_done();
++    assert(commits == 1 && K.hw && K.shown == k);
++    for (int i = 0; i < NBUF; i++) { freebuf(&K.b[i]); freebuf(&K.out[i]); }
++    close(K.fd);
++    K.fd = -1;
++}
++
+ int main(void)
+ {
+     for (int width = 960; width <= 1200; width += 240) {
+@@ -26,5 +184,7 @@
+             free(b.map);
+         }
+     }
+-    puts("DDS scanout: both panels, padded RGB565 and XRGB8888 passed");
++    test_shader_off();
++    puts("DDS scanout: both panels, padded RGB565 and XRGB8888, a shader turned off passed");
++    return 0;
+ }
