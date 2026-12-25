@@ -46,10 +46,10 @@ sdl: build/sdl/bananafront
 # (apart from `make test`, which needs no SDL)
 test-sdl: build/sdl/test_sdl_close
 	SDL_VIDEODRIVER=dummy ./build/sdl/test_sdl_close
-build/sdl/test_sdl_close: tests/test_sdl_close.c src/video_sdl.c src/*.h
+build/sdl/test_sdl_close: tests/test_sdl_close.c src/video_sdl.c src/menu_host.c src/util.c src/*.h
 	@mkdir -p $(@D)
-	$(CC) $(shell $(PKG_CONFIG) --cflags sdl2) -O1 -g -std=gnu11 $(WARN) $(DEFS) -Isrc -o $@ tests/test_sdl_close.c src/util.c \
-		$(shell $(PKG_CONFIG) --libs sdl2) -lm
+	$(CC) $(shell $(PKG_CONFIG) --cflags sdl2) -O1 -g -std=gnu11 -ffunction-sections -fdata-sections $(WARN) $(MENU_WARN) $(DEFS) \
+		-Isrc -o $@ tests/test_sdl_close.c src/video_sdl.c src/util.c -Wl,--gc-sections $(shell $(PKG_CONFIG) --libs sdl2) -lz -lm
 build/sdl/rc/%.o: $(RC)/src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(RC_FLAGS) -c -o $@ $<
