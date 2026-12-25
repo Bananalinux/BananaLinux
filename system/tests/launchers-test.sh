@@ -1554,5 +1554,24 @@ SC=$R/system/rootfs/etc/banana/systems.conf
 sysrun() { sed -n "/^\[$1\]/,/^\[/{s/^run = //p}" "$SC"; }
 check "$(sysrun psp) / $(sysrun dreamcast)" "/usr/libexec/banana/run-easy easypsp %ROM% / /usr/libexec/banana/run-easy easycast %ROM%" "systems.conf: the PSP's games to EasyPSP, the Dreamcast's to EasyCast"
 
+echo "data-layout: every system's folder in one mkdir (E4), names with spaces kept, a file in the way doesn't stop the rest"
+# data-layout and systems-merge with their paths on a made-up card; the card's own systems.conf adds a folder with
+# spaces, one with spaces around its name, an absolute one (an app's, never made) and one a file stands in the way of
+DL=$T/dl; mkdir -p "$DL/etc" "$DL/lx" "$DL/run/banana" "$DL/data/banana" "$DL/data/roms/gba"
+for f in systems.conf systems.history settings.conf README.txt shaders-README.txt; do cp "$R/system/rootfs/etc/banana/$f" "$DL/etc/"; done
+echo kept > "$DL/data/roms/gba/Game.gba"; : > "$DL/data/roms/afile"
+printf '[mine]\nfolder = My Games\n[spaced]\nfolder =   lead and trail  \n[abs]\nfolder = /somewhere/else\n[afile]\nname = A file\n' > "$DL/data/banana/systems.conf"
+for f in data-layout systems-merge; do
+    sed -e "s|^D=/data|D=$DL/data|" -e "s|/data/|$DL/data/|g" -e "s|/etc/banana|$DL/etc|g" -e "s|/run/banana|$DL/run/banana|g" \
+        -e "s|/usr/libexec/banana|$DL/lx|g" "$L/$f" > "$DL/lx/$f"
+done
+chmod +x "$DL/lx/"*
+sh "$DL/lx/data-layout" 2>/dev/null; rc=$?
+ids=$(awk '/^\[/ { id = substr($0, 2, length($0) - 2) } /^folder *=/ { sub(/^folder *= */, ""); f[id] = $0 } /^\[/ { o[++n] = id } END { for (i = 1; i <= n; i++) { d = (o[i] in f) ? f[o[i]] : o[i]; if (d !~ /^\//) print d } }' "$R/system/rootfs/etc/banana/systems.conf")
+missing=$(echo "$ids" | while read -r d; do [ -d "$DL/data/roms/$d" ] || echo "$d"; done)
+check "$rc [$missing] $(echo "$ids" | wc -l)" "0 [] 49" "every image system's folder made (49), exit 0"
+check "$([ -d "$DL/data/roms/My Games" ] && echo y)$([ -d "$DL/data/roms/lead and trail" ] && echo y)$([ -e "$DL/data/somewhere" ] || [ -e /somewhere/else ] || echo n)" "yyn" "the card's folder with spaces, one with spaces around it trimmed, an absolute one left alone"
+check "$(cat "$DL/data/roms/gba/Game.gba") $([ -f "$DL/data/roms/afile" ] && echo file)" "kept file" "a folder already there keeps its games; a file in the way stays a file"
+check "$([ -d "$DL/data/store/tiles" ] && [ -d "$DL/data/banana/logs" ] && [ -f "$DL/data/banana/settings.conf" ] && echo y)" "y" "the other folders and the settings file as before"
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]

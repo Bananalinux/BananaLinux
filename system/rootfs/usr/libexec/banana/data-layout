@@ -8,9 +8,15 @@ SYSTEMS=/etc/banana/systems.conf
 mkdir -p $D/banana/logs $D/banana/updates $D/banana/downloads $D/bios $D/saves $D/states  # (banana/updates: where the release notes say to put an update; banana/downloads: Files' downloads and unpackings, the jobs)
 # the Store's cache, its apps, and their entries (the Apps shelf's folder: it must be there for the menu to watch it)
 mkdir -p $D/store/data $D/store/apps $D/store/tiles
-# every system's folder (its "folder", or its id; not an app's absolute one, which ships with the system)
+# every system's folder (its "folder", or its id; not an app's absolute one, which ships with the system), all in one
+# mkdir: a mkdir each was a process each, 49 at every boot with the image's list. A name with spaces stays one
+# argument; one that can't be made (a file of that name) is said and the others are still made, as before
 awk '/^\[/{if(id!="")print (f!=""?f:id); id=substr($0,2,length($0)-2); f=""} /^folder *=/{sub(/^folder *= */,""); f=$0} END{if(id!="")print (f!=""?f:id)}' \
-    "$SYSTEMS" | while read -r f; do case $f in /*) ;; *) mkdir -p "$D/roms/$f" ;; esac; done
+    "$SYSTEMS" | {
+    set --
+    while read -r f; do case $f in /*) ;; *) set -- "$@" "$D/roms/$f" ;; esac; done
+    [ $# = 0 ] || mkdir -p "$@"
+}
 [ -f $D/banana/settings.conf ] || cp /etc/banana/settings.conf $D/banana/settings.conf
 # PortMaster: from the Store since 0.5.3, which writes Ports' PortMaster entry (a card that has PortMaster keeps it).
 # The entry an older BananaOS put on every card, for PortMaster never started there (so never unpacked from that
