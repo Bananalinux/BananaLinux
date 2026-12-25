@@ -99,7 +99,8 @@ restore() {
 # in this script's own process group, which is the game's for bananad: its stop before a sleep and its going on after
 # (SIGSTOP, SIGCONT to the group) reach the emulator as they reach every other game's. (In a session of its own it
 # ran on into the suspend, with Arm's driver loaded.)
-python3 "$D/run.py" "$ROM" &
+# mali-module (which becomes python3): with the system's GPU module when the emulator's own is for another kernel
+"$(dirname "$0")/mali-module" "$D" -- python3 "$D/run.py" "$ROM" &
 C=$!
 emu() { pidof $E 2>/dev/null; }
 # a quit from outside. To this script alone: passed on to the emulator, so run.py sees a game that ended and puts

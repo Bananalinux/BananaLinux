@@ -78,6 +78,10 @@ libx265 and DejaVu fonts).
 DOSBox Pure, the DOS core (`buildroot/package/libretro-dosbox-pure`, GPL-2.0, by Bernhard Schelling on DOSBox by the
 DOSBox Team), is downloaded at build time.
 
+The GPU module for Vulkan emulators (`buildroot/package/mali-kbase`, GPL-2.0 with the Linux syscall note, by Arm; from
+github.com/ROCKNIX/mali_kbase, with ROCKNIX's RK3566 patches and one from ievy3's Peel 3DS) is downloaded and built
+with the kernel. Arm's Vulkan library, which is proprietary, is not in the image.
+
 Not in the image and not downloaded at build time: EasyPSP and EasyCast (github.com/artmanul7/easypsp,
 github.com/artmanul7/easycast; PPSSPP and Flycast, GPL-2.0-or-later, with Arm's Mali userspace driver under Arm's
 end-user licence and the GPL-2.0 mali_kbase kernel module). The handheld fetches their author's own release, with

@@ -1260,6 +1260,60 @@ check "$(sa 'exit 0')" "|panfrost " "an app that leaves Panfrost alone: nothing 
 check "$(sa "rmdir '$SA/mod/panfrost'; mkdir '$SA/mod/mali_kbase'")" "rmmod mali_kbase modprobe panfrost |panfrost " "an app gone with Mali's driver loaded: Panfrost back"
 check "$(sa "rmdir '$SA/mod/panfrost'; mkdir '$SA/mod/mali_kbase'; rmdir '$SA/mod/mali_kbase'; mkdir '$SA/mod/panfrost'")" "|panfrost " "an app that swapped back itself: nothing done"
 
+echo "mali-module: an emulator whose GPU module is for another kernel runs with the system's, the card untouched"
+# made-up modules (a real one's two strings, NUL between them); unshare and mount are stand-ins: mount writes what it
+# was asked into $MM/log
+MM=$T/mali; mkdir -p "$MM/bin" "$MM/data/banana/easypsp/runtime/0.0.5" "$MM/data/banana/easycast/runtime/0.3.3" \
+    "$MM/data/store/apps/peel3ds/runtime/vulkan/g29p1" "$MM/tiles"
+ko() { printf '\177ELF\0version=%s (UK version 11.46)\0vermagic=%s SMP preempt mod_unload aarch64\0' "$2" "$1" > "$3"; }
+cat > "$MM/bin/unshare" <<EOF2
+#!/bin/sh
+[ -f "$MM/no-unshare" ] && exit 1
+while :; do case \$1 in -m) shift ;; --propagation) shift 2 ;; *) break ;; esac; done
+exec "\$@"
+EOF2
+printf '#!/bin/sh\necho "mount $*" >> "%s/log"\n' "$MM" > "$MM/bin/mount"
+chmod +x "$MM/bin/"*
+mm() { : > "$MM/log"
+    PATH="$MM/bin:$PATH" BANANA_KERNEL=7.2.15-banana BANANA_MALI_KO="$MM/sys.ko" "$L/mali-module" "$@" 2>/dev/null
+    echo "=$? $(sed "s#$MM/##g" "$MM/log" | tr '\n' '|')"; }
+PSPD=$MM/data/banana/easypsp/runtime/0.0.5
+ko 7.2.15-banana r54p2-02eac0 "$MM/sys.ko"; ko 7.2.7-banana r54p2-02eac0 "$PSPD/mali_kbase.ko"
+was=$(cksum < "$PSPD/mali_kbase.ko")
+check "$(mm "$PSPD" -- sh -c 'echo "$1"; exit 7' x 'A Game (USA).iso')" "A Game (USA).iso
+=7 mount --bind sys.ko data/banana/easypsp/runtime/0.0.5/mali_kbase.ko|" "another kernel's: the system's over it; the command's arguments and status kept"
+check "$(cksum < "$PSPD/mali_kbase.ko")" "$was" "... and the emulator's own file is as it was"
+: > "$MM/no-unshare"; check "$(mm "$PSPD" -- echo on)" "on
+=0 " "no mount namespace to be had: started as it is, no mount"; rm "$MM/no-unshare"
+check "$(mm "$MM/data/none" "$PSPD" "$PSPD/*" -- echo on)" "on
+=0 mount --bind sys.ko data/banana/easypsp/runtime/0.0.5/mali_kbase.ko|" "folders that aren't there: passed over"
+ko 7.2.15-banana r54p2-02eac0 "$PSPD/mali_kbase.ko"
+check "$(mm "$PSPD" -- echo on)" "on
+=0 " "the emulator's is for this kernel: its own is used"
+ko 7.2.7-banana r55p0-00eac0 "$PSPD/mali_kbase.ko"
+check "$(mm "$PSPD" -- echo on)" "on
+=0 " "the emulator's is another release of the driver: left alone"
+ko 7.2.7-banana r54p2-02eac0 "$PSPD/mali_kbase.ko"; ko 7.2.1-banana r54p2-02eac0 "$MM/sys.ko"
+check "$(mm "$PSPD" -- echo on)" "on
+=0 " "the system's is not for the running kernel (7.2.1 is not 7.2.15): never used"
+rm "$MM/sys.ko"
+check "$(mm "$PSPD" -- echo on)" "on
+=0 " "no system module: started as it is"
+check "$(mm "$PSPD")" "=2 " "no command: refused"
+# from the Store's tiles
+ko 7.2.15-banana r54p2-02eac0 "$MM/sys.ko"
+ko 7.2.7-banana r54p2-02eac0 "$MM/data/banana/easycast/runtime/0.3.3/mali_kbase.ko"
+ko 7.2.7-banana r54p2-02eac0 "$MM/data/store/apps/peel3ds/runtime/vulkan/g29p1/mali_kbase.ko"
+mkdir -p "$MM/mod/panfrost"
+for a in "EasyPSP|banana/easypsp/runtime/0.0.5" "EasyCast|banana/easycast/runtime/0.3.3" "Peel 3DS|store/apps/peel3ds/runtime/vulkan/g29p1" "GBADS|"; do
+    t="$MM/tiles/${a%%|*}.sh"; echo "echo ran >> '$MM/log'; exit 3" > "$t"; : > "$MM/log"
+    PATH="$MM/bin:$PATH" BANANA_KERNEL=7.2.15-banana BANANA_MALI_KO="$MM/sys.ko" BANANA_DATA="$MM/data" BANANA_SYS_MODULE="$MM/mod" \
+        sh "$L/run-store-app" "$t" >/dev/null 2>&1
+    got="$? $(sed "s#$MM/##g" "$MM/log" | tr '\n' '|')"
+    d=${a#*|} what="the system module over its own"; [ -n "$d" ] || what="no module of its own, nothing done"
+    check "$got" "3 ${d:+mount --bind sys.ko data/$d/mali_kbase.ko|}ran|" "run-store-app ${a%%|*}: $what"
+done
+
 echo "run-store-app: noswap guard is scoped to BananaBrowser, blocks .banana_swapfile writes, and cleans stale swapfiles safely"
 NS=$T/noswap; UD=$NS/data/roms/ports/BananaBrowser/userdata
 mkdir -p "$UD" "$NS/app"

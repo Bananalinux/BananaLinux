@@ -461,8 +461,13 @@ version in `runtime/<version>`, `userdata` holds settings, saves and logs), with
 which BananaOS doesn't ship. `run-easy` (the launcher of both systems) starts the game in the version on the card;
 with none there it fetches the emulator's own installer from its latest release and runs it first (Wi-Fi; about 35 MB
 for EasyCast, 50 MB for EasyPSP; the installer checks the download's SHA-256 and that its GPU module is built for the
-running kernel). Updates are the emulators' own (EasyCast: Settings > About; EasyPSP: Settings > System > EasyPSP); a
-BananaOS update with a new kernel needs a release of theirs built for it, and until then their start says so.
+running kernel). Updates are the emulators' own (EasyCast: Settings > About; EasyPSP: Settings > System > EasyPSP).
+
+Their GPU module is built for one kernel. So that a BananaOS update with a new kernel doesn't stop them, the image has
+the same driver built for its own (`buildroot/package/mali-kbase`, in `/usr/lib/banana/mali`), and `mali-module` starts
+EasyPSP, EasyCast and Peel 3DS with it when theirs is for another kernel. A new install or an update still needs a
+release of theirs that knows the system's module
+([details](investigations/2026-12-shared-gpu-module.md)).
 
 While a game runs they unload Panfrost and load Arm's kernel driver (`mali_kbase.ko`), and swap back at the end. The
 menu draws with Panfrost, so `run-easy` makes sure of the way back: a quit from outside (the menu's, a shutdown's

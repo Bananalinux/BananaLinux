@@ -30,13 +30,24 @@ cleanup_stale_swap() {
     [ -f "$_sf" ] && [ ! -L "$_sf" ] && rm -f "$_sf"
 }
 cleanup_stale_swap
+# the emulators with a GPU module of their own: with the system's when theirs is for another kernel (mali-module, which
+# becomes bash). Unquoted below on purpose: a word each, and every installed version's folder.
+APPS=${BANANA_DATA:-/data}
+case "$(basename "$1")" in
+    EasyPSP.sh) MALI="$APPS/banana/easypsp/runtime/*" ;;
+    EasyCast.sh) MALI="$APPS/banana/easycast/runtime/*" ;;
+    Peel*.sh) MALI="$APPS/store/apps/peel3ds/runtime/vulkan/*" ;;
+    *) MALI= ;;
+esac
+[ -n "$MALI" ] && MALI="$(cd "$(dirname "$0")" && pwd)/mali-module $MALI --"
 cd "$(dirname "$1")"
 # the app in its own session (its process group = $C): a quit from the menu, and the app's end, reach everything it
 # started (as run-port)
 if [ "$NOSWAP" = 1 ] && [ -d "$NOSWAP_BIN" ]; then
     PATH="$NOSWAP_BIN:$PATH" setsid bash "$1" &
 else
-    setsid bash "$1" &
+    # shellcheck disable=SC2086
+    setsid $MALI bash "$1" &
 fi
 C=$!
 trap 'kill -TERM -$C 2>/dev/null' TERM INT HUP
