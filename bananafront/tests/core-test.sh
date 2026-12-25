@@ -76,7 +76,8 @@ grep -q "testcore: keyboard_callback = 1" "$T/err6" && grep -q "testcore: keyboa
     { echo "FAIL keyboard: $(grep 'testcore: keyboard' "$T/err6")"; f=1; }
 # fast-forward holds the clock's floor up (cpugov.c), but not while the game is paused or in the menu; back up after.
 # Nor does a save's boost (1 s) outlast itself there
-mkdir -p "$T/cpu"; echo "408000 816000 1416000 1992000" > "$T/cpu/scaling_available_frequencies"
+# (steps enough between the start and the top that a late frame on a busy PC isn't taken for a held clock)
+mkdir -p "$T/cpu"; echo "408000 600000 816000 1008000 1200000 1416000 1992000" > "$T/cpu/scaling_available_frequencies"
 echo schedutil > "$T/cpu/scaling_governor"; echo 408000 > "$T/cpu/scaling_min_freq"; echo 1992000 > "$T/cpu/scaling_max_freq"
 mkfifo "$T/cmdf"
 [ -f "${BANANA_RNDS_FONTS:-}/PixelifySans-Medium.ttf" ] && export BANANAFRONT_MENU_FONT="$BANANA_RNDS_FONTS/PixelifySans-Medium.ttf" \
