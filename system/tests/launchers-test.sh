@@ -14,6 +14,24 @@ check() { if [ "$1" = "$2" ]; then passed=$((passed + 1)); echo "  ok: $3"; else
 sleepbin() { local s; s=$(command -v sleep); case $s in /*) echo "$s";; *) for d in /usr/bin /bin; do [ -x "$d/sleep" ] && { echo "$d/sleep"; return; }; done;; esac; }
 # fn <file> <name>...: those shell functions out of a launcher, defined here
 fn() { f=$1; shift; for n; do eval "$(sed -n "/^$n() {/,/^}/p" "$f")"; done; }
+# seds_same <launcher> <root> <label>: settings_load and setting out of a launcher whose paths were moved under <root>
+# (E4), a hard card in <root>/data/banana, every key compared with what the sed each lookup ran before read there (the
+# card's last line, else the template's)
+seds_same() {
+    fn "$1" settings_load setting; NL='
+'
+    printf 'ra_scale = fit\nra_scale = \n  ra_shader.gba   =   crt  \nra_border=on\nra_shaderX = lcd\n# ra_shader = x\nxra_shader = x\ntheme = user:a "b" $c `d` \\e\ttab\ncore.gba = mgba\r\nra_audio_latency = 32\nra_audio_latency = 128\n' > "$2/data/banana/settings.conf"
+    keys="ra_scale ra_shader.gba ra_shader ra_border theme core.gba ra_audio_latency bananafront_lowlat ra_screen.gba"
+    settings_load "$keys"
+    got= want=
+    for k in $keys ra_vsync; do
+        setting "$k"; got="$got$k=[$v] "
+        v=$(sed -n "/^ *$k *= */{s///;h};\${x;p}" "$2/data/banana/settings.conf")
+        [ -n "$v" ] || v=$(sed -n "/^ *$k *= */{s///;h};\${x;p}" "$2/etc/settings.conf"); want="$want$k=[$v] "
+    done
+    check "$got" "$want" "$3"
+    unset -f settings_load setting; unset SETTINGS_READ
+}
 
 echo "run-bananads: the dsi timing and Settings' DS CPU speed"
 fn "$L/run-bananads" dsi_arm9
@@ -114,8 +132,8 @@ check "$(benv)" "a= b= x=y y=x" "BananaDS: X/Y alone"
 printf 'nds_swap_ab = on\n' > "$T/settings.conf"
 check "$(benv)" "a=b b=a x=y y=x" "BananaDS: a card from before swaps both"
 fn "$L/run-retroarch" swap_binds
-# (run-retroarch's setting(): the card's line, then the template's; here a made-up card)
-setting() { sed -n "/^ *$1 *= */{s///;h};\${x;p}" "$T/settings.conf"; }
+# (run-retroarch's setting(): the card's line, then the template's, in v; here a made-up card)
+setting() { v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" "$T/settings.conf"); }
 rab() { swap_binds "$1" | tr '\n' ' '; }
 printf 'ra_swap_ab.snes = on\nra_swap_xy.snes = off\nra_swap_ab.gba = on\nra_swap_xy.nes = on\n' > "$T/settings.conf"
 check "$(rab snes)" 'input_player1_a_btn = "0" input_player1_b_btn = "1" ' "RetroArch SNES: A/B alone"
@@ -1004,6 +1022,44 @@ RA_SET='state_slot = "-1"' RA_CUT=1 rr snes snes9x Mario.sfc >/dev/null
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "5" "a slot picked in RetroArch since is the one put back"
 rm -f "$RR/data/retroarch/.banana-state-slot"; sed -i 's/^state_slot = .*/state_slot = "-1"/' "$RR/data/retroarch/retroarch.cfg"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f2)" "0" "a card left at -1 before this (no slot kept): 0, RetroArch's first"
+echo "run-retroarch: Settings read in one awk (E4): what RetroArch is started with pinned"
+# run-retroarch whole on a made-up card of its own; retroarch a stand-in that notes its arguments and the configs
+# appended to retroarch.cfg; run-bananafront a stand-in that says it was handed the game
+RP=$T/rp; mkdir -p "$RP/data/banana" "$RP/data/roms/snes" "$RP/run/banana" "$RP/lx" "$RP/lr" "$RP/etc" "$RP/bin"
+cp "$R/system/rootfs/etc/banana/settings.conf" "$R/system/rootfs/etc/banana/retroarch.cfg" "$RP/etc/"
+: > "$RP/lr/snes9x_libretro.so"; : > "$RP/lr/bananasnes_libretro.so"; : > "$RP/data/roms/snes/Mario.sfc"
+for s in ra-secrets saves-flat gba-seed ra-coreopts board; do printf '#!/bin/sh\nexit 0\n' > "$RP/lx/$s"; done
+printf '#!/bin/sh\necho "${2:-off}"\n' > "$RP/lx/shader-look"
+printf 'one_panel_dark() { echo "dark $1" >> "%s/seen"; }\none_panel_restore() { :; }\n' "$RP" > "$RP/lx/one-panel"
+printf '#!/bin/sh\nexit 0\n' > "$RP/lx/bananafront"
+cat > "$RP/lx/run-bananafront" <<EOS
+#!/bin/sh
+echo "run-bananafront \$*" >> "$RP/seen"
+EOS
+cat > "$RP/bin/retroarch" <<EOS
+#!/bin/sh
+{ echo "retroarch \$*"; while [ \$# -gt 0 ]; do case \$1 in --appendconfig) A=\$2; shift ;; esac; shift; done
+  echo "\$A" | tr '|' '\n' | while read -r f; do [ -f "\$f" ] && cat "\$f"; done; } >> "$RP/seen"
+EOS
+chmod +x "$RP/lx/"* "$RP/bin/retroarch"
+sed -e "s|/data/|$RP/data/|g" -e "s|/run/banana|$RP/run/banana|g" -e "s|/usr/libexec/banana|$RP/lx|g" \
+    -e "s|/usr/lib/libretro|$RP/lr|g" -e "s|/etc/banana|$RP/etc|g" "$L/run-retroarch" > "$RP/run-retroarch"
+# rp <system> <core>: one game as banana-ui starts it (no game panel); what was started, with the configs appended,
+# and four of the lines Banana wrote into retroarch.cfg, the card's paths taken out
+rp() { rm -f "$RP/seen"
+    BANANA_SYSTEM=$1 PATH="$RP/bin:$PATH" sh "$RP/run-retroarch" "$2" "$RP/data/roms/snes/Mario.sfc" >/dev/null 2>&1
+    for k in audio_latency video_vsync user_language video_shader_enable; do
+        sed -n "s/^$k = \"\(.*\)\"/$k=\1/p" "$RP/data/retroarch/retroarch.cfg" | tail -n 1
+    done >> "$RP/seen"
+    sed "s|$RP||g" "$RP/seen" | tr '\n' ' '; }
+echo 'ra_frontend = retroarch' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "dark top retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg|/run/banana/retroarch-buttons.cfg -L /lr/snes9x_libretro.so /data/roms/snes/Mario.sfc stdin_cmd_enable = \"true\" input_player1_r2_btn = \"31\" input_player1_analog_dpad_mode = \"1\" audio_latency=64 video_vsync=true user_language=0 video_shader_enable=false " "the template's values: R2 fast-forwards, the left stick as the d-pad"
+printf 'ra_frontend = retroarch\nlanguage = fi\nra_shader = lcd\n# ra_shader = x\nxra_shader = x\nra_shader.snes = crt\nra_audio_latency = 32\nra_audio_latency = \n  ra_vsync   =   off\nra_swap_ab.snes = on\nra_btn_l2.snes = save\nra_btn_r2.snes = none\nra_btn_r3.snes = companion\nra_scale = fit\nra_scale.snes = full\nra_screen.snes = bottom\ncore.snes = bananasnes\n' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "dark bottom retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg|/run/banana/retroarch-scale.cfg|/run/banana/retroarch-buttons.cfg -L /lr/bananasnes_libretro.so /data/roms/snes/Mario.sfc stdin_cmd_enable = \"true\" video_monitor_index = \"1\" aspect_ratio_index = \"0\" video_scale_integer = \"false\" input_player1_l2_btn = \"30\" input_player1_r2_btn = \"31\" input_player1_r3_btn = \"33\" input_player1_a_btn = \"0\" input_player1_b_btn = \"1\" input_player1_x_btn = \"3\" input_player1_y_btn = \"2\" input_player1_analog_dpad_mode = \"1\" audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "every row set: the system's own over the general ones (Swap X and Y follows A and B with no row of its own), an empty last line the template's, its core"
+check "$(rp '' --menu)" "dark top retroarch --config /data/retroarch/retroarch.cfg --appendconfig /run/banana/retroarch-stdin.cfg|/run/banana/retroarch-account.cfg --menu stdin_cmd_enable = \"true\" audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "RetroArch's menu: no system's own rows (nor a commented line's or a longer key's)"
+printf 'core.snes = bananasnes\n' > "$RP/data/banana/settings.conf"
+check "$(rp snes snes9x)" "run-bananafront snes9x /data/roms/snes/Mario.sfc audio_latency=64 video_vsync=false user_language=23 video_shader_enable=true " "Frontend Auto with BananaSNES picked: handed to BananaFront (retroarch.cfg as the last game left it)"
+seds_same "$RP/run-retroarch" "$RP" "its settings_load and setting: every key as the seds read it, as run-bananafront's"
 echo "run-ps1: three swapchain images for PCSX-ReARMed (R111); the two the other systems get stay"
 # run-ps1 with its paths in a made-up root; run-retroarch is a stand-in that says it was handed over to
 P1="$T/ps1"; mkdir -p "$P1/lib" "$P1/bin" "$P1/root/config/PCSX-ReARMed" "$P1/root/config/Snes9x"
@@ -1036,6 +1092,37 @@ echo "run-bananafront: the panel at the game's rate for the C64 on the RG DS Plu
 fn "$L/run-bananafront" match_rate
 printf 'Anbernic RG DS Plus\0' > "$T/model-plus"; printf 'Anbernic RG DS\0' > "$T/model-rgds"
 check "$(match_rate c64 "$T/model-plus")/$(match_rate c64 "$T/model-rgds")/$(match_rate nes "$T/model-plus")/$(match_rate c64 "$T/none")" "1///" "c64 on the Plus: 1; the RG DS, another system, no model: none"
+echo "run-bananafront: Settings read in one awk (E4): the same values as the seds, the command line and environment pinned"
+# run-bananafront whole, its paths on a made-up card; bananafront a stand-in that notes its arguments and the
+# environment it was given
+BFR=$T/bfr; mkdir -p "$BFR/data/banana" "$BFR/data/roms/gba" "$BFR/run/banana" "$BFR/lx" "$BFR/lr" "$BFR/etc" "$BFR/sd/shaders"
+cp "$R/system/rootfs/etc/banana/settings.conf" "$BFR/etc/"
+: > "$BFR/lr/gpsp_libretro.so"; : > "$BFR/lr/mgba_libretro.so"
+for s in saves-flat gba-seed ra-coreopts; do printf '#!/bin/sh\nexit 0\n' > "$BFR/lx/$s"; done
+printf '#!/bin/sh\necho "${2:-off}"\n' > "$BFR/lx/shader-look"
+cat > "$BFR/bananafront" <<EOS
+#!/bin/sh
+{ echo "\$*"; env | grep -E '^(BANANAFRONT_|DSFLIP_)' | sort; } > "$BFR/seen"
+EOS
+chmod +x "$BFR/lx/"* "$BFR/bananafront"
+sed -e "s|/data/|$BFR/data/|g" -e "s|/run/banana|$BFR/run/banana|g" -e "s|/usr/libexec/banana|$BFR/lx|g" \
+    -e "s|/usr/lib/libretro|$BFR/lr|g" -e "s|/etc/banana|$BFR/etc|g" -e "s|/usr/lib/superdrastic|$BFR/sd|g" \
+    "$L/run-bananafront" > "$BFR/run-bananafront"
+seds_same "$BFR/run-bananafront" "$BFR" "every key as the seds read it: the last line, an empty last one falls back, spaces, odd values, CR, a comment and a longer key, a key not loaded"
+# bfargs <system> <core>: one game on the game panel (the lease's path, as banana-ui starts it); its command line and
+# environment, the card's paths taken out
+bfargs() { rm -f "$BFR/seen"
+    ( unset BANANAFRONT_BORDER BANANAFRONT_LOWLAT_SET BANANAFRONT_SHADER BANANAFRONT_STATS BANANAFRONT_MATCH_RATE
+      BANANA_DRM_LEASE_FD=5 BANANA_SYSTEM=$1 BANANAFRONT_BIN=$BFR/bananafront sh "$BFR/run-bananafront" "$2" "$BFR/data/roms/gba/Game.gba" 2>/dev/null )
+    sed "s|$BFR||g" "$BFR/seen" | tr '\n' ' '; }
+rm -f "$BFR/data/banana/settings.conf"
+check "$(bfargs gba gpsp)" "--lowlat --audio-latency 64 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront " "no card file: the template's values"
+printf 'ra_audio_latency = 32\nra_shader = lcd\n# ra_shader = x\nxra_shader = x\nra_shader.gba = crt\nra_scale = fit\nra_scale.gba = integer\nbananafront_lowlat = off\nbananafront_cpugov = on\ncore.gba = mgba\n' > "$BFR/data/banana/settings.conf"
+check "$(bfargs gba gpsp)" "--cpugov --scale integer --shader zfast-crt --audio-latency 32 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/mgba_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "every row set: the system's own values over the general ones, its core"
+check "$(bfargs snes gpsp)" "--cpugov --scale fit --shader zfast-lcd --audio-latency 32 --save-dir /data/saves --system snes --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "...another system: the general values (not a commented line's or a longer key's)"
+printf 'ra_audio_latency = 128\nra_audio_latency = \n  ra_scale.gba   =   full\nbananafront_cpugov=on\nra_shaderX = crt\n' > "$BFR/data/banana/settings.conf"
+printf 'gba/Game.gba = sharp\ngba/Other.gba = lcd\n' > "$BFR/data/banana/ra-per-game-shader.conf"
+check "$(bfargs gba gpsp)" "--cpugov --lowlat --scale stretch --shader sharp-bilinear --audio-latency 64 --save-dir /data/saves/gba --system gba --config /data/retroarch/config /lr/gpsp_libretro.so /data/roms/gba/Game.gba BANANAFRONT_BIN=/bananafront BANANAFRONT_DATA=/data/bananafront DSFLIP_SHADER_DIR=/sd/shaders " "an empty last line falls back to the template, spaces around =, the game's own shader"
 echo "board: the model this image booted, for a universal card too"
 printf 'universal\n' > "$T/board-universal"; printf 'rgds\n' > "$T/board-rgds"
 printf 'console=ttyS2 banana.board=rgds-plus root=/dev/mmcblk0p5\n' > "$T/cmdline-plus"
@@ -1467,5 +1554,24 @@ SC=$R/system/rootfs/etc/banana/systems.conf
 sysrun() { sed -n "/^\[$1\]/,/^\[/{s/^run = //p}" "$SC"; }
 check "$(sysrun psp) / $(sysrun dreamcast)" "/usr/libexec/banana/run-easy easypsp %ROM% / /usr/libexec/banana/run-easy easycast %ROM%" "systems.conf: the PSP's games to EasyPSP, the Dreamcast's to EasyCast"
 
+echo "data-layout: every system's folder in one mkdir (E4), names with spaces kept, a file in the way doesn't stop the rest"
+# data-layout and systems-merge with their paths on a made-up card; the card's own systems.conf adds a folder with
+# spaces, one with spaces around its name, an absolute one (an app's, never made) and one a file stands in the way of
+DL=$T/dl; mkdir -p "$DL/etc" "$DL/lx" "$DL/run/banana" "$DL/data/banana" "$DL/data/roms/gba"
+for f in systems.conf systems.history settings.conf README.txt shaders-README.txt; do cp "$R/system/rootfs/etc/banana/$f" "$DL/etc/"; done
+echo kept > "$DL/data/roms/gba/Game.gba"; : > "$DL/data/roms/afile"
+printf '[mine]\nfolder = My Games\n[spaced]\nfolder =   lead and trail  \n[abs]\nfolder = /somewhere/else\n[afile]\nname = A file\n' > "$DL/data/banana/systems.conf"
+for f in data-layout systems-merge; do
+    sed -e "s|^D=/data|D=$DL/data|" -e "s|/data/|$DL/data/|g" -e "s|/etc/banana|$DL/etc|g" -e "s|/run/banana|$DL/run/banana|g" \
+        -e "s|/usr/libexec/banana|$DL/lx|g" "$L/$f" > "$DL/lx/$f"
+done
+chmod +x "$DL/lx/"*
+sh "$DL/lx/data-layout" 2>/dev/null; rc=$?
+ids=$(awk '/^\[/ { id = substr($0, 2, length($0) - 2) } /^folder *=/ { sub(/^folder *= */, ""); f[id] = $0 } /^\[/ { o[++n] = id } END { for (i = 1; i <= n; i++) { d = (o[i] in f) ? f[o[i]] : o[i]; if (d !~ /^\//) print d } }' "$R/system/rootfs/etc/banana/systems.conf")
+missing=$(echo "$ids" | while read -r d; do [ -d "$DL/data/roms/$d" ] || echo "$d"; done)
+check "$rc [$missing] $(echo "$ids" | wc -l)" "0 [] 49" "every image system's folder made (49), exit 0"
+check "$([ -d "$DL/data/roms/My Games" ] && echo y)$([ -d "$DL/data/roms/lead and trail" ] && echo y)$([ -e "$DL/data/somewhere" ] || [ -e /somewhere/else ] || echo n)" "yyn" "the card's folder with spaces, one with spaces around it trimmed, an absolute one left alone"
+check "$(cat "$DL/data/roms/gba/Game.gba") $([ -f "$DL/data/roms/afile" ] && echo file)" "kept file" "a folder already there keeps its games; a file in the way stays a file"
+check "$([ -d "$DL/data/store/tiles" ] && [ -d "$DL/data/banana/logs" ] && [ -f "$DL/data/banana/settings.conf" ] && echo y)" "y" "the other folders and the settings file as before"
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]

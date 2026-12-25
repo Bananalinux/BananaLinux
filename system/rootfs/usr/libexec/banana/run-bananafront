@@ -7,29 +7,64 @@ BF=${BANANAFRONT_BIN:-/usr/bin/bananafront}    # (tests: another build)
 CORE=/usr/lib/libretro/$1_libretro.so
 case $1 in /*) CORE=$1 ;; esac          # (tests: a core by its path)
 ROM=$2
-setting() {
-    v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)
-    [ -n "$v" ] || v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /etc/banana/settings.conf 2>/dev/null)
-    printf '%s' "$v"
+# settings_load "<key> ...": those keys' values read from both settings files in one awk at the start, for setting.
+# Each lookup was a subshell and one or two seds of its own: 36 of a launch's 53 processes (a PC, the image's
+# settings). The same match as the seds: a line "<key> = <value>", spaces before the key and around =, the card's last
+# one, else the image's last one when the card's is empty. One pattern for every line, the key then looked up: a
+# pattern built from each key was compiled again for every line, slower than the seds under busybox's awk. So a key
+# is matched as it is written, where to sed the . in core.gba was any character ("corexgba = " matched too). Only keys
+# of letters, digits, _ . and - are kept; any other key is read by sed as before.
+NL='
+'
+settings_load() {
+    SETTINGS_READ=$NL$(awk -v keys="$1" 'BEGIN {
+        n = split(keys, k, " ")
+        for (i = 1; i <= n; i++) want[k[i]]
+        for (f = 1; f <= 2; f++) {
+            file = f == 1 ? "/data/banana/settings.conf" : "/etc/banana/settings.conf"
+            while ((getline l < file) > 0)
+                if (match(l, /^ *[^ =]+ *= */)) {
+                    key = substr(l, RSTART, RLENGTH); val = substr(l, RSTART + RLENGTH); sub(/^ */, "", key); sub(/[ =].*/, "", key)
+                    if (key in want) v[f, key] = val
+                }
+            close(file)
+        }
+        for (i = 1; i <= n; i++)
+            if (k[i] ~ /^[A-Za-z0-9_.-]+$/) printf "%s\t%s\n", k[i], v[1, k[i]] != "" ? v[1, k[i]] : v[2, k[i]]
+    }')$NL
 }
+# setting <key>: the card's value, else the image's template, in v (what settings_load read, else read here)
+setting() {
+    case $SETTINGS_READ in
+    *"$NL$1	"*) v=${SETTINGS_READ#*"$NL$1	"}; v=${v%%"$NL"*} ;;
+    *)
+        v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)
+        [ -n "$v" ] || v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /etc/banana/settings.conf 2>/dev/null) ;;
+    esac
+}
+# every key this launcher reads, the system's own ones for a system
+keys="ra_audio_latency ra_shader ra_border theme ra_scale bananafront_lowlat bananafront_cpugov ra_screen"
+[ -n "$BANANA_SYSTEM" ] && keys="$keys core.$BANANA_SYSTEM ra_shader.$BANANA_SYSTEM ra_border.$BANANA_SYSTEM ra_scale.$BANANA_SYSTEM ra_screen.$BANANA_SYSTEM"
+settings_load "$keys"
 PGROM=$2
 # pg <name>: this game's own value (X on the game in the library > its rows: banana/ra-per-game-<name>.conf, a line
-# "<system>/<ROM file name> = <value>", the last one for it counts), else nothing
+# "<system>/<ROM file name> = <value>", the last one for it counts), else nothing, in pv (no subshell when the game
+# has no such file, the usual case)
 pg() {
+    pv=
     [ -n "$BANANA_SYSTEM" ] && [ -f /data/banana/ra-per-game-$1.conf ] || return 0
-    awk -v k="$BANANA_SYSTEM/${PGROM##*/} = " 'substr($0, 1, length(k)) == k { v = substr($0, length(k) + 1) } END { printf "%s", v }' /data/banana/ra-per-game-$1.conf
+    pv=$(awk -v k="$BANANA_SYSTEM/${PGROM##*/} = " 'substr($0, 1, length(k)) == k { v = substr($0, length(k) + 1) } END { printf "%s", v }' /data/banana/ra-per-game-$1.conf)
 }
 # own <key>: this game's own value, else the system's (Settings > Other systems > the system: <key>.<system>), else the
-# general one
+# general one, in o
 own() {
-    o=$(pg "${1#ra_}")
-    [ -n "$o" ] || { [ -n "$BANANA_SYSTEM" ] && o=$(setting "$1.$BANANA_SYSTEM"); }
-    [ -n "$o" ] || o=$(setting "$1")
-    printf '%s' "$o"
+    pg "${1#ra_}"; o=$pv
+    [ -n "$o" ] || { [ -n "$BANANA_SYSTEM" ] && { setting "$1.$BANANA_SYSTEM"; o=$v; }; }
+    [ -n "$o" ] || { setting "$1"; o=$v; }
 }
 # the core Settings > Other systems picked for the system (as run-retroarch: the image's, then the card's)
 if [ -n "$BANANA_SYSTEM" ] && [ "${1#/}" = "$1" ]; then
-    c=$(pg core); [ -n "$c" ] || c=$(setting "core.$BANANA_SYSTEM")
+    pg core; c=$pv; [ -n "$c" ] || { setting "core.$BANANA_SYSTEM"; c=$v; }
     for d in /usr/lib/libretro /data/retroarch/cores; do
         [ -n "$c" ] && [ -f $d/${c}_libretro.so ] && { CORE=$d/${c}_libretro.so; break; }
     done
@@ -56,7 +91,7 @@ else
     set -- --save-dir /data/saves "$@"
 fi
 # Settings > Other systems > Audio latency (RetroArch's setting, the same buffer)
-lat=$(setting ra_audio_latency)
+setting ra_audio_latency; lat=$v
 case $lat in 32|64|128) set -- --audio-latency $lat "$@" ;; esac
 # Quick resume: RetroArch's savestate_auto_save (what the setting writes); after Power off after sleeping, the
 # automatic state loaded this once whatever the setting
@@ -69,18 +104,20 @@ fi
 # libretro's zfast-lcd, zfast-crt, sharp-bilinear converted), drawn by the GPU into the picture's place on the panel.
 # shader-look has the system's own look when the setting is Display appropriate (#273), and resolves this game's or
 # this system's own value the same way
-case $(/usr/libexec/banana/shader-look "$BANANA_SYSTEM" "$(own ra_shader)") in lcd) SH=zfast-lcd ;; crt) SH=zfast-crt ;; sharp) SH=sharp-bilinear ;; *) SH= ;; esac
+own ra_shader
+case $(/usr/libexec/banana/shader-look "$BANANA_SYSTEM" "$o") in lcd) SH=zfast-lcd ;; crt) SH=zfast-crt ;; sharp) SH=sharp-bilinear ;; *) SH= ;; esac
 SH=${BANANAFRONT_SHADER-$SH}    # (tests: another shader, or "" for none)
 [ -n "$SH" ] && [ -d /usr/lib/superdrastic/shaders ] && { export DSFLIP_SHADER_DIR=/usr/lib/superdrastic/shaders; set -- --shader $SH "$@"; }
 # Settings > Other systems > Screen border (ra_border): the same borders as run-retroarch (the theme's, else its base
 # palette's), on an overlay plane over the panel, the picture in the border's hole (borders.conf)
-if [ "${BANANAFRONT_BORDER:-$(own ra_border)}" = on ] && [ -n "$BANANA_SYSTEM" ]; then    # (tests: BANANAFRONT_BORDER)
+border=$BANANAFRONT_BORDER; [ -n "$border" ] || { own ra_border; border=$o; }    # (tests: BANANAFRONT_BORDER)
+if [ "$border" = on ] && [ -n "$BANANA_SYSTEM" ]; then
     BD=/usr/share/banana/borders
     MODE=$(cat /sys/class/drm/card0-*/modes 2>/dev/null | head -n 1)
     read BX BY BW BH <<EOF
 $(awk -v m="$MODE" -v s="$BANANA_SYSTEM" '$1 == m && $2 == s { print $3, $4, $5, $6; exit }' $BD/borders.conf 2>/dev/null)
 EOF
-    th=$(setting theme)
+    setting theme; th=$v
     case $th in
     user:*)
         n=${th#user:}; j=/data/banana/themes/$n.json; [ -f "$j" ] || j=/usr/share/banana/themes/$n.json
@@ -95,7 +132,8 @@ EOF
 fi
 # the picture's size: Settings' Picture size (ra_scale, or the system's own ra_scale.<system>: fit, integer, full);
 # default: as RetroArch has it (Integer scale in its menu), else the core's aspect, as large as fits
-case $(own ra_scale) in
+own ra_scale
+case $o in
 fit) set -- --scale fit "$@" ;;
 integer) set -- --scale integer "$@" ;;
 full) set -- --scale stretch "$@" ;;
@@ -103,9 +141,10 @@ full) set -- --scale stretch "$@" ;;
 esac
 # low latency: each frame started as late as it still makes its refresh (BananaFront measures its own frames), the
 # buttons read that much later: GBC 16.7 -> 7.5 ms from the read to the picture (bananafront_lowlat, on by default)
-[ "${BANANAFRONT_LOWLAT_SET:-$(setting bananafront_lowlat)}" != off ] && set -- --lowlat "$@"
+lowlat=$BANANAFRONT_LOWLAT_SET; [ -n "$lowlat" ] || { setting bananafront_lowlat; lowlat=$v; }
+[ "$lowlat" != off ] && set -- --lowlat "$@"
 # BananaFront's own clock governor (the lowest clock that keeps every frame on time, per game): bananafront_cpugov
-[ "$(setting bananafront_cpugov)" = on ] && set -- --cpugov "$@"
+setting bananafront_cpugov; [ "$v" = on ] && set -- --cpugov "$@"
 # RetroAchievements: the setup's account (banana/accounts.conf, as run-retroarch gives RetroArch): its name, RetroArch's
 # token for it and the password, in the environment only (bananafront takes them out of its own at once); off when
 # RetroArch's cheevos_enable is false (Settings > Other systems > RetroAchievements); hardcore as RetroArch has it
@@ -141,7 +180,7 @@ if [ -n "$BANANA_DRM_LEASE_FD" ]; then
 fi
 MON=$(ra_cfg video_monitor_index)
 # (or the system's own screen, ra_screen.<system>)
-case $BANANA_SYSTEM in ?*) case $(own ra_screen) in top) MON=2 ;; bottom) MON=1 ;; esac ;; esac
+case $BANANA_SYSTEM in ?*) own ra_screen; case $o in top) MON=2 ;; bottom) MON=1 ;; esac ;; esac
 . /usr/libexec/banana/one-panel
 case ${MON:-2} in 2) one_panel_dark top; S=top ;; *) one_panel_dark bottom; S=bottom ;; esac
 # commands on stdin here too (bananad's AUDIO_REINIT when the headphone jack changes), as run-retroarch has them

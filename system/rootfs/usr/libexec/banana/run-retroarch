@@ -8,26 +8,64 @@ MENU=0
 [ "$1" = --menu ] && { MENU=1; unset BANANA_SYSTEM; }
 ROM=$2
 CORE=/usr/lib/libretro/$1_libretro.so
-# setting <key>: the card's value, else the image's template (a card from an older Banana, or a line taken out)
-setting() {
-    v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)
-    [ -n "$v" ] || v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /etc/banana/settings.conf 2>/dev/null)
-    printf '%s' "$v"
+# settings_load "<key> ...": those keys' values read from both settings files in one awk at the start, for setting.
+# Each lookup was a subshell and one or two seds of its own: 64 of the 151 processes of a game's start (a PC, the
+# image's settings). The same match as the seds: a line "<key> = <value>", spaces before the key and around =, the
+# card's last one, else the image's last one when the card's is empty. One pattern for every line, the key then looked
+# up: a pattern built from each key was compiled again for every line, slower than the seds under busybox's awk. So a
+# key is matched as it is written, where to sed the . in core.gba was any character ("corexgba = " matched too). Only
+# keys of letters, digits, _ . and - are kept; any other key is read by sed as before. (run-bananafront has the same
+# three functions.)
+NL='
+'
+settings_load() {
+    SETTINGS_READ=$NL$(awk -v keys="$1" 'BEGIN {
+        n = split(keys, k, " ")
+        for (i = 1; i <= n; i++) want[k[i]]
+        for (f = 1; f <= 2; f++) {
+            file = f == 1 ? "/data/banana/settings.conf" : "/etc/banana/settings.conf"
+            while ((getline l < file) > 0)
+                if (match(l, /^ *[^ =]+ *= */)) {
+                    key = substr(l, RSTART, RLENGTH); val = substr(l, RSTART + RLENGTH); sub(/^ */, "", key); sub(/[ =].*/, "", key)
+                    if (key in want) v[f, key] = val
+                }
+            close(file)
+        }
+        for (i = 1; i <= n; i++)
+            if (k[i] ~ /^[A-Za-z0-9_.-]+$/) printf "%s\t%s\n", k[i], v[1, k[i]] != "" ? v[1, k[i]] : v[2, k[i]]
+    }')$NL
 }
+# setting <key>: the card's value, else the image's template (a card from an older Banana, or a line taken out), in v
+# (what settings_load read, else read here)
+setting() {
+    case $SETTINGS_READ in
+    *"$NL$1	"*) v=${SETTINGS_READ#*"$NL$1	"}; v=${v%%"$NL"*} ;;
+    *)
+        v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /data/banana/settings.conf 2>/dev/null)
+        [ -n "$v" ] || v=$(sed -n "/^ *$1 *= */{s///;h};\${x;p}" /etc/banana/settings.conf 2>/dev/null) ;;
+    esac
+}
+# every key this launcher reads, the system's own ones for a system
+keys="ra_frontend core.snes language ra_shader ra_audio_latency ra_vsync ra_border theme ra_scale ra_screen"
+for k in core ra_shader ra_swap_ab ra_swap_xy ra_btn_l2 ra_btn_r2 ra_btn_l3 ra_btn_r3 ra_border ra_scale ra_screen; do
+    [ -n "$BANANA_SYSTEM" ] && keys="$keys $k.$BANANA_SYSTEM"
+done
+settings_load "$keys"
 PGROM=$2
 # pg <name>: this game's own value (X on the game in the library > its rows: banana/ra-per-game-<name>.conf, a line
-# "<system>/<ROM file name> = <value>", the last one for it counts), else nothing
+# "<system>/<ROM file name> = <value>", the last one for it counts), else nothing, in pv (no subshell when the game
+# has no such file, the usual case)
 pg() {
+    pv=
     [ -n "$BANANA_SYSTEM" ] && [ -f /data/banana/ra-per-game-$1.conf ] || return 0
-    awk -v k="$BANANA_SYSTEM/${PGROM##*/} = " 'substr($0, 1, length(k)) == k { v = substr($0, length(k) + 1) } END { printf "%s", v }' /data/banana/ra-per-game-$1.conf
+    pv=$(awk -v k="$BANANA_SYSTEM/${PGROM##*/} = " 'substr($0, 1, length(k)) == k { v = substr($0, length(k) + 1) } END { printf "%s", v }' /data/banana/ra-per-game-$1.conf)
 }
 # own <key>: this game's own value, else the system's (Settings > Other systems > the system: <key>.<system>), else the
-# general one
+# general one, in o
 own() {
-    o=$(pg "${1#ra_}")
-    [ -n "$o" ] || { [ -n "$BANANA_SYSTEM" ] && o=$(setting "$1.$BANANA_SYSTEM"); }
-    [ -n "$o" ] || o=$(setting "$1")
-    printf '%s' "$o"
+    pg "${1#ra_}"; o=$pv
+    [ -n "$o" ] || { [ -n "$BANANA_SYSTEM" ] && { setting "$1.$BANANA_SYSTEM"; o=$v; }; }
+    [ -n "$o" ] || { setting "$1"; o=$v; }
 }
 
 # The Commodore 64 (VICE x64sc, both frontends read its .opt): reSID's "fast" sampling, set once per card (marker
@@ -68,12 +106,13 @@ BF_SYSTEMS="gb gbc gba megadrive pico-8 nes snes"    # (checked 2026-11-01 on bo
 case $BANANA_SYSTEM in
 n64|psx|"") ;;
 *)
-    case $(setting ra_frontend) in
+    setting ra_frontend
+    case $v in
     bananafront) bf=1 ;;
     retroarch) bf=0 ;;
     *) case " $BF_SYSTEMS " in *" $BANANA_SYSTEM "*) bf=1 ;; *) bf=0 ;; esac
         # BananaSNES (Settings > Other systems > Super Nintendo > Emulator) is made for BananaFront: chosen, it runs there in Auto too
-        [ "$BANANA_SYSTEM" = snes ] && { c=$(pg core); [ -n "$c" ] || c=$(setting core.snes); [ "$c" = bananasnes ]; } && bf=1
+        [ "$BANANA_SYSTEM" = snes ] && { pg core; c=$pv; [ -n "$c" ] || { setting core.snes; c=$v; }; [ "$c" = bananasnes ]; } && bf=1
         # (RetroAchievements in Hardcore: RetroArch, which retroachievements.org knows; an unknown client's hardcore
         # unlocks are only accepted with its warning)
         grep -q '^cheevos_hardcore_mode_enable = "true"' /data/retroarch/retroarch.cfg 2>/dev/null && bf=0 ;;
@@ -88,7 +127,7 @@ esac
 # with RetroArch's Core Downloader; one not installed is ignored
 if [ -n "$BANANA_SYSTEM" ]; then
     # (this game's own first: X on the game > Emulator)
-    c=$(pg core); [ -n "$c" ] || c=$(setting "core.$BANANA_SYSTEM")
+    pg core; c=$pv; [ -n "$c" ] || { setting "core.$BANANA_SYSTEM"; c=$v; }
     # (the image's cores, then the ones RetroArch's Core Downloader put on the card)
     for d in /usr/lib/libretro /data/retroarch/cores; do
         [ -n "$c" ] && [ -f $d/${c}_libretro.so ] && { CORE=$d/${c}_libretro.so; break; }
@@ -205,7 +244,8 @@ fi
 # is still the one Banana last set (English at first); one picked in RetroArch's own menu is kept. QA #15: the menu in
 # Chinese, RetroArch's still in English. (RetroArch's numbers: 0 English, 3 Spanish, 5 Italian, 7 Brazilian Portuguese, 23 Finnish, 9 Russian, 11 Traditional Chinese, 12 Simplified Chinese.)
 L=/data/retroarch/.banana-language
-case $(setting language) in es) want=3 ;; fi) want=23 ;; it) want=5 ;; pt-br) want=7 ;; ru) want=9 ;; zh-hant) want=11 ;; zh-cn) want=12 ;; *) want=0 ;; esac
+setting language
+case $v in es) want=3 ;; fi) want=23 ;; it) want=5 ;; pt-br) want=7 ;; ru) want=9 ;; zh-hant) want=11 ;; zh-cn) want=12 ;; *) want=0 ;; esac
 have=$(sed -n 's/^user_language = "\(.*\)"/\1/p' $CFG | tail -n 1)
 if [ "$have" = "$(cat $L 2>/dev/null || echo 0)" ] || [ -z "$have" ]; then
     [ "$have" = "$want" ] || set_cfg user_language $want
@@ -231,7 +271,8 @@ fi
 # removed: one saved from RetroArch's own menu stays.
 GP=/data/retroarch/config/global.glslp
 # (this game's look, then this system's, then every system's: own; Display appropriate gives each system its own, #273)
-look=$(/usr/libexec/banana/shader-look "$BANANA_SYSTEM" "$(own ra_shader)")
+own ra_shader
+look=$(/usr/libexec/banana/shader-look "$BANANA_SYSTEM" "$o")
 SHADE=/data/banana/.ra-shader
 # Only when the look changed (or on a card from before the marker): a shader picked in RetroArch's own
 # menu is kept from launch to launch, as the comment above says. With Display appropriate the look changes with
@@ -259,9 +300,9 @@ if [ ! -f "$SHADE" ] || [ "$look" != "$(cat "$SHADE" 2>/dev/null)" ]; then
 fi
 # Settings > Other systems > Picture & sound > Audio latency and VSync: Banana's values written into RetroArch's config at every start
 # (so these two follow Settings: a change made to them in RetroArch's own menu lasts until the game quits)
-lat=$(setting ra_audio_latency)
+setting ra_audio_latency; lat=$v
 case $lat in 32|64|128) set_cfg audio_latency $lat ;; esac
-vs=$(setting ra_vsync)
+setting ra_vsync; vs=$v
 case $vs in on) set_cfg video_vsync true ;; off) set_cfg video_vsync false ;; esac
 # Quick resume: the setting writes savestate_auto_save; loading the state at the start follows it
 q=$(sed -n '/^savestate_auto_save = "\(.*\)"/{s//\1/;h};${x;p}' $CFG)
@@ -328,7 +369,7 @@ set_cfg joypad_autoconfig_dir "$(joypad_dir "$(/usr/libexec/banana/board)" "$BAN
 # for both before #343, so no ra_swap_xy line: ra_swap_ab's): the RetroPad's A on the pad's B and so on (the profile's
 # A 1, B 0, X 2, Y 3), in the game and in RetroArch's menu. Prints the binds for the system
 swap_binds() {
-    ab=$(setting "ra_swap_ab.$1"); xy=$(setting "ra_swap_xy.$1")
+    setting "ra_swap_ab.$1"; ab=$v; setting "ra_swap_xy.$1"; xy=$v
     [ -n "$xy" ] || xy=$ab
     [ "$ab" = on ] && printf 'input_player1_a_btn = "0"\ninput_player1_b_btn = "1"\n'
     [ "$xy" = on ] && printf 'input_player1_x_btn = "3"\ninput_player1_y_btn = "2"\n'
@@ -356,7 +397,7 @@ case $BANANA_SYSTEM in
 *)
     n=30
     for b in l2 r2 l3 r3; do
-        j=$(setting "ra_btn_$b.$BANANA_SYSTEM")
+        setting "ra_btn_$b.$BANANA_SYSTEM"; j=$v
         case $j in
         ff) c=FAST_FORWARD ;; save) c=SAVE_STATE ;; load) c=LOAD_STATE ;; menu) c=MENU_TOGGLE ;;
         pause) c=PAUSE_TOGGLE ;; screenshot) c=SCREENSHOT ;; none) c=- ;;
@@ -398,13 +439,14 @@ if [ -f $BKEEP ]; then
 fi
 rm -f $BCFG
 BA=
-if [ "$(own ra_border)" = on ] && [ -n "$BANANA_SYSTEM" ]; then
+own ra_border
+if [ "$o" = on ] && [ -n "$BANANA_SYSTEM" ]; then
     BD=/usr/share/banana/borders
     MODE=$(cat /sys/class/drm/card0-*/modes 2>/dev/null | head -n 1)
     read BX BY BW BH <<EOF
 $(awk -v m="$MODE" -v s="$BANANA_SYSTEM" '$1 == m && $2 == s { print $3, $4, $5, $6; exit }' $BD/borders.conf 2>/dev/null)
 EOF
-    th=$(setting theme)
+    setting theme; th=$v
     case $th in
     user:*)
         n=${th#user:}; j=/data/banana/themes/$n.json; [ -f "$j" ] || j=/usr/share/banana/themes/$n.json
@@ -445,7 +487,7 @@ fi
 SCFG=/run/banana/retroarch-scale.cfg
 rm -f $SCFG
 SA=
-SC=$(own ra_scale)
+own ra_scale; SC=$o
 if [ -z "$BA" ] && [ -n "$BANANA_SYSTEM" ]; then
     case $SC in
     fit) printf 'aspect_ratio_index = "22"\nvideo_scale_integer = "false"\n' > $SCFG ;;
@@ -506,7 +548,7 @@ MON=$(sed -n '/^video_monitor_index = "\([0-9]\)"/{s//\1/;h};${x;p}' $CFG)
 # the screen this system's games play on (Settings > Other systems > the system > Screen, ra_screen.<system>), else the
 # general one (Other systems > Screen, retroarch.cfg's). With the game panel banana-ui lent the right one already
 SMON=${MON:-2}
-case $BANANA_SYSTEM in ?*) case $(own ra_screen) in top) SMON=2 ;; bottom) SMON=1 ;; esac ;; esac
+case $BANANA_SYSTEM in ?*) own ra_screen; case $o in top) SMON=2 ;; bottom) SMON=1 ;; esac ;; esac
 if [ -n "$BANANA_DRM_LEASE_FD" ]; then
     # the game panel (banana-ui keeps the other panel): RetroArch draws on the panel it was lent (a DRM lease, its
     # only connector, so monitor 1, through banana-leaseshim.so), takes banana-ui's tiles as commands on its stdin,
