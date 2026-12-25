@@ -157,6 +157,7 @@ void bf_video_events(void)
     last_flip = tick;
 }
 double bf_video_refresh(void) { return 1000.0 / period_ms; }
+bool bf_video_match_rate(double fps) { (void)fps; return false; }  // (the mode is the compositor's)
 int bf_video_size(int* w, int* h) { return ren ? SDL_GetRendererOutputSize(ren, w, h) : -1; }
 double bf_video_last_flip_ms(void) { return last_flip; }
 
