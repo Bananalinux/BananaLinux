@@ -2057,12 +2057,16 @@ static int uevent_read(int fd)
  * The timers count from the last input, and devfd carries only keys and switches: the touchscreen's and the sticks'
  * motion woke bananad 60-200 times a second (open_inputs). But a DS game played with the stylus alone, or a stick
  * alone, isn't idle. Each touchscreen and stick gets a second descriptor that takes only EV_ABS, stamped with the
- * monotonic clock and never polled: quiet_scan() reads what piled up when the timers are looked at, and moves
- * last_input to the newest touch, or the newest time a stick was pushed at least halfway out (not its jitter round
- * the centre; a stick held out counts as now). */
+ * monotonic clock and polled only while the menu is dimmed (the loop, so a touch lights the panels at once):
+ * quiet_scan() reads what piled up when the timers are looked at, and moves last_input to the newest touch, or the
+ * newest time a stick was pushed at least halfway out (not its jitter round the centre; a stick held out counts as
+ * now). wakes: how often this one woke the dimmed loop without moving last_input (a stick that drifts outside its
+ * dead zone, a pad that streams motion); at QUIET_WAKES_MAX it's left out of the wait until the next dim, or until
+ * open_inputs opens the devices again (a hot-plug: quiet_add starts each one at 0), and read every 2 s instead. */
 #define QUIET_AXES 4
+#define QUIET_WAKES_MAX 50
 static const int quiet_axis[QUIET_AXES] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
-static struct quiet { int fd, touch; int lo[QUIET_AXES], hi[QUIET_AXES]; int x, y, down, pend; } quiet[MAXDEV];
+static struct quiet { int fd, touch; int lo[QUIET_AXES], hi[QUIET_AXES]; int x, y, down, pend, wakes; } quiet[MAXDEV];
 static int nquiet;
 
 static int test_bit(const unsigned long *bits, int n) { return (bits[n / (8 * sizeof *bits)] >> (n % (8 * sizeof *bits))) & 1; }
@@ -2208,7 +2212,7 @@ static void open_inputs(void)
 		struct input_mask m = { .type = 0, .codes_size = sizeof types, .codes_ptr = (uint64_t)(uintptr_t)&types };
 		ioctl(fd, EVIOCSMASK, &m);
 		devfd[ndev++] = fd;
-		quiet_add(path, 0);	/* (the flight recorder's touches and sticks: a descriptor of their own, never polled) */
+		quiet_add(path, 0);	/* (the touches and sticks: a descriptor of their own, in the wait only while dimmed) */
 	}
 	closedir(d);
 	read_lid();
@@ -2501,13 +2505,24 @@ int main(int argc, char **argv)
 
 	for (;;) {
 		term_to_loop = 1;	/* (again after a sleep or a shutdown_now that came back here) */
-		struct pollfd pf[MAXDEV + 3];
+		struct pollfd pf[2 * MAXDEV + 3];
 		int n = 0;
 		for (int i = 0; i < ndev; i++) pf[n++] = (struct pollfd){ devfd[i], POLLIN, 0 };
 		int ino_at = -1, uev_at = -1, rs_at = -1;
 		if (ino >= 0) { ino_at = n; pf[n++] = (struct pollfd){ ino, POLLIN, 0 }; }
 		if (uev >= 0) { uev_at = n; pf[n++] = (struct pollfd){ uev, POLLIN, 0 }; }
 		if (recsock >= 0) { rs_at = n; pf[n++] = (struct pollfd){ recsock, POLLIN, 0 }; }
+		/* dimmed in the menu, not recording: the touchscreens and sticks in the wait too, so a touch wakes bananad
+		 * itself. A 0.2 s timer did it before, about 270 wakes a minute for as long as the menu sat dimmed (all night
+		 * on the charger). Not otherwise: their motion woke bananad 60-200 times a second in a game (quiet, above).
+		 * One that keeps waking the loop for nothing is left out (wakes) and read every 2 s instead (q_slow) */
+		int q_at = n, nq = 0, q_slow = 0, qmap[MAXDEV], reopened = 0;
+		if (dimmed && !recst.on)
+			for (int i = 0; i < nquiet; i++) {
+				if (quiet[i].wakes >= QUIET_WAKES_MAX) { q_slow = 1; continue; }
+				qmap[nq++] = i;
+				pf[n++] = (struct pollfd){ quiet[i].fd, POLLIN, 0 };
+			}
 		/* sleep until something is due: the battery look (a minute), the dim or the auto-sleep deadline, the lid
 		 * check, a pending save, the power button's hold; nothing wakes bananad otherwise */
 		double tnow = mono(), wait = next_battery - tnow;
@@ -2525,9 +2540,10 @@ int main(int argc, char **argv)
 			if (cfg.dim_min > 0 && !dimmed) { double d = cfg.dim_min * 60.0 - (tnow - last_input); if (d > 0 && d < wait) wait = d; }
 		}
 		/* recording: the touchscreen read every 0.2 s, before its buffer of motion can overflow (a touch's own time is
-		 * in its event, so it's recorded when it happened). Dimmed: the same, so a touch lights the panels again at
-		 * once and not at the next minute's look (only while dimmed in the menu: nothing else wakes bananad for it) */
-		if ((recst.on || dimmed) && nquiet && wait > 0.2) wait = 0.2;
+		 * in its event, so it's recorded when it happened); dimmed as well then. Dimmed and not recording: a touch
+		 * wakes the wait itself (above), and only a device left out of it for its noise is read on a timer */
+		if (recst.on && nquiet && wait > 0.2) wait = 0.2;
+		if (q_slow && wait > 2) wait = 2;
 		if (lid_closed && cfg.lid_sleep && !lid_retry_off) { double d = 5.0 - (tnow - last_input); if (d > 0 && d < wait) wait = d; }
 		if ((save_volume_at > 0 || save_backlight_at > 0) && wait > 0.5) wait = 0.5;
 		if (power_down && wait > 0.1) wait = 0.1;
@@ -2595,6 +2611,7 @@ int main(int argc, char **argv)
 			if (inputs) {
 				usleep(200000);	/* udev/mdev sets the node's permissions */
 				open_inputs();
+				reopened = 1;
 			}
 		}
 
@@ -2607,8 +2624,16 @@ int main(int argc, char **argv)
 		 * on-screen keyboard, dimmed and slept while touched when only the flight recorder read them, so turning it on
 		 * changed what it recorded); quiet_scan records them only while the recorder is on */
 		if (quiet_scan()) undim();
+		/* (not after open_inputs opened them all again since the wait: quiet[] and the numbers in pf no longer match, as
+		 * the kernel hands the lowest free numbers out again, so a number can be another device's now) */
+		else if (!reopened)
+			for (int k = 0; k < nq; k++)
+				if (pf[q_at + k].revents) quiet[qmap[k]].wakes++;
 		if (recst.on && now >= recst.flush_at) { rec_flush(); recst.flush_at = now + 30; }
-		if (cfg.dim_min > 0 && !dimmed && !game && !lid_closed && now - last_input >= cfg.dim_min * 60.0) dim();
+		if (cfg.dim_min > 0 && !dimmed && !game && !lid_closed && now - last_input >= cfg.dim_min * 60.0) {
+			dim();
+			for (int i = 0; i < nquiet; i++) quiet[i].wakes = 0;	/* (each dim starts with all of them in the wait) */
+		}
 		/* (not while charging: a sleep would put the charging light out; the menu stays dimmed instead) */
 		if (cfg.autosleep_min > 0 && !game && now - last_input >= cfg.autosleep_min * 60.0 && !charger_online() &&
 		    !pid_of("/run/banana/awake.pid") && !pid_of("/run/banana/files.pid") && !transfer_hold())
