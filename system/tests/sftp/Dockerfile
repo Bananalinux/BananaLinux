@@ -21,13 +21,13 @@ RUN tar xzf sftpserver.tar.gz && cd sftpserver-2 && patch -p1 -s < ../0001-filen
     CFLAGS="-O2 -std=c99" LIBS=-lpthread ./configure -q --disable-warnings-as-errors --enable-daemon rjk_cv_python3=false \
         --prefix=/usr --libexecdir=/usr/libexec >/dev/null && make -s -j4 >/dev/null 2>&1 && make -s install >/dev/null && \
     ln -sf gesftpserver /usr/libexec/sftp-server && cp sftpclient /usr/local/bin/gesftpclient
-# (the fragment's lines replace the configuration's: busybox's kconfig keeps the first of two; and no x86 SHA code,
-# which doesn't build here, nor tc)
+# (the fragment's lines, "is not set" ones too, replace the configuration's: busybox's kconfig keeps the first of two;
+# and no x86 SHA code, which doesn't build here, nor tc)
 RUN tar xjf busybox.tar.bz2 && cd busybox-1.37.0 && python3 - ../busybox.config ../busybox.fragment > .config <<'PY' && \
     yes "" | make -s oldconfig >/dev/null && make -s -j4 >/dev/null 2>&1 && install -m755 busybox /opt/busybox
 import re, sys
 base = open(sys.argv[1]).read().split("\n")
-frag = [l for l in open(sys.argv[2]).read().split("\n") if l.startswith("CONFIG_")]
+frag = [l for l in open(sys.argv[2]).read().split("\n") if re.match(r"(# )?CONFIG_\w+(=| is not set$)", l)]
 frag += ["# CONFIG_TC is not set", "# CONFIG_SHA1_HWACCEL is not set", "# CONFIG_SHA256_HWACCEL is not set"]
 sym = lambda l: (re.match(r"(?:# )?(CONFIG_\w+)", l) or [None, None])[1]
 drop = {sym(l) for l in frag}
