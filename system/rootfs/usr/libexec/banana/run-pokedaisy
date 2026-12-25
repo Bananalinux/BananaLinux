@@ -1,28 +1,20 @@
 #!/bin/sh
 # PokeDaisy (gitlab.com/pokedaisy/pokedaisy, GPL-3.0): Pokémon games (Game Boy, Color, Advance, DS) with its own
-# companion HUD. The image has its own build in /usr/lib/pokedaisy (buildroot/package/pokedaisy: 1.7.0 with the second
-# screen, a temporary patch), started from its tile (PokeDaisy.app in /usr/share/banana/apps/pokedaisy); a BananaOS
-# without it runs the Store's (the Apps shelf: its entry runs this with the folder the Store put it in,
-# /data/store/apps/pokedaisy). A release is its PortMaster package's pokedaisy/ folder; this stands in for its
+# companion HUD. Not in the image: the Store's (its entry on the Apps shelf runs this with the folder the Store put it
+# in, /data/store/apps/pokedaisy). A release is its PortMaster package's pokedaisy/ folder; this stands in for its
 # PokeDaisy.sh, which needs PortMaster's control.txt. Its games list is BananaOS's own folders (roms/gba, gb, gbc, nds)
 # plus its roms/ in /data/apps/pokedaisy, where its saves, states and settings live too (a Store update or remove
-# leaves them). It draws on the bottom panel (SDL's KMSDRM display 0, where the touchscreen is on both models), the top
-# one stays dark, unless the release can use a second screen (two_screens, below).
-#   run-pokedaisy [app folder, or the tile's PokeDaisy.app]
+# leaves them, and so does a BananaOS update from 0.8.1, whose image came with its own copy).
+#   run-pokedaisy [app folder]
 two_screens() { grep -q POCKET_SECOND_SCREEN "$1/pokedaisy-linux" 2>/dev/null; }
-# the image's own build, unless the Store's (the folder given, or where the Store puts it when the tile started this) is
-# a release with the second screen itself (a newer one, 1.7.2 on)
-STORE=/data/store/apps/pokedaisy
-[ -n "$1" ] && [ -x "$1/pokedaisy-linux" ] && STORE=$1
-APP=/usr/lib/pokedaisy
-if [ ! -x $APP/pokedaisy-linux ] || two_screens "$STORE"; then APP=$STORE; fi
-[ -x $APP/pokedaisy-linux ] || { echo "run-pokedaisy: no pokedaisy-linux in $APP" >&2; exit 1; }
+APP=${1:-/data/store/apps/pokedaisy}
+[ -x "$APP/pokedaisy-linux" ] || { echo "run-pokedaisy: no pokedaisy-linux in $APP" >&2; exit 1; }
 D=/data/apps/pokedaisy
 mkdir -p $D/roms $D/saves $D/states
 export HOME=/data/home XDG_DATA_HOME=/data/home/.local/share XDG_CONFIG_HOME=/data/home/.config XDG_RUNTIME_DIR=/run
 mkdir -p $XDG_DATA_HOME $XDG_CONFIG_HOME
 export SDL_KMSDRM_REQUIRE_DRM_MASTER=0 TERM=linux
-export POCKET_FULLSCREEN=1 POCKET_CORE_DIR=$APP
+export POCKET_FULLSCREEN=1 POCKET_CORE_DIR="$APP"
 # no gptokeyb here: the Menu button (the pad's guide) opens PokeDaisy's own menu, which has Quit; the game list's
 # START asks to quit too, and the menu's quit hotkey stops it as any game
 export POCKET_MENU_COMBO=off
@@ -38,14 +30,11 @@ for s in gba gb gbc nds; do
 done
 export POCKET_ROM_DIRS="$R"
 . /usr/libexec/banana/one-panel
-# Both panels when this PokeDaisy has a second screen (POCKET_SECOND_SCREEN, sent to PokeDaisy for its Linux issue #14;
-# #370 here): one window over the two, stacked (SDL's offscreen GLES driver, as run-gw), the game on the top panel and
-# PokeDaisy's companion (the one its web companion shows) on the bottom one, its touchscreen tapping it. A DS game takes
-# both, its own two screens. A release without it (the Store's 1.7.0, on a BananaOS without its own build) runs on
-# the bottom panel (the touch screen on both RG DS models), with the top panel dark. Temporary: once PokeDaisy's
-# releases have it, this test is always true and the one-panel branch can go (with the image's patch,
-# buildroot/package/pokedaisy/0001-*.patch).
-if two_screens $APP; then
+# Both panels when this PokeDaisy has a second screen (POCKET_SECOND_SCREEN, 1.7.2 on, #370): one window over the two,
+# stacked (SDL's offscreen GLES driver, as run-gw), the game on the top panel and PokeDaisy's companion on the bottom
+# one, its touchscreen tapping it. A DS game takes both, its own two screens. A Store copy from before that, not
+# updated yet, runs on the bottom panel (the touch screen on both RG DS models), with the top panel dark.
+if two_screens "$APP"; then
     export SDL_VIDEODRIVER=offscreen SDL_BANANA_PANELS=stack SDL_BANANA_TOP=${BANANA_TOP:-DSI-2}
     export POCKET_SECOND_SCREEN=below
 else
@@ -55,7 +44,7 @@ else
 fi
 cd $D
 # in its own session (its process group = $C), as run-port: a quit from the menu reaches all of it
-setsid $APP/pokedaisy-linux --data $D > $D/log.txt 2>&1 &
+setsid "$APP/pokedaisy-linux" --data $D > $D/log.txt 2>&1 &
 C=$!
 trap 'kill -TERM -$C 2>/dev/null' TERM INT HUP
 wait $C; S=$?

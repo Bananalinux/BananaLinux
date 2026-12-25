@@ -1341,11 +1341,10 @@ echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the botto
 PD=$T/pd; mkdir -p "$PD/data" "$PD/app"
 printf 'one_panel_dark() { echo "dark $1" >> "%s/log"; }\none_panel_restore() { echo restore >> "%s/log"; }\n' \
     "$PD" "$PD" > "$PD/one-panel"
-# (the image's own build, /usr/lib/pokedaisy, is $PD/lib: there only when a check puts it there)
-sed -e "s|/usr/libexec/banana/one-panel|$PD/one-panel|" -e "s|/data/|$PD/data/|g" -e "s|/usr/lib/pokedaisy|$PD/lib|g" \
+sed -e "s|/usr/libexec/banana/one-panel|$PD/one-panel|" -e "s|/data/|$PD/data/|g" \
     -e "s|/run/banana/sd2/roms|$PD/sd2-roms|" "$L/run-pokedaisy" > "$PD/run-pokedaisy"
 check "$(grep -c "$PD" "$PD/run-pokedaisy")" \
-    "$(grep -c '/data/\|one-panel$\|/usr/lib/pokedaisy\|/run/banana/sd2/roms' "$L/run-pokedaisy")" \
+    "$(grep -c '/data/\|one-panel$\|/run/banana/sd2/roms' "$L/run-pokedaisy")" \
     "(the test's copy of run-pokedaisy has the made-up card's paths)"
 # stand <folder> <a line in its pokedaisy-linux>: a stand-in that writes down what SDL and PokeDaisy would get (video
 # driver, panels, second screen, its own folder); it reads the second screen's name without spelling it
@@ -1356,7 +1355,7 @@ stand() { mkdir -p "$1"
       echo "echo \"\${SDL_VIDEODRIVER:-kmsdrm} \${SDL_BANANA_PANELS:--} \${SDL_KMSDRM_FIRST:--} \${S:--} \${0%/*}\" >> '$PD/log'"; } > "$1/pokedaisy-linux"
     chmod +x "$1/pokedaisy-linux"; }
 # pd <a line in the release's pokedaisy-linux> [what the launcher is given]: what the stand-in in $PD/app got and what
-# the panels were asked, the launcher's exit first, the folders as app and lib
+# the panels were asked, the launcher's exit first, the folders from $PD on
 pd() { rm -f "$PD/log"; stand "$PD/app" "$1"
     (unset SDL_VIDEODRIVER SDL_BANANA_PANELS SDL_KMSDRM_FIRST POCKET_SECOND_SCREEN; sh "$PD/run-pokedaisy" "${2-$PD/app}")
     echo "$?:$(tr '\n' ',' < "$PD/log" | sed "s|$PD/||g")"; }
@@ -1366,19 +1365,13 @@ check "$(BANANA_TOP=DSI-1 pd 'PokeDaisy 1.7.0')" "0:dark bottom,kmsdrm - DSI-2 -
     "a release without a second screen with BANANA_TOP=DSI-1: picks the other panel (DSI-2)"
 check "$(pd 'POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack - below app,restore," \
     "a release with it: one window over both panels, stacked, the companion below, no panel dark"
-# the image's own build (buildroot/package/pokedaisy), with the second screen
-stand "$PD/lib" 'PokeDaisy 1.7.0, POCKET_SECOND_SCREEN=below|right'
-check "$(pd 'PokeDaisy 1.7.0')" "0:offscreen stack - below lib,restore," \
-    "the image has its own: the Store's 1.7.0 entry runs the image's, on both panels"
-check "$(pd 'PokeDaisy 1.7.0' "$PD/share/PokeDaisy.app")" "0:offscreen stack - below lib,restore," \
-    "... and so does its tile (its PokeDaisy.app, not a folder)"
-check "$(pd 'PokeDaisy 1.7.0' '')" "0:offscreen stack - below lib,restore," "... and nothing given"
-check "$(pd 'PokeDaisy 1.8.0, POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack - below app,restore," \
-    "a release from the Store that has the second screen itself (a newer one): the Store's"
 stand "$PD/data/store/apps/pokedaisy" 'PokeDaisy 1.7.2, POCKET_SECOND_SCREEN=below|right'
-check "$(pd '' "$PD/share/PokeDaisy.app" | grep -c 'below data/store/apps/pokedaisy,restore')" "1" \
-    "... and from the image's tile too, once the Store has put it on the card"
-rm -r "$PD/lib" "$PD/data/store"
+check "$(pd '' '')" "0:offscreen stack - below data/store/apps/pokedaisy,restore," "no folder given: the Store's place"
+rm -r "$PD/data/store"
+sh "$PD/run-pokedaisy" "$PD/none" 2>/dev/null; check "$?" "1" "no PokeDaisy there: it says so and stops"
+mkdir -p "$PD/data/apps/pokedaisy/saves"; echo save > "$PD/data/apps/pokedaisy/saves/game.sav"
+pd 'POCKET_SECOND_SCREEN' > /dev/null
+check "$(cat "$PD/data/apps/pokedaisy/saves/game.sav")" "save" "the saves the image's copy made are where the Store's looks, untouched"
 mkdir -p "$PD/data/roms/gba" "$PD/sd2/my roms/gba" "$PD/sd2/my roms/nds"
 echo "$PD/sd2/my roms" > "$PD/sd2-roms"
 pd 'POCKET_SECOND_SCREEN' > /dev/null
