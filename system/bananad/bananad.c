@@ -1293,14 +1293,16 @@ static void suspend_now(const char *why)
 		 * from a sleep), or the charger is pulled out (then a real sleep). Since 0.4.2 a power-button sleep too, not
 		 * only the lid's (#8: the light went out when the handheld was put to sleep on the charger). */
 		if (charger_online()) {
-			if (!dark_active) dark_cap = battery_capacity();
+			if (!dark_active) {
+				dark_cap = battery_capacity();
+				backlights_power(0);	/* each time: a resume in between (the charger's plug) lights the panels */
+			}
 			dark_active = 1;
 			/* (no Power off after sleeping here: nothing drains, the charging light would go out, and the handheld is
 			 * picked up charged; unplugged, the deadline starts at the real sleep) */
 			off_at = 0;
 			if (!dark) {
 				dark = 1; dark_from = mono();
-				backlights_power(0);
 				inputs_grab(1);
 				sleep_log("%s while charging: dark and awake, so the charging light stays on%s", why, game ? ", game paused" : "");
 			}

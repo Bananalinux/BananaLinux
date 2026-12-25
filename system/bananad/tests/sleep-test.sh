@@ -495,6 +495,11 @@ echo 1 > /run/test/lid; ev $EV_SW $SW_LID 1; sleep 4
 [ $POWEROFF = 0 ] && kill -0 $GAME 2>/dev/null && ok "dark on the charger past the deadline: no shutdown" || bad "shut down on the charger"
 echo 0 > /sys/class/power_supply/charger/online
 asleep && ok "asleep once unplugged" || bad "no sleep after unplugging"
+for b in backlight0 backlight1; do echo 0 > /sys/class/backlight/$b/bl_power; done     # the kernel's resume lights the panels
+echo 1 > /sys/class/power_supply/charger/online; wake
+[ "$(cat /sys/class/backlight/backlight0/bl_power)$(cat /sys/class/backlight/backlight1/bl_power)" = 44 ] && ok "plugged in again, the lid shut: dark again" || bad "the panels lit under the shut lid"
+echo 0 > /sys/class/power_supply/charger/online
+asleep && ok "... and asleep again once unplugged" || bad "no sleep after the second unplugging"
 [ "$(cat /sys/class/rtc/rtc0/wakealarm)" = +3 ] && ok "the deadline from the real sleep (+3)" || bad "wakealarm $(cat /sys/class/rtc/rtc0/wakealarm)"
 echo 0 > /run/test/lid; wake       # the lid opened before the alarm
 [ $POWEROFF = 0 ] && [ "$(gstate)" != T ] && ok "awake and playing, no shutdown" || bad "shut down or still paused after the lid opened"
