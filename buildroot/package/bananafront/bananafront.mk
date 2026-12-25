@@ -4,15 +4,28 @@
 #
 ################################################################################
 
-# from github.com/Bananalinux/BananaFront (public since 2026-11-02)
-# (the Commodore 64 / ZX Spectrum keyboard support and the on-screen keyboard are on BananaFront's
-#  feat/c64-zxspectrum branch, on top of e6b8e47: bump BANANAFRONT_VERSION to its commit when it lands upstream)
-# the BananaFront commit 0.5.1.1 was tested with: e6b8e47 (per-system Buttons + Swap A/B and X/Y + stick as d-pad, #151/#142; F hotkeys always on; on 654b40e: no shader = sharp CPU-nearest scaling, fast-forward with a shader at full speed; on 3f9a552: archives zlib cannot open unpacked with 7zz, KAN-146; on top of 47c7b85, F menu only as a tap, and e6cfc20, the GPU clock floor while a shader runs, KAN-144))
-BANANAFRONT_VERSION = 1e087ab262b0eacf093eb20a7061b620ce7d7e43
-BANANAFRONT_SITE = $(call github,Bananalinux,BananaFront,$(BANANAFRONT_VERSION))
+# this repository's own bananafront/ (docs and history there). The version is the last commit that changed it, so a
+# change is a new build directory and the program names its own source; BananaOS's version without the git history
+BANANAFRONT_VERSION := $(or $(shell git -C $(BR2_EXTERNAL_BANANA_PATH)/../bananafront log -1 --format=%H -- . 2>/dev/null),$(shell cat $(BR2_EXTERNAL_BANANA_PATH)/../VERSION))
+BANANAFRONT_SITE = $(BR2_EXTERNAL_BANANA_PATH)/../bananafront
+BANANAFRONT_SITE_METHOD = local
+BANANAFRONT_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude /build
 BANANAFRONT_LICENSE = GPL-3.0+, MIT (libretro.h, rcheevos, bcomp), public domain/MIT (stb)
 BANANAFRONT_LICENSE_FILES = LICENSE src/third_party/rcheevos/LICENSE
 BANANAFRONT_DEPENDENCIES = libdrm alsa-lib zlib
+
+# a board's own changes (<its patch directory>/bananafront/*.patch): Buildroot patches no local source, so here, on a
+# fresh copy each time (rsync keeps a file newer than its own: a patched one would stay and be patched twice)
+define BANANAFRONT_FRESH_COPY
+	rm -rf $(@D)/* $(@D)/.applied_patches_list
+endef
+BANANAFRONT_PRE_RSYNC_HOOKS += BANANAFRONT_FRESH_COPY
+define BANANAFRONT_BOARD_PATCHES
+	$(foreach d,$(wildcard $(addsuffix /bananafront,$(call qstrip,$(BR2_GLOBAL_PATCH_DIR)))),
+		$(APPLY_PATCHES) $(@D) $(d) \*.patch
+	)
+endef
+BANANAFRONT_POST_RSYNC_HOOKS += BANANAFRONT_BOARD_PATCHES
 
 define BANANAFRONT_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) device OUT=$(@D)/build/target \
