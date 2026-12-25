@@ -1,0 +1,123 @@
+From fc83091894d4161f725096b2ab7f4f44d3c69bb0 Mon Sep 17 00:00:00 2001
+From: DarklamaR <darkazarak@gmail.com>
+Date: Sun, 20 Dec 2026 06:58:45 +0200
+Subject: [PATCH] BananaDS: centre texcoord sampling at render.scale=1 to 4
+
+Gengis runs the hi-res span machinery at every scale (recip_u
+interpolation, (s << 15) >> 16 >> 3 in the kernels). That double
+truncation leaves samples low in their texel: at 1x every pixel sits
+on a texel boundary, so +-1 texel errors skip/repeat texels (on
+Strange Journey's dialogue text quads 43 of 187 texels were never
+sampled and glyphs came out shredded); at 2x-4x the same bias jitters
+glyph stroke widths.
+
+gx_polygon now nudges affine textured spans' texcoords up where the
+truncations dropped samples just below a texel boundary: +1 unit
+(1/16 texel) horizontally where the texcoord rises by more than 64
+texels across the span (dst > 0x400), and +1 unit vertically on every
+line where the span moves vertically at all (the walker's per-line t
+truncation drops whole boundary lines into the previous texel row).
+At every scale compiled from gx.c (gx, gx2, gx3, gx4 and their
+sub-bin variants), so all kernel paths (asm, NEON, scalar line_px,
+deferred) centre their samples. An earlier version added half an
+output pixel in texel steps instead: it also cleared the 1:1 text,
+but took the wrong texel on minified, mirrored and perspective spans
+(coredds' synthetic-quad measurements on this PR).
+
+The same stamped block also pulls mirrored spans' texcoord total
+back by up to a texel where the right-edge texcoord sits exactly on
+a texel boundary (above 1x only): 1x sampling (integer positions,
+the vertical right edge's pixel excluded) never reaches the edge
+texel of a mirrored quad, but hires subpixels just inside the edge
+sample it -- in a texture sheet that is the neighbouring sprite's
+bleed column, drawn at 2x-4x as a straight line along the quad's
+right edge (7th Dragon's character-creation backdrop: pale and
+orange lines at DS x=195/199; and its Option menu, where a magnified
+DS0-8 strip tile's edge texel showed at DS x=7 in the half-pixel gap
+the next quad's truncated edge leaves). Restricted to above 1x so a
+magnified span's last 1x pixel keeps the edge texel it sampled.
+
+Tested on aarch64 under QEMU with a headless BananaDS build against
+the melonDS soft renderer. Strange Journey (JP) news dialogue,
+glyph pixels in the text band: 1x 179 missing/169 extra -> 0/0; 2x
+438/422 -> 0/0; 3x 657/633 -> 0/0; 4x 864/836 -> 0/0 (frame 4000).
+Whole frames of that scene at 1x now differ from the soft renderer
+only by colour-modulation rounding (0 pixels by more than 24 in a
+channel, max channel difference 5; the vertical nudge is what clears
+the 28 scanlines that were exact copies of the row above). Bakuman
+and Radiant Historia reached scenes show no regressions (Bakuman's
+dialogue is 2D; Radiant's bubble goes from garbled to clean, its
+perspective-scene diffs are within noise of before). On 7th Dragon
+(JP) the mirrored-edge pull-back removes the bleed lines at 2x-4x
+(whole-frame pixels differing from soft by >24: 1365 -> 649 at 2x,
+8019 -> 3542 at 4x on the name-entry screen, remaining diffs are
+circle-edge sampling; Option menu column DS x=7: 143 -> 52 differing
+pixels at 2x) and is bit-identical to the nudge-only build on
+Strange Journey at 1x-4x and on Bakuman at 2x; Radiant is slightly
+closer to soft.
+---
+ bananads/gengis/gx.c | 48 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 48 insertions(+)
+
+diff --git a/bananads/gengis/gx.c b/bananads/gengis/gx.c
+index 31d9a12..7a04745 100644
+--- a/bananads/gengis/gx.c
++++ b/bananads/gengis/gx.c
+@@ -287,6 +287,54 @@ static void gx_polygon(gx_t *H, const gx_poly *p, unsigned bin_top, unsigned bin
+     if (trim & 1 && line0 == 0) { sp += 4; line0 = 1; nl--; }
+     if (trim & 2 && line0 + (unsigned)nl == GX_CL) nl--;
+     if (nl <= 0) return;
++    if ((flags & (GXF_TEXTURED | GXF_AFFINE)) == (GXF_TEXTURED | GXF_AFFINE)) {
++        /* Nudge the texcoords up where the span machinery's truncations dropped samples just below a
++         * texel boundary. Horizontally that is one unit (1/16 texel) where the texcoord rises by more
++         * than 64 texels across the span (dst > 0x400): the accumulated st truncation then exceeds the
++         * kernels' own rounding. Vertically the walker's per-line t interpolation truncates the same
++         * way, dropping whole lines whose t sits on a boundary into the previous texel row (on
++         * Strange Journey's backdrop, 28 scanlines per frame were exact copies of the row above):
++         * one unit on every line where the span's vertical rate is nonzero lifts those back.
++         * Gated on affine spans: perspective spans' errors are dominated by the kernels' reciprocal
++         * approximation, which neither nudge addresses. (Measurements in the commit message.) */
++        int dtline = 0;
++        if (nl > 1) {
++            const int t0 = (int16_t)(*(const uint32_t *)(sp + 4 * GX_SPS) >> 16);
++            const int t1 = (int16_t)(*(const uint32_t *)(sp + 4 * GX_SPS + 4 * (nl - 1)) >> 16);
++            dtline = (t1 - t0) / (nl - 1);
++        }
++        for (int l = 0; l < nl; l++) {
++            uint16_t *st = (uint16_t *)(sp + 4 * GX_SPS + 4 * l);
++            int16_t *dst = (int16_t *)(sp + 5 * GX_SPS + 4 * l);
++            /* Mirrored spans (dst < 0) whose right-edge texcoord sits exactly on a texel boundary: the samples
++             * just inside the right edge fall in the texel at the edge, which 1x sampling (integer positions,
++             * the vertical right edge's pixel excluded) never reaches -- in a texture sheet that is the
++             * neighbouring sprite's bleed column, drawn at 2x-4x as a straight line along the quad's right edge
++             * (7th Dragon's character-creation backdrop: pale and orange lines at DS x=195 and x=199, texels
++             * 159 and 127 of its 256x256 sheet, next to transparent 160 and 128). Pull the texcoord total back
++             * just enough that the last sample stays in the texel 1x sampled at the last pixel:
++             * dst' <= (|dst| - 16) * cnt / (cnt - 1), i.e. delta = ceil((16 cnt - |dst|) / (cnt - 1)) (16 and dst
++             * in 1/16-texel units, cnt the span's pixel count), plus 2 units for the kernels' truncations. Only
++             * above 1x: at 1x the pull-back could take a magnified span's edge texel from its last pixel, and
++             * the bleed only shows where hires sampling reaches it. (Even magnified spans need it at 2x+: the
++             * Option menu's DS0-8 strip tile, step 0.875 texel/px, drew its edge texel as a line at DS x=7
++             * where the next quad's truncated edge left a half-pixel gap.) */
++            const unsigned cnt = *(const uint16_t *)(sp + 9 * GX_SPS + 4 * l);
++            if (cnt > 1 && GX_SCALE > 1) {
++                if (dst[0] < -16 && (int)st[0] + dst[0] >= 0 && ((int)st[0] + dst[0]) % 16 == 0) {
++                    const int d = (16 * (int)cnt + dst[0] + (int)cnt - 2) / ((int)cnt - 1) + 2;
++                    if (d > 0 && -dst[0] > d) dst[0] = (int16_t)(dst[0] + d);
++                }
++                if (dst[1] < -16 && (int)st[1] + dst[1] >= 0 && ((int)st[1] + dst[1]) % 16 == 0) {
++                    const int d = (16 * (int)cnt + dst[1] + (int)cnt - 2) / ((int)cnt - 1) + 2;
++                    if (d > 0 && -dst[1] > d) dst[1] = (int16_t)(dst[1] + d);
++                }
++            }
++            st[0] += dst[0] > 0x400;
++            st[1] += dst[1] > 0x400;
++            if (dtline) st[1] += 1;
++        }
++    }
+     uint8_t *rec = (uint8_t *)p->rec;
+     if (gx_stats) {             /* render.gengis_stats: the span pixels rasterized (the counts: array 9's low halves) */
+         const uint16_t *cnt = (const uint16_t *)(sp + 9 * GX_SPS);
+-- 
+2.98.0
+
