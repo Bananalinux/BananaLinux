@@ -804,3 +804,9 @@ merges them in listed order and the OTG fragment overrides `# CONFIG_USB_GADGET 
 the generic DSI panel
 and joypad drivers (built in via `external.mk`), the input-polldev patch the joypad driver needs, its U-Boot
 patches, and the RK3568 BL31 it boots with. A newer ROCKNIX is one command and a diff.
+
+The OTG port (`usb_host0_xhci` on `usb2phy0_otg`; the DC port only charges) is dual-role: the PHY's ID pin makes it a
+host while a host cable or adapter is in, and an idle device otherwise, so its xHCI is not there to fail a suspend.
+Its 5 V is the RK817's `OTG_SWITCH`, on only as a host (`vbus-supply`, `linux-patches/5-mainline-rockchip-012`) and
+off in sleep. While it is on the RK817 can't charge from the DC port, and `013` keeps the 5 V from counting as a
+charger. The connector's CC pins have no driver: a cable or adapter that doesn't ground the ID pin does nothing.

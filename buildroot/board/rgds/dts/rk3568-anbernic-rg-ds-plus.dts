@@ -883,8 +883,9 @@
 			dcdc_boost: BOOST {
 				regulator-always-on;
 				regulator-boot-on;
-				regulator-max-microvolt = <5400000>;
-				regulator-min-microvolt = <4700000>;
+				/* the OTG port's 5V: the stock firmware's voltage (4.7V is below USB's minimum) */
+				regulator-max-microvolt = <5000000>;
+				regulator-min-microvolt = <5000000>;
 				regulator-name = "boost";
 				regulator-state-mem {
 					regulator-off-in-suspend;
@@ -1347,7 +1348,12 @@
 	status = "okay";
 };
 
+/*
+ * 5V on the OTG port only while it is a host (linux-patches/5-mainline-rockchip-012). Never always-on: while the
+ * switch is on, the RK817 takes its own output for its charger and doesn't charge from the DC port.
+ */
 &usb2phy0_otg {
+	vbus-supply = <&otg_switch>;
 	status = "okay";
 };
 

@@ -100,6 +100,8 @@ jobs:
         run: sudo sh system/tests/launchers-test.sh
       - name: Crash records (ramoops in both device trees, boot-log's copy of pstore against made-up files)
         run: sh system/tests/pstore-test.sh
+      - name: OTG port's role and 5V
+        run: sh system/tests/otg-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)
         run: sh system/tests/post-build-test.sh
       - name: Artifacts (the executable bits of what a build made, against made-up images and a 7-Zip stand-in)

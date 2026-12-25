@@ -1,0 +1,140 @@
+From: BananaOS <noreply@github.com>
+Subject: [PATCH] phy: rockchip: inno-usb2: drive an optional VBUS supply in
+ host mode
+
+On the RG DS and RG DS Plus the OTG port's 5V is the RK817's OTG_SWITCH.
+Rockchip's BSP turns it on from the PHY's set_mode through an extcon cable
+the charger driver listens to; mainline has neither half, so the switch had
+no user and a bus-powered device never got power (an RG DS Plus on 7.2.7:
+otg_switch "disabled", num_users 0, from its registration on).
+
+phy-supply doesn't fit: the PHY is powered in the idle device role too, and
+with the switch on the RK817 takes its own output for a charger. Take a
+vbus-supply on the otg-port, as the BSP's device trees name it, and switch
+it in set_mode, which dwc3 calls with the role it has just entered.
+
+The ID interrupts are edges, disabled over system sleep. Read the pin again
+in the state machine work phy_init() queues, or an adapter unplugged during
+sleep would leave the port a host, with its 5V on.
+
+---
+diff --git a/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml b/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
+index f50fc69..c1b6736 100644
+--- a/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
++++ b/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
+@@ -137,6 +137,11 @@ properties:
+           Phandle to a regulator that provides power to VBUS.
+           See ./phy-bindings.txt for details.
+ 
++      vbus-supply:
++        description:
++          Phandle to a regulator that powers VBUS only while the controller
++          is in host mode, for ports that are otherwise unpowered or sinks.
++
+     required:
+       - "#phy-cells"
+ 
+diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+index 7d8a533..18d06fa 100644
+--- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
++++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+@@ -22,6 +22,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/power_supply.h>
+ #include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
+ #include <linux/reset.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/usb/of.h>
+@@ -205,6 +206,8 @@ struct rockchip_usb2phy_cfg {
+  * @event_nb: hold event notification callback.
+  * @state: define OTG enumeration states before device reset.
+  * @mode: the dr_mode of the controller.
++ * @vbus: optional supply of the port's 5V, on while the controller is a host.
++ * @vbus_enabled: whether this driver holds @vbus enabled.
+  */
+ struct rockchip_usb2phy_port {
+ 	struct phy	*phy;
+@@ -224,6 +227,8 @@ struct rockchip_usb2phy_port {
+ 	struct notifier_block	event_nb;
+ 	enum usb_otg_state	state;
+ 	enum usb_dr_mode	mode;
++	struct regulator	*vbus;
++	bool			vbus_enabled;
+ };
+ 
+ /**
+@@ -662,11 +667,41 @@ static int rockchip_usb2phy_exit(struct phy *phy)
+ 	return 0;
+ }
+ 
++/*
++ * Drive the port's 5V only while the controller is a host. In device role the
++ * port may be the one an external supply powers.
++ */
++static int rockchip_usb2phy_set_mode(struct phy *phy, enum phy_mode mode,
++				     int submode)
++{
++	struct rockchip_usb2phy_port *rport = phy_get_drvdata(phy);
++	bool enable = mode == PHY_MODE_USB_HOST;
++	int ret;
++
++	if (!rport->vbus || rport->vbus_enabled == enable)
++		return 0;
++
++	if (enable)
++		ret = regulator_enable(rport->vbus);
++	else
++		ret = regulator_disable(rport->vbus);
++	if (ret) {
++		dev_err(&phy->dev, "failed to turn vbus %s: %d\n",
++			enable ? "on" : "off", ret);
++		return ret;
++	}
++
++	rport->vbus_enabled = enable;
++
++	return 0;
++}
++
+ static const struct phy_ops rockchip_usb2phy_ops = {
+ 	.init		= rockchip_usb2phy_init,
+ 	.exit		= rockchip_usb2phy_exit,
+ 	.power_on	= rockchip_usb2phy_power_on,
+ 	.power_off	= rockchip_usb2phy_power_off,
++	.set_mode	= rockchip_usb2phy_set_mode,
+ 	.owner		= THIS_MODULE,
+ };
+ 
+@@ -680,6 +715,15 @@ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
+ 	unsigned long delay;
+ 	bool vbus_attach, sch_work, notify_charger;
+ 
++	/*
++	 * The id interrupts are edges and system sleep loses them. phy_init()
++	 * queues this work on resume, so catch up with the pin here.
++	 */
++	if (!of_property_present(rphy->dev->of_node, "extcon"))
++		extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST,
++				      !property_enabled(rphy->grf,
++							&rport->port_cfg->utmi_id));
++
+ 	vbus_attach = property_enabled(rphy->grf,
+ 				       &rport->port_cfg->utmi_bvalid);
+ 
+@@ -1315,6 +1359,15 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
+ 		goto out;
+ 	}
+ 
++	rport->vbus = devm_of_regulator_get_optional(rphy->dev, child_np, "vbus");
++	if (IS_ERR(rport->vbus)) {
++		ret = PTR_ERR(rport->vbus);
++		rport->vbus = NULL;
++		if (ret != -ENODEV)
++			return dev_err_probe(rphy->dev, ret,
++					     "failed to get vbus supply\n");
++	}
++
+ 	INIT_DELAYED_WORK(&rport->chg_work, rockchip_chg_detect_work);
+ 	INIT_DELAYED_WORK(&rport->otg_sm_work, rockchip_usb2phy_otg_sm_work);
+ 
