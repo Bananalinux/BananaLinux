@@ -12,6 +12,7 @@
 
 #include "audio.h"
 #include "bf.h"
+#include "cpugov.h"
 #include "frontend.h"
 #include "input.h"
 #include "menu.h"
@@ -65,6 +66,8 @@ static int poll_ev(void* ctx, bmenu_ev* ev)
         next_service = t + 250;
         bf_commands_poll();
         frontend_paused();
+        bf_cpugov_ff_end();  // (the clock as in a pause, main.c: only the menu's own short boosts, each to its end)
+        bf_cpugov_tick();
     }
     if (close_req || bf_quitting()) {
         close_req = false;
@@ -122,7 +125,6 @@ static void quit(void* ctx) { (void)ctx; bf_quit(false); }
 static void quit_nosave(void* ctx) { (void)ctx; bf_quit(true); }
 static void restart(void* ctx) { (void)ctx; g_core.reset(); ra_reset(); }
 static void mlog(void* ctx, const char* line) { (void)ctx; bf_log("%s", line); }
-#include "cpugov.h"
 static void boost(void* ctx, int ms) { (void)ctx; bf_cpugov_boost(ms); }
 
 // the Hotkeys page, in BananaDS's words (the same lines, already translated); slot 1 is RetroArch's first slot

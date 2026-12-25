@@ -859,7 +859,8 @@ int main(int argc, char** argv)
         }
         bf_input_hotplug_tick();
         if (bf_menu_run_pending()) want_frame = true;  // (the menu took the flip events while it was open)
-        if (paused) { bf_cpugov_ff_end(); frontend_paused(); continue; }  // (no top clock while nothing runs)
+        // (no top clock while nothing runs: fast-forward's let go, and a save's boost ends when it is over)
+        if (paused) { bf_cpugov_ff_end(); bf_cpugov_tick(); frontend_paused(); continue; }
         if (ff) bf_cpugov_ff_begin();  // (back after a pause; nothing when it is still held)
         // owed frames a refresh couldn't hold (a core frame of 10-13 ms: two don't fit in one refresh): one is run
         // while the flip waits, its picture never shown, when it and the next refresh's frame both still fit before

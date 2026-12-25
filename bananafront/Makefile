@@ -68,11 +68,11 @@ build/host/test_audio_mute: tests/test_audio_mute.c tests/fake_alsa.c tests/fake
 		tests/test_audio_mute.c tests/fake_alsa.c src/audio.c src/util.c src/resample.c -lm -lpthread
 
 # the in-game menu's text with a Korean game name (BananaLinux #349); the fonts from BananaLinux's ui/assets/rnds/fonts
-# ($(BANANA_RNDS_FONTS), else a BananaLinux clone beside this one or the installed ones; skipped without them)
+# ($(BANANA_RNDS_FONTS), else this repository's, a BananaLinux clone's or the installed ones; skipped without them)
 build/host/test_menu_cjk: tests/test_menu_cjk.c src/menu.c src/lang.c src/*.h
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 $(WARN) $(MENU_WARN) -Isrc -o $@ tests/test_menu_cjk.c src/lang.c -lm -lpthread
-BANANA_RNDS_FONTS ?= $(firstword $(wildcard $(HOME)/BananaLinux/ui/assets/rnds/fonts) /usr/share/banana/rnds/fonts)
+BANANA_RNDS_FONTS ?= $(firstword $(wildcard ../ui/assets/rnds/fonts $(HOME)/BananaLinux/ui/assets/rnds/fonts) /usr/share/banana/rnds/fonts)
 
 # keyboards in input.c: the on-screen keyboard to a computer core's keyboard only (a pipe for the device)
 build/host/test_input: tests/test_input.c src/input.c src/util.c tests/stub_core.c src/*.h
@@ -106,7 +106,7 @@ test: build/host/test_menu_shader build/host/test_unit build/host/test_cpugov bu
 	./build/host/test_gpufloor
 	./build/host/test_audio_mute
 	ASAN_OPTIONS=detect_leaks=0 BANANA_RNDS_FONTS=$(BANANA_RNDS_FONTS) ./build/host/test_menu_cjk; r=$$?; [ $$r = 0 ] || [ $$r = 77 ]
-	tests/core-test.sh
+	BANANA_RNDS_FONTS=$(BANANA_RNDS_FONTS) tests/core-test.sh
 	tests/keyboard-test.sh; r=$$?; [ $$r = 0 ] || [ $$r = 77 ]
 
 # the shared companion code: the copies in src/third_party/bcomp follow ~/banana-emu/common/companion
