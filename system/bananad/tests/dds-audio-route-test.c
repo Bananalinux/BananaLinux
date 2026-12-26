@@ -67,6 +67,10 @@ int main(void)
 		fputs("DDS headphone route did not switch the default ALSA playback PCM\n", stderr);
 		return 1;
 	}
+	if (!contains(path, "# bananad: where sound plays now (headphones)")) {
+		fputs("DDS headphone route is logged as another place\n", stderr);
+		return 1;
+	}
 	char mixer[1024];
 	snprintf(mixer, sizeof mixer, "%s/mixer", tmp);
 	if (!contains(mixer, "4 HPHL|HPHR")) {
