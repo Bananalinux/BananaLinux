@@ -299,7 +299,14 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
 // "the screen" is the texture
 void glBindFramebuffer(GLenum target, GLuint fb)
 {
-	if (load()) gl.BindFramebuffer(target, !fb && cur ? cur->fb : fb);
+	if (load()) { gl.BindFramebuffer(target, !fb && cur ? cur->fb : fb); return; }
+	// a GL function missing: nothing is turned, but every bind still reaches the driver. Dropped, RetroArch's
+	// shader passes and a hardware-rendering core's own framebuffers were never bound, not only the turning
+	// (never this function itself: a library's own lookup can come back to the preloaded name)
+	static void (*real)(GLenum, GLuint);
+	if (!real) *(void**)&real = dlsym(RTLD_NEXT, "glBindFramebuffer");
+	if (!real || real == glBindFramebuffer) real = gl.BindFramebuffer;
+	if (real && real != glBindFramebuffer) real(target, fb);
 }
 void glBindFramebufferOES(GLenum target, GLuint fb) { glBindFramebuffer(target, fb); }
 
