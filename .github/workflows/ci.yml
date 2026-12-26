@@ -115,7 +115,7 @@ jobs:
       - name: The universal card (every package both handhelds' defconfigs turn on is in banana_universal_defconfig)
         run: sh system/tests/universal-defconfig-test.sh
       - name: Shell scripts parse
-        run: for f in system/rootfs/etc/init.d/* system/rootfs/usr/bin/* system/rootfs/usr/libexec/banana/* system/rootfs/etc/banana/sleep.d/* buildroot/board/rgds/*.sh tools/*.sh; do [ -f "$f" ] || continue; case "$(head -n 1 "$f")" in '#!'*python*) continue;; esac; sh -n "$f" || exit 1; done
+        run: for f in system/rootfs/etc/init.d/* system/rootfs/usr/bin/* system/rootfs/usr/libexec/banana/* system/rootfs/etc/banana/sleep.d/* buildroot/board/rgds/*.sh buildroot/board/rgdds/*.sh tools/*.sh; do [ -f "$f" ] || continue; case "$(head -n 1 "$f")" in '#!'*python*) continue;; esac; sh -n "$f" || exit 1; done
       # past parsing: what ShellCheck calls a warning or an error in the same scripts, read as dash (the nearest it
       # has to the image's busybox ash: local and -nt are fine there). Left out, the scripts' own idioms: word
       # splitting that is meant (SC2046), loop counters and variables for sourced files (SC2034), cd with no
@@ -126,7 +126,7 @@ jobs:
       - name: Shell scripts (ShellCheck's warnings)
         run: |
           shellcheck --version
-          for f in system/rootfs/etc/init.d/* system/rootfs/usr/bin/* system/rootfs/usr/libexec/banana/* system/rootfs/etc/banana/sleep.d/* buildroot/board/rgds/*.sh tools/*.sh; do
+          for f in system/rootfs/etc/init.d/* system/rootfs/usr/bin/* system/rootfs/usr/libexec/banana/* system/rootfs/etc/banana/sleep.d/* buildroot/board/rgds/*.sh buildroot/board/rgdds/*.sh tools/*.sh; do
             [ -f "$f" ] || continue
             case "$(head -n 1 "$f")" in '#!'*python*) continue;; esac
             echo "$f"
