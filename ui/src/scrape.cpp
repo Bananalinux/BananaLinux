@@ -1028,9 +1028,11 @@ int main(int argc, char** argv)
 			const std::string missKey = j.sys.id + "/" + j.rel;
 			// a source's cover for the game ("" none): each asked at most once a game (a miss remembered)
 			const bool twOk = !twilight.empty() && TWILIGHT.count(j.sys.id), igOk = igdb.ready() && IGDB_PLATFORM.count(j.sys.id);
+			bool twAsked = false;
 			auto askTwilight = [&]() -> std::string
 			{
-				if (!twOk) return "";
+				if (!twOk || twAsked) return "";
+				twAsked = true;
 				{ std::lock_guard<std::mutex> l(missMu); if (misses.count(missKey)) return ""; }
 				long code = 0;
 				std::string d = twilightArt(twilight, twilightKey, j.dir + "/" + j.rel, code);
