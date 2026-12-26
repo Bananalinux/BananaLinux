@@ -979,6 +979,20 @@ if [ -x "$HERE/banana-ui" ]; then
     printf 'wifi = on\n' >> "$FX/data/settings.conf"
     SL=$OUT/fake-sync.log; : > "$SL"
     export BANANA_RUN=$OUT/ui-run; rm -rf "$BANANA_RUN"; mkdir -p "$BANANA_RUN"
+    # hsend <log> <script>: the Home server page opened on its first row, then the script. Up from there goes round to
+    # the page's last rows, where rows of another kind of server once followed each page's own
+    hsend() {
+        BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
+            --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+            --roms "$FX/roms" --data "$FX/data" \
+            --script "home nds; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; $2; press b; press b" \
+            2> "$OUT/ui-$1.log" || bad "banana-ui (Home server, $1) exited $?"
+    }
+    # (not paired: Server and Check certificate are all its rows, so Up from Server is Check certificate and RIGHT turns
+    # it off; with seven more rows after them it was a Forget this server with nothing to forget)
+    hsend hs-end0 "press up; press right"
+    grep -q '^homesync_tls = off' "$FX/data/settings.conf" || bad "Home server, not paired: Check certificate isn't its last row"
+    sed -i '/^homesync_tls/d' "$FX/data/settings.conf"
     # Settings > Network (the fifth tile) > its last row (Home server) > Server, not paired: A asks which kind, Romhost
     # (DOWN, A) looks on the LAN, finds the stand-in's server and asks for its code (typed: 1, START); then Sync now
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
@@ -997,6 +1011,11 @@ if [ -x "$HERE/banana-ui" ]; then
     done
     cmp -s "$OUT/ui-hs-row-top.png" "$OUT/ui-hs-page-top.png" && bad "A on Home server didn't open its page"
     cmp -s "$OUT/ui-hs-paired-top.png" "$OUT/ui-hs-sync-top.png" && bad "Romhost paired: the page's rows weren't made for it (no Sync now under Server)"
+    # (Romhost's page ends Auto sync, Manage saves, Check certificate, Forget this server, each once: four Ups from
+    # Server are on Auto sync, and RIGHT takes it from Leaving a game to And on Wi-Fi)
+    hsend hs-end1 "press up; press up; press up; press up; press right"
+    grep -q '^homesync_auto = both' "$FX/data/settings.conf" || bad "Romhost paired: Auto sync isn't the fourth row from the page's end: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    sed -i 's/^homesync_auto = both$/homesync_auto = quit/' "$FX/data/settings.conf"
     # (no Romhost on the LAN, and RomM's address typed where Romhost's was asked for: RomM's pairing screen, its code
     # shown, and paired once it is approved)
     FXR=$OUT/fixture-rh; "$HERE/tests/fixture.sh" "$FXR" >/dev/null; printf 'wifi = on\n' >> "$FXR/data/settings.conf"; : > "$SL"
@@ -1072,7 +1091,7 @@ if [ -x "$HERE/banana-ui" ]; then
     # port and a folder: they go to their rows. START connects: the stand-in's RomM, then its code and QR code, approved
     # 2 s later; A then goes to Sync now on the paired page, with RomM's rows
     sed -i '/^homesync_auto/d; /^homesync_launch/d' "$FX/data/settings.conf"; printf 'homesync_auto = off\nhomesync_launch = off\n' >> "$FX/data/settings.conf"
-    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after"
+    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after; press up; press up; press up; press up; press up; press up; press up; press right"
     grep -q 'probe --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the form's address not asked as one URL: $(cat "$SL")"
     grep -q 'pair --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the device flow not started at the address checked: $(cat "$SL")"
     grep -q 'discover' "$SL" && bad "RomM: looked on the LAN for Romhost"
@@ -1110,6 +1129,10 @@ if [ -x "$HERE/banana-ui" ]; then
     rlog rename "home server: rename ok"
     for s in hs-namerow hs-renamed; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     grep -q '"backend": "romm"' "$FX/data/romsync.json" 2>/dev/null || bad "RomM: no pairing written"
+    # (RomM's page ends Save states, Manage saves, Systems, Device name, Save slot, Forget this server, each once and
+    # none of Romhost's after them: seven Ups from Sync now, by Server, are on Save states, and RIGHT turns it on)
+    grep -q '^homesync_states = on' "$FX/data/settings.conf" || bad "RomM paired: Save states isn't the sixth row from the page's end: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    sed -i 's/^homesync_states = on$/homesync_states = off/' "$FX/data/settings.conf"
     for s in hs-choose-romm hs-form0 hs-urlkeys hs-form hs-pair hs-paired-r hs-after; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     cmp -s "$OUT/ui-hs-form-bot.png" "$OUT/ui-hs-pair-bot.png" && bad "RomM: the pairing screen shows no QR code"
     cmp -s "$OUT/ui-hs-pair-top.png" "$OUT/ui-hs-paired-r-top.png" && bad "RomM: the approval not shown"
