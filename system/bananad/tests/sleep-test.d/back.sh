@@ -1,10 +1,10 @@
-# Back (BTN_Z) in a port and in PICO-8, sourced by sleep-test.sh: twice within half a second quits; once in PICO-8's
+# Back (BTN_Z; the RG DDS's is KEY_BACK) in a port and in PICO-8, sourced by sleep-test.sh: twice within half a second quits; once in PICO-8's
 # Splore, PICO-8 ended with /run/banana/pico8-back left (run-pico8 starts Splore again). Stand-in games: sleep under
 # the names bananad looks for (run-port, pico8_64), each in its own process group as the menu starts them.
-BTN_Z=309
+BTN_Z=309 KEY_BACK=158
 BK=/run/test/back; mkdir -p $BK
 cp "$(command -v sleep)" $BK/run-port; cp "$(command -v sleep)" $BK/pico8_64; cp "$(command -v sleep)" $BK/other
-back() { ev $EV_KEY $BTN_Z 1; ev $EV_KEY $BTN_Z 0; }
+back() { ev $EV_KEY ${1:-$BTN_Z} 1; ev $EV_KEY ${1:-$BTN_Z} 0; }
 game() { setsid $BK/$1 600 & GAME=$!; sleep 0.1; echo $GAME > /run/banana/game.pid; }
 gone() { for i in $(seq 30); do kill -0 $GAME 2>/dev/null || return 0; sleep 0.1; done; return 1; }
 done_game() { kill $GAME 2>/dev/null || true; wait $GAME 2>/dev/null || true; rm -f /run/banana/game.pid /run/banana/pico8-splore /run/banana/pico8-back; }
@@ -17,6 +17,14 @@ kill -0 $GAME 2>/dev/null && ok "once: the port plays on" || bad "once ended the
 back; back
 gone && ok "twice: the port quit" || bad "twice: the port still runs"
 grep -q 'back twice: the port quits' /data/banana/logs/sleep.log && ok "logged" || bad "not logged"
+done_game
+
+echo "back 1b. the RG DDS's Back (KEY_BACK): the same"
+game run-port
+back $KEY_BACK; sleep 1
+kill -0 $GAME 2>/dev/null && ok "once: the port plays on" || bad "once ended the port"
+back $KEY_BACK; back $KEY_BACK
+gone && ok "twice: the port quit" || bad "twice: the port still runs"
 done_game
 
 echo "back 2. a port: two presses a second apart aren't twice"
