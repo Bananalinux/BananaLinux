@@ -1568,7 +1568,8 @@ static void audio_route(void)
 	else
 		snprintf(cap, sizeof cap, "\"null\"");
 	const char *where = bt ? "Bluetooth headphones" : hold ? "nowhere: Bluetooth headphones being called back"
-		: eq ? "speakers, through the speaker EQ" : card_play == card_speaker ? "speakers" : headphones ? "headphones" : "the codec";
+		: eq ? "speakers, through the speaker EQ" : card_dds ? (headphones ? "headphones" : "speakers")
+		: card_play == card_speaker ? "speakers" : headphones ? "headphones" : "the codec";	/* (the RG DDS: one card for both, its PCM decides) */
 	char conf[768];
 	int n = snprintf(conf, sizeof conf,
 		"# bananad: where sound plays now (%s)\n"
