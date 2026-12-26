@@ -1040,6 +1040,478 @@
           "image": "share/twinana/twinana-tile.png"
         }
       }
+    },
+    {
+      "id": "easyrpg",
+      "name": "EasyRPG",
+      "tile": "EasyRPG",
+      "kind": "app",
+      "developer": "xboo1985",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261213T000000",
+      "accent": "#a07ad4",
+      "summary": "RPG Maker 2000/2003 with a Chinese-friendly picker and settings panel.",
+      "description": "Play RPG Maker 2000/2003 games (EasyRPG Player core) on the RG DS / RG DS Plus. The picker scans both cards with case-insensitive paths (the installer creates the lowercase roms/easyrpg folder), recognizing game folders, ZIP/LZH packs and .squashfs/.sqsh images; titles from RPG_RT.ini, including GBK titles, display correctly. D-pad selects, A launches, and Y opens the Chinese settings panel (language, screen scale, shader, volume and debug mode). Double-tap B, or holding Home for 0.8 seconds, exits the picker. The first launch asks for Chinese or English once and remembers the choice. During play, holding Select for about one second restarts the current game from its title screen; release before that to cancel and continue playing. Put your own games—folders containing RPG_RT.ldb, ZIP/LZH packs or squashfs images—in roms/easyrpg on either card; no games are bundled. Free software (GPL-3.0); the Store follows its releases.",
+      "icon": "apps/easyrpg/icon.png",
+      "screenshots": [
+        "apps/easyrpg/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "xboo1985/easyrpg-banana",
+        "tag_prefix": "v",
+        "asset": "EasyRPG-v{version}-BananaOS-aarch64.zip"
+      },
+      "package": {
+        "root": "apps/easyrpg",
+        "dest": "/storage/.config/rocknixds/easyrpg",
+        "check": "launch.sh",
+        "keep": [
+          "ui-lang.conf",
+          "menu-settings.conf"
+        ],
+        "executable": [
+          "launch.sh",
+          "easyrpg-picker.py",
+          "easyrpg-menu.py",
+          "langpick.py"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "easyrpg",
+        "folder": "/storage/.config/rocknixds/apps/easyrpg",
+        "entry": "EasyRPG.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "images/icon.png"
+        }
+      }
+    },
+    {
+      "id": "onsyuri",
+      "name": "ONScripter Yuri",
+      "tile": "ONScripter",
+      "kind": "app",
+      "developer": "Zhimiao",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261215T090000",
+      "accent": "#7AA2F7",
+      "summary": "ONScripter visual novel engine (onsyuri_libretro) integrated into the BananaOS shelf.",
+      "description": "Adds ONScripter visual novel support to BananaOS via the ONScripter-Yuri libretro core (onsyuri_libretro) with GBK Chinese buffer-overflow fixes. Installing from the Store copies the core into /data/retroarch/cores/ and registers an ONScripter shelf entry in /data/banana/systems.conf without touching the system partition. Put your visual novel folders (containing nscript.dat or 0.txt) in roms/ons/<game>/, restart the menu once, and launch games directly from the native ONScripter shelf using RetroArch.",
+      "icon": "apps/onsyuri/icon.png",
+      "screenshots": [
+        "apps/onsyuri/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.7.0"
+      },
+      "release": {
+        "github": "zjz1012/bananaos-ons",
+        "tag_prefix": "v",
+        "asset": "bananaos-ons-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "ons",
+        "dest": "/storage/.config/rocknixds/onsyuri",
+        "check": "onsyuri_libretro.so",
+        "executable": [
+          "launch.sh",
+          "install.sh",
+          "uninstall.sh",
+          "merge-systems.py"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)",
+        "post_install": "install.sh",
+        "pre_remove": "uninstall.sh"
+      },
+      "menu": {
+        "system": "onsyuri",
+        "folder": "/storage/.config/rocknixds/apps/onsyuri",
+        "entry": "ONScripter.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
+    },
+    {
+      "id": "bananadeck",
+      "name": "BananaDeck",
+      "tile": "BananaDeck",
+      "kind": "app",
+      "developer": "acggxx",
+      "genre": "Tool",
+      "players": "1",
+      "releasedate": "20261215T213000",
+      "accent": "#F3CEC9",
+      "summary": "A dual-screen PC dashboard: a pixel clock and QQ / WeChat / Discord messages on top, live PC stats below.",
+      "description": "BananaDeck turns an RG DS Plus or RG DS into a second screen for a Windows PC over the same Wi-Fi LAN. The top screen shows a large pixel clock and date with mirrored QQ, WeChat and Discord notifications (app badge, unread counts, newest first, Y clears); the bottom screen is a live dashboard with CPU total and per-core load, temperature, memory, GPU usage and temperature/VRAM, network throughput and system information. The PC agent is a single Windows executable (BananaDeck-PC.exe) included in the release, with no Python or pip needed; it announces itself on the LAN so the handheld connects automatically, with no account, router port forwarding or internet connection required. Connection and settings include a QR code to download the PC agent from the releases page. Three themes cycle from SELECT or the on-screen Theme button and are saved across restarts: Coral Pink, Metallic Blue and an EVA-inspired black theme with amber text. The UI follows the system language (Chinese or English). While BananaDeck runs the volume keys adjust both screens' brightness and save it to BananaOS, returning to volume control on exit. Without a PC the top screen keeps working as an offline clock.",
+      "icon": "apps/bananadeck/icon.png",
+      "screenshots": [
+        "apps/bananadeck/screen-top.png",
+        "apps/bananadeck/screen-bottom.png",
+        "apps/bananadeck/screen-connect.png"
+      ],
+      "devices": [
+        "rgds-plus",
+        "rgds"
+      ],
+      "release": {
+        "github": "acggxx/BananaDeck",
+        "tag_prefix": "v",
+        "asset": "BananaDeck-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "BananaDeck",
+        "dest": "/storage/.config/rocknixds/bananadeck",
+        "check": "bin/bananadeck",
+        "keep": [
+          "theme.txt",
+          "token.txt",
+          "host.txt"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/bananadeck"
+        ],
+        "version_file": "VERSION",
+        "version_match": "^([0-9]+(?:\\.[0-9]+)*)"
+      },
+      "menu": {
+        "system": "bananadeck",
+        "folder": "/storage/.config/rocknixds/apps/bananadeck",
+        "entry": "BananaDeck.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
+      "id": "cmp",
+      "name": "CMP",
+      "tile": "CMP",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#0A84FF",
+      "summary": "Play local videos and music with a touch remote, album covers and synced lyrics.",
+      "description": "CMP shows the movie or album on the top screen and puts playback controls on the lower one. Browse with the D-pad and press A to choose, or tap the screen. Resume videos and music separately. Pick an audio or subtitle track, adjust subtitle timing and skip an opening chapter. Browse album covers while a track plays and follow lyrics from matching LRC files. Screen off switches off the lower backlight until you touch it. Add files to Music and Videos on the data card. CMP also reads roms/music and roms/mplayer. Playback uses software decoding, so demanding videos may stutter.",
+      "icon": "apps/cmp/icon.png",
+      "screenshots": [
+        "apps/cmp/brand.png",
+        "apps/cmp/remote.png",
+        "apps/cmp/flow.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/cmp",
+        "tag_prefix": "banana-v",
+        "asset": "CMP-BananaOS-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "cmp",
+        "dest": "/storage/.config/rocknixds/cmp",
+        "check": "cmp",
+        "executable": [
+          "launch.sh",
+          "cmp",
+          "lib/ld-linux-aarch64.so.1"
+        ],
+        "version_file": "VERSION"
+      },
+      "menu": {
+        "system": "cmp",
+        "folder": "/storage/.config/rocknixds/apps/cmp",
+        "entry": "CMP.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
+      "id": "rgdsssh",
+      "name": "RG DS SSH",
+      "tile": "RG DS SSH",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Tool",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#5CE6BD",
+      "summary": "An SSH terminal on the top screen with a touch keyboard below.",
+      "description": "Connect to a computer or server over SSH. Enter user@host or user@host:port, check the server fingerprint and sign in. The top screen shows an 80-column terminal with 500 lines of history. The lower screen has a touch keyboard with Ctrl, Alt, Esc, Tab and arrow keys. Quick connect remembers the last ten destinations on the card. Passwords are never saved. Trusted host keys last until the handheld restarts. The handheld’s SSH server can stay off.",
+      "icon": "apps/rgdsssh/icon.png",
+      "screenshots": [
+        "apps/rgdsssh/screen-top.png",
+        "apps/rgdsssh/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/rgdsssh",
+        "tag_prefix": "v",
+        "asset": "rgdsssh-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "rgdsssh",
+        "dest": "/storage/.config/rocknixds/rgdsssh",
+        "check": "bin/rgdsssh",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/rgdsssh",
+          "bin/dbclient"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "rgdsssh",
+        "folder": "/storage/.config/rocknixds/apps/rgdsssh",
+        "entry": "RG DS SSH.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
+      "id": "rgdsmoon",
+      "name": "Moonlight",
+      "tile": "Moonlight",
+      "kind": "app",
+      "developer": "cobanov",
+      "genre": "Game streaming",
+      "players": "1",
+      "releasedate": "20261218T000000",
+      "accent": "#86D6FF",
+      "summary": "Stream games from a Sunshine PC and use the lower screen as a trackpad.",
+      "description": "Pair a PC running Sunshine on your local network, then launch or resume a game from your saved library. Stream at native resolution with H.264 video and stereo audio. Auto targets 60 FPS on RG DS Plus and 30 FPS on RG DS. Choose a different frame rate or bitrate for each PC. Use the lower screen as a trackpad, type on the keyboard or open Tools for zoom and stream statistics. Disconnect leaves the app running on the PC. The Store keeps pairings and profiles on the card.",
+      "icon": "apps/rgdsmoon/icon.png",
+      "screenshots": [
+        "apps/rgdsmoon/screen-top.png",
+        "apps/rgdsmoon/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/rgdsmoon",
+        "tag_prefix": "v",
+        "asset": "rgdsmoon-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "rgdsmoon",
+        "dest": "/storage/.config/rocknixds/rgdsmoon",
+        "check": "moon",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "moon"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "rgdsmoon",
+        "folder": "/storage/.config/rocknixds/apps/rgdsmoon",
+        "entry": "Moonlight.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
+      "id": "tougepocket",
+      "name": "TOUGE Pocket",
+      "tile": "TOUGE Pocket",
+      "kind": "game",
+      "developer": "VUME Studio",
+      "genre": "Racing",
+      "players": "1",
+      "releasedate": "20261219T000000",
+      "accent": "#19DCCD",
+      "summary": "Drift down three mountain roads and race your ghost on two screens.",
+      "description": "Choose Drive to preview Time Attack, Drift or Skidpad. Pick your car and paint, then race on Night Pass, Cedar Ridge or East Hairpin. Skidpad takes you straight to free practice. Follow the car on the top screen and tap the map below to see the next bends. Earn credits to unlock cars and paint in the garage. Hold A to accelerate, B to brake, R1 for the handbrake and R2 for nitrous. Press Y to recover and START to pause. The Store keeps your garage, records and ghosts on the card.",
+      "icon": "apps/tougepocket/icon.png",
+      "screenshots": [
+        "apps/tougepocket/screen-top.png",
+        "apps/tougepocket/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "cobanov/touge-pocket",
+        "tag_prefix": "v",
+        "asset": "tougepocket-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "tougepocket",
+        "dest": "/storage/.config/rocknixds/tougepocket",
+        "check": "touge",
+        "keep": [
+          "data"
+        ],
+        "executable": [
+          "launch.sh",
+          "touge"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "tougepocket",
+        "folder": "/storage/.config/rocknixds/apps/tougepocket",
+        "entry": "TOUGE Pocket.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon.png"
+        }
+      }
+    },
+    {
+      "id": "bananachat",
+      "name": "BananaChat",
+      "tile": "BananaChat",
+      "kind": "app",
+      "developer": "ExhumedRedBeard",
+      "genre": "Multiplayer",
+      "players": "1-16",
+      "releasedate": "20261218T000000",
+      "accent": "#2B8AE8",
+      "summary": "PictoChat-style dual-screen drawing and messaging over local Wi-Fi or Direct Link.",
+      "description": "An offline dual-screen PictoChat-inspired drawing and local wireless messaging app for BananaOS. The top screen shows the live scrolling message feed and room status; the bottom screen has a 512x176 1-bit drawing canvas (Pen, Eraser, S/M/L brush sizes, Copy to remix messages, Clear with Undo) and a compact 5-row on-screen keyboard with retro stamps. Up to 16 handhelds can join Rooms A-D on the same Wi-Fi network or phone hotspot with serverless peer-to-peer sync and automatic history catch-up, or use built-in Direct Link (SoftAP/IBSS) when no router is nearby — 100% local with no internet required. Profiles and logs stay in bananachat/ on the card and survive updates and removal. Made by ExhumedRedBeard (free software, MIT); the Store follows its releases.",
+      "icon": "apps/bananachat/icon.png",
+      "screenshots": [
+        "apps/bananachat/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "ajme1215/BananaChat",
+        "tag_prefix": "v",
+        "asset": "bananachat-bananaos.zip"
+      },
+      "package": {
+        "root": "bananachat",
+        "dest": "/storage/.config/rocknixds/bananachat",
+        "check": "bananachat",
+        "keep": [
+          "data",
+          "profile.ini",
+          "run.log"
+        ],
+        "executable": [
+          "launch.sh",
+          "bananachat"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+\\.[0-9]+\\.[0-9]+)"
+      },
+      "menu": {
+        "system": "bananachat",
+        "folder": "/storage/.config/rocknixds/apps/bananachat",
+        "entry": "BananaChat.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "tile.png"
+        }
+      }
+    },
+    {
+      "id": "bananos-pc98",
+      "name": "BananOS-PC98",
+      "tile": "BananOS-PC98",
+      "kind": "app",
+      "developer": "zjz1012",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261223T013000",
+      "accent": "#c8503c",
+      "summary": "PC-98 emulator with a touch keyboard and trackpad on the lower screen.",
+      "description": "Play NEC PC-9801 games on the top screen and use the lower screen as a keyboard and trackpad. Put your own disk images in /data/roms/pc98/ and open the app to choose a game. The installer adds a PC-98 shelf if you do not already have one. F + R saves a state, F + L loads it and F + Start quits. Based on Kairo98 with an HLE BIOS. No games or system ROMs included.",
+      "icon": "apps/bananos-pc98/icon.png",
+      "screenshots": [
+        "apps/bananos-pc98/screen-device.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "zjz1012/bananos-pc98",
+        "tag_prefix": "v",
+        "asset": "bananos-pc98-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "bananos-pc98",
+        "dest": "/storage/.config/rocknixds/bananos-pc98",
+        "check": "bin/kairo98",
+        "keep": [
+          "kairo98.conf",
+          "firmware",
+          "home",
+          "states"
+        ],
+        "executable": [
+          "launch.sh",
+          "install.sh",
+          "store-remove.sh",
+          "bin/kairo98"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+(?:[.][0-9]+)*)",
+        "post_install": "install.sh",
+        "pre_remove": "store-remove.sh"
+      },
+      "menu": {
+        "system": "bananaspc98",
+        "folder": "/storage/.config/rocknixds/apps/bananaspc98",
+        "entry": "BananOS-PC98.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
     }
   ]
 }
