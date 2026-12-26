@@ -1468,10 +1468,13 @@ static int bt_audio_read(void)
 	return bt_mac[0] != 0;
 }
 
+static const char *test_cards;	/* BANANAD_TEST_CARDS: a file in the place of /proc/asound/cards */
+
 /* the cards by what they are, from /proc/asound/cards (" 0 [rk817hp ]: simple-card - rk817_hp") */
 static void audio_find_cards(void)
 {
-	FILE *f = fopen("/proc/asound/cards", "r");
+	const char *cards = test_cards ? test_cards : "/proc/asound/cards";
+	FILE *f = fopen(cards, "r");
 	if (!f) return;
 	char ln[256];
 	while (fgets(ln, sizeof ln, f)) {
@@ -1487,7 +1490,7 @@ static void audio_find_cards(void)
 	fclose(f);
 	/* a card that isn't the rk817 or the aw88166 (a USB sound card alone): the first one; none at all stays -1 */
 	if (card_codec < 0 && card_speaker < 0) {
-		FILE *g = fopen("/proc/asound/cards", "r");
+		FILE *g = fopen(cards, "r");
 		char ln[256];
 		int n;
 		while (g && fgets(ln, sizeof ln, g)) if (sscanf(ln, " %d [", &n) == 1) { card_codec = n; break; }
@@ -2545,6 +2548,7 @@ int main(int argc, char **argv)
 	openlog("bananad", LOG_PID, LOG_DAEMON);
 	test_lid = getenv("BANANAD_TEST_LID");
 	test_keys = getenv("BANANAD_TEST_KEYS");
+	test_cards = getenv("BANANAD_TEST_CARDS");
 	load_conf("/etc/banana/bananad.conf");
 	load_conf("/data/banana/bananad.conf");
 	load_timezone();
@@ -2633,6 +2637,9 @@ int main(int argc, char **argv)
 		if (power_down && wait > 0.1) wait = 0.1;
 		if (recst.on && sel_down && !sel_marked && wait > 0.1) wait = 0.1;	/* (Select held: the marker at 2 s) */
 		if (sound_child > 0 && wait > 0.05) wait = 0.05;	/* the sound's setup running: its end looked for (the first second or so) */
+		/* no sound card yet: looked for again every 5 s (without this, only when something else woke the loop: up to a
+		 * minute without sound on the RG DDS, whose DSP can register its card late) */
+		else if (sound_retry_at > 0) { double d = sound_retry_at - tnow; if (d < wait) wait = d > 0 ? d : 0; }
 		if (lid_sleep_at > 0) { double d = lid_sleep_at - tnow; if (d < wait) wait = d > 0 ? d : 0; }
 		if (menu_sleep_at > 0) { double d = menu_sleep_at - tnow; if (d < wait) wait = d > 0 ? d : 0; }
 		if (pt_due >= 0 && pt_due < wait) wait = pt_due;	/* Parental controls: a game's time counted, its warnings, its end */
