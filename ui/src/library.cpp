@@ -269,6 +269,30 @@ namespace banana
 		return ext == "nds" || ((ext == "zip" || ext == "7z") && system == "nds");
 	}
 
+	// A Pocket Native game's own icon: the 3DS HOME Menu's (48x48), which its kit writes since 0.7.0 to
+	// games/<title id>/icon.png, beside the launcher or in the "Pocket Native" folder there where only the launchers were
+	// moved up. "" for a launcher that names no game (Download Play) or a game without the picture (an older kit)
+	static std::string kitIcon(const std::string& launcher)
+	{
+		char buf[1024];
+		size_t n = 0;
+		if (FILE* f = fopen(launcher.c_str(), "r")) { n = fread(buf, 1, sizeof buf, f); fclose(f); }
+		const std::string text(buf, n), run = "engine/run\" ";
+		size_t at = text.rfind(run);	// (the last one: the line before it looks for the same file)
+		if (at == std::string::npos) return "";
+		std::string id = text.substr(at + run.size(), 16);
+		if (id.size() != 16 || id.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) return "";
+		std::string dir = launcher.substr(0, launcher.find_last_of('/'));
+		for (const char* in : { "", "/Pocket Native" })
+			if (std::string icon = dir + in + "/games/" + id + "/icon.png"; exists(icon)) return icon;
+		return "";
+	}
+	// the icon a game brings along: a DS ROM's, a Pocket Native game's. "" without one
+	static std::string ownIcon(const std::string& dataDir, const Game& g, const std::string& system)
+	{
+		return isDsRom(g.path, system) ? romIconCover(dataDir, g.path) : g.icon;
+	}
+
 	// a system's folder: under the card's roms, or an absolute path (an app shipped with the system, whose one entry
 	// is in /usr/share/banana/apps/<id>)
 	static std::string folderPath(const std::string& romRoot, const std::string& folder)
@@ -823,6 +847,7 @@ namespace banana
 						if (g.box.empty()) g.box = g.toolIcon;
 						if (g.marquee.empty()) g.marquee = g.toolIcon;
 					}
+					if (def.id == "3ds") g.icon = kitIcon(g.path);
 					if (g.cart.empty()) g.cart = media.find(dir, "cart", stem);
 					if (g.label.empty()) g.label = media.find(dir, "label", stem);
 					// a source picked for a screen (the game's, its system's, all games'): its cover from
@@ -1273,13 +1298,13 @@ namespace banana
 			r.resumeEyebrow = g.last > 0 ? "Last played" : "Not played yet";
 			r.resumeTitle = g.title;
 			r.resumeBox = g.box; r.resumeCart = g.cart; r.resumeLabel = g.label;
-			if (g.box.empty() && g.cart.empty() && g.label.empty() && isDsRom(g.path, s.def.id))
-				r.resumeLabel = romIconCover(dataDir, g.path);	// the game's own icon on the chip's cartridge
-			else if (dsCartIcons && isDsRom(g.path, s.def.id))
+			if (g.box.empty() && g.cart.empty() && g.label.empty())
+				r.resumeLabel = ownIcon(dataDir, g, s.def.id);	// the game's own icon on the chip's cartridge
+			else if (dsCartIcons)
 			{
 				// DS cartridges: Game icon, as the reel has it (#107): over the label art and the card's scan, the box
 				// kept for an icon that doesn't decode ("" without an icon: the art, as before)
-				std::string ic = romIconCover(dataDir, g.path);
+				std::string ic = ownIcon(dataDir, g, s.def.id);
 				if (!ic.empty()) { r.resumeLabel = ic; r.resumeCart.clear(); }
 			}
 		}
@@ -1308,8 +1333,9 @@ namespace banana
 		if (g.topPicked || g.bottomPicked) r.bottomBox = g.boxBottom;
 		r.bottomPicked = g.bottomPicked;
 		const std::string& bottomBox = g.topPicked || g.bottomPicked ? g.boxBottom : g.box;
-		if (r.box.empty() && isDsRom(g.path, systemOf(i).id)) r.box = romIconCover(dataDir, g.path);	// its own icon
-		r.marquee = isDsRom(g.path, systemOf(i).id) ? romIconCover(dataDir, g.path) : g.marquee;	// (a DS game: its icon)
+		const std::string own = ownIcon(dataDir, g, systemOf(i).id);
+		if (r.box.empty()) r.box = own;
+		r.marquee = own.empty() && !isDsRom(g.path, systemOf(i).id) ? g.marquee : own;	// (a DS or 3DS game: its icon)
 		std::string ext = lower(g.path.substr(g.path.rfind('.') + 1));
 		// the DS ROM's own icon on the cartridge: when there is no art (from inside a .zip too), or on every one when the
 		// owner picked the icons (DS cartridges: Game icon). Never over a source picked for the bottom screen
@@ -1318,6 +1344,8 @@ namespace banana
 			if (dsCartIcons || bottomBox.empty()) r.rom = g.path;
 			if (dsCartIcons) r.cartArt = romIconCover(dataDir, g.path);	// ("" without an icon: the art, as before)
 		}
+		// (a Pocket Native game's is a picture: it goes where a source picked for the bottom screen does)
+		else if (dsCartIcons && !g.icon.empty() && !g.bottomPicked) { r.bottomBox = g.icon; r.bottomPicked = true; }
 		r.icon = themedIcon(systemOf(i).id, lookOf(systemOf(i).id).icon);
 		r.accent = accentOf(systemOf(i));
 		if (!g.toolIcon.empty()) { r.tool = true; r.icon = g.toolIcon; }

@@ -38,6 +38,7 @@ namespace banana
 		bool topPicked = false, bottomPicked = false;	// a source's cover found for that screen (boxart_pick.h)
 		std::string marquee;	// the game's logo (media/marquee, gamelist.xml's <marquee>)
 		std::string toolIcon;	// a tool among the games (PICO-8's Splore), not a game: its icon, shown as an app's
+		std::string icon;		// a Pocket Native game's own icon (kitIcon): what a DS ROM's icon is to a DS game
 		int plays = 0;
 		long seconds = 0;
 		time_t last = 0;
@@ -185,7 +186,7 @@ namespace banana
 		double playLeftAt = -1e9;
 		long playLeftSeen = -1;
 		// Settings > Look & sound > Theme options > Game pictures: "box" (the scraped box art, the game's own icon without one) or
-		// "icon" (the DS game's own icon on every cartridge, as the DSi menu shows it)
+		// "icon" (the DS or 3DS game's own icon on every cartridge, as the DSi menu shows it)
 		bool dsCartIcons = false;
 
 	private:

@@ -59,5 +59,6 @@ ui/tests/nds-romfile-test
 /ui/tests/pico8-art-test
 /ui/tests/arcade-tile-test
 /ui/tests/portmaster-art-test
+/ui/tests/kit-icon-test
 /ui/tests/sound-reload-test
 /ui/rc-obj/
