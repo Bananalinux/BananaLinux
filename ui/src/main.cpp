@@ -914,7 +914,7 @@ struct EventNotice
 		return came;
 	}
 };
-// The home-server game sync has its own end-of-game notice.
+// The home server sync after a game (gamesync::syncAfterGame, in the background): what it did, said in the banner at
 // the top as Files' and Bshare's news are, so leaving a game says whether its save reached the server. banana-sync
 // writes its lines to a file of this game end's own, <run>/gameend-<ms>.status ("running ..." then "done <games>
 // <removed> <up> <down> <conflicts> <errors>|<first error or note>"), so an earlier game's sync still going, which
@@ -929,10 +929,12 @@ struct GameEndNotice
 	uint32_t accent = 0x6ad07a;
 	double until = 0, from = 0, lookedAt = -1e9;
 	bool watching = false, running = false, quiet = false;
+	bool romm = false;	// the server is a RomM: Manage saves is on its Save sync page, Romhost's on the Home server page
 	bool showing(double now) const { return until > now; }
 	bool hide(double now) { bool was = showing(now); until = 0; if (running) quiet = true; return was; }
-	void arm(const std::string& runDir, const std::string& name, double now)
+	void arm(const std::string& runDir, const std::string& name, double now, bool rommServer)
 	{
+		romm = rommServer;
 		run = runDir;
 		file = run + "/gameend-" + std::to_string((long long)now) + ".status";
 		unlink(file.c_str());
@@ -1027,6 +1029,9 @@ struct GameEndNotice
 			// (sync.cpp's line for a game whose saves stay on this handheld: nothing to say)
 			if (rest == "its saves stay on this handheld") { bool was = showing(now); until = 0; return was; }	// ("Syncing the save" taken down if it was up)
 			if (er) show("Save not synced", about, 2, 0xffb340, 4000);
+			// (where Manage saves is for the server paired, each a whole line, so a translation has the sentence entire:
+			// RomM's is on Save sync, and Romhost's line sent a RomM's owner to a page with no such row)
+			else if (cf && romm) show("Save conflict", game + ": settle it in Settings > Network > Home server > Save sync > Manage saves.", 3, 0xffb340, 5000);
 			else if (cf) show("Save conflict", game + ": settle it in Settings > Network > Home server > Manage saves.", 3, 0xffb340, 5000);
 			// (a note beside it, a state kept in the vault or a save held back: said, with "!" rather than the tick)
 			else show(up || dn ? "Save synced" : "Save up to date", about, why.empty() ? 1 : 3, why.empty() ? 0x6fdc87 : 0xffb340, why.empty() ? 3000 : 4000);
@@ -1338,6 +1343,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 	// the sync before a game as on the device, with its files under the output prefix and Wi-Fi as "wifi" says; its two
 	// settings read from the card at each game, as the device's are (a pairing turns Auto sync on)
 	auto homesync = [&](const char* key) { return getConfValue(o.data + "/settings.conf", key, "off"); };
+	// (Auto sync, off for a RomM whose saves aren't synced: Save sync's Sync saves)
+	auto homesyncAuto = [&] { return gamesync::autoFor(homesync("homesync_auto"), getConfValue(o.data + "/settings.conf", "homesync_saves", "on"), o.data + "/romsync.json"); };
 	gamesync::Wait gate;
 	gamesync::WifiFacts testWifi;
 	const std::string testRun = o.headless + "run";
@@ -1485,9 +1492,9 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				lastLaunch = -1;
 			}
 			if (gamesync::gamePlayed(gateSys, gateRom)) logf("game end: nds-saves told");
-			if (gamesync::syncsAfterGame(homesync("homesync_auto")) && !gamesync::shutdownAtGameEnd(o.data, testRun))
+			if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, testRun))
 			{
-				gameEnd.arm(testRun, gameTitle(lib, gateRom), now);
+				gameEnd.arm(testRun, gameTitle(lib, gateRom), now, gamesync::isRomm(o.data + "/romsync.json"));
 				if (gamesync::syncAfterGame(gamesync::syncTool(), gateRom, testRun, gameEnd.file)) logf("game end: home server sync started");
 				else gameEnd.watching = false;
 			}
@@ -2174,7 +2181,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				}
 				if (!decided) pickRun(sd, rom);	// (the system's pick, if it has one, as a launch runs it: logged)
 				gateRom = lib.gameAt(g).path; gateSys = lib.systemOf(g).id;
-				if (gamesync::wanted(homesync("homesync_auto"), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, gateRom, testRun + "/resume-once", gamesync::sd2Roms(testRun)))
+				if (gamesync::wanted(homesyncAuto(), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, gateRom, testRun + "/resume-once", gamesync::sd2Roms(testRun)))
 					gate.begin(gamesync::syncTool(), gateRom, testRun, now);
 				unlink((testRun + "/resume-once").c_str());	// (its launcher's to remove)
 				gamePlays();
@@ -2804,6 +2811,8 @@ int main(int argc, char** argv)
 	// the home server's Auto sync and Sync before playing, read from the card at each game: a pairing turns Auto sync on
 	// without the settings above being read again
 	auto homesync = [&](const char* key) { return getConfValue(o.data + "/settings.conf", key, "off"); };
+	// (Auto sync, off for a RomM whose saves aren't synced: Save sync's Sync saves)
+	auto homesyncAuto = [&] { return gamesync::autoFor(homesync("homesync_auto"), getConfValue(o.data + "/settings.conf", "homesync_saves", "on"), o.data + "/romsync.json"); };
 	if (!o.theme.empty()) settings["theme"] = "file:" + o.theme;	// --theme: the theme being made (headless render)
 	// the menu's language (Settings > System > Language): every text laid out goes through its translations; the lines
 	// with none stay English and are listed in /run/banana/lang-missing.txt (for the translator's next round)
@@ -3107,12 +3116,11 @@ int main(int argc, char** argv)
 		if (access("/run/banana/recording", F_OK) == 0)
 			be.fill(std::round(disp.width() - 16 * scale), std::round(6 * scale), std::round(6 * scale), std::round(6 * scale), rnds::Color::hex(0xff3b30));
 		if (!settingsView.isOpen()) drawTimeLeft(lib, *ui, settingsView);	// (under the notices)
-		if (drawNotice(t)) {}
+		// one thing at the top at a time: the wait before a game, else a notice, else the sync after a game, else the
+		// rest. As separate statements a notice was drawn twice, and the level, a popup or the toast over it
 		std::string gl1, gl2;
 		if (gate.text(gl1, gl2)) settingsView.popup(gl1, gl2);
-		else if (low.showing(t)) settingsView.notice(low.title, low.body, low.percent);
-		else if (bsNotice.showing(t)) settingsView.banner(bsNotice.title, bsNotice.body, bsNotice.sign, bsNotice.accent);
-		else if (fetchNotice.showing(t)) settingsView.banner(fetchNotice.title, fetchNotice.body, fetchNotice.sign, fetchNotice.accent);
+		else if (drawNotice(t)) {}
 		else if (gameEnd.showing(t)) settingsView.banner(gameEnd.title, gameEnd.body, gameEnd.sign, gameEnd.accent);
 		else if (osdUntil > t) settingsView.level(osdLabel, osdPercent);
 		else if (int k = looking())
@@ -3232,8 +3240,8 @@ int main(int argc, char** argv)
 		if (ev.type == InputEvent::PRESS || ev.type == InputEvent::TOUCH_DOWN)
 		{
 			double t = nowMs();
-			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t);	// (all hidden, whichever showed)
-			if (lowWas || bsWas || fetchWas || eventWas) dirty = true;
+			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t), endWas = gameEnd.hide(t);	// (all hidden, whichever showed)
+			if (lowWas || bsWas || fetchWas || eventWas || endWas) dirty = true;
 		}
 		// the sync before a game: the menu is waiting, not listening. B plays now, a press ends a notice, and a question
 		// takes A, X and B
@@ -4069,9 +4077,9 @@ int main(int argc, char** argv)
 		// over the saves)
 		// (not when the game's end is a shutdown, bananad's own or Power off after sleeping: the handheld turns off
 		// now, which would cut the sync; the game's next start sends the save)
-		if (gamesync::syncsAfterGame(homesync("homesync_auto")) && !gamesync::shutdownAtGameEnd(o.data, "/run/banana"))
+		if (gamesync::syncsAfterGame(homesyncAuto()) && !gamesync::shutdownAtGameEnd(o.data, "/run/banana"))
 		{
-			gameEnd.arm("/run/banana", gameTitle(lib, rom), nowMs());
+			gameEnd.arm("/run/banana", gameTitle(lib, rom), nowMs(), gamesync::isRomm(o.data + "/romsync.json"));
 			if (gamesync::syncAfterGame(gamesync::syncTool(), rom, "/run/banana", gameEnd.file)) logf("game end: home server sync started");
 			else gameEnd.watching = false;
 		}
@@ -4229,7 +4237,7 @@ int main(int argc, char** argv)
 			// the game's save first, while the menu still has the panels (the game waits, the menu goes on drawing)
 			gateGame = g;
 			const std::string& path = lib.gameAt(g).path;
-			if (gamesync::wanted(homesync("homesync_auto"), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, path, "/run/banana/resume-once", gamesync::sd2Roms("/run/banana")))
+			if (gamesync::wanted(homesyncAuto(), homesync("homesync_launch"), o.data + "/romsync.json", o.roms, path, "/run/banana/resume-once", gamesync::sd2Roms("/run/banana")))
 			{
 				rep.key = Key::NONE;
 				gate.begin(gamesync::syncTool(), path, "/run/banana", nowMs());
@@ -4312,7 +4320,6 @@ int main(int argc, char** argv)
 		}
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; sound.play("notify"); }
 		if (events.check(now)) { logf("notice: %s", events.title.c_str()); recordEvent("notice", "%s", events.title.c_str()); dirty = true; sound.play("notify"); }
-		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; }
 		if (gameEnd.check(now)) { logf("notice: %s: %s", gameEnd.title.c_str(), gameEnd.body.c_str()); dirty = true; }
 		if (fetchDone)
 		{

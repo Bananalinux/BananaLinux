@@ -298,6 +298,16 @@ printf 'begin\trec.1\tinstall\tsaves/gba/Blank Card (USA).srm\t%s\t\t\t\t%s\t202
     "$(md5sum < "$OUT/blank-ff.srm" | cut -c1-32)" >> "$C/banana/logs/sync/journal.log"; bs
 grep -q 'journal: unchanged saves/gba/Blank Card (USA).srm' "$OUT/bs.log" || bad "an open operation not recovered at the start: $(cat "$OUT/bs.log")"
 grep -q '^end	rec\.1	recovered unchanged	' "$C/banana/logs/sync/journal.log" || bad "the recovered operation not closed in the journal"
+# (and with Sync saves off, when no run comes to the saves: a sync asked for still closes it, from the card alone,
+# the server here one that doesn't answer, which ends the run at its first question)
+printf 'begin\trec.2\tinstall\tsaves/gba/Blank Card (USA).srm\t%s\t\t\t\t%s\t20260101T000000Z\n' "$(md5sum < "$S/Blank Card (USA).srm" | cut -c1-32)" \
+    "$(md5sum < "$OUT/blank-ff.srm" | cut -c1-32)" >> "$C/banana/logs/sync/journal.log"
+echo 'homesync_saves = off' >> "$C/banana/settings.conf"
+sed "s#$U3#http://127.0.0.1:9#" "$C/banana/romsync.json" > "$OUT/bs-off.json"
+"$BIN" --root "$C" --conf "$OUT/bs-off.json" --run "$C/run" --status "$C/run/sync.status" sync > "$OUT/bs-off.log" 2>&1
+grep -q 'journal: unchanged saves/gba/Blank Card (USA).srm' "$OUT/bs-off.log" && grep -q '^end	rec\.2	recovered unchanged	' "$C/banana/logs/sync/journal.log" ||
+    bad "Sync saves off: an open operation not recovered by a sync asked for: $(cat "$OUT/bs-off.log")"
+sed -i '/^homesync_saves = off$/d' "$C/banana/settings.conf"
 # killed in the middle of a download: the save as it was, no operation left open; the next run takes it, the old one
 # kept, so every version is still somewhere
 head -c 8192 /dev/urandom > "$S/Killed (USA).srm"; cp "$S/Killed (USA).srm" "$OUT/k1.srm"; bs
@@ -1043,6 +1053,11 @@ BN=$(s4 "/api/devices/$(devof4 b)" | jget '["name"]')
 [ -n "$BN" ] && [ "$(grep "^conflict	$SKEY	" "$OUT/list" | cut -f9)" = "$BN" ] ||
     bad "slots: the conflict's other side not named by B's device name ($BN): $(grep "^conflict	$SKEY	" "$OUT/list" | cut -f9)"
 "$BIN" --root "$OUT/h-a" --run "$OUT/h-a/run" saves --rom "gba/Other Game.gba" | grep -q "^conflict" && bad "slots: --rom listed another game's conflict"
+# (not with Sync saves off, when nothing goes to the server: keeping the card's is refused, the server not asked)
+echo 'homesync_saves = off' >> "$OUT/h-a/banana/settings.conf"; n=$(apic)
+[ "$(rv a resolve "$SKEY" card)" = "error Sync saves is off: turn it on to send this handheld's save" ] && [ "$(apic)" = "$n" ] ||
+    bad "slots: Sync saves off, Keep this handheld's not refused: $(rv a resolve "$SKEY" card)"
+sed -i '/^homesync_saves/d' "$OUT/h-a/banana/settings.conf"
 # (the card's: sent, no overwrite, the server's stays in the vault, and the other handheld takes it)
 [ "$(rv a resolve "$SKEY" card)" = ok ] && [ "$(head4 "Shared (USA).gba" | cut -d' ' -f1)" = "$(m "$OUT/sa.srm")" ] && [ "$(rs a '"'"$SKEY"'" in c["conflicts"]')" = False ] ||
     bad "slots: keeping this handheld's: $(head4 "Shared (USA).gba") $(rs a 'c["conflicts"]')"
@@ -1407,6 +1422,19 @@ sed -i '/^homesync_launch/d' "$SA4"; hr a --auto launch --rom "gba/Solo (USA).gb
     bad "slots: a sync before playing with Auto sync off, Sync before playing off, or no game: $(cat "$OUT/hr-a.log")"
 hr a --auto launch --rom "gba/Solo (USA).gba"
 [ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" = "$(m "$GA/Solo (USA).srm")" ] || bad "slots: the sync before playing: $(cat "$OUT/hr-a.log")"
+# Sync saves off (homesync_saves = off), the server kept for its games only: no sync that starts by itself asks the
+# server anything, and one asked for leaves the saves alone and says so. On again, the save played meanwhile goes
+echo 'homesync_saves = off' >> "$SA4"; head -c 8192 /dev/urandom > "$GA/Solo (USA).srm"; n=$(logc "GET /api/")
+hr a --auto launch --rom "gba/Solo (USA).gba"; hr a --auto quit --rom "gba/Solo (USA).gba"; hr a --auto wifi
+[ "$(logc "GET /api/")" = "$n" ] || bad "slots: Sync saves off, a sync by itself asked the server: $(cat "$OUT/hr-a.log")"
+# (nor does a run that is only for saves, asked for by hand: refused, and said)
+hr a --saves-only; hr a --rom "gba/Solo (USA).gba"
+[ "$(logc "GET /api/")" = "$n" ] && grep -q 'saves: not synced with this server' "$OUT/hr-a.log" || bad "slots: Sync saves off, a run for saves asked the server: $(cat "$OUT/hr-a.log")"
+hr a
+grep -q 'saves: not synced with this server' "$OUT/hr-a.log" && [ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" != "$(m "$GA/Solo (USA).srm")" ] ||
+    bad "slots: Sync saves off, a sync asked for touched the saves: $(cat "$OUT/hr-a.log")"
+sed -i '/^homesync_saves/d' "$SA4"; hr a --auto launch --rom "gba/Solo (USA).gba"
+[ "$(head4 "Solo (USA).gba" | cut -d' ' -f1)" = "$(m "$GA/Solo (USA).srm")" ] || bad "slots: Sync saves on again: $(cat "$OUT/hr-a.log")"
 # (the saves held by another sync as it starts, the one after the last game still placing: said as waiting in its
 # status, so the menu waits that out rather than counting it against the server; the run done once they are free)
 head -c 8192 /dev/urandom > "$GA/Solo (USA).srm"; rm -f "$OUT/h-a/run/launch.status"

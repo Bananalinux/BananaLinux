@@ -341,7 +341,8 @@ namespace banana
 			// (each case a whole line, so a translation has the sentence entire; the sync before a game named whenever it
 			// is on once something was turned on, since the save then comes both ways)
 			const bool autoOn = hsTurnAutoOn(), launchOn = hsTurnLaunchOn();
-			const bool both = (autoOn || launchOn) && getConfValue(data + "/settings.conf", "homesync_launch", "off") == "on";
+			// (a RomM before 5.4 has no sync before a game, whatever an earlier pairing left Sync before playing at)
+			const bool both = (autoOn || launchOn) && getConfValue(data + "/settings.conf", "homesync_launch", "off") == "on" && (hsBackend() != "romm" || hsSlotsKept());
 			hsMsg = dev.empty() ? (both ? "Paired with " + srv + ". Saves now sync before you play and as you leave a game. Get games brings games over."
 					: autoOn ? "Paired with " + srv + ". Saves now sync as you leave a game (Auto sync). Get games brings games over."
 					: "Paired with " + srv + ". Get games brings games over.")
@@ -724,7 +725,7 @@ namespace banana
 			{
 				box("bubble", false, 18, 14, 604, 54);
 				text(hsDone ? "Paired" : hsStep == 3 ? "Asking RomM" : "Not paired", true, 22, 38, 28, p.ink);
-				std::string what = hsDone ? "A: Sync now syncs the saves. B: back to Home server."
+				std::string what = hsDone ? (hsSavesSent() ? "A: Sync now syncs the saves. B: back to Home server." : "A goes to Sync now. B: back to Home server.")
 					: hsStep == 3 ? "A moment..." : "A asks RomM for a new code. X pairs with a code from RomM instead. B goes back to the address.";
 				wrapped(what, 20, 38, 96, 564, 8, p.muted);
 			}

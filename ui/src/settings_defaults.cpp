@@ -139,6 +139,7 @@ namespace banana
 			{ "update_daily", "off", ENUM, ON_OFF, 0, 0 },
 			{ "homesync_roms", "on", ENUM, ON_OFF, 0, 0 },
 			{ "homesync_roms_to", "card", ENUM, CARD_SD2, 0, 0 },
+			{ "homesync_saves", "on", ENUM, ON_OFF, 0, 0 },
 			{ "homesync_states", "off", ENUM, ON_OFF, 0, 0 },
 			{ "homesync_slot", "autosave", ENUM, SAVE_SLOT, 0, 0 },
 			{ "homesync_slot_name", "", TEXT, nullptr, 0, 0 },
