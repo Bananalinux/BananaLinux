@@ -71,6 +71,11 @@ jobs:
           make -C ui clean && make -C ui
           make -C ui tests/sound-reload-test
           timeout 15s ui/tests/sound-reload-test
+      # the PC tests, then the sources only a handheld runs (KMS, the shaders, ALSA), which the tests don't build
+      - name: BananaFront (its tests, and the handheld's sources built for this machine)
+        run: |
+          make -C bananafront test
+          make -C bananafront device BOARD=ci A55_CFLAGS=-O2 A55_DRM_CFLAGS="$(pkg-config --cflags libdrm)"
       - name: bananad (native and aarch64)
         run: |
           make -C system/bananad CFLAGS="-O2 -Werror"

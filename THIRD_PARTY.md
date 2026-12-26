@@ -2,6 +2,11 @@
 
 Banana's own code (ui/src, system/, buildroot/package, tools/) is under the MIT license in LICENSE. It also carries:
 
+BananaFront, the libretro frontend in `bananafront/`, is not under that MIT license: it is GPL-3.0 (`bananafront/LICENSE`),
+imported with its whole history from [Bananalinux/BananaFront](https://github.com/Bananalinux/BananaFront); parts follow
+BananaDS and RetroArch, both GPL-3.0. In it: libretro.h (MIT, the RetroArch team), rcheevos (MIT,
+`bananafront/src/third_party/rcheevos/LICENSE`), bcomp (MIT) and stb (public domain or MIT).
+
 | What | Where | From | License |
 |---|---|---|---|
 | ROCKNIXDS Pixel's engine (RndsRaster, RndsUI) and its theme assets (icons, sounds, Pixelify Sans) | ui/rnds, ui/assets/rnds | [ROCKNIXDS](https://github.com/Bananalinux/ROCKNIXDS), imported by tools/import-rnds.sh | MIT; Pixelify Sans: SIL OFL 1.1 (fonts/OFL.txt), modified for Banana: Cyrillic О and П mapped to its O and Π glyphs (it had no others for them); console icons: BenJelter's Console Icon Pack (see systems.cfg) |
