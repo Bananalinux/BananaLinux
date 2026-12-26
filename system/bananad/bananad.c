@@ -559,7 +559,7 @@ static const char *key_name(int code)
 	case KEY_POWER: return "power"; case KEY_VOLUMEUP: return "volume-up"; case KEY_VOLUMEDOWN: return "volume-down";
 	case BTN_SOUTH: return "b"; case BTN_EAST: return "a";	/* (the RG DS pad: A is BTN_EAST, B BTN_SOUTH, as banana-ui reads them) */ case BTN_NORTH: return "x"; case BTN_WEST: return "y";
 	case BTN_TL: return "l"; case BTN_TR: return "r"; case BTN_TL2: return "l2"; case BTN_TR2: return "r2";
-	case BTN_SELECT: return "select"; case BTN_START: return "start"; case BTN_MODE: case KEY_F11: return "f"; case BTN_Z: return "back";
+	case BTN_SELECT: return "select"; case BTN_START: return "start"; case BTN_MODE: case KEY_F11: return "f"; case BTN_Z: case KEY_BACK: return "back";
 	case BTN_THUMBL: return "l3"; case BTN_THUMBR: return "r3";
 	case BTN_DPAD_UP: return "up"; case BTN_DPAD_DOWN: return "down"; case BTN_DPAD_LEFT: return "left"; case BTN_DPAD_RIGHT: return "right";
 	}
@@ -2406,6 +2406,7 @@ static void handle(const struct input_event *e)
 	case BTN_THUMBL: if (e->value == 1 && !fn_held) ra_button("l3"); break;
 	case BTN_THUMBR: if (e->value == 1 && !fn_held) ra_button("r3"); break;
 	case BTN_Z:
+	case KEY_BACK:	/* (the RG DDS's Back) */
 		/* Back twice within half a second, in a port (run-port's, PortMaster's menu too) or in PICO-8: it quits, as a
 		 * shutdown ends it (SIGTERM to its group; run-port stops what the port started). Neither has a quit of
 		 * its own that works the same everywhere. Once, in PICO-8's Splore: back to Splore (back_once_at, below) */
