@@ -246,7 +246,8 @@ namespace banana
 			std::string n = ui->dsName();
 			if (!n.empty()) return n;
 			std::string b = banana::detectBoard();
-			return b == "rgds-plus" || b.empty() ? "RG DS Plus" : "RG DS";
+			// (the helper announces "RG DDS" there, bshare.cpp's Me: the page said "RG DS" while LocalSend listed RG DDS)
+			return b == "rgdds" ? "RG DDS" : b == "rgds-plus" || b.empty() ? "RG DS Plus" : "RG DS";
 		}
 		std::string receivingMark() const { return bsRun() + "/bshare-receiving"; }
 
