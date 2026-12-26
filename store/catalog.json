@@ -3,58 +3,58 @@
   "name": "Store",
   "_comment": "BananaOS's Store catalog (rocknixds-store reads it with RNDS_STORE_PLATFORM=banana). Paths are ROCKNIX's, mapped by the Store: /storage/.config/rocknixds/<id> -> /data/store/apps/<id>, the tile folder -> /data/store/tiles. Döda Kvarter and Bank come with the system (\"builtin\": removing one takes its tile off the menu, installing puts it back), and so does the Store.",
   "apps": [
-  {
-   "id": "qmunana",
-   "name": "Qmunana",
-   "tile": "Qmunana",
-   "kind": "app",
-   "developer": "Majirefy",
-   "genre": "Media",
-   "players": "1",
-   "releasedate": "20261209T003000",
-   "accent": "#5CE1A0",
-   "summary": "[Community] [Chinese UI] QQ Music on both RG DS Plus screens, with offline downloads and synced lyrics.",
-   "description": "[Community] [Chinese UI] Qmunana is an unofficial dual-screen QQ Music client for BananaOS on the RG DS Plus. The top screen shows the album cover, KTV lyrics, the current source and a 360 ms dissolve transition; the bottom screen is a touch player with a left icon tab bar, dedicated Daily, Liked, Playlists and Hot Chart pages, a queue, transport controls, volume and brightness. Library pages load asynchronously, cache for five minutes and quietly refresh in the background. Sign in by QQ QR code to sync liked songs and playlists. Playback is audio-only through libmpv; the app streams audio and never bundles music. Offline download, audio quality selection, sleep timer, per-song lyric offset and translation toggle are included. Resume restores the last source, song and position. Requires internet access for QQ Music APIs.",
-   "icon": "apps/qmunana/icon.png",
-   "screenshots": [
-    "apps/qmunana/screen-top.png",
-    "apps/qmunana/screen-bottom.png",
-    "apps/qmunana/screen-settings.png"
-   ],
-   "devices": [
-    "rgds-plus"
-   ],
-   "release": {
-    "github": "Majirefy/Qmunana",
-    "tag_prefix": "v",
-    "asset": "Qmunana-{version}-aarch64.zip"
-   },
-   "package": {
-    "root": "Qmunana",
-    "dest": "/storage/.config/rocknixds/qmunana",
-    "check": "bin/qmunana",
-    "keep": [
-     "data",
-     "cache"
-    ],
-    "executable": [
-     "launch.sh",
-     "bin/qmunana"
-    ],
-    "version_file": "VERSION",
-    "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
-   },
-   "menu": {
-    "system": "qmunana",
-    "folder": "/storage/.config/rocknixds/apps/qmunana",
-    "entry": "Qmunana.sh",
-    "launch": "launch.sh",
-    "ports": false,
-    "media": {
-     "image": "assets/icon-256.png"
-    }
-   }
-  },
+    {
+      "id": "qmunana",
+      "name": "Qmunana",
+      "tile": "Qmunana",
+      "kind": "app",
+      "developer": "Majirefy",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261209T003000",
+      "accent": "#5CE1A0",
+      "summary": "[Community] [Chinese UI] QQ Music on both RG DS Plus screens, with offline downloads and synced lyrics.",
+      "description": "[Community] [Chinese UI] Qmunana is an unofficial dual-screen QQ Music client for BananaOS on the RG DS Plus. The top screen shows the album cover, KTV lyrics, the current source and a 360 ms dissolve transition; the bottom screen is a touch player with a left icon tab bar, dedicated Daily, Liked, Playlists and Hot Chart pages, a queue, transport controls, volume and brightness. Library pages load asynchronously, cache for five minutes and quietly refresh in the background. Sign in by QQ QR code to sync liked songs and playlists. Playback is audio-only through libmpv; the app streams audio and never bundles music. Offline download, audio quality selection, sleep timer, per-song lyric offset and translation toggle are included. Resume restores the last source, song and position. Requires internet access for QQ Music APIs.",
+      "icon": "apps/qmunana/icon.png",
+      "screenshots": [
+        "apps/qmunana/screen-top.png",
+        "apps/qmunana/screen-bottom.png",
+        "apps/qmunana/screen-settings.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "Majirefy/Qmunana",
+        "tag_prefix": "v",
+        "asset": "Qmunana-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "Qmunana",
+        "dest": "/storage/.config/rocknixds/qmunana",
+        "check": "bin/qmunana",
+        "keep": [
+          "data",
+          "cache"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/qmunana"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "qmunana",
+        "folder": "/storage/.config/rocknixds/apps/qmunana",
+        "entry": "Qmunana.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
+    },
     {
       "id": "ereaderds",
       "name": "eReaderDS",
@@ -1049,13 +1049,16 @@
       "developer": "xboo1985",
       "genre": "Emulator",
       "players": "1",
-      "releasedate": "20261213T000000",
-      "accent": "#a07ad4",
-      "summary": "[Community] [Chinese option] Play RPG Maker 2000/2003 games with a game picker and settings panel.",
-      "description": "[Community] [Chinese option] Play RPG Maker 2000/2003 games (EasyRPG Player core) on the RG DS / RG DS Plus. The picker scans both cards with case-insensitive paths (the installer creates the lowercase roms/easyrpg folder), recognizing game folders, ZIP/LZH packs and .squashfs/.sqsh images; titles from RPG_RT.ini, including GBK titles, display correctly. D-pad selects, A launches, and Y opens the Chinese settings panel (language, screen scale, shader, volume and debug mode). Double-tap B, or holding Home for 0.8 seconds, exits the picker. The first launch asks for Chinese or English once and remembers the choice. During play, holding Select for about one second restarts the current game from its title screen; release before that to cancel and continue playing. Put your own games—folders containing RPG_RT.ldb, ZIP/LZH packs or squashfs images—in roms/easyrpg on either card; no games are bundled. Free software (GPL-3.0); the Store follows its releases.",
+      "releasedate": "20261225T000000",
+      "accent": "#a07ae6",
+      "summary": "[Community] [Chinese option] RPG Maker 2000/2003 player for RG DS/Plus, dual-screen picker with 114 offline game icons.",
+      "description": "[Community] [Chinese option] EasyRPG Player 0.8.1.1 (libretro core, aarch64) plays RPG Maker 2000/2003 games supplied by the user; no games are bundled. The app's dual-screen picker shows a 3-column game icon grid on the top screen and the selected game's synopsis and key caps on the bottom screen, with 114 offline icons and Chinese summaries built in. It scans roms/easyrpg on either card for game folders (RPG_RT.ldb), ZIP/LZH packs and .squashfs/.sqsh images, and reads GBK titles from RPG_RT.ini so Chinese names display correctly. Only the current page is rendered lazily, so the picker opens in about 0.25 s even with 112 games. In game, both screens run entirely inside the app without modifying banana-ui or the OS image: B and Y stay on the top screen, while X pauses the top screen and opens the native menu on the touch-enabled bottom screen (B steps back, returning to the top screen on Map). First launch asks for Chinese or English once and remembers the choice; games, saves and caches stay untouched by updates or removal. Free software (GPL-3.0); the Store follows its GitHub releases.",
       "icon": "apps/easyrpg/icon.png",
       "screenshots": [
-        "apps/easyrpg/screen.png"
+        "apps/easyrpg/screen-top.png",
+        "apps/easyrpg/screen-bottom.png",
+        "apps/easyrpg/screen-gameplay.png",
+        "apps/easyrpg/screen-menu.png"
       ],
       "devices": [
         "rgds",
@@ -1078,10 +1081,14 @@
           "launch.sh",
           "easyrpg-picker.py",
           "easyrpg-menu.py",
-          "langpick.py"
+          "langpick.py",
+          "install.sh",
+          "store-remove.sh"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)",
+        "post_install": "install.sh",
+        "pre_remove": "store-remove.sh"
       },
       "menu": {
         "system": "easyrpg",
@@ -1092,6 +1099,9 @@
         "media": {
           "image": "images/icon.png"
         }
+      },
+      "requires": {
+        "bananaos": "0.8.0"
       }
     },
     {
