@@ -52,9 +52,18 @@ help:
 $(BUILDROOT_DIR)/Makefile:
 	git clone --depth 1 --branch $(BUILDROOT_VERSION) https://github.com/buildroot/buildroot $(BUILDROOT_DIR)
 
+# Buildroot remembers its external tree. Check before even regenerating the config: an old output can otherwise
+# silently build another checkout, or mix its installed files with ours.
 define board
-$(OUT)/$(1)/.config: $(BUILDROOT_DIR)/Makefile buildroot/configs/banana_$(subst -,_,$(1))_defconfig
-	$(MAKE) -C $(BUILDROOT_DIR) O=$(OUT)/$(1) BR2_EXTERNAL=$(CURDIR)/buildroot banana_$(subst -,_,$(1))_defconfig
+.PHONY: check-output-$(1)
+check-output-$(1):
+	@if test -f "$(OUT)/$(1)/.br2-external.mk" && ! grep -Fxq \
+		"export BR2_EXTERNAL_BANANA_PATH = $(realpath buildroot)" "$(OUT)/$(1)/.br2-external.mk"; then \
+		echo "$(OUT)/$(1) belongs to another external tree; choose a separate OUT= directory" >&2; exit 1; \
+	fi
+
+$(OUT)/$(1)/.config: $(BUILDROOT_DIR)/Makefile buildroot/configs/banana_$(subst -,_,$(1))_defconfig | check-output-$(1)
+	$(MAKE) -C $(BUILDROOT_DIR) O=$(OUT)/$(1) BR2_EXTERNAL=$(realpath buildroot) banana_$(subst -,_,$(1))_defconfig
 
 $(1): $(OUT)/$(1)/.config
 	$(MAKE) -C $(OUT)/$(1) $$(call IMAGE_JOBS,$(1))
