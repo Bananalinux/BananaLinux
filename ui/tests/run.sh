@@ -105,6 +105,7 @@ make -s -C "$HERE" tests/eq-test >/dev/null && "$HERE/tests/eq-test" > "$OUT/eq-
 make -s -C "$HERE" tests/wav-test >/dev/null && "$HERE/tests/wav-test" "$OUT" 2> "$OUT/wav-test.log" || { echo "FAIL the menu's WAV reader: $(grep FAIL "$OUT/wav-test.log" | head -3)"; fail=1; }
 # a failed atomic commit is logged and retried once with ALLOW_MODESET (kms.cpp's light-up)
 make -s -C "$HERE" tests/kms-retry-test >/dev/null && "$HERE/tests/kms-retry-test" 2> "$OUT/kms-retry-test.log" || { echo "FAIL the display's commit retry: $(grep FAIL "$OUT/kms-retry-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/board-test >/dev/null && "$HERE/tests/board-test" 2> "$OUT/board-test.log" || { echo "FAIL the board's name: $(grep FAIL "$OUT/board-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/kms-transform-test >/dev/null && "$HERE/tests/kms-transform-test" 2> "$OUT/kms-transform-test.log" || { echo "FAIL the display's panel rotation: $(grep FAIL "$OUT/kms-transform-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/colors-test >/dev/null && "$HERE/tests/colors-test" "$OUT" 2> "$OUT/colors-test.log" || { echo "FAIL the screen colours' file: $(grep FAIL "$OUT/colors-test.log" | head -3)"; fail=1; }
 # settings.conf made whole at the start: Swap A/B and X/Y, two rows now (#343), as a card from before had it

@@ -962,6 +962,8 @@ namespace
 	{
 		std::string model = trim(readFile("/proc/device-tree/model"));
 		model.erase(std::find(model.begin(), model.end(), '\0'), model.end());
+		// (first: "Anbernic RG DDS" has "RG" in it too, and paired with the Home server as an RG DS)
+		if (model.find("RG DDS") != std::string::npos) return "RG DDS";
 		if (model.find("Plus") != std::string::npos) return "RG DS Plus";
 		if (model.find("RG") != std::string::npos || model.find("DS") != std::string::npos) return "RG DS";
 		char h[64] = {}; gethostname(h, sizeof h - 1);

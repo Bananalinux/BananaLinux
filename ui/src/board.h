@@ -44,6 +44,9 @@ namespace banana
 			if (!f) return {};
 			std::string m((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 			std::string lm = lower(m);
+			// (before "plus" and "rg ds": "Anbernic RG DDS" has neither, and without this line a universal card
+			// on the RG DDS read as no board at all, where /usr/libexec/banana/board says rgdds)
+			if (lm.find("rg dds") != std::string::npos) return "rgdds";
 			if (lm.find("plus") != std::string::npos) return "rgds-plus";
 			if (lm.find("rg ds") != std::string::npos) return "rgds";
 			return {};
@@ -59,6 +62,7 @@ namespace banana
 		while (cf >> w)
 		{
 			if (w == "banana.board=rgds-plus") return "rgds-plus";
+			if (w == "banana.board=rgdds") return "rgdds";
 			if (w == "banana.board=rgds") return "rgds";
 		}
 		return b;
