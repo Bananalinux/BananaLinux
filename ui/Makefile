@@ -191,8 +191,8 @@ tests/wav-test: tests/wav-test.cpp src/sound.cpp src/sound.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/wav-test.cpp -lpthread
 
 # theme sound reload through ALSA's file/null plugins (requires ALSA development files)
-tests/sound-reload-test: tests/sound-reload-test.cpp $(OBJ_DIR)/src/sound-a1.o src/sound.h
-	$(CXX) $(CXXFLAGS) -DBANANA_ALSA -Isrc -o $@ tests/sound-reload-test.cpp $(OBJ_DIR)/src/sound-a1.o $(shell $(PKG_CONFIG) --cflags --libs alsa) -lpthread
+tests/sound-reload-test: tests/sound-reload-test.cpp $(OBJ_DIR)/src/sound-a1.o $(OBJ_DIR)/src/tune.o src/sound.h src/tune.h
+	$(CXX) $(CXXFLAGS) -DBANANA_ALSA -Isrc -o $@ tests/sound-reload-test.cpp $(OBJ_DIR)/src/sound-a1.o $(OBJ_DIR)/src/tune.o $(shell $(PKG_CONFIG) --cflags --libs alsa) -lpthread
 
 # the menu's language lookup on the shipped translations (tests/run.sh runs it)
 tests/lang-test: tests/lang-test.cpp $(OBJ_DIR)/src/lang.o src/lang.h
