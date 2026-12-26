@@ -1734,5 +1734,19 @@ check "$(gwr "$GWL/roms/GNW_BALL.ZIP")" "0 mame gnw_ball" "run-gw: uppercase MAM
 check "$(gwr "$GWL/roms/Unknown.zip")" "1 " "run-gw: unknown .zip (neither MAME nor .mgw) fails with exit 1"
 check "$(grep -c "MAME doesn't know Unknown" "$GWL/err")" "1" "run-gw: unknown .zip writes error to stderr for banana-ui"
 
+echo "ra-reset: what the launchers write once comes back at the next game"
+RZ=$T/rareset; mkdir -p "$RZ/data/retroarch/config/PCSX-ReARMed" "$RZ/data/banana" "$RZ/lx" "$RZ/lib"
+printf '#!/bin/sh\n' > "$RZ/lx/ra-secrets"; printf '#!/bin/sh\n' > "$RZ/lx/run-retroarch"; chmod +x "$RZ/lx/"*; : > "$RZ/lib/pcsx_rearmed_libretro.so"
+rz() { sed -e "s|/data/|$RZ/data/|g" -e "s|/usr/libexec/banana/|$RZ/lx/|g" -e "s|/etc/banana/|$R/system/rootfs/etc/banana/|g" -e "s|/usr/lib/libretro/|$RZ/lib/|g" -e "s|/sys/class/drm|$RZ/drm|g" "$L/$1" > "$RZ/$1"; }
+rz ra-reset; sed -i "s|/run/banana/game.pid|$RZ/none|" "$RZ/ra-reset"; rz run-ps1; sed -i "s|^R=/data/retroarch|R=$RZ/data/retroarch|" "$RZ/run-ps1" "$RZ/ra-reset"
+ZR=$RZ/data/retroarch; ZC=$ZR/config/PCSX-ReARMed/PCSX-ReARMed
+sh "$RZ/run-ps1" x.chd; echo 'pcsx_rearmed_drc = "disabled"' > "$ZC.opt"
+echo crt > "$RZ/data/banana/.ra-shader"; : > "$ZR/.banana-defaults-n64-2"; : > "$ZR/.banana-border.keep"
+sh "$RZ/ra-reset" > /dev/null
+check "$(ls -A "$RZ/data/banana" "$ZR" | grep -c -e ra-shader -e n64-2 -e border.keep -e swapchain) $([ -e "$ZC.cfg" ] && echo there || echo gone)" "0 gone" "the overrides moved away, and the marks that they were written"
+sh "$RZ/run-ps1" x.chd
+check "$(sort "$ZC.cfg" | tr '\n' ' ')" 'input_player1_analog_dpad_mode = "1" video_max_swapchain_images = "3" video_scale_integer = "true" ' "PlayStation's three images, stick and whole-number size are back"
+check "$(cat "$ZC.opt")" 'pcsx_rearmed_drc = "disabled"' "the core's options kept"
+
 echo "launchers-test: $passed passed, $failed failed"
 [ $failed = 0 ]
