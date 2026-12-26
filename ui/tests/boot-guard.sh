@@ -294,7 +294,7 @@ blscard blsup; blsonb blsup
 run blsup early
 touch "$OUT/blsup/run/banana/boot-ok"
 run blsup wait b a
-[ -e "$OUT/blsup/boot/rebooted" ] && bad "blsup: a boot whose menu came up restarted"
+[ -e "$OUT/blsup/rebooted" ] && bad "blsup: a boot whose menu came up restarted"
 [ -e "$OUT/blsup/boot/trial" ] && bad "blsup: the menu coming up didn't clear the trial"
 [ "$(blsdflt blsup)" = banana-b.conf ] || bad "blsup: the default moved to $(blsdflt blsup) though the menu came up"
 # A malformed previous BLS entry (two root= arguments) must stop rollback rather than leave a bad default.
@@ -313,6 +313,27 @@ run blsmissingconf early
 [ ! -e "$OUT/blsmissingconf/boot/extlinux/extlinux.conf" ] || bad "blsmissingconf: DDS fell back to extlinux"
 [ -e "$OUT/blsmissingconf/boot/rollback-failed" ] || bad "blsmissingconf: missing loader.conf wasn't recorded"
 [ "$(cat "$OUT/blsmissingconf/boot/trial")" = "b a 2" ] || bad "blsmissingconf: missing loader.conf cleared the trial"
+
+# OpenABL skips a trial kernel it can't load and boots the next entry, slot a: loader.conf still names b. The default
+# goes back to the slot that runs, with a note, and no restart (the slot that runs is the good one).
+blscard blsskipped
+sed -i 's/^default .*/default banana-b.conf/' "$OUT/blsskipped/boot/loader/loader.conf"
+printf 'b a 0\n' > "$OUT/blsskipped/boot/trial"
+run blsskipped early
+[ "$(blsdflt blsskipped)" = banana-a.conf ] || bad "blsskipped: the default is $(blsdflt blsskipped), still the skipped slot"
+[ -e "$OUT/blsskipped/boot/trial" ] && bad "blsskipped: the trial stayed"
+grep -q "slot b didn't start (the boot loader skipped it)" "$OUT/blsskipped/boot/rolled-back" 2>/dev/null ||
+    bad "blsskipped: no rollback note"
+[ -e "$OUT/blsskipped/rebooted" ] && bad "blsskipped: the slot that runs restarted"
+[ "$(gzip -dc "$OUT/blsskipped/boot/b/Image.gz")" = kernel-b ] || bad "blsskipped: slot b's kernel was touched"
+grep -q 'timeout 0' "$OUT/blsskipped/boot/loader/loader.conf" || bad "blsskipped: loader.conf lost its other lines"
+# a default changed by hand to the slot that runs (or already put back) is left alone, with no note
+blscard blshand
+printf 'b a 0\n' > "$OUT/blshand/boot/trial"
+run blshand early
+[ "$(blsdflt blshand)" = banana-a.conf ] || bad "blshand: the default moved to $(blsdflt blshand)"
+[ -e "$OUT/blshand/boot/rolled-back" ] && bad "blshand: a hand-made switch got a rollback note"
+[ -e "$OUT/blshand/boot/trial" ] && bad "blshand: the trial stayed"
 
 [ $fails = 0 ] && echo "boot-guard: all passed"
 exit $((fails > 0))

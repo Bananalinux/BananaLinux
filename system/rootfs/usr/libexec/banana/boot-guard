@@ -182,7 +182,24 @@ early)
         exit 0
     fi
     if [ "$new" != "$slot" ]; then
-        # the other slot running (DEFAULT changed by hand, or the trial's own rollback): nothing on trial here
+        # the other slot running (DEFAULT changed by hand, or the trial's own rollback): nothing on trial here.
+        # On the RG DDS it is also what OpenABL does with a trial kernel it can't load: it skips the entry and boots
+        # the next one, this slot, while loader.conf's default still names the trial. Left so, every boot tried the
+        # broken slot first, nothing said the update had failed, and Previous version "switched" back to it.
+        # The default is pointed at the slot that runs, and the rollback noted.
+        if [ $SCHEME = bls ] && [ "$slot" = "$prev" ] &&
+            [ "$(sed -n 's/^default[[:space:]]*//p' "$CONF" 2>/dev/null | tr -d '\r' | tail -n 1)" = "banana-$new.conf" ] &&
+            boot_rw; then
+            if { grep -v '^default[[:space:]]' "$CONF"; echo "default banana-$slot.conf"; } > "$CONF.new" &&
+                bls_loader_ok "$slot" "$CONF.new" && sync && mv -f "$CONF.new" "$CONF"; then
+                sync
+                say "slot $new didn't start (the boot loader skipped it): slot $slot is the default again"
+                put "$BOOT/rolled-back" "$(date '+%Y-%m-%d %H:%M:%S') slot $new didn't start (the boot loader skipped it); back to slot $slot" || :
+            else
+                rm -f "$CONF.new"
+                say "slot $new was skipped by the boot loader, and loader.conf can't be pointed at slot $slot"
+            fi
+        fi
         boot_rw && rm -f "$TRIAL"
         boot_ro
         exit 0
