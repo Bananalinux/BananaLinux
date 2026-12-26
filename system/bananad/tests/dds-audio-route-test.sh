@@ -14,6 +14,11 @@ ${CC:-cc} -std=gnu11 -ffunction-sections -fdata-sections -Wno-unused-function \
 DDS_AUDIO_TEST_TMP="$tmp" PATH="$tmp/bin:$PATH" "$tmp/dds-audio-route-test"
 [ "$(sed 's/.*_enadev //' "$tmp/ucm.log" | paste -sd ' ' -)" = "Speaker Headphones Speaker" ]
 
+mkdir -p "$tmp/input"
+${CC:-cc} -std=gnu11 -ffunction-sections -fdata-sections -Wno-unused-function \
+    -Wl,--gc-sections "$here/dds-headphones-late-test.c" -o "$tmp/dds-headphones-late-test"
+DDS_AUDIO_TEST_TMP="$tmp" PATH="$tmp/bin:$PATH" "$tmp/dds-headphones-late-test"
+
 mkdir -p "$tmp/asound/card0"
 printf 'AnbernicRGDDS\n' > "$tmp/asound/card0/id"
 cat > "$tmp/bin/amixer" <<'MOCK'
