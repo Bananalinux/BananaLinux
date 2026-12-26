@@ -121,7 +121,8 @@ set_cfg() {
 # (2), one_panel_dark turned off the bottom panel's backlight, and RetroArch's own default doesn't name the top panel.
 # Both screens stayed black until Reset RetroArch. A key the card already has keeps the user's value.
 for k in video_context_driver video_monitor_index video_fullscreen menu_driver; do
-    grep -q "^$k = " $CFG || set_cfg $k "$(sed -n "s/^$k = \"\(.*\)\"$/\1/p" /etc/banana/retroarch.cfg | tail -n 1)"
+    # RetroArch needs whitespace before '=', but not after it.
+    grep -Eq "^[[:space:]]*$k[[:space:]]+=" $CFG || set_cfg $k "$(sed -n "s/^$k = \"\(.*\)\"$/\1/p" /etc/banana/retroarch.cfg | tail -n 1)"
 done
 # joypad_dir <board> <system>: the udev autoconfig folder for this run. The original RG DS's pad has a real right
 # stick (the profile binds ABS_RX/RY); the Plus's empty right axes are left unbound by the copy without input_r_*
@@ -509,7 +510,7 @@ ra() {
     if [ $MENU = 1 ]; then exec ${PRE:+env LD_PRELOAD=$PRE} retroarch "$@" --menu
     else exec ${PRE:+env LD_PRELOAD=$PRE} retroarch "$@" -L "$CORE" "$ROM"; fi
 }
-MON=$(sed -n '/^video_monitor_index = "\([0-9]\)"/{s//\1/;h};${x;p}' $CFG)
+MON=$(sed -nE 's/^[[:space:]]*video_monitor_index[[:space:]]+=[[:space:]]*"?([0-9])"?([[:space:]#].*)?$/\1/p' $CFG | tail -n 1)
 # the screen this system's games play on (Settings > Other systems > the system > Screen, ra_screen.<system>), else the
 # general one (Other systems > Screen, retroarch.cfg's). With the game panel banana-ui lent the right one already
 SMON=${MON:-2}
@@ -569,8 +570,14 @@ fi
 # the lines put back after the game, all in one rewrite of retroarch.cfg (RetroArch has just rewritten it on its exit
 # anyway): each set_cfg was a read and a rewrite of the ~110 KB file, ~10 ms each, while the menu waited
 fix_d=; fix_l=
-fix() { fix_d="$fix_d/^$1 = /d;"; fix_l="$fix_l$1 = \"$2\"
-"; }
+fix() {
+    case $1 in
+        video_monitor_index) fix_d="$fix_d/^[[:space:]]*$1[[:space:]][[:space:]]*=/d;" ;;
+        *) fix_d="$fix_d/^$1 = /d;" ;;
+    esac
+    fix_l="$fix_l$1 = \"$2\"
+"
+}
 [ -n "$SLOT" ] && [ "$SLOT" != -1 ] && grep -qx 'state_slot = "-1"' $CFG && fix state_slot "$SLOT"
 [ $ONCE = 1 ] && fix savestate_auto_load ${q:-false}
 if [ -n "$GBASAVE" ]; then

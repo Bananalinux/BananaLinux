@@ -975,13 +975,14 @@ cp "$R/system/rootfs/etc/banana/settings.conf" "$R/system/rootfs/etc/banana/retr
 echo 'ra_frontend = retroarch' > "$RR/data/banana/settings.conf"
 for s in ra-secrets saves-flat gba-seed ra-coreopts board; do printf '#!/bin/sh\nexit 0\n' > "$RR/lx/$s"; done
 printf '#!/bin/sh\necho "${2:-off}"\n' > "$RR/lx/shader-look"
-printf 'one_panel_dark() { :; }\none_panel_restore() { :; }\n' > "$RR/lx/one-panel"
+printf 'one_panel_dark() { echo "$1" > "$RA_SEEN.panel"; }\none_panel_restore() { :; }\n' > "$RR/lx/one-panel"
 cat > "$RR/bin/retroarch" <<'EOF'
 #!/bin/sh
 while [ $# -gt 0 ]; do case $1 in --config) C=$2; shift ;; --appendconfig) A=$2; shift ;; esac; shift; done
 all() { cat "$C"; echo "$A" | tr '|' '\n' | while read -r f; do [ -f "$f" ] && cat "$f"; done; }
 v() { all | sed -n "s/^$1 = \"\(.*\)\"/\1/p" | tail -n 1; }
 echo "$(v savefile_directory) $(v state_slot)" > "$RA_SEEN"
+[ -n "$RA_KEEP" ] && exit 0
 { all; printf '%s' "$RA_SET"; } | awk -F' = ' 'NF > 1 { if (!($1 in v)) k[n++] = $1; v[$1] = $0 } END { for (i = 0; i < n; i++) print v[k[i]] }' > "$C.ra" && mv "$C.ra" "$C"
 # the cut: rr kills the launcher on this marker, as a shutdown's KILL does, while the sleep keeps this process alive
 # (never a pid guessed here: $PPID is the caller's shell when a shell in between execs)
@@ -1041,6 +1042,11 @@ check "$(grep -c '^video_monitor_index = ' "$RR/data/retroarch/retroarch.cfg")" 
 sed -i 's/^video_monitor_index = .*/video_monitor_index = "1"/; s/^menu_driver = .*/menu_driver = "ozone"/' "$RR/data/retroarch/retroarch.cfg"
 rr snes snes9x Mario.sfc >/dev/null
 check "$(rcfg video_monitor_index) $(rcfg menu_driver)" "1 ozone" "the user's bottom panel and menu kept"
+C=$RR/data/retroarch/retroarch.cfg
+printf '  video_monitor_index\t="1" # bottom\n\tmenu_driver  = "ozone"\n# video_fullscreen = "false"\nvideo_context_driver="bad"\n' > "$C"
+RA_KEEP=1 rr snes snes9x Mario.sfc >/dev/null
+check "$(cat "$RR/seen.panel") $(grep -c 'video_monitor_index' "$C") $(grep -c 'menu_driver' "$C")" "bottom 1 1" "valid spacing: light the right panel without adding competing defaults"
+check "$(rcfg video_fullscreen) $(rcfg video_context_driver)" "true kms" "comments and a missing key separator aren't settings"
 echo "run-ps1: three swapchain images for PCSX-ReARMed (R111); the two the other systems get stay"
 # run-ps1 with its paths in a made-up root; run-retroarch is a stand-in that says it was handed over to
 P1="$T/ps1"; mkdir -p "$P1/lib" "$P1/bin" "$P1/root/config/PCSX-ReARMed" "$P1/root/config/Snes9x"
