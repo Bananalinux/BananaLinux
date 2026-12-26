@@ -143,7 +143,10 @@ int main(int argc, char** argv)
 		while (pad.size() < 262154) pad += std::string(30, '\0') + "\xff\xff";
 		pad.resize(262154);
 		write(dir + "/pad.gb", pad);
-		if (system(("python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[2], \"w\", zipfile.ZIP_DEFLATED, compresslevel=6).write(sys.argv[1], \"pad.gb\")' '" + dir + "/pad.gb' '" + dir + "/pad.zip'").c_str()) != 0) {}
+		if (setenv("ACH_ZIP_DIR", dir.c_str(), 1) != 0 ||
+		    system("python3 -I -c 'import os, zipfile; os.chdir(os.environ[\"ACH_ZIP_DIR\"]); "
+		           "with_zip = zipfile.ZipFile(\"pad.zip\", \"w\", zipfile.ZIP_DEFLATED, compresslevel=6); "
+		           "with_zip.write(\"pad.gb\"); with_zip.close()'") != 0) return 1;
 		std::string plain = ach::hashRom(dir + "/pad.gb", 4, dir), zipped = ach::hashRom(dir + "/pad.zip", 4, dir);
 		CHECK(!plain.empty() && zipped == plain, "a zip whose input ends before its output: '%s', not '%s'", zipped.c_str(), plain.c_str());
 	}
