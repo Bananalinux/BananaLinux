@@ -17,7 +17,7 @@ On Debian or Ubuntu, what CI installs (`.github/workflows/ci.yml`, Ubuntu 24.04)
 
 ```sh
 sudo apt-get install -y libfreetype-dev libdrm-dev libasound2-dev zlib1g-dev imagemagick g++-aarch64-linux-gnu \
-    libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck
+    libcurl4-openssl-dev libssh2-1-dev libssl-dev cmake shellcheck device-tree-compiler
 ```
 
 Two more are optional, and CI builds both (the workflow has the exact steps and hashes): libsmb2 6.2, without which

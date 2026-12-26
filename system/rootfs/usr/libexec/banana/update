@@ -83,14 +83,9 @@ if [ -z "$SCHEME" ]; then
     if [ "$BOARD" = rgdds ]; then SCHEME=bls
     elif [ -f "$BOOT/extlinux/extlinux.conf" ]; then SCHEME=extlinux
     elif [ -d "$BOOT/loader/entries" ]; then SCHEME=bls
-    elif [ -n "${BANANA_BOOT:-}" ]; then SCHEME=extlinux
-    else fail "no supported boot menu found"; fi
+    elif [ -n "${BANANA_BOOT:-}" ]; then SCHEME=extlinux; fi
 fi
 bls_conf=$BOOT/loader/loader.conf
-if [ "$BOARD" = rgdds ]; then
-    [ "$SCHEME" = bls ] || fail "RG DS DDS requires OpenABL BLS"
-    [ -f "$bls_conf" ] && [ -d "$BOOT/loader/entries" ] || fail "OpenABL boot menu is incomplete"
-fi
 bls_entry() { echo "$BOOT/loader/entries/banana-$1.conf"; }
 kernel_of() {   # kernel_of <slot>: the kernel file the boot menu starts (OpenABL inflates a gzipped one)
     if [ $SCHEME = bls ] && [ -f "$BOOT/$1/Image.gz" ]; then echo Image.gz; else echo Image; fi
@@ -342,11 +337,22 @@ net_error() {
     esac
 }
 
-case $SCHEME in bls|extlinux) ;; *) fail "unsupported boot scheme: $SCHEME" ;; esac
-if [ "$SCHEME" = bls ]; then
-    [ -n "$DISK" ] || fail "can't determine the running card"
-    case $SLOT in a|b) ;; *) fail "can't determine the running slot" ;; esac
-fi
+# the boot menu, the card and the slot are asked for only where they are used: a check, a download or the beta channel's
+# password needs none of them (all failed with "no supported boot menu found" where /boot wasn't mounted)
+case $1 in
+status|switch|apply)
+    [ -n "$SCHEME" ] || fail "no supported boot menu found"
+    case $SCHEME in bls|extlinux) ;; *) fail "unsupported boot scheme: $SCHEME" ;; esac
+    if [ "$BOARD" = rgdds ]; then
+        [ "$SCHEME" = bls ] || fail "RG DS DDS requires OpenABL BLS"
+        [ -f "$bls_conf" ] && [ -d "$BOOT/loader/entries" ] || fail "OpenABL boot menu is incomplete"
+    fi
+    if [ "$SCHEME" = bls ]; then
+        [ -n "$DISK" ] || fail "can't determine the running card"
+        case $SLOT in a|b) ;; *) fail "can't determine the running slot" ;; esac
+    fi
+    ;;
+esac
 
 case $1 in
 list)

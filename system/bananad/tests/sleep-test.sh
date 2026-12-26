@@ -114,6 +114,7 @@ mkfifo /sys/power/state /dev/input/event0
 exec 3<>/dev/input/event0       # a writer that stays, so bananad's poll doesn't see a hang-up
 mkfifo /run/test/touch; exec 4<>/run/test/touch     # the stand-in touchscreen bananad reads unpolled (BANANAD_TEST_TOUCH)
 echo 0 > /run/test/lid
+TEST_CARDS=/proc/asound/cards     # (sleep-test.d/sound-late.sh has its own)
 
 pass=0 fail=0
 ok() { pass=$((pass + 1)); echo "  ok: $*"; }
@@ -150,7 +151,7 @@ start() {   # start [bananad.conf lines]
     echo "s2idle [deep]" > /sys/power/mem_sleep     # the kernel's file always lists both
     rm -f /run/banana/powering-off                  # (a shutdown of the run before: /run is new at every boot)
     printf '%s\n' "autosleep_minutes = 0" "sleep_check_hours = 0" "$@" > /data/banana/bananad.conf
-    BANANAD_TEST_LID=/run/test/lid BANANAD_TEST_TOUCH=/run/test/touch BANANAD_TEST_KEYS=/run/test/keys BANANAD_TEST_PANEL_DRAWN=/run/test/drawn BANANAD_TEST_NDS_SAVES=$W/nds-saves "$W/bananad-test" & BD=$!
+    BANANAD_TEST_LID=/run/test/lid BANANAD_TEST_TOUCH=/run/test/touch BANANAD_TEST_KEYS=/run/test/keys BANANAD_TEST_CARDS=$TEST_CARDS BANANAD_TEST_PANEL_DRAWN=/run/test/drawn BANANAD_TEST_NDS_SAVES=$W/nds-saves "$W/bananad-test" & BD=$!
     sleep 0.5
 }
 # SIGTERM, and up to 10 s for it to end (a stopped bananad would have held the wait for good)

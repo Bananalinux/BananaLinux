@@ -287,7 +287,9 @@ options root=PARTLABEL=banana-root-a rootfstype=squashfs ro rootwait quiet
 EOF
     for p in 2 3; do head -c $((64 * 1048576)) /dev/zero | tr '\0' "$p" > "$F/dev/mmcblk0p$p"; echo $((64 * 2048)) > "$F/sys/class/block/mmcblk0p$p/size"; done
     echo "$F/dev/mmcblk0" > "$F/run/disk"; echo a > "$F/run/slot"
-    printf '#!/bin/sh\nexit 0\n' > "$F/bin/mount"; chmod +x "$F/bin/mount"
+    printf '#!/bin/sh\nexit 0\n' > "$F/bin/mount"
+    printf '#!/bin/sh\n# the second piece fails when DD_FAIL is set\nif [ -n "$DD_FAIL" ]; then for a in "$@"; do [ "$a" = seek=1 ] && exit 1; done; fi\nexec %s "$@"\n' "$REALDD" > "$F/bin/dd"
+    chmod +x "$F/bin/mount" "$F/bin/dd"
     sed -e "s#/boot/#$F/boot/#g; s#/proc/sys/vm/drop_caches#/dev/null#; s#/sys/class/block/#$F/sys/class/block/#; s#\[ -b \"\$PART\" \]#[ -f \"\$PART\" ]#" \
         "$UPD" > "$F/update"
 }
@@ -395,6 +397,11 @@ runbls norun apply "$P" && bad "bls: applied without the running disk identity"
 blscard noslot; P=$(pkgbls noslot 0.5.7 r); echo invalid > "$OUT/noslot/run/slot"
 runbls noslot apply "$P" && bad "bls: applied without a valid running slot"
 [ "$(head -c 1 "$OUT/noslot/dev/mmcblk0p3")" = 3 ] || bad "bls: invalid slot identity wrote the inactive root"
+# no boot menu (/boot not mounted): the packages are still listed, and nothing is written
+blscard noboot; P=$(pkgbls noboot 0.5.8 s); rm -r "$OUT/noboot/boot/loader"
+runbls noboot list || bad "bls: the packages can't be listed without a boot menu"
+runbls noboot apply "$P" && bad "bls: applied without a boot menu"
+[ "$(head -c 1 "$OUT/noboot/dev/mmcblk0p3")" = 3 ] || bad "bls: a missing boot menu wrote the inactive root"
 listed=$(env PATH="$OUT/bls/bin:$PATH" BANANA_RUN="$OUT/bls/run" BANANA_DATA="$OUT/bls/data/banana" \
     BANANA_BOOT="$OUT/bls/boot" BANANA_BOARD=rgdds bash --posix "$OUT/bls/update" list)
 echo "$listed" | grep -q 'banana-rgdds-0.5.5.update.tar.*rgdds$' || bad "bls: local package list doesn't identify rgdds names"
