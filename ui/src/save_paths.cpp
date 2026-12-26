@@ -195,7 +195,8 @@ namespace bsync
 		if (!want.empty() && safeRel(want) && want.find('/') == std::string::npos)
 			for (const std::string& d : { libretroDir(), ROOT + "/retroarch/cores" })
 				if (exists(d + "/" + want + "_libretro.so")) return d + "/" + want + "_libretro.so";
-		// systems.conf's: run-retroarch <core> %ROM%, or run-ps1 (PCSX-ReARMed through run-retroarch)
+		// systems.conf's: run-retroarch <core> %ROM%, run-ps1 (PCSX-ReARMed through run-retroarch) or the RG DDS's
+		// run-ps1-swan (SwanStation: that image has no PCSX-ReARMed)
 		std::string run = section(system)["run"], def;
 		size_t at = run.find("/run-retroarch ");
 		if (at != std::string::npos)
@@ -203,6 +204,7 @@ namespace bsync
 			std::istringstream s(run.substr(at + 15));
 			s >> def;
 		}
+		else if (run.find("/run-ps1-swan ") != std::string::npos) def = "swanstation";
 		else if (run.find("/run-ps1") != std::string::npos) def = "pcsx_rearmed";
 		if (def.empty() || !safeRel(def) || def.find('/') != std::string::npos) { err = system + ": its emulator isn't a RetroArch core"; return ""; }
 		std::string p = libretroDir() + "/" + def + "_libretro.so";

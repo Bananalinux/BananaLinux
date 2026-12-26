@@ -4,6 +4,7 @@
 #include "save_paths.h"
 #include "sync_core.h"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <unistd.h>
@@ -62,6 +63,24 @@ int main(int argc, char** argv)
 		expect(!o.known() && has(o.err, "aren't one file a game"), true, std::string(c) + "'s saves: " + o.err);
 	}
 	put(SETTINGS, "");
+
+	// the RG DDS's PlayStation: SwanStation, with no PCSX-ReARMed in the image (its card is a .srm, as PCSX-ReARMed's)
+	{
+		const std::string image = getenv("BANANA_SYSTEMS"), rearmed = D + "/lib/pcsx_rearmed_libretro.so", swan = D + "/lib/swanstation_libretro.so";
+		std::string conf = readFile(image);
+		const size_t at = conf.find("/run-ps1 ");
+		expect(at != std::string::npos, true, "systems.conf's PlayStation runs run-ps1");
+		if (at != std::string::npos) conf.replace(at, 9, "/run-ps1-swan ");	// (board/rgdds/post-build.sh's change)
+		put(D + "/rgdds-systems.conf", conf);
+		put(swan, "");
+		unlink(rearmed.c_str());
+		setenv("BANANA_SYSTEMS", (D + "/rgdds-systems.conf").c_str(), 1);
+		SysSaves p = systemSaves("psx");
+		same((p.known() ? p.rel("G") : "") + " " + p.label + p.err, "saves/G.srm swanstation", "the RG DDS's PlayStation saves");
+		setenv("BANANA_SYSTEMS", image.c_str(), 1);
+		unlink(swan.c_str());
+		put(rearmed, "");
+	}
 
 	// RetroArch's settings, as run-retroarch and RetroArch leave them: sorting by core makes no difference (run-retroarch
 	// turns it off at every start, saves-flat empties the core's folders), the save folder does
