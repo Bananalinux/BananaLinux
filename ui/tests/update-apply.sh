@@ -287,7 +287,9 @@ options root=PARTLABEL=banana-root-a rootfstype=squashfs ro rootwait quiet
 EOF
     for p in 2 3; do head -c $((64 * 1048576)) /dev/zero | tr '\0' "$p" > "$F/dev/mmcblk0p$p"; echo $((64 * 2048)) > "$F/sys/class/block/mmcblk0p$p/size"; done
     echo "$F/dev/mmcblk0" > "$F/run/disk"; echo a > "$F/run/slot"
-    printf '#!/bin/sh\nexit 0\n' > "$F/bin/mount"; chmod +x "$F/bin/mount"
+    printf '#!/bin/sh\nexit 0\n' > "$F/bin/mount"
+    printf '#!/bin/sh\n# the second piece fails when DD_FAIL is set\nif [ -n "$DD_FAIL" ]; then for a in "$@"; do [ "$a" = seek=1 ] && exit 1; done; fi\nexec %s "$@"\n' "$REALDD" > "$F/bin/dd"
+    chmod +x "$F/bin/mount" "$F/bin/dd"
     sed -e "s#/boot/#$F/boot/#g; s#/proc/sys/vm/drop_caches#/dev/null#; s#/sys/class/block/#$F/sys/class/block/#; s#\[ -b \"\$PART\" \]#[ -f \"\$PART\" ]#" \
         "$UPD" > "$F/update"
 }
