@@ -13,6 +13,15 @@ universal) DTBS="rk3568-anbernic-rg-ds rk3568-anbernic-rg-ds-plus" ;;
 esac
 HERE=$(dirname "$0")
 cd "$BINARIES_DIR"
+# Never advertise PARTUUID support for a stale squashfs: an older init
+# recognises slot b only by PARTLABEL and could overwrite its running slot.
+for script in etc/init.d/rcS usr/libexec/banana/update usr/libexec/banana/boot-guard; do
+    "$HOST_DIR/bin/unsquashfs" -cat rootfs.squashfs "$script" |
+        cmp - "$HERE/../../../system/rootfs/$script" || {
+        echo "post-image: stale or missing $script in rootfs.squashfs" >&2
+        exit 1
+    }
+done
 # the kernel on the card LZ4-compressed, still named Image: U-Boot's booti finds the LZ4 frame and unpacks it
 # (kernel_comp_addr_r), and U-Boot read the 21 MB of the plain one at ~10 MB/s (2.1 s of the RG DS's boot; 10.5 MB
 # and the unpacking: 1.8 s). Every Banana card's U-Boot has done LZ4 since 0.2.0. images/Image stays the plain one.
@@ -25,8 +34,16 @@ if [ $BOARD = universal ]; then
 else
     sed "s/@DTB@/$DTBS/g" "$HERE/extlinux.conf.in" > extlinux.conf
 fi
+# Unique per image, not per copy of the image. rcS also checks the mounted disk.
+ROOT_A=$(cat /proc/sys/kernel/random/uuid)
+ROOT_B=$(cat /proc/sys/kernel/random/uuid)
+sed -i -e "s/root=PARTLABEL=banana-root-a /root=PARTUUID=$ROOT_A /" \
+       -e "s/root=PARTLABEL=banana-root-b /root=PARTUUID=$ROOT_B /" extlinux.conf
+grep -q "root=PARTUUID=$ROOT_A " extlinux.conf
+grep -q "root=PARTUUID=$ROOT_B " extlinux.conf
 FILES=; for d in $DTBS; do FILES="$FILES\t\tfile a/$d.dtb { image = \"$d.dtb\" }\n"; done
-sed -e "s|^.*@DTBFILES@.*$|$FILES|" -e "s/@BOARD@/$BOARD/g" "$HERE/genimage.cfg.in" > genimage.cfg
+sed -e "s|^.*@DTBFILES@.*$|$FILES|" -e "s/@BOARD@/$BOARD/g" \
+    -e "s/@ROOT_A@/$ROOT_A/" -e "s/@ROOT_B@/$ROOT_B/" "$HERE/genimage.cfg.in" > genimage.cfg
 rm -rf "$BUILD_DIR/genimage.tmp" "$BUILD_DIR/genimage.empty"
 mkdir -p "$BUILD_DIR/genimage.empty"
 genimage --rootpath "$BUILD_DIR/genimage.empty" --tmppath "$BUILD_DIR/genimage.tmp" --inputpath "$BINARIES_DIR" \
@@ -41,7 +58,8 @@ U=banana-$BOARD-$VERSION.update
 rm -rf "$U"; mkdir "$U"
 cp Image.lz4 "$U/Image"; cp rootfs.squashfs boot-confirm "$U/"; for d in $DTBS; do cp "$d.dtb" "$U/"; done
 echo "$VERSION" > "$U/VERSION"; echo "$BOARD" > "$U/board"
-(cd "$U" && sha256sum Image *.dtb rootfs.squashfs boot-confirm > sha256sums)
+printf '1\n' > "$U/root-partuuid"
+(cd "$U" && sha256sum Image *.dtb rootfs.squashfs boot-confirm root-partuuid > sha256sums)
 tar -cf "$U.tar" "$U"
 rm -rf "$U"
 echo "SD card image: $BINARIES_DIR/banana-$BOARD.img(.gz); update package: $BINARIES_DIR/$U.tar"

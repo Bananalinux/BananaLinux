@@ -50,8 +50,8 @@ nothing is downloaded). `ui/tests/ota.sh` runs all of it against a stand-in serv
 
 1. The boot ROM loads U-Boot from sector 64. U-Boot is built with no boot delay, no environment and only the SD card
    as a target (ROCKNIX's Quartz64-based configuration for these handhelds, `board/rgds/uboot-*`).
-2. U-Boot reads `extlinux.conf` and starts the `DEFAULT` slot's kernel with `root=PARTLABEL=banana-root-a` (or
-   `-b`) `rootfstype=squashfs ro rootwait quiet`. There is no initramfs: the kernel mounts the root itself.
+2. U-Boot reads `extlinux.conf` and starts the `DEFAULT` slot's kernel with `root=PARTUUID=<slot GPT UUID>` and
+   `rootfstype=squashfs ro rootwait quiet`. Older cards still use `root=PARTLABEL=banana-root-a` (or `-b`). There is no initramfs: the kernel mounts the root itself.
 3. Everything the menu needs is built into the kernel: the two DSI panels (the generic DSI panel driver), the
    buttons (ROCKNIX's ADC joypad driver), the touchscreens, the RK817 codec and the speaker amplifiers, the battery.
    Wi-Fi and Panfrost are modules, loaded by rcS after the menu is up (there is no udev; bananad loads the

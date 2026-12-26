@@ -564,7 +564,7 @@ rm -f "$GW/roms/gamelist.xml"; gw
 check "$(grep -c '<game>' "$GW/roms/gamelist.xml") $(wc -l < "$GW/roms/gamelist.xml" | tr -d ' ')" "1 10" "no gamelist.xml yet: a new one"
 
 echo "rcS: the card the system booted from is the one the root is on"
-fn "$R/system/rootfs/etc/init.d/rcS" root_disk
+fn "$R/system/rootfs/etc/init.d/rcS" root_partition
 # a made-up /sys: the eMMC, this card in the first slot (mmcblk1), another Banana card in the second (mmcblk2)
 S=$T/sys; mkdir -p "$S/dev/block" "$S/class/block"
 blk() {   # blk <host> <disk> <major:minor of the disk> <partitions>
@@ -572,14 +572,20 @@ blk() {   # blk <host> <disk> <major:minor of the disk> <partitions>
     i=1; while [ $i -le "$4" ]; do mkdir -p "$d/$2p$i"; ln -s "../../devices/platform/$1/block/$2/$2p$i" "$S/dev/block/${3%:*}:$(( ${3#*:} + i ))"; i=$((i + 1)); done
 }
 blk mmc0 mmcblk0 179:0 3; blk mmc1 mmcblk1 179:32 4; blk mmc2 mmcblk2 179:64 4
-mi() { printf '%s\n' "$@" > "$T/mountinfo"; root_disk "$T/mountinfo" "$S"; }
-check "$(mi '1 0 179:34 / / ro,relatime - squashfs /dev/root ro')" "/dev/mmcblk1" "slot a of the first slot's card, a second Banana card in or not"
-check "$(mi '1 0 179:35 / / ro,relatime - squashfs /dev/root ro' '20 1 0:5 / /proc rw - proc proc rw')" "/dev/mmcblk1" "slot b"
-check "$(mi '1 0 179:66 / / ro,relatime - squashfs /dev/root ro')" "/dev/mmcblk2" "the kernel took the second slot's card for the root: that card"
-check "$(mi '1 0 0:2 / / rw - rootfs rootfs rw' '15 1 179:34 / / ro - squashfs /dev/root ro')" "/dev/mmcblk1" "the last mount at / counts"
-check "[$(mi '1 0 179:32 / / ro - squashfs /dev/root ro')]" "[]" "a root on a whole disk: nothing (rcS then looks for banana-root-a)"
-check "[$(mi '1 0 0:17 / / rw - tmpfs tmpfs rw')]" "[]" "a root that is no block device: nothing"
-check "[$(root_disk "$T/none" "$S")]" "[]" "no mountinfo: nothing"
+mkdir -p "$S/firmware/devicetree/base"
+printf 'anbernic,rg-ds-plus\0rockchip,rk3568\0' > "$S/firmware/devicetree/base/compatible"
+mi() { printf '%s\n' "$@" > "$T/mountinfo"; root_partition "$T/mountinfo" "$S"; }
+check "$(mi '1 0 179:34 / / ro - squashfs /dev/root ro')" "/dev/mmcblk1p2" "slot a on the primary card"
+check "$(mi '1 0 179:35 / / ro - squashfs /dev/root ro' '20 1 0:5 / /proc rw - proc proc rw')" "/dev/mmcblk1p3" "slot b"
+check "$(mi '1 0 0:2 / / rw - rootfs rootfs rw' '15 1 179:34 / / ro - squashfs /dev/root ro')" "/dev/mmcblk1p2" "the last mount at / counts"
+for dev in 179:66 179:2 179:32 179:36 0:17; do
+    mi "1 0 $dev / / ro - squashfs /dev/root ro" >/dev/null
+    check "$?" 1 "refuse unsafe root $dev"
+done
+root_partition "$T/none" "$S" >/dev/null
+check "$?" 1 "refuse missing mountinfo"
+printf 'linux,dummy-virt\0' > "$S/firmware/devicetree/base/compatible"
+check "$(mi '1 0 179:3 / / ro - squashfs /dev/root ro')" "/dev/mmcblk0p3" "QEMU's only card, slot b"
 
 echo "rcS: a machine id of the card's own (#174), made once"
 fn "$R/system/rootfs/etc/init.d/rcS" machine_id

@@ -71,30 +71,32 @@ clock_floor /etc/banana/built
 hostname banana	# (before syslogd: it takes the name once, and the kernel's default is ROCKNIX's unfilled @DEVICENAME@)
 syslogd -O /run/banana/messages -s 256 -b 1
 
-# the card we booted from: the system is one of its two root slots (partitions 2 and 3, banana-root-a and -b; the
-# kernel's root= says which one booted), the games and settings its fourth partition. The card the root is on, asked of
-# the kernel and not looked for by its partitions' names: with another Banana card in the RG DS Plus's second slot
-# (the old card, to copy its games from) there are two banana-root-a, and the last one found, the second slot's
-# (mmcblk2), was taken for this card: its games and settings shown as this one's, an update written to its slots
-# root_disk <mountinfo> <sys>: the disk of the partition mounted at /, as /dev/<disk>; nothing when the root isn't a
-# partition named <disk>p<n> (the names the rest of the boot goes by)
-root_disk() {
-    _d=$(awk '$5 == "/" { d = $3 } END { print d }' "$1" 2>/dev/null)   # (its major:minor; the last mount at /)
-    [ -n "$_d" ] || return 0
-    _p=$(readlink "$2/dev/block/$_d" 2>/dev/null)                      # (.../block/mmcblk1/mmcblk1p2)
-    _n=${_p##*/}; _p=${_p%/*}; _p=${_p##*/}
-    case $_n in "$_p"p[0-9]*) [ -n "$_p" ] && echo "/dev/$_p" ;; esac
-    return 0
+# Use the mounted partition for both the disk and the slot. Even PARTUUID is
+# duplicated by a second copy of the same image. Neither that card nor Android's
+# eMMC may be the target of firstboot, fsck or an update. Both handheld DTs
+# reserve mmc1 for sdmmc0; QEMU virt has one PCI SDHCI and no MMC aliases.
+root_partition() {   # <mountinfo> <sys>
+    _d=$(awk '$5 == "/" { d = $3 } END { print d }' "$1" 2>/dev/null)
+    [ -n "$_d" ] || return 1
+    _p=$(readlink "$2/dev/block/$_d") || return 1
+    _disk=mmcblk1
+    if tr '\000' '\n' < "$2/firmware/devicetree/base/compatible" | grep -qx 'linux,dummy-virt'; then
+        _disk=mmcblk0
+    fi
+    case $_p in
+        */block/"$_disk"/"$_disk"p[23]) echo "/dev/${_p##*/}" ;;
+        *) return 1 ;;
+    esac
 }
-DISK=$(root_disk /proc/self/mountinfo /sys)
-# (a root the kernel can't name that way: the card with a banana-root-a, as before)
-[ -n "$DISK" ] || for u in /sys/class/block/*p2/uevent; do
-    grep -q '^PARTNAME=banana-root-a$' "$u" 2>/dev/null || continue
-    p=${u%/uevent}; DISK=/dev/${p##*/}; DISK=${DISK%p2}
-done
-[ -n "$DISK" ] || DISK=/dev/mmcblk0
+ROOT=$(root_partition /proc/self/mountinfo /sys) || {
+    echo "BananaOS: root is not a primary card slot. Remove other cards and retry." > /dev/console
+    # Returning from sysinit would start the UI with no verified data disk.
+    poweroff -f
+    while :; do sleep 60; done
+}
+DISK=${ROOT%p?}
+case $ROOT in *p2) SLOT=a ;; *p3) SLOT=b ;; esac
 echo "$DISK" > /run/banana/disk
-SLOT=a; grep -q 'root=PARTLABEL=banana-root-b' /proc/cmdline && SLOT=b
 echo "$SLOT" > /run/banana/slot
 mark "rcS: slot $SLOT booted"
 if [ ! -b ${DISK}p4 ]; then

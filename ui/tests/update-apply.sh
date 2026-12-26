@@ -100,6 +100,32 @@ run switch switch a || bad "switch: back to slot a refused (it holds a system)"
 [ "$(dflt switch)" = a ] || bad "switch: back to a didn't happen"
 [ "$(trial switch)" = "a b 0" ] || bad "switch: back to a left the trial '$(trial switch)', not 'a b 0'"
 
+# A UUID card can't install a system that would misidentify slot b as a.
+card uuid
+A=11111111-1111-4111-8111-111111111111 B=22222222-2222-4222-8222-222222222222
+echo "PARTUUID=$A" > "$F/sys/class/block/mmcblk0p2/uevent"
+echo "PARTUUID=$B" > "$F/sys/class/block/mmcblk0p3/uevent"
+E=$F/boot/extlinux/extlinux.conf
+sed -i "s/PARTLABEL=banana-root-a/PARTUUID=$A/;s/PARTLABEL=banana-root-b/PARTUUID=$B/" "$E"
+P=$(pkg uuid 0.5.3 x)
+D=$F/pkgsrc/banana-rgds-plus-0.5.3.update
+mkdir -p "$F/pkgsrc"
+tar -xf "$P" -C "$F/pkgsrc"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run uuid apply "$D" && bad "uuid: accepted a label-only package"
+echo 1 > "$D/root-partuuid"
+run uuid apply "$D" && bad "uuid: accepted an unhashed marker"
+(cd "$D" && sha256sum root-partuuid >> sha256sums)
+sed -i "s/$B/$A/" "$E"
+run uuid apply "$D" && bad "uuid: accepted slot a's UUID for b"
+sed -i "/^LABEL b/,\$ s/$A/$B root=PARTLABEL=banana-root-b/" "$E"
+run uuid apply "$D" && bad "uuid: accepted two roots"
+[ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] && [ "$(dflt uuid)" = a ] || bad "uuid: refused apply wrote the slot"
+sed -i 's/ root=PARTLABEL=banana-root-b//' "$E"
+run uuid apply "$D" && [ "$(dflt uuid)" = b ] || bad "uuid: apply to b"
+echo b > "$F/run/slot"
+run uuid switch a && [ "$(dflt uuid)" = a ] || bad "uuid: switch back to a"
+
 # 5. a package whose sha256sums lists no kernel (a sums file cut short): refused before anything on the card changes,
 # so Previous version (slot b's kernel) and slot b's root are as they were; and one without the root's line the same
 for miss in Image rootfs.squashfs; do
