@@ -7,6 +7,8 @@ ALSA ?= 1
 CXXFLAGS ?= -O2
 override CXXFLAGS += -std=c++17 -Wall -Wno-unused-function
 override LDLIBS += -lpthread
+# (not the first rule below, which is one object's)
+.DEFAULT_GOAL := banana-ui
 
 SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/cart3d.cpp src/theme.cpp src/pokemon.cpp src/pokemap.cpp src/gamecomp.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
 # (the DS Pokémon companion: the overlay BananaDS shows, its pages, the ROM reader, the guide data)
@@ -28,7 +30,8 @@ endif
 
 # per-compiler object directory so host and cross builds (and ALSA=0/ALSA=1 sound.cpp) never collide,
 # enabling parallel -j builds, incremental rebuilds with -MMD -MP header tracking, and ccache hits
-OBJ_DIR = obj/$(notdir $(CXX))
+# (CXX may be more than one word: "ccache g++")
+OBJ_DIR = obj/$(notdir $(firstword $(filter-out ccache %/ccache,$(CXX))))
 COMMON_SRC = $(filter-out src/sound.cpp,$(SRC))
 UI_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(filter %.cpp,$(COMMON_SRC))) \
 	$(patsubst %.c,$(OBJ_DIR)/%.o,$(filter %.c,$(COMMON_SRC))) \
@@ -56,7 +59,7 @@ $(OBJ_DIR)/src/sound-a1.o: src/sound.cpp
 # device build. Upstream code: its warnings off
 RC = third_party/rcheevos
 RC_SRC = $(wildcard $(RC)/src/rhash/*.c) $(RC)/src/rc_compat.c
-RC_DIR = rc-obj/$(notdir $(CC))
+RC_DIR = rc-obj/$(notdir $(firstword $(filter-out ccache %/ccache,$(CC))))
 RC_OBJ = $(patsubst $(RC)/src/%.c,$(RC_DIR)/%.o,$(RC_SRC))
 $(RC_DIR)/%.o: $(RC)/src/%.c $(wildcard $(RC)/include/*.h $(RC)/src/*.h $(RC)/src/rhash/*.h)
 	@mkdir -p $(dir $@)
