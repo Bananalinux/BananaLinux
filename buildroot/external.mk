@@ -8,6 +8,10 @@ SDL2_CONF_OPTS += --enable-video-dummy
 # (patches/sdl2) puts each frame on the panels (SDL_BANANA_PANELS)
 SDL2_CONF_OPTS += --enable-video-offscreen
 
+# Cython is here for PyYAML alone, which Mesa's build scripts import: run as plain Python it does that one small file as
+# well, and compiling Cython itself to C first takes a minute and a half without a ccache (9 s with a full one)
+HOST_PYTHON_CYTHON_ENV += NO_CYTHON_COMPILE=true
+
 # gesftpserver's --chroot and --user (File sharing's SFTP sessions: usr/libexec/banana/sftp-session), which only its
 # daemon mode builds
 GESFTPSERVER_CONF_OPTS += --enable-daemon
