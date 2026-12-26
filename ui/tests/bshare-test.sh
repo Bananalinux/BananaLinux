@@ -9,7 +9,9 @@ B=$PWD/banana-bshare
 T=$(mktemp -d)
 trap 'kill $SP $FP 2>/dev/null; rm -rf "$T"' EXIT
 mkdir -p "$T/run" "$T/data/banana" "$T/data/roms" "$T/hold"
-cp ../system/rootfs/etc/banana/systems.conf "$T/data/banana/systems.conf"
+# (the merged list in /run, as banana-ui-session leaves it; the card's own file holds only a change to one system)
+cp ../system/rootfs/etc/banana/systems.conf "$T/run/systems.conf"
+printf '[nds]\nperf = balanced\n' > "$T/data/banana/systems.conf"
 echo "bshare_receive = auto" > "$T/data/banana/settings.conf"
 export BSHARE_RUN=$T/run BSHARE_DATA=$T/data BSHARE_PORT=53391 BSHARE_TEST_HOLD=$T/hold
 # (#535) the Wi-Fi's power saving held off around each file, received or sent: a stand-in for wifi-busy that writes
