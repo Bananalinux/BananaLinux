@@ -43,6 +43,10 @@ CONFIG_PWM_CLK=y
 CONFIG_PWM_GPIO=y
 CONFIG_LEDS_GPIO=y
 CONFIG_LEDS_QCOM_LPG=y
+# sleep_debug's device timings (sleep.d/90-timing writes /sys/power/pm_print_times) and /sys/power/pm_wakeup_irq,
+# what woke it: both are only there with PM_SLEEP_DEBUG, which the base config leaves off (as the RG DS's fragment)
+CONFIG_PM_DEBUG=y
+CONFIG_PM_SLEEP_DEBUG=y
 CONFIG_PSTORE=y
 CONFIG_PSTORE_RAM=y
 CONFIG_PSTORE_CONSOLE=y
