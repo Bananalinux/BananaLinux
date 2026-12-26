@@ -11,8 +11,10 @@ BANANA_UI_LICENSE = MIT
 BANANA_UI_LICENSE_FILES = ../LICENSE
 BANANA_UI_DEPENDENCIES = freetype libdrm alsa-lib zlib host-pkgconf libcurl openssl libssh2 libsmb2
 # not the objects a `make` in ui/ left there: a cross build's folder there has the same name as this one's, whatever
-# flags and libraries it was made with, and make would take its objects as built
-BANANA_UI_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude=/obj --exclude=/rc-obj
+# flags and libraries it was made with, and make would take its objects as built. Nor what the tests and the fuzzers
+# wrote, which can be gigabytes
+BANANA_UI_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude=/obj --exclude=/rc-obj --exclude=/tests/out --exclude=/fuzz/out
+BANANA_UI_PRE_RSYNC_HOOKS += BANANA_SOURCES_ANEW
 
 define BANANA_UI_BUILD_CMDS
 	# remove any host-built binaries copied by rsync without forcing a full -B recompile of target objects

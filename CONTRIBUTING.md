@@ -78,8 +78,10 @@ and `system/rootfs` is the overlay copied over the root as it is.
 The number of compilers at once follows the computer's CPUs and memory; `make rgds JOBS=4` sets it. Leave `-j1` and
 `MAKEFLAGS=-j1` out of it: Buildroot already builds one package after another, and with those each package is
 compiled one file at a time too, several times slower. Compiled files are kept in `~/.buildroot-ccache` between
-builds; `BANANA_BUILD_ROOT=/some/disk/banana` moves them, the downloads and the output there, for every checkout that
-uses it.
+builds, 8 GB of them: each new output folder sets that limit again, whatever `ccache -M` said, so for another put
+`CCACHE_MAXSIZE=20G` in your environment. `BANANA_BUILD_ROOT=/some/disk/banana` moves them, the downloads and the
+output there, for every checkout that uses it. An output folder goes on building the checkout it was set up from, so
+give a second checkout its own: `make rgds OUT=/some/disk/banana/out-second`.
 
 Next to the image the build leaves `banana-<board>-<version>.update.tar`: in `banana/updates/` on a card it is
 installed from Settings › System › Updates into the other system slot, and Previous version there goes back, so a
