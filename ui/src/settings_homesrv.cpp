@@ -577,6 +577,45 @@ namespace banana
 	}
 
 	// ---- drawing --------------------------------------------------------------------------------------------------------
+	void Settings::drawPairingQR(const std::string& url, const char* service)
+	{
+		SPal p = pal(light);
+		// the page that approves the handheld, as a QR code: dark on white with its 4-module quiet zone, a whole
+		// number of device pixels a module so it stays sharp, as large as the panel above the buttons allows
+		if (hsQrFor != url || !hsQr)
+		{
+			hsQr = nullptr;
+			hsQrFor = url;
+			try
+			{
+				qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(url.c_str(), qrcodegen::QrCode::Ecc::MEDIUM);
+				int n = qr.getSize();
+				hsQrSize = n;
+				hsQrPx = std::max(1, (int)std::floor(X(372) / (n + 8)));
+				rnds::Bitmap b;
+				b.w = b.h = n * hsQrPx; b.alpha = true;
+				b.px.assign((size_t)b.w * b.h, 0);
+				for (int my = 0; my < n; my++)
+					for (int mx = 0; mx < n; mx++)
+						if (qr.getModule(mx, my))
+							for (int yy = my * hsQrPx; yy < (my + 1) * hsQrPx; yy++)
+								std::fill(b.px.begin() + (size_t)yy * b.w + mx * hsQrPx, b.px.begin() + (size_t)yy * b.w + (mx + 1) * hsQrPx, (uint8_t)255);
+				hsQr = be->upload(b, false);
+				fprintf(stderr, "%s: QR code %dx%d modules\n", service, n, n);
+			}
+			catch (const std::exception& e) { fprintf(stderr, "%s: no QR code: %s\n", service, e.what()); }
+		}
+		if (hsQr)
+		{
+			float side = (float)(hsQrSize + 8) * hsQrPx;
+			float x0 = std::round(X(320) - side / 2), y0 = std::round(X(14));
+			be->fill(x0, y0, side, side, Color(1, 1, 1, 1));
+			be->draw(hsQr, x0 + 4 * hsQrPx, y0 + 4 * hsQrPx, (float)hsQr->w, (float)hsQr->h, Color(0, 0, 0, 1));
+			float caption = 14 + side / s + 6;
+			if (caption < 404) { float tw = text("Scan with your phone", true, 17, 0, 0, p.muted, false, 0, true); text("Scan with your phone", true, 17, 320 - tw / 2, caption, p.muted); }
+		}
+	}
+
 	void Settings::renderHome()
 	{
 		SPal p = pal(light);
@@ -685,40 +724,7 @@ namespace banana
 		{
 			if (!hsVerify.empty() && hsStep == 3)
 			{
-				// the page that approves the handheld, as a QR code: dark on white with its 4-module quiet zone, a whole
-				// number of device pixels a module so it stays sharp, as large as the panel above the buttons allows
-				if (hsQrFor != hsVerify || !hsQr)
-				{
-					hsQr = nullptr;
-					hsQrFor = hsVerify;
-					try
-					{
-						qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(hsVerify.c_str(), qrcodegen::QrCode::Ecc::MEDIUM);
-						int n = qr.getSize();
-						hsQrSize = n;
-						hsQrPx = std::max(1, (int)std::floor(X(372) / (n + 8)));
-						rnds::Bitmap b;
-						b.w = b.h = n * hsQrPx; b.alpha = true;
-						b.px.assign((size_t)b.w * b.h, 0);
-						for (int my = 0; my < n; my++)
-							for (int mx = 0; mx < n; mx++)
-								if (qr.getModule(mx, my))
-									for (int yy = my * hsQrPx; yy < (my + 1) * hsQrPx; yy++)
-										std::fill(b.px.begin() + (size_t)yy * b.w + mx * hsQrPx, b.px.begin() + (size_t)yy * b.w + (mx + 1) * hsQrPx, (uint8_t)255);
-						hsQr = be->upload(b, false);
-						fprintf(stderr, "home server: QR code %dx%d modules\n", n, n);
-					}
-					catch (const std::exception& e) { fprintf(stderr, "home server: no QR code: %s\n", e.what()); }
-				}
-				if (hsQr)
-				{
-					float side = (float)(hsQrSize + 8) * hsQrPx;
-					float x0 = std::round(X(320) - side / 2), y0 = std::round(X(14));
-					be->fill(x0, y0, side, side, Color(1, 1, 1, 1));
-					be->draw(hsQr, x0 + 4 * hsQrPx, y0 + 4 * hsQrPx, (float)hsQr->w, (float)hsQr->h, Color(0, 0, 0, 1));
-					float caption = 14 + side / s + 6;
-					if (caption < 404) { float tw = text("Scan with your phone", true, 17, 0, 0, p.muted, false, 0, true); text("Scan with your phone", true, 17, 320 - tw / 2, caption, p.muted); }
-				}
+				drawPairingQR(hsVerify, "home server");
 			}
 			else
 			{

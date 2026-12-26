@@ -509,6 +509,7 @@ for f in banana/bshare banana/bshare/key.pem banana/bshare/pins banana/bshare/pi
         banana/romsync.json.new BANANA/RA.TOKEN banana/Bshare/Key.pem Banana/SSH/Authorized_Keys \
         banana/accounts.conf. banana/wifi.conf.. banana/ra.token. banana/nas.key. banana/ssh/host_key_ed25519. \
         banana/ssh/authorized_keys. banana/bshare./key.pem banana./bshare../pins. banana/bshare. banana/BSHARE.. banana/bshare./pins banana/romsync.json. banana/zz/key.pem \
+        tailscale banana/tailscale banana/tailscale/enabled banana/TAILSCALE./tailscaled.state tailscaled.state \
         bshare bluetooth.tar parental.conf homesync-server.pem ppsspp_retroachievements.dat authorized_keys; do
     vetoed "$f" || open="$open $f"
 done
@@ -529,8 +530,8 @@ for f in $(sed -n 's|^[[:space:]]*veto files = ||p' "$L/share" | tr '/' '\n' | s
     grep -q "/${f}[[:space:];]" "$L/sftp-session" || missing="$missing $f"
 done
 check "${missing:-none}" "none" "the share's SFTP masks each secret the share vetoes"
-check "$(grep -c '^B=$V/banana/banana/bshare$' "$L/sftp-session") $(grep -c '^mount -o remount,bind,ro $B ' "$L/sftp-session")" "1 1" \
-    "...Bshare's whole folder, read-only, as the ssh folder"
+check "$(grep -c '^for B in $V/banana/banana/bshare $V/banana/banana/tailscale; do$' "$L/sftp-session") $(grep -c '^    mount -o remount,bind,ro $B ' "$L/sftp-session")" "1 1" \
+    "...Bshare and Tailscale folders read-only, like the ssh folder"
 check "$(grep -c 'banana/romsync\.json\.new' "$L/sftp-session")" "1" "...the copy beside romsync.json too"
 # gw-meta on a full card (as above): the Game & Watch folder's gamelist.xml, with the scraper's entries, stays whole
 echo "a full card: gw-meta leaves gamelist.xml whole"

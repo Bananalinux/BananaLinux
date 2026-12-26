@@ -291,7 +291,7 @@ namespace banana
 		std::vector<std::pair<std::string, std::string>> aboutFacts;
 
 		// the Wi-Fi pages: the networks around, and the keyboard for a password (settings-wifi.cpp)
-		enum Page { LIST, NETWORKS, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES } page = LIST;
+		enum Page { LIST, NETWORKS, TAILSCALE, KEYBOARD, UPDATES, SETUP, GAME, ARTPICK, COLORS, BLUETOOTH, THEMES, CREDITS, PICKGAMES, FILES, BSHARE, SERVERS, SPEAKEREQ, SAVES, HOMESRV, ACHIEVEMENTS, TEXT, PIN, KIDGAMES } page = LIST;
 		// Home server > Choose games: the server's games (banana-sync games), a system at a time, ticked to sync
 		struct PickGame { std::string sys, key, title, failed; long long bytes = 0; bool on = false, there = false; };	// failed: why its download didn't come (Get games)
 		std::vector<PickGame> pickGames;
@@ -664,6 +664,15 @@ namespace banana
 		std::string btRow() const;	// the Bluetooth devices row: what is connected
 
 		bool wifiOn() const;
+		// Network > Tailscale
+		wifi::Job tsJob;
+		std::string tsState, tsIP, tsURL;
+		double tsNext = 0;
+		bool tsConfirm = false;
+		void tsRun(const char* action);
+		bool updateTailscale(double t);
+		Result pressTailscale(Key k);
+		void renderTailscale();
 		void openNetworks();
 		void startScan();
 		void pollStatus();
@@ -842,7 +851,7 @@ namespace banana
 		double hsExpires = 0;				// when the code runs out (the menu's clock)
 		int hsShownSec = -1;				// the second the countdown last drew
 		bool hsDone = false;				// paired: the pairing screen says so, A goes on
-		rnds::TexPtr hsQr;					// the QR code of hsVerify, made for hsQrFor at hsQrPx a module
+		rnds::TexPtr hsQr;					// RomM or Tailscale pairing, cached for hsQrFor at hsQrPx a module
 		std::string hsQrFor;
 		int hsQrPx = 0, hsQrSize = 0;
 		void openHome(HsView v);
@@ -1058,6 +1067,8 @@ namespace banana
 		// right. Drawn and tapped from the same list, so a tap presses the chip it is on (or the nearest one).
 		struct Chip { Key key; std::string face, label; bool right = false; };
 		void drawChips(const std::vector<Chip>& cs);
+		std::vector<Chip> tsChips();
+		void drawPairingQR(const std::string& url, const char* service);
 		std::vector<Chip> homeChips();		// the Home server pages' buttons
 		Key chipAt(const std::vector<Chip>& cs, float x);	// Key::NONE with no chips
 		std::vector<float> chipXs(const std::vector<Chip>& cs, std::vector<float>& ws);
