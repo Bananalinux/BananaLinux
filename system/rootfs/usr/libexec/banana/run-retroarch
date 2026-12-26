@@ -122,7 +122,7 @@ set_cfg() {
 # Both screens stayed black until Reset RetroArch. A key the card already has keeps the user's value.
 for k in video_context_driver video_monitor_index video_fullscreen menu_driver; do
     # RetroArch needs whitespace before '=', but not after it.
-    grep -Eq "^[[:space:]]*$k[[:space:]]+=" $CFG || set_cfg $k "$(sed -n "s/^$k = \"\(.*\)\"$/\1/p" /etc/banana/retroarch.cfg | tail -n 1)"
+    grep -Eq "^[[:space:]]*${k}[[:space:]]+=" $CFG || set_cfg $k "$(sed -n "s/^$k = \"\(.*\)\"$/\1/p" /etc/banana/retroarch.cfg | tail -n 1)"
 done
 # joypad_dir <board> <system>: the udev autoconfig folder for this run. The original RG DS's pad has a real right
 # stick (the profile binds ABS_RX/RY); the Plus's empty right axes are left unbound by the copy without input_r_*
