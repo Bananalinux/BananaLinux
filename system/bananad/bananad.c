@@ -1568,7 +1568,8 @@ static void audio_route(void)
 	else
 		snprintf(cap, sizeof cap, "\"null\"");
 	const char *where = bt ? "Bluetooth headphones" : hold ? "nowhere: Bluetooth headphones being called back"
-		: eq ? "speakers, through the speaker EQ" : card_play == card_speaker ? "speakers" : headphones ? "headphones" : "the codec";
+		: eq ? "speakers, through the speaker EQ" : card_dds ? (headphones ? "headphones" : "speakers")
+		: card_play == card_speaker ? "speakers" : headphones ? "headphones" : "the codec";	/* (the RG DDS: one card for both, its PCM decides) */
 	char conf[768];
 	int n = snprintf(conf, sizeof conf,
 		"# bananad: where sound plays now (%s)\n"
@@ -2315,6 +2316,21 @@ static void open_inputs(void)
 	read_held();
 }
 
+/* /dev/input changed: the devices opened again, and the headphone jack read again. The RG DDS's jack is an input
+ * device of the DSP's sound card, which registers after bananad starts: plugged in at boot, its switch is already
+ * set when the device appears, so no SW_HEADPHONE_INSERT ever comes and sound went to the speakers until the
+ * headphones were pulled out and put back in (or the handheld slept). The same for a card loaded again. */
+static void inputs_changed(void)
+{
+	open_inputs();
+	int h = headphones_in();
+	if (h != headphones) {
+		headphones = h;
+		say("headphones %s (the jack's device came or went)", h ? "in" : "out");
+		if (!sound_child) audio_route();	/* (else sound_poll routes) */
+	}
+}
+
 /* the game running is a DS one (its command line): its emulator passes the lid on to the game */
 static int ds_game(void)
 {
@@ -2694,7 +2710,7 @@ int main(int argc, char **argv)
 			if (bt && !sound_child) audio_route();
 			if (inputs) {
 				usleep(200000);	/* udev/mdev sets the node's permissions */
-				open_inputs();
+				inputs_changed();
 			}
 		}
 
