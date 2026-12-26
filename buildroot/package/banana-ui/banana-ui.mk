@@ -10,6 +10,9 @@ BANANA_UI_SITE_METHOD = local
 BANANA_UI_LICENSE = MIT
 BANANA_UI_LICENSE_FILES = ../LICENSE
 BANANA_UI_DEPENDENCIES = freetype libdrm alsa-lib zlib host-pkgconf libcurl openssl libssh2 libsmb2
+# not the objects a `make` in ui/ left there: a cross build's folder there has the same name as this one's, whatever
+# flags and libraries it was made with, and make would take its objects as built
+BANANA_UI_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude=/obj --exclude=/rc-obj
 
 define BANANA_UI_BUILD_CMDS
 	# remove any host-built binaries copied by rsync without forcing a full -B recompile of target objects
@@ -21,12 +24,15 @@ define BANANA_UI_BUILD_CMDS
 		CXXFLAGS="$(TARGET_CXXFLAGS) -O2" LDFLAGS="$(TARGET_LDFLAGS)" banana-ui banana-scrape banana-sync banana-bshare banana-fetch
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) CC="$(TARGET_CC)" PKG_CONFIG="$(PKG_CONFIG_HOST_BINARY)" CFLAGS="$(TARGET_CFLAGS)" \
 		LDFLAGS="$(TARGET_LDFLAGS)" banana-leaseshim.so libasound_module_pcm_banana_eq.so
-	# Activity (store/apps/activity, #213): built here from its source, not the prebuilt binary beside it
-	$(TARGET_CXX) $(TARGET_CXXFLAGS) -O2 -std=c++17 $(TARGET_LDFLAGS) -o $(@D)/banana-activity \
+	# Activity (store/apps/activity, #213): built here from its source, not the prebuilt binary beside it. Compiled and
+	# linked in two steps: ccache keeps nothing of a command that does both
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -O2 -std=c++17 -c -o $(@D)/banana-activity.o \
 		$(BR2_EXTERNAL_BANANA_PATH)/../store/apps/activity/banana-activity.cpp
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) $(TARGET_LDFLAGS) -o $(@D)/banana-activity $(@D)/banana-activity.o
 	# Randomizer (store/apps/randomizer): the same, one C++ file with its font atlas and stb_image
-	$(TARGET_CXX) $(TARGET_CXXFLAGS) -O2 -std=c++17 $(TARGET_LDFLAGS) -o $(@D)/banana-randomizer \
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -O2 -std=c++17 -c -o $(@D)/banana-randomizer.o \
 		$(BR2_EXTERNAL_BANANA_PATH)/../store/apps/randomizer/banana-randomizer.cpp
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) $(TARGET_LDFLAGS) -o $(@D)/banana-randomizer $(@D)/banana-randomizer.o
 endef
 
 define BANANA_UI_INSTALL_TARGET_CMDS
