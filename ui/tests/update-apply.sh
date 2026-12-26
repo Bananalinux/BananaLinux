@@ -395,6 +395,11 @@ runbls norun apply "$P" && bad "bls: applied without the running disk identity"
 blscard noslot; P=$(pkgbls noslot 0.5.7 r); echo invalid > "$OUT/noslot/run/slot"
 runbls noslot apply "$P" && bad "bls: applied without a valid running slot"
 [ "$(head -c 1 "$OUT/noslot/dev/mmcblk0p3")" = 3 ] || bad "bls: invalid slot identity wrote the inactive root"
+# no boot menu (/boot not mounted): the packages are still listed, and nothing is written
+blscard noboot; P=$(pkgbls noboot 0.5.8 s); rm -r "$OUT/noboot/boot/loader"
+runbls noboot list || bad "bls: the packages can't be listed without a boot menu"
+runbls noboot apply "$P" && bad "bls: applied without a boot menu"
+[ "$(head -c 1 "$OUT/noboot/dev/mmcblk0p3")" = 3 ] || bad "bls: a missing boot menu wrote the inactive root"
 listed=$(env PATH="$OUT/bls/bin:$PATH" BANANA_RUN="$OUT/bls/run" BANANA_DATA="$OUT/bls/data/banana" \
     BANANA_BOOT="$OUT/bls/boot" BANANA_BOARD=rgdds bash --posix "$OUT/bls/update" list)
 echo "$listed" | grep -q 'banana-rgdds-0.5.5.update.tar.*rgdds$' || bad "bls: local package list doesn't identify rgdds names"
