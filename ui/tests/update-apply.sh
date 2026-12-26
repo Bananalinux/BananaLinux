@@ -141,6 +141,22 @@ for miss in Image rootfs.squashfs; do
     [ -e "$OUT/$c/data/banana/updates/.unpack" ] && bad "$c: the unpacked package was left on the card"
 done
 
+# 5a. a sums file whose last line has no newline: that file is checked too, before anything on the card is written
+card eof; P=$(pkg eof 0.5.3 x)
+D=$F/pkgsrc; mkdir -p "$D"; tar -xf "$P" -C "$D"
+U=banana-rgds-plus-0.5.3.update
+(cd "$D/$U" && sha256sum boot-confirm ./*.dtb rootfs.squashfs Image | sed 's# \./# #' > sha256sums &&
+    truncate -s -1 sha256sums) || exit 1
+echo damaged > "$D/$U/Image"
+tar -cf "$P" -C "$D" "$U"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run eof apply "$P" && bad "eof: installed a kernel that doesn't match the last line of sha256sums"
+grep -q '^failed: Image is damaged' "$F/run/update-status" || bad "eof: status is $(cat "$F/run/update-status")"
+[ "$(dflt eof)" = a ] && [ ! -e "$F/boot/trial" ] && [ "$(cat "$F/boot/b/Image")" = kernel-b-old ] &&
+    [ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] || bad "eof: the card was changed before the check"
+echo kernel-0.5.3 > "$D/$U/Image"
+run eof apply "$D/$U" && [ "$(dflt eof)" = b ] || bad "eof: refused a good package whose sums end without a newline"
+
 # 5b. a package with no device tree at all: refused before anything on the card is written
 card nodtb; P=$(pkg nodtb 0.5.3 x)
 d=$OUT/nodtb/redtb; mkdir -p "$d"; tar -xf "$P" -C "$d"

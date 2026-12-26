@@ -320,8 +320,9 @@ apply)
     # every file as the build hashed it. A wrong one: unpacked again once (a write the card got wrong while unpacking
     # comes out right the second time); still wrong, the package itself is damaged (#36: a download or a copy to the
     # card cut short or changed), and its own checksum is shown to compare with the release's SHA256SUMS
+    # (a last line with no newline is a line too: read fails on it but has filled h and f)
     bad=
-    while read -r h f; do
+    while read -r h f || [ -n "$h" ]; do
         [ -f "$DIR/$f" ] || fail "the package has no $f"
         [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=$f; break; }
     done < "$DIR/sha256sums"
@@ -330,8 +331,8 @@ apply)
         rm -rf "$X"; mkdir -p "$X"; sync
         tar -xf "$P" -C "$X" || fail "the package can't be unpacked"
         bad=
-        while read -r h f; do
-            [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=$f; break; }
+        while read -r h f || [ -n "$h" ]; do
+            [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=${f:-sha256sums}; break; }
         done < "$DIR/sha256sums"
     fi
     if [ -n "$bad" ]; then
