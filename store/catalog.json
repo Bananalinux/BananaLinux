@@ -1524,7 +1524,7 @@
       "releasedate": "20261227T000000",
       "accent": "#B4281E",
       "summary": "[Community] gibletto's port of Capcom vs. SNK Pro, for your own arcade set or Dreamcast disc.",
-      "description": "[Community] An RG DS Plus build of gibletto's Capcom vs. SNK Pro port, on the top screen (640x480, scaled up), about 60 fps. No game data comes with it. Put your own copy in roms/ports/cvspro-rgds/: your Japanese Dreamcast disc, or one with the English patch, in disc/ (CHD, GDI or CUE), or the arcade set in roms/cvs/ (gdl-0004.chd and cvsgd.zip). The first start unpacks it once: the screen stays black for some minutes, and it needs up to 300 MB more. Select is coin, Back the port's menu, Select and Start quit. Tested on the RG DS Plus only.",
+      "description": "[Community] An RG DS Plus build of gibletto's Capcom vs. SNK Pro port, on the top screen (640x480, scaled up), about 60 fps. No disc or ROM comes with it. Put your own copy in roms/ports/cvspro-rgds/: your Japanese Dreamcast disc, or one with the English patch, in disc/ (CHD, GDI or CUE), or the arcade set in roms/cvs/ (gdl-0004.chd and cvsgd.zip). The first start unpacks it once: the screen stays black for some minutes, and it needs up to 300 MB more. Select is coin, Back the port's menu, Select and Start quit. Tested on the RG DS Plus only.",
       "icon": "apps/cvspro-rgds/icon.png",
       "screenshots": [
         "apps/cvspro-rgds/screen-top.png"
