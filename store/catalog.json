@@ -1512,6 +1512,60 @@
           "image": "assets/icon-256.png"
         }
       }
+    },
+    {
+      "id": "scubasaturn",
+      "name": "ScubaSaturn",
+      "tile": "ScubaSaturn",
+      "kind": "app",
+      "developer": "Sidewinderr",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261227T000000",
+      "accent": "#0b1622",
+      "summary": "[Community] Dual-screen Sega Saturn emulator on Panfrost GLES 3.1 with touch dashboard, cheats, and cover art.",
+      "description": "[Community] A dual-screen Sega Saturn emulator for the Anbernic RG DS on BananaOS, built on yabasanshiro-pirry (GPL-2.0-or-later) and staying on the system Panfrost GLES 3.1 driver. The game runs on one 640x480 screen while the other hosts a crash-proof CPU RGBA8888 touch dashboard with anti-aliased Inter TTF typography, save states with confirmation, fast forward (2x/3x/Max), .m3u multi-disc switching, screenshot capture, and a full in-game menu (Cheats, Video/Audio/Core settings, Controls & Live Test, System Info). Before launch, a Peel-style dual-screen library supports direct touch, D-pad and left analog stick, background cover art fetching, libretro-database .cht cheats with an on-screen Action Replay hex keypad, RAM cartridge selection (4MB/1MB/None), auto-save/load, and GitHub in-app updates with SHA-256 verification. Put games in roms/saturn (.chd .cue .iso .m3u) and optional BIOS in bios/ (HLE active if absent). Settings and saves stay in banana/scubasaturn/userdata. Unofficial notice: ScubaSaturn is an unofficial app for BananaOS. It is not made, endorsed or supported by the BananaOS developers, and is not affiliated with them.",
+      "icon": "apps/scubasaturn/icon.png",
+      "screenshots": [
+        "apps/scubasaturn/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.6.0"
+      },
+      "release": {
+        "github": "Sidewinderr/scubasaturn",
+        "tag_prefix": "v",
+        "asset": "scubasaturn-{version}-bananaos-aarch64.tar.gz"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/banana/scubasaturn",
+        "check": "current",
+        "keep": [
+          "userdata"
+        ],
+        "version_file": "current",
+        "version_match": "([0-9][0-9.]*)",
+        "setup": [
+          "python3",
+          "{package}/runtime/{version}/scubasaturn_update.py",
+          "--setup",
+          "{package}"
+        ],
+        "setup_env": {
+          "SCUBA_ROOT": "{dest}"
+        }
+      },
+      "menu": {
+        "system": "scubasaturn",
+        "folder": "/storage/.config/rocknixds/apps/scubasaturn",
+        "entry": "ScubaSaturn.sh",
+        "ports": false
+      }
     }
   ]
 }
