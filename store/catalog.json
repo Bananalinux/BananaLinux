@@ -1512,6 +1512,62 @@
           "image": "assets/icon-256.png"
         }
       }
+    },
+    {
+      "id": "wipeoutxl",
+      "name": "WipEout XL",
+      "tile": "WipEout XL",
+      "kind": "game",
+      "developer": "Yash-Singh1, KClough",
+      "genre": "Racing",
+      "players": "1",
+      "releasedate": "20261227T000000",
+      "accent": "#E6503C",
+      "summary": "[Community] WipEout XL / 2097 rewritten from a decompilation, played from your own disc, HUD and music below.",
+      "description": "[Community] An RG DS Plus build of Yash Singh's wipeout-xl-rewrite, a rewrite of WipEout XL / 2097 based on a decompilation of the PlayStation game: the race on the top screen, the race HUD and the music on the bottom one (tap PREV and NEXT). No game data comes with it: put your disc image (CHD, or CUE and BIN; tested with the US release) in roms/ports/wipeoutxl/disc/; without one the game says where it goes. OPTIONS > FAVOR picks RESOLUTION (2x, 30 fps) or PERFORMANCE (1x, 60 fps). Settings and saves stay through updates. Hold Select and Start to quit. Tested on the RG DS Plus only.",
+      "icon": "apps/wipeoutxl/icon.png",
+      "screenshots": [
+        "apps/wipeoutxl/screen-top.png",
+        "apps/wipeoutxl/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/wipeout-xl-rewrite",
+        "tag_prefix": "rgds-v",
+        "asset": "wipeoutxl-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/wipeoutxl",
+        "dest": "/storage/roms/ports/wipeoutxl",
+        "check": "wipeoutxl",
+        "keep": [
+          "disc",
+          "data",
+          "saves",
+          "single-screen",
+          "box-placed.png"
+        ],
+        "executable": [
+          "launch.sh",
+          "wipeoutxl",
+          "rgds-say",
+          "menu-picture.sh"
+        ],
+        "post_install": "menu-picture.sh",
+        "pre_remove": "menu-picture.sh"
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Wipeout XL.sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
     }
   ]
 }
