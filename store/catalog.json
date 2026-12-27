@@ -3,6 +3,62 @@
   "name": "Store",
   "_comment": "BananaOS's Store catalog (rocknixds-store reads it with RNDS_STORE_PLATFORM=banana). Paths are ROCKNIX's, mapped by the Store: /storage/.config/rocknixds/<id> -> /data/store/apps/<id>, the tile folder -> /data/store/tiles. Döda Kvarter and Bank come with the system (\"builtin\": removing one takes its tile off the menu, installing puts it back), and so does the Store.",
   "apps": [
+    {
+      "id": "yimunana",
+      "name": "Yimunana",
+      "tile": "Yimunana",
+      "kind": "app",
+      "developer": "Majirefy",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261227T095809",
+      "accent": "#E64C3C",
+      "summary": "[Community] [Chinese UI] NetEase Cloud Music on both RG DS Plus screens, with synced lyrics, pinyin search and EQ.",
+      "description": "[Community] [Chinese UI] Yimunana is an unofficial dual-screen NetEase Cloud Music client in Rust for BananaOS on the RG DS Plus. The top screen shows album art, track and artist info, quality and TRIAL badges, and a 6-line synced lyrics window with the active line highlighted; a top-centre pill animates volume changes. The bottom screen pairs a left icon navigation rail with a modern home screen (pixel calendar Daily Recommend banner and shortcut tiles), scrollable lazy-loaded library lists with a background Play All button that loads full playlists and liked songs into the queue, Chinese pinyin search with NetEase suggestions plus English input, a 10-band equalizer, and a persistent mini player with a touch-draggable seek bar, buffered progress and right-aligned transport controls. Sign in by QR code with your own NetEase account; default quality is exhigh (320 Kbps) with account-rights fallback, and member-only previews show a TRIAL tag. Unplayable tracks stop cleanly with an on-screen reason instead of silent lyrics. Closing the lid keeps playing music via a temporary lid_sleep=no hold and restores the setting on pause, error or exit. Requires internet and a NetEase account for full songs; data and cache are kept across updates. Settings shows your real account avatar; D-pad focus on the Daily Recommend banner uses a high-contrast outline distinct from the banner colour, and documentation ships in Chinese (default) and English. The top-right header shows live battery percentage and charging status alongside the account name. Yimunana is an unofficial app for BananaOS. It is not made, endorsed or supported by the BananaOS developers, and is not affiliated with them.",
+      "icon": "apps/yimunana/icon.png",
+      "screenshots": [
+        "apps/yimunana/screen-top.png",
+        "apps/yimunana/screen-bottom.png",
+        "apps/yimunana/screen-search.png",
+        "apps/yimunana/screen-settings.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.7.0"
+      },
+      "release": {
+        "github": "Majirefy/Yimunana",
+        "tag_prefix": "v",
+        "asset": "Yimunana-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "Yimunana",
+        "dest": "/storage/.config/rocknixds/yimunana",
+        "check": "bin/yimunana",
+        "keep": [
+          "data",
+          "cache"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/yimunana"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
+      },
+      "menu": {
+        "system": "yimunana",
+        "folder": "/storage/.config/rocknixds/apps/yimunana",
+        "entry": "Yimunana.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
+    },
   {
    "id": "qmunana",
    "name": "Qmunana",
