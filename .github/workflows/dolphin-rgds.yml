@@ -1,6 +1,6 @@
 name: RG DS Dolphin update
 on:
-  pull_request:
+  push:
     paths:
       - .github/workflows/dolphin-rgds.yml
       - buildroot/board/rgds/post-build.sh
