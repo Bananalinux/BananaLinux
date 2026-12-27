@@ -1183,11 +1183,11 @@ case ":\$PATH:" in
 esac
 exit 0
 EOF
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/no-swaps" BANANA_NOSWAP_BIN="$NSB" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/app/OtherApp.sh" >/dev/null 2>&1
 check "$?:$([ -f "$UD/.banana_swapfile" ] && echo present || echo gone)" \
-    "0:present" "noswap kernel: non-BananaBrowser Store app gets untouched PATH and does not touch BananaBrowser userdata"
-# 2) BananaBrowser on kernel without /proc/swaps (including trailing slash on BANANA_NOSWAP_BIN):
+    "0:present" "no swap file: non-BananaBrowser Store app gets untouched PATH and does not touch BananaBrowser userdata"
+# 2) BananaBrowser (including trailing slash on BANANA_NOSWAP_BIN):
 #    stale swapfile removed before launch, fallocate/dd to .banana_swapfile blocked,
 #    similarly named foo.banana_swapfile and normal dd still work without recursion, unrelated userdata untouched.
 cat > "$NS/app/BananaBrowser.sh" << EOF
@@ -1199,10 +1199,10 @@ dd if=/dev/zero of="$UD/foo.banana_swapfile" bs=1K count=1 2>/dev/null || exit 1
 dd if=/dev/zero of="$UD/normal.bin" bs=1K count=1 2>/dev/null || exit 13
 exit 0
 EOF
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/no-swaps" BANANA_NOSWAP_BIN="$NSB/" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_NOSWAP_BIN="$NSB/" \
     sh "$L/run-store-app" "$NS/app/BananaBrowser.sh" >/dev/null 2>&1
 check "$?:$([ -e "$UD/.banana_swapfile" ] && echo present || echo gone):$([ -s "$UD/normal.bin" ] && echo ok || echo bad):$([ -s "$UD/foo.banana_swapfile" ] && echo ok || echo bad):$(cat "$UD/settings.ini")" \
-    "0:gone:ok:ok:keep=1" "noswap kernel: BananaBrowser stale swapfile cleared, exact .banana_swapfile blocked, trailing-slash PATH safe"
+    "0:gone:ok:ok:keep=1" "no swap file: BananaBrowser stale swapfile cleared, exact .banana_swapfile blocked, trailing-slash PATH safe"
 rm -f "$UD/normal.bin" "$UD/foo.banana_swapfile"
 # 3) Interrupted BananaBrowser launch leaving a swapfile behind: post-exit cleanup removes only .banana_swapfile
 mkdir -p "$NS/kill"
@@ -1211,40 +1211,86 @@ cat > "$NS/kill/BananaBrowser.sh" << EOF
 printf 'partial' > "$UD/.banana_swapfile"
 kill -KILL \$\$
 EOF
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/no-swaps" BANANA_NOSWAP_BIN="$NSB" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/kill/BananaBrowser.sh" >/dev/null 2>&1
 check "$([ -e "$UD/.banana_swapfile" ] && echo present || echo gone):$(cat "$UD/settings.ini")" \
-    "gone:keep=1" "noswap kernel: post-exit cleanup clears stale swapfile after SIGKILL without touching userdata"
+    "gone:keep=1" "no swap file: post-exit cleanup clears stale swapfile after SIGKILL without touching userdata"
 # 4) Symlink named .banana_swapfile or symlinked parent dir is never followed/removed
 ln -s "$UD/settings.ini" "$UD/.banana_swapfile"
 mkdir -p "$NS/noop"
 printf '#!/bin/sh\nexit 0\n' > "$NS/noop/BananaBrowser.sh"
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/no-swaps" BANANA_NOSWAP_BIN="$NSB" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/noop/BananaBrowser.sh" >/dev/null 2>&1
 check "$([ -L "$UD/.banana_swapfile" ] && echo link || echo gone):$(cat "$UD/settings.ini")" \
-    "link:keep=1" "noswap kernel: symlink named .banana_swapfile is not followed or deleted"
+    "link:keep=1" "no swap file: symlink named .banana_swapfile is not followed or deleted"
 rm -f "$UD/.banana_swapfile"
 NS_VICTIM=$NS/victim
 mkdir -p "$NS_VICTIM" "$NS/data2/roms/ports/BananaBrowser"
 printf 'keep-victim\n' > "$NS_VICTIM/.banana_swapfile"
 ln -s "$NS_VICTIM" "$NS/data2/roms/ports/BananaBrowser/userdata"
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data2" BANANA_PROC_SWAPS="$NS/no-swaps" BANANA_NOSWAP_BIN="$NSB" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data2" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/noop/BananaBrowser.sh" >/dev/null 2>&1
 check "$(cat "$NS_VICTIM/.banana_swapfile" 2>/dev/null || echo gone)" \
-    "keep-victim" "noswap kernel: symlinked parent directory is not traversed for swapfile deletion"
-# 5) Kernel WITH /proc/swaps: zero interference, dd creates .banana_swapfile and run-store-app leaves it alone
-printf 'Filename\tType\tSize\tUsed\tPriority\n' > "$NS/swaps"
+    "keep-victim" "no swap file: symlinked parent directory is not traversed for swapfile deletion"
+# 5) The swap file written straight away, without looking at the kernel: refused
 mkdir -p "$NS/withswap"
 cat > "$NS/withswap/BananaBrowser.sh" << EOF
 #!/bin/sh
-dd if=/dev/zero of="$UD/.banana_swapfile" bs=1K count=4 2>/dev/null || exit 20
+dd if=/dev/zero of="$UD/.banana_swapfile" bs=1K count=4 2>/dev/null && exit 20
 exit 0
 EOF
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps" BANANA_NOSWAP_BIN="$NSB" \
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/withswap/BananaBrowser.sh" >/dev/null 2>&1
-check "$?:$([ -s "$UD/.banana_swapfile" ] && echo present || echo gone)" \
-    "0:present" "swap-enabled kernel: no interference with swapfile creation"
+check "$?:$([ -e "$UD/.banana_swapfile" ] && echo present || echo gone)" \
+    "0:gone" "BananaBrowser's swap file is not written to the card, with swap in the kernel or not"
 rm -f "$UD/.banana_swapfile"
+
+echo "zram: compressed memory on and off as the setting says (#561)"
+# the script on made-up /proc, /sys and /dev, with stand-ins for the programs that would touch the kernel
+ZR=$T/zr; mkdir -p "$ZR/bin" "$ZR/proc/sys/vm" "$ZR/sys/block" "$ZR/run"
+cat > "$ZR/bin/modprobe" << EOF
+#!/bin/sh
+echo "modprobe \$*" >> "$ZR/log"
+if [ "\$*" = "-r zram" ]; then rm -rf "$ZR/sys/block/zram0" "$ZR/sys/module/zsmalloc"; exit 0; fi
+[ -e "$ZR/nozram" ] || mkdir -p "$ZR/sys/block/zram0" "$ZR/sys/module/zsmalloc"
+EOF
+cat > "$ZR/bin/mkswap" << EOF
+#!/bin/sh
+echo "mkswap \${1##*/} \$(cat "$ZR/sys/block/zram0/comp_algorithm" "$ZR/sys/block/zram0/disksize" | tr '\n' ' ')" >> "$ZR/log"
+EOF
+cat > "$ZR/bin/swapon" << EOF
+#!/bin/sh
+echo "swapon \${1##*/}" >> "$ZR/log"; [ -e "$ZR/noswapon" ] && exit 1; printf '%s partition 500000 0 -2\n' "\$1" >> "$ZR/proc/swaps"
+EOF
+cat > "$ZR/bin/swapoff" << EOF
+#!/bin/sh
+echo "swapoff \${1##*/}" >> "$ZR/log"; echo Filename > "$ZR/proc/swaps"
+EOF
+chmod +x "$ZR"/bin/*
+echo Filename > "$ZR/proc/swaps"
+zmem() { printf 'MemTotal:        1000000 kB\nMemAvailable:    %s kB\nSwapTotal:       500000 kB\nSwapFree:        %s kB\n' "$1" "$2" > "$ZR/proc/meminfo"; }
+# zr <command> [<setting>]: the status and what was run
+zr() { : > "$ZR/log"; [ -n "$2" ] && echo "zram = $2" > "$ZR/conf"
+    PATH="$ZR/bin:$PATH" BANANA_PROC="$ZR/proc" BANANA_SYS="$ZR/sys" BANANA_DEV=/made-up BANANA_SETTINGS="$ZR/conf" BANANA_RUN="$ZR/run" \
+        sh "$L/zram" $1 2>/dev/null; echo "$?:$(tr '\n' '|' < "$ZR/log")"; }
+zmem 400000 500000
+check "$(zr apply off)" "0:" "off, and never on: nothing loaded"
+ZUP="0:modprobe zram num_devices=1|mkswap zram0 lz4 500000K |swapon zram0|"
+check "$(zr apply on)" "$ZUP" "on: the module, lz4, half the memory, swapon"
+check "$(cat "$ZR/proc/sys/vm/page-cluster")" "0" "on: no read-ahead"
+check "$(zr apply on)" "0:" "on twice: nothing more"
+zmem 150000 400000
+check "$(zr apply off)" "2:" "off with more in it than fits back in memory: it stays on"
+check "$(grep -c zram0 "$ZR/proc/swaps")" "1" "... and in use"
+zmem 400000 400000
+check "$(zr apply off)" "0:swapoff zram0|modprobe -r zram|" "off: swapoff, unload with dependencies"
+check "$(test ! -d "$ZR/sys/module/zsmalloc" && echo gone)" gone "off: the unused zsmalloc dependency goes too"
+check "$(cat "$ZR/proc/sys/vm/page-cluster")" "3" "off: the kernel's own read-ahead again"
+touch "$ZR/noswapon"
+check "$(zr apply on)" "1:modprobe zram num_devices=1|mkswap zram0 lz4 500000K |swapon zram0|modprobe -r zram|" "swapon refused: the module doesn't stay"
+rm -f "$ZR/noswapon"; touch "$ZR/nozram"
+check "$(zr apply on)" "1:modprobe zram num_devices=1|" "a kernel without zram: an error, nothing else tried"
+
 echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the top one alone for one without (#370)"
 # run-pokedaisy itself on a made-up card (its /data/ there, a one-panel that says what it was asked), with a stand-in
 # pokedaisy-linux that writes down what SDL and PokeDaisy would get
