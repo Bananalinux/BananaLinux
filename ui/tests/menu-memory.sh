@@ -33,5 +33,26 @@ carts 15
 user:glass-light 40
 user:canvas 15
 EOF
+# the theme gallery looked through and closed: its previews, two a theme, go with it. The first run draws them, as the
+# first visit does; then the same steps are measured with the gallery opened and not
+echo "theme = dark" > "$M/fx/data/settings.conf"
+gallery() {   # gallery <name> <script>: what the menu holds once a game starts, in kB
+    "$HERE/banana-ui" --headless "$M/$1-" --size 1024x768 --assets "$HERE/assets/rnds" --splash "$HERE/assets/splash" \
+        --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$M/fx/roms" \
+        --data "$M/fx/data" --script "$2" 2> "$M/$1.log" || return 1
+    awk '/ trim: / { left = $5 } END { print left + 0 }' "$M/$1.log"
+}
+look=; for i in $(seq 1 25); do look="$look press right; frame;"; done
+row="homeid nds; frame; row Look & sound theme; frame;"
+leave="press start; wait 1000; frame; press a; wait 1000; frame; shot end; trim"
+gallery gallery-made "$row press a; frame" >/dev/null || fail=1
+made=$(ls "$M/fx/data/themes/.thumbs" 2>/dev/null | wc -l)
+[ "$made" -ge 20 ] || { echo "FAIL menu-memory: the gallery made $made previews"; fail=1; }
+not=$(gallery gallery-not "$row $leave") && opened=$(gallery gallery-opened "$row press a; frame; $look press b; $leave") || fail=1
+[ "${opened:-999999}" -le $((${not:-0} + 40960)) ] ||
+    { echo "FAIL menu-memory: the theme gallery's previews stay: ${opened:-?} kB held, ${not:-?} kB without a look at it"; fail=1; }
+for p in top bot; do
+    cmp -s "$M/gallery-not-end-$p.png" "$M/gallery-opened-end-$p.png" || { echo "FAIL menu-memory: another picture after the gallery ($p)"; fail=1; }
+done
 [ $fail = 0 ] && echo "menu-memory: all checks passed"
 exit $fail
