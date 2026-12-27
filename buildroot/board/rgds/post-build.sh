@@ -1,6 +1,6 @@
 #!/bin/sh
 # Buildroot post-build: what the root filesystem doesn't need on a handheld that boots to one program.
-#   post-build.sh <target dir> <board: rgds | rgds-plus>
+#   post-build.sh <target dir> <board: rgds | rgds-plus | universal>
 set -e
 T=$1
 # init's own scripts replace Buildroot's (rcS here starts everything)
@@ -10,6 +10,15 @@ mkdir -p "$T/data" "$T/run" "$T/boot"
 # the version the settings screen's About shows, and the board (an update package must be for the same one)
 cp "$(dirname "$0")/../../../VERSION" "$T/etc/banana/version"
 echo "${2:-rgds}" > "$T/etc/banana/board"
+# GameCube's core is present only on the RG DS image.
+if [ "${2:-rgds}" != rgds ]; then
+    awk '
+        /^\[gamecube\]$/ { gamecube = 1; next }
+        /^\[/ { gamecube = 0 }
+        !gamecube { print }
+    ' "$T/etc/banana/systems.conf" > "$T/etc/banana/systems.conf.new"
+    mv "$T/etc/banana/systems.conf.new" "$T/etc/banana/systems.conf"
+fi
 # which build this is, for a build that names itself (tools/fullsend/build-fw.sh refuses to build a worktree that
 # cannot record it, rather than shipping an image whose origin nobody can tell)
 if [ -n "${BANANA_BUILD_ID:-}" ]; then

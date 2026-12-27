@@ -936,14 +936,31 @@ c64_vice_defaults "$O" "$V"
 check "$(tr '\n' '|' < "$O")" 'vice_drive_sound_emulation = "100%"|vice_autoloadwarp = "tape"|' "repeat migration leaves later option changes alone"
 test -f "$V" || fail "C64 VICE defaults marker written"
 
+echo "run-retroarch: Dolphin Sys data is seeded once without replacing card files"
+fn "$L/run-retroarch" seed_dolphin_sys
+DS=$T/dolphin; mkdir -p "$DS/source/GC"
+echo shipped > "$DS/source/GC/example.txt"
+seed_dolphin_sys "$DS/system" "$DS/source"
+check "$(cat "$DS/system/dolphin-emu/Sys/GC/example.txt")" shipped "the read-only Sys data is copied into the RetroArch system directory"
+echo custom > "$DS/system/dolphin-emu/Sys/GC/example.txt"
+seed_dolphin_sys "$DS/system" "$DS/source"
+check "$(cat "$DS/system/dolphin-emu/Sys/GC/example.txt")" custom "a later start leaves the card's Sys data alone"
+seed_dolphin_sys "$DS/system" "$DS/missing" 2>/dev/null
+check "$?" 1 "missing shipped Sys data is an error"
+
 echo "run-retroarch: what a game cut short after RetroArch saved its settings left in retroarch.cfg is put back"
 # run-retroarch whole, its paths on a made-up card, the helpers it runs as stand-ins; retroarch a stand-in that notes
 # the save folder and state slot it runs with, saves its settings on exit as config_save_on_exit does (the appended
 # lines into retroarch.cfg; RA_SET: a line changed in the game), and with RA_CUT kills the launcher before it can put
 # anything back (the shutdown's wait up, the power gone)
-RR=$T/rr; mkdir -p "$RR/data/banana" "$RR/data/roms/gba" "$RR/data/roms/snes" "$RR/run/banana" "$RR/lx" "$RR/lr" "$RR/etc" "$RR/bin"
+RR=$T/rr; mkdir -p "$RR/data/banana" "$RR/data/roms/gba" "$RR/data/roms/snes" "$RR/data/roms/gamecube" \
+    "$RR/share/dolphin-emu/Data/Sys/GC" "$RR/run/banana" "$RR/lx" "$RR/lr" "$RR/etc" "$RR/bin"
 cp "$R/system/rootfs/etc/banana/settings.conf" "$R/system/rootfs/etc/banana/retroarch.cfg" "$RR/etc/"
-: > "$RR/lr/gpsp_libretro.so"; : > "$RR/lr/snes9x_libretro.so"; : > "$RR/data/roms/gba/Zelda.gba"; : > "$RR/data/roms/snes/Mario.sfc"
+sed "s|/data/|$RR/data/|g" "$RR/etc/retroarch.cfg" > "$RR/etc/retroarch.cfg.new"
+mv "$RR/etc/retroarch.cfg.new" "$RR/etc/retroarch.cfg"
+: > "$RR/lr/gpsp_libretro.so"; : > "$RR/lr/snes9x_libretro.so"; : > "$RR/lr/dolphin_libretro.so"
+: > "$RR/data/roms/gba/Zelda.gba"; : > "$RR/data/roms/snes/Mario.sfc"; : > "$RR/data/roms/gamecube/Game.rvz"
+echo bundled > "$RR/share/dolphin-emu/Data/Sys/GC/example.txt"
 echo 'ra_frontend = retroarch' > "$RR/data/banana/settings.conf"
 for s in ra-secrets saves-flat gba-seed ra-coreopts board; do printf '#!/bin/sh\nexit 0\n' > "$RR/lx/$s"; done
 printf '#!/bin/sh\necho "${2:-off}"\n' > "$RR/lx/shader-look"
@@ -962,7 +979,8 @@ exit 0
 EOF
 chmod +x "$RR/lx/"* "$RR/bin/retroarch"
 sed -e "s|/data/|$RR/data/|g" -e "s|/run/banana|$RR/run/banana|g" -e "s|/usr/libexec/banana|$RR/lx|g" \
-    -e "s|/usr/lib/libretro|$RR/lr|g" -e "s|/etc/banana|$RR/etc|g" "$L/run-retroarch" > "$RR/run-retroarch"
+    -e "s|/usr/lib/libretro|$RR/lr|g" -e "s|/usr/share/dolphin-emu|$RR/share/dolphin-emu|g" \
+    -e "s|/etc/banana|$RR/etc|g" "$L/run-retroarch" > "$RR/run-retroarch"
 # rr <system> <core> <rom>: one game as banana-ui starts it (no game panel); prints the save folder and slot it ran with.
 # With RA_CUT the stand-in retroarch leaves a marker and the launcher, the pid this shell started, is killed before it
 # can put anything back
@@ -979,6 +997,11 @@ rr() { rm -f "$RR/seen" "$RR/cut"
 rcfg() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" "$RR/data/retroarch/retroarch.cfg" | tail -n 1 | sed "s|$RR||g"; }
 rr snes snes9x Mario.sfc >/dev/null
 check "$(rr gba gpsp Zelda.gba | cut -d' ' -f1) $(rcfg savefile_directory)" "/data/saves/gba /data/saves" "a GBA game: saves/gba while it runs, saves/ back after"
+rr gamecube dolphin Game.rvz >/dev/null
+check "$(cat "$RR/data/bios/dolphin-emu/Sys/GC/example.txt")" bundled "Dolphin gets Data/Sys under RetroArch's configured system directory"
+echo custom > "$RR/data/bios/dolphin-emu/Sys/GC/example.txt"
+rr gamecube dolphin Game.rvz >/dev/null
+check "$(cat "$RR/data/bios/dolphin-emu/Sys/GC/example.txt")" custom "a later Dolphin start does not overwrite the card's Sys data"
 RA_CUT=1 rr gba gpsp Zelda.gba >/dev/null
 check "$(rcfg savefile_directory)" "/data/saves/gba" "(a GBA game cut short leaves saves/gba in retroarch.cfg)"
 check "$(rr snes snes9x Mario.sfc | cut -d' ' -f1) $(rcfg savefile_directory)" "/data/saves /data/saves" "the next game, another system's: its saves in saves/ again"

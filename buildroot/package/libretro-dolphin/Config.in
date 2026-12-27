@@ -1,0 +1,9 @@
+config BR2_PACKAGE_LIBRETRO_DOLPHIN
+	bool "libretro-dolphin (RG DS only)"
+	depends on BR2_aarch64
+	depends on BR2_PACKAGE_HAS_LIBEGL && BR2_PACKAGE_HAS_LIBGLES && BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_BZIP2
+	help
+	  Dolphin for GameCube games on the Anbernic RG DS, as a RetroArch core.
+	  The core is enabled only in the RG DS defconfig. No game images, IPL BIOS
+	  files or keys are included.

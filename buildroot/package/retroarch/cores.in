@@ -104,6 +104,8 @@ config BR2_PACKAGE_LIBRETRO_MUPEN64PLUS_NEXT
 	help
 	  Nintendo 64, with GLES3 and its ARM64 dynamic recompiler.
 
+source "$BR2_EXTERNAL_BANANA_PATH/package/libretro-dolphin/Config.in"
+
 config BR2_PACKAGE_LIBRETRO_DOSBOX_PURE
 	bool "libretro-dosbox-pure"
 	default y

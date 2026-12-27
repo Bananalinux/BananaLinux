@@ -90,6 +90,8 @@ BR2_PACKAGE_PPSSPP=y
 BR2_PACKAGE_POKEDAISY=y
 # the other systems: RetroArch and its cores (all on by default under it)
 BR2_PACKAGE_RETROARCH=y
+# Dolphin is built only for the RG DS.
+BR2_PACKAGE_LIBRETRO_DOLPHIN=y
 
 # what the menu, sleep and the games need
 BR2_PACKAGE_ALSA_LIB=y

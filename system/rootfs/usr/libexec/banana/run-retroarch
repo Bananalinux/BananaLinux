@@ -116,6 +116,32 @@ set_cfg() {
     printf '%s = "%s"\n' "$1" "$2" >> $CFG
     sync    # (a power cut must not leave the card's config half written)
 }
+# Copy the read-only image's data atomically, once, so a cut during the copy can be retried on the next start.
+seed_dolphin_sys() {
+    [ -d "$2" ] || { echo "run-retroarch: Dolphin Sys data is missing: $2" >&2; return 1; }
+    [ -e "$1/dolphin-emu/Sys" ] && return 0
+    mkdir -p "$1/dolphin-emu" || { echo "run-retroarch: cannot create Dolphin system directory under $1" >&2; return 1; }
+    tmp="$1/dolphin-emu/Sys.new"
+    rm -rf "$tmp" || { echo "run-retroarch: cannot clear incomplete Dolphin Sys copy: $tmp" >&2; return 1; }
+    if ! cp -R "$2" "$tmp"; then
+        rm -rf "$tmp"
+        echo "run-retroarch: cannot copy Dolphin Sys data to $1/dolphin-emu/Sys" >&2
+        return 1
+    fi
+    if ! mv "$tmp" "$1/dolphin-emu/Sys"; then
+        rm -rf "$tmp"
+        echo "run-retroarch: cannot finish Dolphin Sys copy under $1" >&2
+        return 1
+    fi
+    sync
+}
+CORE_NAME=${CORE##*/}
+CORE_NAME=${CORE_NAME%_libretro.so}
+if [ "$CORE_NAME" = dolphin ]; then
+    DOLPHIN_SYSTEM_DIR=$(sed -n 's/^system_directory = "\(.*\)"/\1/p' "$CFG" | tail -n 1)
+    [ -n "$DOLPHIN_SYSTEM_DIR" ] || { echo "run-retroarch: no system_directory is configured for Dolphin" >&2; exit 1; }
+    seed_dolphin_sys "$DOLPHIN_SYSTEM_DIR" /usr/share/dolphin-emu/Data/Sys || exit 1
+fi
 # joypad_dir <board> <system>: the udev autoconfig folder for this run. The original RG DS's pad has a real right
 # stick (the profile binds ABS_RX/RY); the Plus's empty right axes are left unbound by the copy without input_r_*
 # lines. N64 gets that copy on both boards: its C buttons are R2 + A/B/X/Y, and mupen64plus-next would read a right

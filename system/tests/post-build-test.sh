@@ -16,6 +16,7 @@ check() {
 # what post-build.sh writes into: it copies VERSION into etc/banana and writes os-release under usr/lib
 target() {
     mkdir -p "$T/$1/etc/banana" "$T/$1/usr/lib" "$T/$1/etc/init.d"
+    cp system/rootfs/etc/banana/systems.conf "$T/$1/etc/banana/systems.conf"
 }
 
 echo "post-build: the build id, when the build names itself"
@@ -29,12 +30,29 @@ check "$(wc -l 2>/dev/null < "$R/etc/banana/build" | tr -d ' ')" 1 "as one line"
 check "$(cat "$R/etc/banana/board")" rgds "the board is still written"
 check "$(cat "$R/etc/banana/version")" "$(cat VERSION)" "the version is still the tree's VERSION"
 check "$(grep -c '^ID=bananaos$' "$R/usr/lib/os-release")" 1 "os-release is still written"
+check "$(grep -c '^\[gamecube\]$' "$R/etc/banana/systems.conf")" 1 "GameCube is registered in the RG DS image"
+check "$(awk '
+    /^\[gamecube\]$/ { gamecube = 1; next }
+    /^\[/ { gamecube = 0 }
+    gamecube && /^ext = / { ext = substr($0, 7) }
+    gamecube && /^run = / { run = substr($0, 7) }
+    gamecube && /^perf = / { perf = substr($0, 8) }
+    gamecube && /^display = / { display = substr($0, 11) }
+    END { print ext "|" run "|" perf "|" display }
+' "$R/etc/banana/systems.conf")" \
+    "rvz iso gcm ciso gcz m3u|/usr/libexec/banana/run-retroarch dolphin %ROM%|performance|console" \
+    "GameCube extensions, launcher, and performance profile are set"
 
 echo "post-build: no build id, no stamp"
 # the same target again, without an id: a stamp from the build before must not stay and be read as this build's
 sh buildroot/board/rgds/post-build.sh "$R" rgds-plus
 check "$([ -e "$R/etc/banana/build" ] && echo left)" "" "a build that names no id leaves no /etc/banana/build"
 check "$(cat "$R/etc/banana/board")" rgds-plus "the board argument is still used"
+check "$(grep -c '^\[gamecube\]$' "$R/etc/banana/systems.conf")" 0 "GameCube is not registered in the RG DS Plus image"
+RUNIVERSAL=$T/universal
+target universal
+sh buildroot/board/rgds/post-build.sh "$RUNIVERSAL" universal
+check "$(grep -c '^\[gamecube\]$' "$RUNIVERSAL/etc/banana/systems.conf")" 0 "GameCube is not registered in the universal image"
 # an id that is set but empty is no id
 BANANA_BUILD_ID= sh buildroot/board/rgds/post-build.sh "$R" rgds
 check "$([ -e "$R/etc/banana/build" ] && echo left)" "" "an empty build id writes no stamp"

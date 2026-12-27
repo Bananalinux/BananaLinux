@@ -507,7 +507,7 @@ as they are downloaded: nothing per game in BananaOS, no layouts of its own.
 
 ## More systems (RetroArch)
 
-Nineteen consoles and handhelds run in RetroArch with cores built into the image (#303, by swouapiy), each in its own
+Consoles and handhelds run in RetroArch with cores built into the image (#303, by swouapiy), each in its own
 folder under `roms/` with ROCKNIX's names, so a ROCKNIX card works as it is. The first core is systems.conf's; the
 others are in Settings › Other systems › the system › Emulator.
 
@@ -524,6 +524,7 @@ others are in Settings › Other systems › the system › Emulator.
 | `pokemini` | Pokémon mini | PokeMini | none (optional `bios.min`) |
 | `pcengine`, `pcenginecd` | PC Engine and CD | Beetle PCE FAST, Beetle PCE, Geargrafx | CD: `syscard3.pce` |
 | `atari2600`, `atari7800` | Atari 2600, Atari 7800 | Stella, Stella 2014; ProSystem | none |
+| `gamecube` | Nintendo GameCube (RG DS only) | Dolphin | optional user IPL (see below) |
 | `coleco` | ColecoVision | Gearcoleco | `colecovision.rom` |
 | `intellivision` | Intellivision | FreeIntv | `exec.bin`, `grom.bin` |
 | `vectrex` | Vectrex | vecx | none |
@@ -535,6 +536,13 @@ Y pad), and Display appropriate gives the handhelds the LCD look and the console
 none). The same change adds more cores for the systems main already had (Gearboy, VBA-M, Nestopia UE, Mesen,
 Snes9x 2010, Genesis Plus GX, SwanStation, Beetle PSX, ParaLLEl N64, MAME 2003-Plus and FB Alpha 2012) and the
 gw core, which no shelf uses yet: Game & Watch runs in MAME (above).
+
+On the RG DS only, `[gamecube]` runs the libretro Dolphin core, pinned to
+`d53ba41be239378f32b449d3afb28ce0bd1baf8b`, with RVZ, ISO, GCM, CISO, GCZ and M3U games. The image includes Dolphin's
+`Data/Sys`; the launcher copies it once into `dolphin-emu/Sys` under RetroArch's configured system directory. No game
+images, BIOS files or keys are included. Most games do not need the optional GameCube IPL; a user's own `IPL.bin` goes
+in `/data/saves/dolphin-emu/User/GC/<USA|EUR|JAP>/`. The core and shelf entry are absent from the RG DS Plus and
+universal images.
 
 ## TIC-80
 

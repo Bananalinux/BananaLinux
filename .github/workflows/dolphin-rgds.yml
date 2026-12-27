@@ -1,0 +1,68 @@
+name: RG DS Dolphin update
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dolphin-rgds.yml
+      - buildroot/board/rgds/post-build.sh
+      - buildroot/configs/banana_rgds_defconfig
+      - buildroot/package/libretro-dolphin/**
+      - buildroot/package/retroarch/cores.in
+      - docs/EMULATORS.md
+      - system/rootfs/etc/banana/systems.conf
+      - system/rootfs/usr/libexec/banana/run-retroarch
+      - system/tests/launchers-test.sh
+      - system/tests/post-build-test.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dolphin-rgds-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      BR2_DL_DIR: ${{ github.workspace }}/dl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: Build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev unzip rsync cpio file wget python3-dev swig libgnutls28-dev
+      - name: Restore downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: dl
+          key: dolphin-dl-${{ hashFiles('buildroot/configs/*', 'buildroot/package/**') }}
+          restore-keys: dolphin-dl-
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: dolphin-ccache-${{ github.run_id }}
+          restore-keys: dolphin-ccache-
+      - name: Build the RG DS image and system update
+        run: make rgds
+      - name: Save downloads
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: dl
+          key: dolphin-dl-${{ hashFiles('buildroot/configs/*', 'buildroot/package/**') }}-${{ github.run_id }}
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: dolphin-ccache-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banana-rgds-dolphin-update
+          path: output/rgds/images/banana-rgds-*.update.tar
+          if-no-files-found: error
