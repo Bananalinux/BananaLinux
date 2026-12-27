@@ -2414,6 +2414,14 @@ namespace banana
 		}
 	}
 
+	void Settings::trimCache()
+	{
+		const size_t full = budget;
+		budget = full / 4;
+		evict();
+		budget = full;
+	}
+
 	Settings::CacheStats Settings::cacheStats() const
 	{
 		CacheStats st;

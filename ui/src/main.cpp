@@ -61,6 +61,7 @@
 #include <future>
 #include <list>
 #include <sys/stat.h>
+#include <malloc.h>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -143,6 +144,28 @@ static void forgetDecoded()
 	std::lock_guard<std::mutex> l(decodedLock);
 	decoded.clear();
 	decodedBytes = 0;
+}
+
+// what the process holds that is only its own (RssAnon), in kB; 0 when it can't be read
+static long ownMemory()
+{
+	std::ifstream st("/proc/self/status");
+	std::string ln;
+	while (std::getline(st, ln)) if (ln.compare(0, 8, "RssAnon:") == 0) return atol(ln.c_str() + 8);
+	return 0;
+}
+
+// a game is starting and the menu waits behind it: the pictures it can make again go, and the memory they were in goes
+// back to the system. Freed alone, it stayed with the C library for the menu's next pictures (a heap shrinks from its
+// end only, and something small is always left near it): the menu held as much with its caches empty as with them full
+static void letMemoryGo(Menu& ui, Settings& settings)
+{
+	forgetDecoded();
+	ui.trim();
+	settings.trimCache();
+#ifdef __GLIBC__
+	malloc_trim(0);
+#endif
 }
 
 static rnds::Bitmap stbDecode(const std::string& path)
@@ -1703,6 +1726,13 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			// frame: the screens drawn once, as the device draws them after a press (no picture: many in a row are cheap)
 			if (settings.isOpen()) { settings.update(now); settings.update(now); settings.render(); }
 			else { settle(); ui.render(); }
+		}
+		// trim: what the menu does with its memory when a game starts
+		else if (op == "trim")
+		{
+			const long held = ownMemory();
+			letMemoryGo(ui, settings);
+			logf("trim: %ld kB, %ld kB after", held, ownMemory());
 		}
 		else if (op == "mem")
 		{
@@ -3673,11 +3703,13 @@ int main(int argc, char** argv)
 		sound.release();
 		const double soundMs = nowMs() - letGo;
 		boost.release();
-		forgetDecoded();
+		const long held = ownMemory();
+		const double trimAt = nowMs();
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			ui->trim();
+			letMemoryGo(*ui, settingsView);
 		}
+		logf("game start: the menu's own memory %ld MB, %ld MB after letting go (%.0f ms)", held / 1024, ownMemory() / 1024, nowMs() - trimAt);
 		const char* FIFO = "/run/banana/retroarch.cmd";
 		// run-ps1 and run-pico8's fake-08 fallback end up in run-retroarch just the same, so they get the game panel
 		// (settings.conf retroarch_panel) and its touch tiles too; the official PICO-8, when it is on the card, takes
