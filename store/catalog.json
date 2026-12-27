@@ -1512,6 +1512,60 @@
           "image": "assets/icon-256.png"
         }
       }
+    },
+    {
+      "id": "scubavm",
+      "name": "ScubaVM",
+      "tile": "ScubaVM",
+      "kind": "app",
+      "developer": "Sidewinderr",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261227T000000",
+      "accent": "#0b1622",
+      "summary": "[Community] Dual-screen ScummVM 2026.4.0 with 35 engines, touch deck, keyboard, notepad, and cover art.",
+      "description": "[Community] A dual-screen standalone ScummVM 2026.4.0 app for the Anbernic RG DS on BananaOS (GPL-3.0-or-later), running on the system Panfrost GLES 3.1 driver. The game runs at full 640x480 on one panel while the other hosts a 5-tab touch companion deck: PAD (relative trackpad, 2-finger right click, session clock, low-battery warning), KEYS (full QWERTY with modifiers, F1/F5, quick parser words), ACT (Game Menu, Quick Save, Skip Line/Cutscene, Pause, Inventory, Fast Forward 1x/2x/3x, Screenshot), NOTE (finger-drawing scratchpad and walkthrough reader), and SWAP (instant panel swap with direct evdev touch on both screens). Includes PNG, JPEG, FreeType2, Theora, Ogg Vorbis, MP3 (libmad), bundled engine-data (.dat), GUI themes, and vkeybd packs. Before launch, a dual-screen library provides search keyboard, cover art fetching, Continue and Save Slot thumbnail grid, backup/restore ZIP, screenshot gallery, controller test, safe mode after crash, and GitHub updates with SHA-256 verification. Unofficial notice: ScubaVM is an unofficial app for BananaOS. It is not made, endorsed or supported by the BananaOS developers, and is not affiliated with them.",
+      "icon": "apps/scubavm/icon.png",
+      "screenshots": [
+        "apps/scubavm/screen.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.6.0"
+      },
+      "release": {
+        "github": "Sidewinderr/ScubaVM",
+        "tag_prefix": "v",
+        "asset": "scubavm-{version}-bananaos-aarch64.tar.gz"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/banana/scubavm",
+        "check": "current",
+        "keep": [
+          "userdata"
+        ],
+        "version_file": "current",
+        "version_match": "([0-9][0-9.]*)",
+        "setup": [
+          "python3",
+          "{package}/runtime/{version}/scubavm_update.py",
+          "--setup",
+          "{package}"
+        ],
+        "setup_env": {
+          "SCUBAVM_ROOT": "{dest}"
+        }
+      },
+      "menu": {
+        "system": "scubavm",
+        "folder": "/storage/.config/rocknixds/apps/scubavm",
+        "entry": "ScubaVM.sh",
+        "ports": false
+      }
     }
   ]
 }
