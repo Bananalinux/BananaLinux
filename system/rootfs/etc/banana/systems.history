@@ -16,6 +16,12 @@ nds	run	/usr/libexec/banana/run-drastic %ROM%
 neogeo	perf	balanced
 nes	ext	nes zip
 nes	run	/usr/libexec/banana/run-retroarch fceumm %ROM%
+pokedaisy	ext	app
+pokedaisy	folder	/usr/share/banana/apps/pokedaisy
+pokedaisy	maker	PokeDaisy
+pokedaisy	name	PokeDaisy
+pokedaisy	perf	balanced
+pokedaisy	run	/usr/libexec/banana/run-pokedaisy %ROM%
 ports	always	yes
 ports	maker	PC
 ports	run	/bin/sh %ROM%
