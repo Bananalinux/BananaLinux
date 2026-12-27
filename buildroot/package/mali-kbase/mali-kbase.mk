@@ -4,8 +4,8 @@
 #
 ################################################################################
 
-# r54p2: the release EasyPSP's, EasyCast's and Peel 3DS's own modules are built from. Their Vulkan library talks to it
-# over a versioned interface: move it only together with theirs.
+# r54p2: the release the Vulkan library (mali-vulkan; Peel 3DS brings the same) is made for, over a versioned
+# interface: move it only together with that.
 MALI_KBASE_VERSION = 39da994bb6fc8819e5e8c1873907dd21d17e53c1
 MALI_KBASE_SITE = $(call github,ROCKNIX,mali_kbase,$(MALI_KBASE_VERSION))
 MALI_KBASE_LICENSE = GPL-2.0 WITH Linux-syscall-note

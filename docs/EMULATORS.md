@@ -451,31 +451,30 @@ too; the credit for the emulation is the Snes9x authors' (`LICENSE` in the repo)
   another number takes it from a USB or Bluetooth keyboard, or a button given to R3 in RetroArch's Controls. R2
   stays the keypad's 3 here: 5200 games ask for their numbers on it.
 
-## PSP and Dreamcast: EasyPSP and EasyCast (RG DS Plus)
+## PSP and Dreamcast: EasyPSP and EasyCast
 
-PSP games (`roms/psp`: `.iso .cso .chd .pbp`) start in [EasyPSP](https://github.com/artmanul7/easypsp) (PPSSPP) and
-Dreamcast games (`roms/dreamcast`: `.chd .cdi .gdi .cue .m3u`; an original BIOS, optional, in `bios/dc`) in
-[EasyCast](https://github.com/artmanul7/easycast) (Flycast), both by artmanul7 and made for the RG DS Plus. They are not
-in the image: each is its author's release on the card (`banana/easypsp`, `banana/easycast`: `current` names the
-version in `runtime/<version>`, `userdata` holds settings, saves and logs), with Arm's Mali driver for Vulkan in it,
-which BananaOS doesn't ship. `run-easy` (the launcher of both systems) starts the game in the version on the card;
-with none there it fetches the emulator's own installer from its latest release and runs it first (Wi-Fi; about 35 MB
-for EasyCast, 50 MB for EasyPSP; the installer checks the download's SHA-256 and that its GPU module is built for the
-running kernel). Updates are the emulators' own (EasyCast: Settings > About; EasyPSP: Settings > System > EasyPSP).
+PSP games (`roms/psp`: `.iso .cso .chd .pbp`) start in EasyPSP (PPSSPP) on the RG DS Plus, and Dreamcast games
+(`roms/dreamcast`: `.chd .cdi .gdi .cue .m3u`; an original BIOS, optional, in `bios/dc`) in EasyCast (Flycast) on both
+handhelds. Both are by artmanul7, draw with Vulkan, and are in the 0.8.3 development image (`buildroot/package/easypsp`,
+`easycast`): the programs in `/usr/share/easypsp` and `/usr/share/easycast`, Arm's Vulkan library and GPU module in
+`/usr/lib/banana/mali` (`mali-vulkan`, `mali-kbase`; [licences](../THIRD_PARTY.md)). They have no updater of their own.
+Settings, saves, states and logs are on the card, in `banana/easypsp/userdata` and `banana/easycast/userdata`.
 
-Their GPU module is built for one kernel. So that a BananaOS update with a new kernel doesn't stop them, the image has
-the same driver built for its own (`buildroot/package/mali-kbase`, in `/usr/lib/banana/mali`), and `mali-module` starts
-EasyPSP, EasyCast and Peel 3DS with it when theirs is for another kernel. A new install or an update still needs a
-release of theirs that knows the system's module
-([details](investigations/2026-12-shared-gpu-module.md)).
+On the RG DS a PSP game starts in PPSSPP itself (`run-psp`: its saves, states and settings in `saves/ppsspp/PSP`). EasyCast
+has not been tried on an RG DS.
+
+Older versions used the Store or the emulator's own installer (`current`, `runtime/<version>`). No download is needed
+for the built-in programs. They use the same `userdata` and leave the old program on the card for rollback. Its icon
+in Apps opens the built-in emulator's library and settings. Keep `userdata`: it contains your saves.
 
 While a game runs they unload Panfrost and load Arm's kernel driver (`mali_kbase.ko`), and swap back at the end. The
 menu draws with Panfrost, so `run-easy` makes sure of the way back: a quit from outside (the menu's, a shutdown's
 TERM) is sent to the emulator, not to the Python launcher around it (EasyPSP's would die before swapping back), and
 after every game the Mali module is taken out and Panfrost loaded if they aren't already, and a panel left dark is
-lit. On the RG DS EasyCast starts nothing (the emulators were made and tested for the RG DS Plus only), and a PSP game
-starts in the image's PPSSPP (`run-psp`: its saves, states and settings in `saves/ppsspp/PSP`). Quit:
-Select + Menu (EasyPSP), the emulator's own menu (EasyCast). The game is on one screen, the other is dark.
+lit. Quit: Select + Menu (EasyPSP), the emulator's own menu (EasyCast). The game is on one screen, the other is dark.
+
+Peel 3DS (Store) brings a GPU module of its own, built for one kernel. `mali-module` starts it with the system's when its
+own is for another kernel ([details](investigations/2026-12-shared-gpu-module.md)).
 
 ## Game & Watch (MAME)
 

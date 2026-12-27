@@ -1259,7 +1259,7 @@ check "$(DLP_CHILD=$DP7 r3 "$N3/Download Play.sh")" "0:$N3/games/download-play|$
 check "$(r3 "$K3/Game.sh" | cut -d'|' -f1)" "0:$K3/pocket-native/games/$ID3/game.3ds" "a launcher from before 0.7.0: as before, its game.3ds and data/ in pocket-native/games/"
 rm -rf "$P3/store" "$P3/roms7" "$P3/took"
 
-echo "run-store-app: an app that ends with Mali's driver loaded gets Panfrost back for the menu (EasyPSP, 0.6.0)"
+echo "run-store-app: an app that ends with Mali's driver loaded gets Panfrost back for the menu"
 SA=$T/sapp; mkdir -p "$SA/bin" "$SA/mod" "$SA/app"
 printf '#!/bin/sh\necho "rmmod $*" >> "%s/log"; rmdir "%s/mod/$1"\n' "$SA" "$SA" > "$SA/bin/rmmod"
 printf '#!/bin/sh\necho "modprobe $*" >> "%s/log"; mkdir "%s/mod/$1"\n' "$SA" "$SA" > "$SA/bin/modprobe"
@@ -1275,7 +1275,8 @@ check "$(sa "rmdir '$SA/mod/panfrost'; mkdir '$SA/mod/mali_kbase'; rmdir '$SA/mo
 echo "mali-module: an emulator whose GPU module is for another kernel runs with the system's, the card untouched"
 # made-up modules (a real one's two strings, NUL between them); unshare and mount are stand-ins: mount writes what it
 # was asked into $MM/log
-MM=$T/mali; mkdir -p "$MM/bin" "$MM/data/banana/easypsp/runtime/0.0.5" "$MM/data/banana/easycast/runtime/0.3.3" \
+MM=$T/mali; mkdir -p "$MM/bin" "$MM/data/banana/easypsp/runtime/0.0.5" \
+    "$MM/data/banana/easycast/runtime/0.3.3" \
     "$MM/data/store/apps/peel3ds/runtime/vulkan/g29p1" "$MM/tiles"
 ko() { printf '\177ELF\0version=%s (UK version 11.46)\0vermagic=%s SMP preempt mod_unload aarch64\0' "$2" "$1" > "$3"; }
 cat > "$MM/bin/unshare" <<EOF2
@@ -1314,16 +1315,28 @@ check "$(mm "$PSPD" -- echo on)" "on
 check "$(mm "$PSPD")" "=2 " "no command: refused"
 # from the Store's tiles
 ko 7.2.15-banana r54p2-02eac0 "$MM/sys.ko"
-ko 7.2.7-banana r54p2-02eac0 "$MM/data/banana/easycast/runtime/0.3.3/mali_kbase.ko"
 ko 7.2.7-banana r54p2-02eac0 "$MM/data/store/apps/peel3ds/runtime/vulkan/g29p1/mali_kbase.ko"
 mkdir -p "$MM/mod/panfrost"
-for a in "EasyPSP|banana/easypsp/runtime/0.0.5" "EasyCast|banana/easycast/runtime/0.3.3" "Peel 3DS|store/apps/peel3ds/runtime/vulkan/g29p1" "GBADS|"; do
+ko 7.2.7-banana r54p2-02eac0 "$MM/data/banana/easycast/runtime/0.3.3/mali_kbase.ko"
+for a in "Peel 3DS|store/apps/peel3ds/runtime/vulkan/g29p1" "GBADS|" \
+    "EasyPSP|banana/easypsp/runtime/0.0.5" "EasyCast|banana/easycast/runtime/0.3.3"; do
     t="$MM/tiles/${a%%|*}.sh"; echo "echo ran >> '$MM/log'; exit 3" > "$t"; : > "$MM/log"
     PATH="$MM/bin:$PATH" BANANA_KERNEL=7.2.15-banana BANANA_MALI_KO="$MM/sys.ko" BANANA_DATA="$MM/data" BANANA_SYS_MODULE="$MM/mod" \
-        sh "$L/run-store-app" "$t" >/dev/null 2>&1
+        RUN_EASY_PROGRAMS="$MM/empty" sh "$L/run-store-app" "$t" >/dev/null 2>&1
     got="$? $(sed "s#$MM/##g" "$MM/log" | tr '\n' '|')"
     d=${a#*|} what="the system module over its own"; [ -n "$d" ] || what="no module of its own, nothing done"
     check "$got" "3 ${d:+mount --bind sys.ko data/$d/mali_kbase.ko|}ran|" "run-store-app ${a%%|*}: $what"
+done
+
+echo "run-store-app: the tiles of the Store's EasyPSP and EasyCast open the ones in the image"
+ET=$T/easytiles; mkdir -p "$ET/bin" "$ET/tiles"; cp "$L/run-store-app" "$ET/bin/"
+printf '#!/bin/sh\necho "run-easy $# $*"; exit 5\n' > "$ET/bin/run-easy"; chmod +x "$ET/bin/"*
+for a in EasyPSP EasyCast; do
+    echo 'echo the old version' > "$ET/tiles/$a.sh"
+    id=$(echo "$a" | tr 'A-Z' 'a-z')
+    mkdir -p "$ET/share/$id"; : > "$ET/share/$id/run.py"
+    check "$(RUN_EASY_PROGRAMS="$ET/share" "$ET/bin/run-store-app" "$ET/tiles/$a.sh" 2>/dev/null; echo $?)" "run-easy 1 $id
+5" "$a.sh: run-easy with no game, its own script not run"
 done
 
 echo "run-store-app: noswap guard is scoped to BananaBrowser, blocks .banana_swapfile writes, and cleans stale swapfiles safely"
@@ -1538,14 +1551,15 @@ for l in run-3ds run-bananafront run-drastic run-easy run-gw run-pokedaisy run-p
     check "$got" "3 9" "$l: a real status from a later wait is kept, the loop going on while the game runs"
 done
 
-echo "run-easy: a Dreamcast or PSP game starts in EasyCast / EasyPSP on the card, and Panfrost is back afterwards"
-# run-easy itself against a made-up card, kernel module folder and backlights; python3, curl, rmmod, modprobe and the
+echo "run-easy: a Dreamcast or PSP game starts in the image's EasyCast / EasyPSP, and Panfrost is back afterwards"
+# run-easy itself against a made-up card, kernel module folder and backlights; python3, rmmod, modprobe and the
 # emulator are stand-ins first on PATH that write what they were asked into $EZ/log
-EZ=$T/easy; mkdir -p "$EZ/bin" "$EZ/data" "$EZ/run" "$EZ/mod/panfrost" "$EZ/bl/backlight0" "$EZ/bl/backlight1"
+EZ=$T/easy; mkdir -p "$EZ/bin" "$EZ/data" "$EZ/share/easycast" "$EZ/share/easypsp" "$EZ/mod/panfrost" "$EZ/bl/backlight0" "$EZ/bl/backlight1"
 echo 0 > "$EZ/bl/backlight0/bl_power"; echo 0 > "$EZ/bl/backlight1/bl_power"
 cat > "$EZ/bin/python3" <<EOF2
 #!/bin/sh
-echo "python3 \$* async=\${EASYCAST_ASYNC_PRESENT:-}" >> "$EZ/log"
+echo "python3 \$#:\$* async=\${EASYCAST_ASYNC_PRESENT:-}" >> "$EZ/log"
+env | sed -n 's/^\(EASY[A-Z]*_[DLK][A-Z]*\)=/\1=/p' | sort > "$EZ/env"
 [ -f "$EZ/py-does" ] && . "$EZ/py-does"
 exit \$(cat "$EZ/py-status" 2>/dev/null || echo 0)
 EOF2
@@ -1557,79 +1571,56 @@ cat > "$EZ/bin/modprobe" <<EOF2
 #!/bin/sh
 echo "modprobe \$*" >> "$EZ/log"; mkdir "$EZ/mod/\$1"
 EOF2
-cat > "$EZ/bin/curl" <<EOF2
-#!/bin/sh
-echo "curl \$*" >> "$EZ/log"
-[ -f "$EZ/installer" ] || exit 6
-while [ \$# -gt 1 ]; do [ "\$1" = -o ] && cp "$EZ/installer" "\$2"; shift; done
-EOF2
 chmod +x "$EZ/bin/"*
-easy() { PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_RUN="$EZ/run" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
-    RUN_EASY_BOARD="${EZBOARD-rgds-plus}" RUN_EASY_URL=https://example.invalid sh "$L/run-easy" "$@" 2>"$EZ/err"; echo $?; }
+easy() { PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_PROGRAMS="${EZSHARE-$EZ/share}" RUN_EASY_MALI=/mali RUN_EASY_MODULES="$EZ/mod" \
+    RUN_EASY_BACKLIGHT="$EZ/bl" RUN_EASY_BOARD="${EZBOARD-rgds-plus}" RUN_EASY_PSP="${EZPSP-$EZ/psp}" sh "$L/run-easy" "$@" 2>"$EZ/err"; echo $?; }
 ezlog() { tr '\n' '|' < "$EZ/log" 2>/dev/null; : > "$EZ/log"; }
 : > "$EZ/log"
 check "$(easy nothing /g.chd)" "2" "a name that is neither: refused"
-check "$(EZBOARD=rgds easy easycast /g.chd) [$(ezlog)]" "1 []" "on the RG DS: not started, nothing fetched (the RG DS Plus only)"
-check "$(EZBOARD= easy easypsp /g.iso) [$(ezlog)]" "1 []" "a handheld U-Boot didn't name: neither"
 printf '#!/bin/sh\necho "psp $*" >> "%s/log"\n' "$EZ" > "$EZ/psp"; chmod +x "$EZ/psp"
-check "$(RUN_EASY_PSP=$EZ/psp EZBOARD=rgds easy easypsp /g.iso) [$(ezlog)]" "0 [psp /g.iso|]" "on the RG DS: a PSP game in the image's PPSSPP (run-psp)"
-check "$(RUN_EASY_PSP=/nonexistent EZBOARD=rgds easy easypsp /g.iso) [$(ezlog)]" "1 []" "on the RG DS with no PPSSPP: not started"
+PC="$EZ/share/easycast/run.py" PP="$EZ/share/easypsp/run.py"; : > "$PC"; : > "$PP"
+check "$(EZBOARD= easy easypsp /g.iso) [$(ezlog)]" "1 []" "a handheld U-Boot didn't name: neither"
+check "$(easy easycast "/roms/dreamcast/A Game (USA).chd") [$(ezlog)]" "0 [python3 2:$PC /roms/dreamcast/A Game (USA).chd async=1|]" "EasyCast: the image's, with the game, and EASYCAST_ASYNC_PRESENT"
+check "$(tr '\n' ' ' < "$EZ/env")" "EASYCAST_DATA=$EZ/data/easycast EASYCAST_KO=/mali/mali_kbase.ko EASYCAST_LIB=/mali " "... its settings and saves on the card, the system's GPU module and Vulkan library"
+check "$(easy easypsp "/roms/psp/A Game (USA).iso") [$(ezlog)]" "0 [python3 2:$PP /roms/psp/A Game (USA).iso async=|]" "EasyPSP: the same"
+check "$(tr '\n' ' ' < "$EZ/env")" "EASYPSP_DATA=$EZ/data/easypsp EASYPSP_KO=/mali/mali_kbase.ko EASYPSP_LIB=/mali " "... and its folders"
+check "$(easy easypsp) $(easy easycast) [$(ezlog)]" "0 0 [python3 1:$PP async=|python3 1:$PC async=1|]" "no game: the emulator alone (its library), no empty argument"
+# the RG DS: a PSP game stays in PPSSPP, where its saves are
+check "$(EZBOARD=rgds easy easypsp /g.iso) [$(ezlog)]" "0 [psp /g.iso|]" "on the RG DS: a PSP game in PPSSPP (run-psp)"
+check "$(EZBOARD=rgds easy easypsp) $(EZBOARD=rgds easy easycast /g.chd) [$(ezlog)]" "0 0 [python3 1:$PP async=|python3 2:$PC /g.chd async=1|]" "on the RG DS: EasyPSP's own library, and a Dreamcast game in EasyCast"
+# an image without the two (built without Arm's library)
+check "$(EZSHARE=$EZ/none easy easypsp /g.iso) $(EZSHARE=$EZ/none easy easycast /g.chd) [$(ezlog)]" "0 1 [psp /g.iso|]" "neither in the image: a PSP game in PPSSPP, a Dreamcast game not started"
+check "$(EZPSP=/nonexistent EZSHARE=$EZ/none easy easypsp /g.iso) [$(ezlog)]" "1 []" "... and no PPSSPP either: not started"
 # universal image / unset RUN_EASY_BOARD: delegates to /usr/libexec/banana/board (which honors BANANA_BOARD)
-check "$(PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_RUN="$EZ/run" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
+check "$(PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_PROGRAMS="$EZ/share" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
     RUN_EASY_PSP="$EZ/psp" BANANA_BOARD=rgds sh "$L/run-easy" easypsp /g.iso 2>"$EZ/err"; echo $?) [$(ezlog)]" \
     "0 [psp /g.iso|]" "unset RUN_EASY_BOARD delegates to board helper (rgds -> run-psp)"
-# installed: current's version, else previous'
-mkdir -p "$EZ/data/easycast/runtime/0.2.8" "$EZ/data/easycast/runtime/0.2.7"
-: > "$EZ/data/easycast/runtime/0.2.8/run.py"; : > "$EZ/data/easycast/runtime/0.2.7/run.py"
-echo 0.2.8 > "$EZ/data/easycast/current"; echo 0.2.7 > "$EZ/data/easycast/previous"
-check "$(easy easycast "/roms/dreamcast/A Game (USA).chd") [$(ezlog)]" "0 [python3 $EZ/data/easycast/runtime/0.2.8/run.py /roms/dreamcast/A Game (USA).chd async=1|]" "EasyCast: its current version's run.py with the game, and its tile's EASYCAST_ASYNC_PRESENT"
-rm "$EZ/data/easycast/runtime/0.2.8/run.py"
-check "$(easy easycast /g.chd) [$(ezlog)]" "0 [python3 $EZ/data/easycast/runtime/0.2.7/run.py /g.chd async=1|]" "current's version gone: the previous one"
-echo ../../x > "$EZ/data/easycast/current"; mkdir -p "$EZ/data/x"; : > "$EZ/data/x/run.py"
-check "$(easy easycast /g.chd) [$(ezlog)]" "0 [python3 $EZ/data/easycast/runtime/0.2.7/run.py /g.chd async=1|]" "a current that names a path: not followed"
+# a version from the Store on the card: not started, and nothing of it touched (a card put back in an older BananaOS)
+mkdir -p "$EZ/data/easycast/runtime/0.3.3" "$EZ/data/easycast/userdata/config/flycast"
+echo old > "$EZ/data/easycast/runtime/0.3.3/run.py"; echo 0.3.3 > "$EZ/data/easycast/current"; echo mine > "$EZ/data/easycast/userdata/config/flycast/emu.cfg"
+was=$(cd "$EZ/data" && find . -type f -exec cksum {} + | sort)
+check "$(easy easycast /g.chd) [$(ezlog)]" "0 [python3 2:$PC /g.chd async=1|]" "a Store version on the card: the image's all the same"
+check "$(cd "$EZ/data" && find . -type f -exec cksum {} + | sort)" "$was" "... and every file of it as it was"
 echo 7 > "$EZ/py-status"
 check "$(easy easycast /g.chd)" "7" "the emulator's exit status is run-easy's"; : > "$EZ/log"; rm "$EZ/py-status"
 # the drivers afterwards
 echo "rmdir '$EZ/mod/panfrost'; mkdir '$EZ/mod/mali_kbase'; echo 4 > '$EZ/bl/backlight0/bl_power'" > "$EZ/py-does"
 check "$(easy easycast /g.chd) [$(ezlog)] $(ls "$EZ/mod") $(cat "$EZ/bl/backlight0/bl_power")$(cat "$EZ/bl/backlight1/bl_power")" \
-    "0 [python3 $EZ/data/easycast/runtime/0.2.7/run.py /g.chd async=1|rmmod mali_kbase|modprobe panfrost|] panfrost 00" \
+    "0 [python3 2:$PC /g.chd async=1|rmmod mali_kbase|modprobe panfrost|] panfrost 00" \
     "a run.py that ended with the Mali module in and a panel dark: the module out, Panfrost back, the panel lit"
 rm "$EZ/py-does"
-check "$(easy easycast /g.chd) [$(ezlog)]" "0 [python3 $EZ/data/easycast/runtime/0.2.7/run.py /g.chd async=1|]" "a game that ended as it should: no module touched"
+check "$(easy easycast /g.chd) [$(ezlog)]" "0 [python3 2:$PC /g.chd async=1|]" "a game that ended as it should: no module touched"
 # a TERM (the menu's quit, a shutdown) goes to the emulator, not to run.py: run.py lives to put Panfrost back
 cp "$(sleepbin)" "$EZ/bin/PPSSPPSDL"
-mkdir -p "$EZ/data/easypsp/runtime/0.0.1"; : > "$EZ/data/easypsp/runtime/0.0.1/run.py"; echo 0.0.1 > "$EZ/data/easypsp/current"
 echo "rmdir '$EZ/mod/panfrost'; mkdir '$EZ/mod/mali_kbase'; '$EZ/bin/PPSSPPSDL' 30; echo \"emulator ended \$?\" >> '$EZ/log'; rmdir '$EZ/mod/mali_kbase'; mkdir '$EZ/mod/panfrost'" > "$EZ/py-does"
-( PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_RUN="$EZ/run" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
+( PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_PROGRAMS="$EZ/share" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
     RUN_EASY_BOARD=rgds-plus sh "$L/run-easy" easypsp /g.iso 2>"$EZ/err" & echo $! > "$EZ/pid"; wait )  &
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -d "$EZ/mod/mali_kbase" ] && break; sleep 0.1; done
 t0=$(date +%s); kill -TERM "$(cat "$EZ/pid")"; wait
 check "$([ $(( $(date +%s) - t0 )) -lt 10 ] && echo soon) [$(ezlog)] $(ls "$EZ/mod")" \
-    "soon [python3 $EZ/data/easypsp/runtime/0.0.1/run.py /g.iso async=|emulator ended 143|] panfrost" \
+    "soon [python3 2:$PP /g.iso async=|emulator ended 143|] panfrost" \
     "EasyPSP, a TERM while the game runs: the emulator ends, run.py goes on and puts Panfrost back itself"
 rm "$EZ/py-does"
-# not on the card: its installer from the latest release, run, then the game
-rm -rf "$EZ/data/easypsp"
-check "$(easy easypsp /g.iso) [$(ezlog | sed 's/curl .* -o [^ ]* /curl /')] $(ls "$EZ/run" | wc -l | tr -d ' ')" \
-    "1 [curl https://example.invalid/easypsp/releases/latest/download/Install-EasyPSP.sh|] 0" "not installed and no network: not started, nothing left in /run"
-printf '<html>Not Found</html>\n' > "$EZ/installer"
-check "$(easy easypsp /g.iso) $(ls "$EZ/run" | wc -l | tr -d ' ')" "1 0" "a page instead of the installer: not run"; : > "$EZ/log"
-printf '#!/bin/sh\necho "installer ran" >> "%s/log"\n' "$EZ" > "$EZ/installer"
-check "$(easy easypsp /g.iso) $(ls "$EZ/run" | wc -l | tr -d ' ')" "1 0" "an installer that installed nothing: no game started"; : > "$EZ/log"
-printf '#!/bin/sh\necho "installer ran" >> "%s/log"\nmkdir -p "%s/data/easypsp/runtime/0.0.1"; : > "%s/data/easypsp/runtime/0.0.1/run.py"; echo 0.0.1 > "%s/data/easypsp/current"\n' "$EZ" "$EZ" "$EZ" "$EZ" > "$EZ/installer"
-check "$(easy easypsp /g.iso) [$(ezlog | sed 's/curl .* -o [^ ]* /curl /')] $(ls "$EZ/run" | wc -l | tr -d ' ')" \
-    "0 [curl https://example.invalid/easypsp/releases/latest/download/Install-EasyPSP.sh|installer ran|python3 $EZ/data/easypsp/runtime/0.0.1/run.py /g.iso async=|] 0" \
-    "not installed: the installer fetched and run, then the game in what it installed"
-# a TERM while the installer runs (the menu's quit, a shutdown): the installer ends with it, no game is started
-rm -rf "$EZ/data/easypsp"; : > "$EZ/log"
-printf '#!/bin/sh\necho "installer ran" >> "%s/log"\nsleep 30\necho "installer went on" >> "%s/log"\n' "$EZ" "$EZ" > "$EZ/installer"
-( PATH="$EZ/bin:$PATH" RUN_EASY_DATA="$EZ/data" RUN_EASY_RUN="$EZ/run" RUN_EASY_MODULES="$EZ/mod" RUN_EASY_BACKLIGHT="$EZ/bl" \
-    RUN_EASY_BOARD=rgds-plus RUN_EASY_URL=https://example.invalid sh "$L/run-easy" easypsp /g.iso 2>"$EZ/err" & echo $! > "$EZ/pid"; wait $!; echo $? > "$EZ/rc" )  &
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do grep -q "installer ran" "$EZ/log" 2>/dev/null && break; sleep 0.1; done
-t0=$(date +%s); kill -TERM "$(cat "$EZ/pid")"; wait; sleep 0.3
-check "$(cat "$EZ/rc") $([ $(( $(date +%s) - t0 )) -lt 10 ] && echo soon) [$(ezlog | sed 's/curl .* -o [^ ]* /curl /')] $(ls "$EZ/run" | wc -l | tr -d ' ') $(ps -eo args | grep -c "[s]h $EZ/run/Install-EasyPSP.sh")" \
-    "1 soon [curl https://example.invalid/easypsp/releases/latest/download/Install-EasyPSP.sh|installer ran|] 0 0" \
-    "a TERM while the installer runs: the installer ended, its file gone from /run, no game started"
 # the shelf
 SC=$R/system/rootfs/etc/banana/systems.conf
 sysrun() { sed -n "/^\[$1\]/,/^\[/{s/^run = //p}" "$SC"; }

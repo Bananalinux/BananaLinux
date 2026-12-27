@@ -1,7 +1,7 @@
 # One GPU module for EasyPSP, EasyCast and Peel 3DS
 
-December 2026, for 0.8.2. From reading the sources and the files installed on an RG DS Plus (0.8.2-rc2, 7.2.7). **The
-module has not been built for 7.2.15 and has not run on a handheld.**
+December 2026. The original investigation used the sources and files installed on an RG DS Plus (0.8.2-rc2, 7.2.7).
+[0.8.2 qualification](2026-12-0.8.2-qualification.md) does not cover the built-in emulators in 0.8.3-dev.
 
 ## What was found
 
@@ -14,53 +14,39 @@ module has not been built for 7.2.15 and has not run on a handheld.**
 - 7.2.15 still exports all 301. The driver's 110 files pass the compiler's type check against 7.2.15's headers (7.2.7's
   generated configuration), without a warning. That is not a build.
 
-## What 0.8.2 does
+## What 0.8.3-dev does
 
 - `buildroot/package/mali-kbase` builds the driver against the image's own kernel, into `/usr/lib/banana/mali`.
   Not into `/lib/modules`: it claims the same device-tree node as Panfrost. Panfrost stays the GPU's driver.
-- `usr/libexec/banana/mali-module` puts that file over an emulator's own while it runs, only when the emulator's is for
-  another kernel and both are the same release of the driver. The emulators' own checks then read the real module.
-- The emulators stay their authors' releases on the card, with their settings, saves and updates. Nothing on the card
-  is changed.
+- EasyPSP and EasyCast are built into the image (`buildroot/package/easypsp`, `easycast`) and load that module themselves.
+  Settings and saves stay where the Store's versions kept them, `banana/<id>/userdata`.
+- `usr/libexec/banana/mali-module` puts the module over Peel 3DS's own while it runs, only when Peel's is for another
+  kernel and both are the same release of the driver. Peel's own check then reads the real module. Nothing on the card is
+  changed.
 
-## Why the emulators are not in the image
+## Arm's library in the image
 
-- Arm's Vulkan library (`libmali`) is proprietary. Its licence allows passing it on, but Arm can end it with 30 days'
-  notice, and the emulators' author can't grant more than he has. In the image that would be a risk to every download.
-- They update several times between two BananaOS releases. An image copy would be behind, beside the Store's.
+EasyPSP and EasyCast need Arm's Vulkan library (`libmali`), which is proprietary. Its licence allows passing it on with
+programs for Mali devices, but Arm can end that with 30 days' notice. The emulators' author can't grant more than that. It
+is a package of its own (`mali-vulkan`), so an image without it is a defconfig change ([terms](../../THIRD_PARTY.md)).
 
-## What needs the authors
+EasyPSP 0.0.5 as released is linked directly to that library, which the GPL does not allow. The image's is linked to Mesa
+for OpenGL, and reaches Arm's library only through the Vulkan loader.
 
-A **new** install or update of EasyPSP or EasyCast still fails on 7.2.15: their installer checks the module in the
-package. The installer uses the new package's own `compat.py`, so a release with this is enough, also for the versions
-already out there. For both, in `compat.py`:
+## Before removing the Store versions
 
-```diff
-+SYSTEM_MODULE = Path('/usr/lib/banana/mali/mali_kbase.ko')
-+
-+
-+def usable(bundled):
-+    """BananaOS 0.8.2 and later has the same driver built for its own kernel."""
-+    try:
-+        if module_vermagic(SYSTEM_MODULE).split()[0] == platform.release(): return SYSTEM_MODULE
-+    except (OSError, RuntimeError): pass
-+    return Path(bundled)
-+
-+
- def check(module=None):
-     ...
--    module = Path(module) if module is not None else Path(__file__).resolve().parent / 'mali_kbase.ko'
-+    module = usable(module if module is not None else Path(__file__).resolve().parent / 'mali_kbase.ko')
-```
+Keep the listings for older systems until the replacements are qualified. On both boards, check the root fits the
+256 MiB slot, the installed `libmali.so.1` matches `mali-vulkan.hash`, and no program lists it as a dependency
+(`readelf -d`). Test a clean card and an upgrade with Store saves. Launch from the game list and existing Apps tiles;
+compare speed with 0.8.1. On the original RG DS a PSP game still uses PPSSPP. Check sleep and wake, normal quit,
+forced quit and launching the next game. Check `dmesg` for warnings and that Panfrost is back with `mali_kbase`
+unloaded after each exit. Verify settings and saves after rollback as well.
 
-and in `run.py`, `insmod` with `compat.usable(...)` around the module's path (EasyPSP: `KO`; EasyCast:
-`HERE / 'mali_kbase.ko'`). The module in their package stays, for 0.8.1 and older.
+## Peel 3DS
 
-Peel 3DS installs and updates without that check. But after an update from its own menu, until it is closed and opened
+Peel 3DS stays its author's release on the card, installed and updated from the Store. But after an update from its own menu, until it is closed and opened
 again, its games draw with OpenGL and "Restore previous version" says the old one is invalid (it hashes the module, and
 reads the system's). Nothing is lost. The lasting fix is Peel's: `vulkan.sh` taking the system's module when it is the
 running kernel's. Then `run-store-app` no longer needs its `Peel*.sh` line.
 
-This change was run on a PC against both `compat.py` files with made-up modules; the authors have not seen it yet.
-
-When their Vulkan library moves to another driver release, `mali-kbase` has to move with it, for all three at once.
+`mali-vulkan` and `mali-kbase` are one release of the driver: move them together, and with Peel's library.

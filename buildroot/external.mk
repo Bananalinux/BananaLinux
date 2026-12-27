@@ -7,6 +7,8 @@ SDL2_CONF_OPTS += --enable-video-dummy
 # and its offscreen driver: GL apps made for one window over both panels draw there, and Banana's SDL patch
 # (patches/sdl2) puts each frame on the panels (SDL_BANANA_PANELS)
 SDL2_CONF_OPTS += --enable-video-offscreen
+# and Vulkan windows, which Buildroot turns off: EasyCast (it loads the Vulkan loader itself; no other program does)
+SDL2_CONF_OPTS += --enable-video-vulkan
 
 # gesftpserver's --chroot and --user (File sharing's SFTP sessions: usr/libexec/banana/sftp-session), which only its
 # daemon mode builds

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Runs a Vulkan emulator from the card (EasyPSP, EasyCast, Peel 3DS) with the GPU module of this system's kernel. Each
-# brings its own mali_kbase.ko, built for one kernel, and refuses to start once an update changes the kernel. The image
-# has the same driver built for its own kernel (buildroot/package/mali-kbase): it is put over the emulator's file for
-# as long as the emulator runs, in a mount namespace of its own. Nothing is written to the card, and nothing is left
-# when it ends, however it ends.
+# Runs a Vulkan emulator from the card (Peel 3DS) with the GPU module of this system's kernel. It brings its own
+# mali_kbase.ko, built for one kernel, and refuses to start once an update changes the kernel. The image has the same
+# driver built for its own kernel (buildroot/package/mali-kbase; the image's EasyPSP and EasyCast load it themselves):
+# it is put over the emulator's file for as long as the emulator runs, in a mount namespace of its own. Nothing is
+# written to the card, and nothing is left when it ends, however it ends.
 # Only over a module of another kernel, and only by the same release of the driver (the emulator's Vulkan library is
 # made for it). In every other case the emulator starts as it is and checks its module itself.
 #   mali-module <folder with a mali_kbase.ko>... -- <command> [argument...]      (no spaces in the folders)

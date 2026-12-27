@@ -1,0 +1,94 @@
+From: BananaOS
+Subject: [PATCH] run.py: a program in the system image, its data on the card
+
+EASYCAST_DATA names the folder with userdata/ (settings, saves, logs), which the Store's version used too. The GPU module
+and Arm's Vulkan library are the system's (EASYCAST_KO, EASYCAST_LIB). The first settings, made by the updater
+(easycast_update.py, not in the image) until now, are made here, and only where there are none.
+---
+--- a/bananaos/runtime/run.py
++++ b/bananaos/runtime/run.py
+@@ -12,7 +12,11 @@
+ import logcapture
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
++# BananaOS: the program is in the system image, read-only; settings, saves and logs stay on the card (EASYCAST_DATA),
++# and the GPU module and Arm's Vulkan library are the system's (EASYCAST_KO, EASYCAST_LIB)
++ROOT = Path(os.environ.get('EASYCAST_DATA') or HERE.parent.parent)
++LIB = Path(os.environ.get('EASYCAST_LIB') or HERE / 'lib')
++KO = Path(os.environ.get('EASYCAST_KO') or HERE / 'mali_kbase.ko')
+ USER = ROOT / 'userdata'
+ sys.path.insert(0, str(HERE))
+ 
+@@ -21,6 +25,23 @@
+     return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+ 
+ 
++def seed(model):
++    """BananaOS: the first settings, as easycast_update.py's place() makes them. What is there is never changed."""
++    for name in ('config/flycast/mappings', 'data/flycast', 'home', 'bios', 'logs'):
++        (USER / name).mkdir(parents=True, exist_ok=True)
++    text = (HERE / 'defaults/emu.cfg').read_text().replace('@@USERDATA@@', str(USER))
++    if 'rg ds plus' not in model.lower():
++        text = text.replace('width = 1024', 'width = 640').replace('height = 768', 'height = 480')
++    pad = 'SDL_retrogame_joypad.cfg'
++    for path, content in ((USER / 'config/flycast/emu.cfg', text),
++                          (USER / 'config/flycast/mappings' / pad, (HERE / 'defaults' / pad).read_text())):
++        if not path.exists():
++            pending = path.with_name(path.name + '.new')   # whole or not at all, should the power go
++            with pending.open('w') as stream:
++                stream.write(content); stream.flush(); os.fsync(stream.fileno())
++            pending.replace(path)
++
++
+ class PanelPower:
+     """Duo owns scanout and bl_power during play. Restore both on child exit, even after a crash."""
+     def __init__(self, log, base=Path('/sys/class/backlight')):
+@@ -129,7 +150,7 @@
+     version = os.environ.get('EASYCAST_VERSION') or version
+     log('EasyCast ' + version + '; ' + datetime.datetime.now().isoformat())
+     try:
+-        compatibility = compat.check(HERE / 'mali_kbase.ko')
++        compatibility = compat.check(KO)
+         log('EASYCAST_COMPAT ' + json.dumps(compatibility, sort_keys=True))
+         step = ('EC-102', 'EasyCast could not acquire the launch lock')
+         import fcntl
+@@ -140,6 +161,7 @@
+         os.write(lockfd, str(os.getpid()).encode())
+         step = ('EC-101', 'Renderer configuration rejected')
+         cfg = USER / 'config/flycast/emu.cfg'
++        seed(info['model'])
+         renderer_line = 'emu.cfg could not be read'
+         text = cfg.read_text()
+         renderer, renderer_line = diagnostics.renderer_check(text)
+@@ -158,7 +180,7 @@
+         log('Isolated runtime: ' + str(HERE))
+         if os.environ.get('EASYCAST_VK_ICD'): log('EASYCAST_VK_ICD ' + os.environ['EASYCAST_VK_ICD'])
+         for driver_step, args in [(('EC-201', 'Could not release the system GPU driver'), ('rmmod', 'panfrost')),
+-                                  (('EC-202', 'Could not load the Mali GPU driver'), ('insmod', str(HERE / 'mali_kbase.ko')))]:
++                                  (('EC-202', 'Could not load the Mali GPU driver'), ('insmod', str(KO)))]:
+             step = driver_step
+             result = command(*args)
+             output = result.stdout.decode(errors='replace')
+@@ -185,10 +207,10 @@
+         try: log('EASYCAST_GPU_POLICY ' + Path('/sys/devices/platform/fde60000.gpu/power_policy').read_text().strip())
+         except OSError as exc: log('GPU policy: ' + str(exc))
+         os.environ.update({
+-            'LD_LIBRARY_PATH': str(HERE / 'lib'),
++            'LD_LIBRARY_PATH': str(LIB),
+             # EASYCAST_VK_ICD=<icd json>: another Vulkan driver for this run only (14.11 malisx2 test)
+-            'VK_ICD_FILENAMES': os.environ.get('EASYCAST_VK_ICD') or str(HERE / 'lib/mali.json'),
+-            'VK_DRIVER_FILES': os.environ.get('EASYCAST_VK_ICD') or str(HERE / 'lib/mali.json'),
++            'VK_ICD_FILENAMES': os.environ.get('EASYCAST_VK_ICD') or str(LIB / 'mali.json'),
++            'VK_DRIVER_FILES': os.environ.get('EASYCAST_VK_ICD') or str(LIB / 'mali.json'),
+             'HOME': str(USER / 'home'),
+             'XDG_CONFIG_HOME': str(USER / 'config'),
+             'XDG_DATA_HOME': str(USER / 'data'),
+@@ -253,6 +275,6 @@
+ 
+ if __name__ == '__main__':
+     if '--check-compat' in sys.argv:
+-        print(json.dumps(compat.check(HERE / 'mali_kbase.ko'), indent=2))
++        print(json.dumps(compat.check(KO), indent=2))
+         sys.exit(0)
+     sys.exit(main())

@@ -94,7 +94,11 @@ main() {
     grep -n -i -E '^[[:space:]]*(core\.(psp|dreamcast)|.*emulator.*)[[:space:]]*=' /data/banana/settings.conf 2>/dev/null || line "(none in /data/banana/settings.conf)"
     line "hidden-systems: $(cat /data/store/hidden-systems 2>/dev/null | tr '\n' ' ')"
 
-    section "what the card holds for the two emulators"
+    section "the two emulators in this image"
+    ls -l /usr/share/easypsp/run.py /usr/share/easypsp/PPSSPPSDL /usr/share/easycast/run.py /usr/share/easycast/flycast /usr/lib/banana/mali 2>&1
+    line "GPU module: $(grep -ao 'vermagic=[^ ]*' /usr/lib/banana/mali/mali_kbase.ko 2>/dev/null)  kernel: $(uname -r)"
+
+    section "what the card holds for the two emulators (userdata is used; runtime is an old Store version, unused)"
     for id in easypsp easycast; do
         R=/data/banana/$id
         line "--- $id ($R)"
@@ -108,7 +112,7 @@ main() {
                 if [ -f "$R/runtime/$v/run.py" ]; then
                     line "runtime/$v/run.py: there, $(ls -l "$R/runtime/$v/run.py" | awk '{print $1, $5}')"
                 else
-                    line "runtime/$v/run.py: MISSING (run-easy looks for exactly this file)"
+                    line "runtime/$v/run.py: missing"
                 fi
             done
             line "mali_kbase.ko: $(find "$R" -name 'mali_kbase*.ko' 2>/dev/null | head -3 | tr '\n' ' ')"
@@ -132,7 +136,6 @@ main() {
 
     section "what a game needs to start"
     line "python3: $(command -v python3 || echo MISSING)  $(python3 --version 2>&1 | head -1)"
-    line "curl:    $(command -v curl || echo MISSING)"
     line "modules: $(modules)"
     line "roms:    psp=$(first_rom /data/roms/psp iso cso chd pbp || echo '(none found)')"
     line "         dreamcast=$(first_rom /data/roms/dreamcast chd cdi gdi cue m3u || echo '(none found)')"

@@ -4,6 +4,6 @@ config BR2_PACKAGE_MALI_KBASE
 	depends on BR2_LINUX_KERNEL
 	help
 	  Arm's GPL kernel driver for the Mali-G52 (Bifrost), built for this image's own kernel: the one GPU module the
-	  Vulkan emulators on the card (EasyPSP, EasyCast, Peel 3DS) share. Not in /lib/modules: Panfrost stays the
-	  GPU's driver, and only such an emulator loads this one, for a game. Arm's Vulkan library is not in it.
+	  Vulkan emulators (EasyPSP and EasyCast; Peel 3DS from the Store) share. Not in /lib/modules: Panfrost stays the
+	  GPU's driver, and only such an emulator loads this one, for a game. Arm's Vulkan library is mali-vulkan.
 	  https://github.com/ROCKNIX/mali_kbase

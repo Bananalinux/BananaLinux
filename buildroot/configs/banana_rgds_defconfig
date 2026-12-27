@@ -86,8 +86,13 @@ BR2_PACKAGE_BANANAFRONT=y
 # tester's kit games ran from ports but not from the shelf, which had only the kit's own program to fall back on)
 BR2_PACKAGE_POCKET_NATIVE=y
 BR2_PACKAGE_PPSSPP=y
-# the GPU module EasyPSP, EasyCast and Peel 3DS share for Vulkan, built for this kernel
+# EasyPSP and EasyCast (PSP and Dreamcast with Vulkan). The GPU module built for this kernel, which Peel 3DS from the
+# Store uses too; and Arm's Vulkan library, proprietary (THIRD_PARTY.md) and installed exactly as Arm made it: no strip
 BR2_PACKAGE_MALI_KBASE=y
+BR2_PACKAGE_MALI_VULKAN=y
+BR2_PACKAGE_EASYPSP=y
+BR2_PACKAGE_EASYCAST=y
+BR2_STRIP_EXCLUDE_DIRS="usr/lib/banana/mali"
 # the other systems: RetroArch and its cores (all on by default under it)
 BR2_PACKAGE_RETROARCH=y
 

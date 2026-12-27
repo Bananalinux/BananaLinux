@@ -78,11 +78,26 @@ libx265 and DejaVu fonts).
 DOSBox Pure, the DOS core (`buildroot/package/libretro-dosbox-pure`, GPL-2.0, by Bernhard Schelling on DOSBox by the
 DOSBox Team), is downloaded at build time.
 
-The GPU module for Vulkan emulators (`buildroot/package/mali-kbase`, GPL-2.0 with the Linux syscall note, by Arm; from
-github.com/ROCKNIX/mali_kbase, with ROCKNIX's RK3566 patches and one from ievy3's Peel 3DS) is downloaded and built
-with the kernel. Arm's Vulkan library, which is proprietary, is not in the image.
+EasyPSP and EasyCast (`buildroot/package/easypsp`, `buildroot/package/easycast`; github.com/artmanul7/easypsp and
+github.com/artmanul7/easycast) are by artmanul7. EasyPSP is
+PPSSPP (GPL-2.0-or-later, by Henrik Rydgård and the PPSSPP contributors, with FFmpeg and the other libraries in its
+`ext/`), with parts of mkaflowski's PPSSPP-Duo. EasyCast is Flycast (GPL-2.0-or-later, by flyinghead and the Flycast and
+Reicast contributors, with the libraries in its `core/deps/`). Both are built from the complete source archives of their
+releases with BananaOS's patches (in the package folders, under the same licence), which is the corresponding source of
+the programs in the image. Their licences are in the image at /usr/share/licenses. EasyPSP needs SDL 3 and SDL_ttf 3 (zlib
+licence, `buildroot/package/sdl3`, `sdl3_ttf`), and both the Khronos Vulkan loader (Apache-2.0). EasyCast's
+choice of the panel for SDL 2's Vulkan window is a patch of artmanul7's (`buildroot/patches/sdl2/0004-*`). All of it is downloaded
+at build time.
 
-Not in the image and not downloaded at build time: EasyPSP and EasyCast (github.com/artmanul7/easypsp,
-github.com/artmanul7/easycast; PPSSPP and Flycast, GPL-2.0-or-later, with Arm's Mali userspace driver under Arm's
-end-user licence and the GPL-2.0 mali_kbase kernel module). The handheld fetches their author's own release, with
-its licences and source archive, when a PSP or Dreamcast game is first started (usr/libexec/banana/run-easy).
+Their GPU module (`buildroot/package/mali-kbase`, GPL-2.0 with the Linux syscall note, by Arm; from
+github.com/ROCKNIX/mali_kbase, with ROCKNIX's RK3566 patches and one from ievy3's Peel 3DS) is downloaded and built
+with the kernel.
+
+**Arm's Vulkan library for the Mali-G52** (`buildroot/package/mali-vulkan`, `/usr/lib/banana/mali/libmali.so.1`) is
+**proprietary**, without source, under a separate licence. It is Arm's file unchanged, downloaded at build
+time from the mirror of Rockchip's libmali that ROCKNIX uses (github.com/JeffyCN/mirrors). Arm's end-user licence
+(LES-PRE-20769, in the image at /usr/share/licenses/mali-vulkan) allows passing it on only together with programs for
+devices with a Mali GPU and with that licence and its notices; it forbids reverse engineering, and Arm can end it with 30
+days' notice. Whoever passes a BananaOS image on is bound by it too. No GPL program here is linked to the library: the
+Vulkan loader opens it at run time. An image without it, and without the two emulators: take BR2_PACKAGE_MALI_VULKAN,
+BR2_PACKAGE_EASYPSP and BR2_PACKAGE_EASYCAST out of the defconfig (PSP games then start in PPSSPP).
