@@ -155,5 +155,31 @@ m=$(grep -n 'mount -t pstore' system/rootfs/etc/init.d/rcS | cut -d: -f1)
 b=$(grep -n 'sleep 20; .*boot-log' system/rootfs/etc/init.d/rcS | cut -d: -f1)
 check "$([ -n "$m" ] && [ -n "$b" ] && [ "$m" -lt "$b" ] && echo yes)" yes "rcS mounts pstore before boot-log runs"
 
+echo "menu logs: a respawn and a reboot, even without pstore"
+mkdir -p "$T/data/banana/logs" "$T/proc/sys/kernel/random" "$T/sys/class/power_supply/battery"
+# Run the session wrapper with a private card and kernel files, stopping at a stand-in for the menu.
+sed -e "s|/data/|$T/data/|g; s|/proc/|$T/proc/|g; s|/sys/class/|$T/sys/class/|g; s|/run/banana/|$T/run/banana/|g" \
+    -e 's|/usr/libexec/banana/systems-merge|:|; s|/usr/bin/banana-ui|echo menu-running|' \
+    system/rootfs/usr/bin/banana-ui-session > "$T/session"
+log=$T/data/banana/logs/banana-ui.log
+: > "$T/proc/cmdline"
+echo boot-a > "$T/proc/sys/kernel/random/boot_id"
+echo '3.25 8.10' > "$T/proc/uptime"
+echo 3840000 > "$T/sys/class/power_supply/battery/voltage_boot"
+/bin/sh "$T/session"
+echo '92.01 170.10' > "$T/proc/uptime"
+/bin/sh "$T/session"
+check "$(head -n 1 "$log.1")" 'menu start: boot_id=boot-a uptime_s=3.25 voltage_boot_uV=3840000' "first session retained"
+check "$(head -n 1 "$log")" 'menu start: boot_id=boot-a uptime_s=92.01 voltage_boot_uV=3840000' "respawn has the same boot id"
+echo boot-b > "$T/proc/sys/kernel/random/boot_id"
+echo '4.10 9.10' > "$T/proc/uptime"
+rm "$T/sys/class/power_supply/battery/voltage_boot"
+/bin/sh "$T/session"
+check "$(head -n 1 "$log")" 'menu start: boot_id=boot-b uptime_s=4.10 voltage_boot_uV=unknown' "new boot with no power-on reading"
+rm "$T/proc/sys/kernel/random/boot_id"
+/bin/sh "$T/session"
+check "$(cat "$log")" 'menu start: boot_id=unknown uptime_s=4.10 voltage_boot_uV=unknown
+menu-running' "missing boot id does not prevent the menu starting"
+
 echo "pstore-test: $passed passed, $failed failed"
 [ $failed = 0 ]
