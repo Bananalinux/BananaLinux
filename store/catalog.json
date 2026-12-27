@@ -1512,6 +1512,66 @@
           "image": "assets/icon-256.png"
         }
       }
+    },
+    {
+      "id": "cvs2-rgds",
+      "name": "Capcom vs. SNK 2",
+      "tile": "Capcom vs. SNK 2",
+      "kind": "game",
+      "developer": "gibletto, KClough",
+      "genre": "Fighting",
+      "players": "1-2",
+      "releasedate": "20261227T000000",
+      "accent": "#1E50B4",
+      "summary": "[Community] gibletto's port of Capcom vs. SNK 2, for your own arcade set or Dreamcast disc.",
+      "description": "[Community] An RG DS Plus build of gibletto's Capcom vs. SNK 2 port, on the top screen (640x480, scaled up), 60 fps in fights. No game data comes with it. Put your own copy in roms/ports/cvs2-rgds/: the arcade set in roms/cvs2/ (gdl-0008.chd or gdl-0007a.chd, and cvs2.zip or cvs2gd.zip), or your Japanese Dreamcast disc in disc/ (CHD, GDI or CUE). The first start unpacks it once: the screen stays black for some minutes, and it needs up to 400 MB more. Select is coin, Back the port's menu, Select and Start quit. Tested on the RG DS Plus only.",
+      "icon": "apps/cvs2-rgds/icon.png",
+      "screenshots": [
+        "apps/cvs2-rgds/screen-top.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/cvs2-naomi-dc",
+        "tag_prefix": "rgds-v",
+        "asset": "cvs2-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/cvs2-rgds",
+        "dest": "/storage/roms/ports/cvs2-rgds",
+        "check": "cvs2",
+        "keep": [
+          "roms",
+          "disc",
+          "palettes",
+          "cache",
+          "vmu_save_A1.bin",
+          "eeprom.bin",
+          "backup.bin",
+          "eeprom-0008.bin",
+          "backup-0008.bin",
+          "cvs2.cfg",
+          "lobby.key",
+          "lobby.games"
+        ],
+        "executable": [
+          "launch.sh",
+          "cvs2",
+          "rgds-say",
+          "rt/ld-linux-armhf.so.3"
+        ]
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Capcom vs. SNK 2 (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
     }
   ]
 }
