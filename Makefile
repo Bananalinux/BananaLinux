@@ -14,6 +14,8 @@
 #   make theme-studio-desktop  the PySide6 designer's smoke test
 #   make menuconfig-rgds / linux-menuconfig-rgds ...   any Buildroot target, per board
 #   make help          this list (a bare `make` too)
+#   JOBS=N             compilers at once, for the images and `make ui` (by default from the CPUs and the memory). Not
+#                      -j1 or MAKEFLAGS=-j1 for an image: Buildroot then builds each package one file at a time
 #
 # The first image build downloads Buildroot (below) and everything it builds: expect an hour or more.
 BUILDROOT_VERSION = 2026.02.3
@@ -31,8 +33,16 @@ OUT ?= $(CURDIR)/output
 endif
 ROCKNIXDS_STORE ?=	# (the Store's test: a rocknixds-store checkout with BananaOS's patches)
 BOARDS = rgds rgds-plus universal
-JOBS ?= $(shell nproc 2>/dev/null || echo 1)
+# how many compilers at once: one per CPU, and no more than one per 2 GiB of memory (rounded up). On a 12-thread laptop
+# with 16 GB, 8 built banana-ui and a part of the kernel as fast as Buildroot's 13 and needed a third less memory
+JOBS ?= $(shell c=$$(nproc 2>/dev/null || echo 1); m=$$(awk '/^MemTotal:/ { print int(($$2 + 2097151) / 2097152) }' /proc/meminfo 2>/dev/null); \
+	[ "$${m:-0}" -ge 1 ] && [ "$$m" -lt "$$c" ] && c=$$m; echo $$c)
 UI_MAKE_JOBS = $(if $(filter -j%,$(MAKEFLAGS)),,-j$(JOBS))
+# the image's, the first of these that is there: BR2_JLEVEL=N, make -jN, JOBS=N, the board's .config (menuconfig's
+# "Number of jobs", unless 0), the number above
+IMAGE_JOBS = $(if $(filter command,$(origin BR2_JLEVEL)),,$(addprefix BR2_JLEVEL=,$(or \
+	$(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),$(if $(and $(filter file,$(origin JOBS)),\
+	$(shell grep -s '^BR2_JLEVEL=[1-9]' $(OUT)/$(1)/.config)),,$(JOBS)))))
 
 # the comment this file starts with (a bare `make` used to take the first rule below: a Buildroot clone and no more)
 .DEFAULT_GOAL := help
@@ -42,15 +52,24 @@ help:
 $(BUILDROOT_DIR)/Makefile:
 	git clone --depth 1 --branch $(BUILDROOT_VERSION) https://github.com/buildroot/buildroot $(BUILDROOT_DIR)
 
+# Buildroot remembers its external tree. Check before even regenerating the config: an old output can otherwise
+# silently build another checkout, or mix its installed files with ours.
 define board
-$(OUT)/$(1)/.config: $(BUILDROOT_DIR)/Makefile buildroot/configs/banana_$(subst -,_,$(1))_defconfig
-	$(MAKE) -C $(BUILDROOT_DIR) O=$(OUT)/$(1) BR2_EXTERNAL=$(CURDIR)/buildroot banana_$(subst -,_,$(1))_defconfig
+.PHONY: check-output-$(1)
+check-output-$(1):
+	@if test -f "$(OUT)/$(1)/.br2-external.mk" && ! grep -Fxq \
+		"export BR2_EXTERNAL_BANANA_PATH = $(realpath buildroot)" "$(OUT)/$(1)/.br2-external.mk"; then \
+		echo "$(OUT)/$(1) belongs to another external tree; choose a separate OUT= directory" >&2; exit 1; \
+	fi
+
+$(OUT)/$(1)/.config: $(BUILDROOT_DIR)/Makefile buildroot/configs/banana_$(subst -,_,$(1))_defconfig | check-output-$(1)
+	$(MAKE) -C $(BUILDROOT_DIR) O=$(OUT)/$(1) BR2_EXTERNAL=$(realpath buildroot) banana_$(subst -,_,$(1))_defconfig
 
 $(1): $(OUT)/$(1)/.config
-	$(MAKE) -C $(OUT)/$(1)
+	$(MAKE) -C $(OUT)/$(1) $$(call IMAGE_JOBS,$(1))
 
 %-$(1): $(OUT)/$(1)/.config
-	$(MAKE) -C $(OUT)/$(1) $$*
+	$(MAKE) -C $(OUT)/$(1) $$(call IMAGE_JOBS,$(1)) $$*
 endef
 $(foreach b,$(BOARDS),$(eval $(call board,$(b))))
 

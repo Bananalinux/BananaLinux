@@ -10,6 +10,19 @@ SDL2_CONF_OPTS += --enable-video-offscreen
 # and Vulkan windows, which Buildroot turns off: EasyCast (it loads the Vulkan loader itself; no other program does)
 SDL2_CONF_OPTS += --enable-video-vulkan
 
+# the packages built from this repository (banana-ui, bananad) are copied into an empty folder each time. Buildroot
+# copies over the last build's files and goes by their dates: a file older than the copy there (another checkout with
+# the same output folder) stayed out, one removed here stayed in, and one saved while the last build ran came along
+# but wasn't compiled. (Its stamps are dot files, which * leaves; ccache makes the compiling again short. -reinstall
+# copies too, but builds nothing: what is built stays for it)
+define BANANA_SOURCES_ANEW
+	test -e $(@D)/.stamp_built || rm -rf $(@D)/*
+endef
+
+# Cython is here for PyYAML alone, which Mesa's build scripts import: run as plain Python it does that one small file as
+# well, and compiling Cython itself to C first takes a minute and a half without a ccache (9 s with a full one)
+HOST_PYTHON_CYTHON_ENV += NO_CYTHON_COMPILE=true
+
 # gesftpserver's --chroot and --user (File sharing's SFTP sessions: usr/libexec/banana/sftp-session), which only its
 # daemon mode builds
 GESFTPSERVER_CONF_OPTS += --enable-daemon
