@@ -8,7 +8,7 @@
 #
 ################################################################################
 
-BANANADS_VERSION = b735f96b3acf8bfaba12004c7a7d53a3e95d5355
+BANANADS_VERSION = f941158c052cccb1954c4df7a69b73141513d578
 BANANADS_SITE = https://github.com/Bananalinux/SuperDrastic.git
 BANANADS_SITE_METHOD = git
 BANANADS_SUBDIR = bananads
