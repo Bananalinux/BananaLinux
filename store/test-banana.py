@@ -1182,6 +1182,130 @@ print("RESULT installed " + ver)
         run("refresh")
         run("remove", "shelf")
         check("storeapps" not in open(hidden).read().lower(), "a builtin entry for the Apps shelf can't hide it")
+        # --- persistent release-list cache over HTTP: ETag/304, 403, 429, malformed, removal, corruption ---
+        import http.server, threading, time as _time
+        ok_body = json.dumps([{"tag_name": "v1.2.3", "body": "x", "assets": [
+            {"name": "eReaderDS-v1.2.3.zip", "size": os.path.getsize(z), "digest": "sha256:" + digest}]}]).encode()
+        srv_state = {"mode": "ok", "etag": '"v1"', "hits": [], "body": ok_body}
+
+        class _H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if not self.path.endswith("casualducko/eReaderDS.json"):
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                srv_state["hits"].append(self.headers.get("If-None-Match"))
+                mode = srv_state["mode"]
+                if mode == "403":
+                    self.send_response(403)
+                    self.send_header("x-ratelimit-reset", str(int(_time.time()) + 3600))
+                    self.end_headers()
+                elif mode == "429":
+                    self.send_response(429)
+                    self.send_header("Retry-After", "3600")
+                    self.end_headers()
+                elif self.headers.get("If-None-Match") == srv_state["etag"]:
+                    self.send_response(304)
+                    self.send_header("ETag", srv_state["etag"])
+                    self.end_headers()
+                else:
+                    self.send_response(200)
+                    self.send_header("ETag", srv_state["etag"])
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(srv_state["body"])
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        relcache_path = root + "/data/store/data/releases-cache.json"
+        latest_path = root + "/data/store/data/latest.json"
+        api_saved = env["RNDS_STORE_API"]
+        dev_saved = env.get("RNDS_STORE_DEVICE")
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"          # eReaderDS is rgds-plus only; the block above left rgds
+        env["RNDS_STORE_API"] = "http://127.0.0.1:%d/api/{repo}.json" % srv.server_address[1]
+
+        def unblock():
+            rc = json.load(open(relcache_path))
+            rc["casualducko/eReaderDS"]["blocked_until"] = 0
+            json.dump(rc, open(relcache_path, "w"))
+
+        def data_dir():
+            return os.path.dirname(latest_path)
+
+        try:
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"] and srv_state["hits"][-1] is None,
+                  "http cache: first fetch 200, eReaderDS 1.2.3 to install: %s hits=%s" % (row("ereaderds")[5:8], srv_state["hits"]))
+            run("refresh")
+            check(srv_state["hits"][-1] == '"v1"' and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: If-None-Match sent, 304 keeps 1.2.3: hits=%s" % srv_state["hits"])
+            srv_state["mode"] = "429"
+            run("refresh")
+            check(srv_state["hits"][-1] == '"v1"' and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: 429 falls back to cached list, still 1.2.3")
+            n = len(srv_state["hits"])
+            run("refresh")
+            check(len(srv_state["hits"]) == n and row("ereaderds")[7] == "install",
+                  "http cache: Retry-After respected, no new request while blocked")
+            unblock()
+            srv_state["mode"] = "403"
+            run("refresh")
+            check(len(srv_state["hits"]) == n + 1 and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: 403 after reset falls back to cached list, still 1.2.3")
+            n = len(srv_state["hits"])
+            run("refresh")
+            check(len(srv_state["hits"]) == n, "http cache: x-ratelimit-reset respected, no new request while blocked")
+            unblock()
+            srv_state.update(mode="ok", etag='"v2"', body=b"this is not json{{")
+            run("refresh")
+            rc = json.load(open(relcache_path))
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and rc["casualducko/eReaderDS"]["body"][0]["tag_name"] == "v1.2.3",
+                  "http cache: malformed 200 keeps last-good list and etag/body untouched")
+            srv_state.update(etag='"v3"', body=b"[]")
+            run("refresh")
+            lat = json.load(open(latest_path))
+            check(row("ereaderds")[7] == "unavailable" and "ereaderds" not in lat.get("apps", {}),
+                  "http cache: genuine removal (fresh empty list) drops it to unavailable and out of latest.json")
+            # obsolete entries pruned; corrupted caches recover; interrupted-write leftovers harmless
+            rc = json.load(open(relcache_path))
+            rc["gone/repo"] = {"etag": '"x"', "blocked_until": 0, "body": []}
+            json.dump(rc, open(relcache_path, "w"))
+            lat = json.load(open(latest_path))
+            lat["apps"]["goneapp"] = {"version": "9.9", "size": 1, "notes": ""}
+            json.dump(lat, open(latest_path, "w"))
+            srv_state.update(etag='"v4"', body=ok_body)
+            run("refresh")
+            rc = json.load(open(relcache_path))
+            lat = json.load(open(latest_path))
+            check("gone/repo" not in rc and "goneapp" not in lat.get("apps", {}),
+                  "http cache: obsolete repo/app entries pruned on refresh")
+            open(relcache_path, "w").write("{corrupt")
+            open(latest_path, "w").write("{corrupt")
+            open(os.path.join(data_dir(), "latest.json.tmp"), "w").write("{partial")
+            run("refresh")
+            json.load(open(latest_path))                      # parses again
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and not [f for f in os.listdir(data_dir()) if f.endswith(".tmp")],
+                  "http cache: corrupted caches recover on refresh, no .tmp leftovers")
+            # install fallback: API unreachable and no cached list, but latest.json knows 1.2.3:
+            # resolve_version() builds the URL and the checksum comes from the asset's .sha256 sidecar
+            os.remove(relcache_path)
+            er_zip = os.path.join(t, "dl", "v1.2.3", "eReaderDS-v1.2.3.zip")
+            with open(er_zip + ".sha256", "w") as f:
+                f.write(hashlib.sha256(open(er_zip, "rb").read()).hexdigest() + "  eReaderDS-v1.2.3.zip\n")
+            env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
+            o = run("install", "ereaderds")
+            check(o.strip().splitlines()[-1] == "DONE 1.2.3" and row("ereaderds")[5:8] == ["1.2.3", "1.2.3", "installed"],
+                  "http cache: install falls back to last-known version, sidecar checksum verified: " + o.strip().splitlines()[-1])
+        finally:
+            srv.shutdown()
+            env["RNDS_STORE_API"] = api_saved
+            if dev_saved is not None:
+                env["RNDS_STORE_DEVICE"] = dev_saved
         # no network at all: OFFLINE, and what it knew is kept
         env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
         o = run("refresh")
