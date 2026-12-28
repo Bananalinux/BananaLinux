@@ -1531,9 +1531,10 @@
         "rgds-plus"
       ],
       "release": {
-        "github": "jesussaves-dev/balatro-bananaos",
-        "tag_prefix": "v",
-        "asset": "balatro-banana-{version}-bananaos-aarch64.tar.gz"
+        "url": "https://github.com/jesussaves-dev/balatro-bananaos/releases/download/v1.0.0/balatro-banana-1.0.0-bananaos-aarch64.tar.gz",
+        "version": "1.0.0",
+        "sha256": "5afd09e111a2b1530b4b95fac9c882624f33b5a11b34b9dc0d63901011b047b4",
+        "size": 2301514
       },
       "package": {
         "root": "balatrobanana",
