@@ -1558,6 +1558,56 @@
         "folder": "/storage/.config/rocknixds/apps/balatrobanana",
         "entry": "Balatro.sh"
       }
+    },
+    {
+      "id": "rayforce-rgds",
+      "name": "RayForce",
+      "tile": "RayForce",
+      "kind": "game",
+      "developer": "DanimanX, KClough",
+      "genre": "Shooter",
+      "players": "1-2",
+      "releasedate": "20261228T000000",
+      "accent": "#1C4FA0",
+      "summary": "[Community] ReplicantLayerZero, DanimanX's port of RayForce, for your own arcade set.",
+      "description": "[Community] DanimanX's ReplicantLayerZero plays the arcade shooter RayForce (Gunlock) upright on the top screen, about 59 fps. No ROM comes with it. Put your own arcade set, gunlock.zip (MAME), in roms/ports/rayforce-rgds/replicantlayerzero/. Select is coin, Start starts, Select and Start together open the menu, held for a second they quit. Tested on the RG DS Plus only.",
+      "icon": "apps/rayforce-rgds/icon.png",
+      "screenshots": [
+        "apps/rayforce-rgds/screen-top.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "url": "https://github.com/DanimanX/ReplicantLayerZero/releases/download/0.3.5/ReplicantLayerZero-0.3.5-rgds-bananaos.zip",
+        "version": "0.3.5",
+        "sha256": "4ff258bd746cc9ada78d1597b0c9d1e53ed18912328841bb6962936d43b17181",
+        "size": 2195482
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/roms/ports/rayforce-rgds",
+        "check": "replicantlayerzero/replicantlayerzero",
+        "keep": [
+          "replicantlayerzero/gunlock.zip",
+          "replicantlayerzero/settings.ini",
+          "replicantlayerzero/eeprom.nv"
+        ],
+        "executable": [
+          "RayForce.sh",
+          "replicantlayerzero/replicantlayerzero"
+        ]
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "RayForce (RG DS Plus).sh",
+        "launch": "RayForce.sh",
+        "ports": false
+      }
     }
   ]
 }
