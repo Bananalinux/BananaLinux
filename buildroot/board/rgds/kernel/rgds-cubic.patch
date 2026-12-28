@@ -18,7 +18,19 @@
  	vop2_vp_write(vp, RK3568_VP_DSP_CTRL, RK3568_VP_DSP_CTRL__STANDBY);
  
  	ret = wait_for_completion_timeout(&vp->dsp_hold_completion,
-@@ -1499,6 +1503,33 @@
+@@ -960,6 +964,11 @@
+ 
+ 	vop2_crtc_disable_irq(vp, VP_INT_DSP_HOLD_VALID);
+ 
++	if (vp->use_cube) {
++		regmap_update_bits(vop2->map, RK3568_SYS_AXI_LUT_CTRL, BIT(0), 0);
++		vp->cube_reload = false;
++	}
++
+ 	if (vp->dclk_src)
+ 		clk_set_parent(vp->dclk, vp->dclk_src);
+ 
+@@ -1499,6 +1508,34 @@
  	vop2_vp_dsp_lut_enable(vp);
  }
  
@@ -33,6 +45,7 @@
 +	if (!blob) {
 +		vop2_vp_write(vp, RK3568_VP_3D_LUT_CTRL, 0);
 +		regmap_update_bits(vop2->map, RK3568_SYS_AXI_LUT_CTRL, BIT(0), 0);
++		vp->cube_reload = false;
 +		return;
 +	}
 +
@@ -52,7 +65,7 @@
  static void vop2_crtc_atomic_try_set_gamma(struct vop2 *vop2,
  					   struct vop2_video_port *vp,
  					   struct drm_crtc *crtc,
-@@ -1507,6 +1538,11 @@
+@@ -1507,6 +1544,11 @@
  	if (!vop2->lut_regs)
  		return;
  
@@ -64,7 +77,7 @@
  	if (!crtc_state->gamma_lut) {
  		vop2_vp_dsp_lut_disable(vp);
  		return;
-@@ -1804,11 +1840,15 @@
+@@ -1804,11 +1846,15 @@
  
  	vop2_post_config(crtc);
  
@@ -81,7 +94,7 @@
  
  	drm_crtc_vblank_on(crtc);
  
-@@ -1834,6 +1874,21 @@
+@@ -1834,6 +1880,21 @@
  		return -EINVAL;
  	}
  
@@ -103,7 +116,7 @@
  	if (!vop2_supports_seamless_gamma_lut_update(vop2) && vop2_gamma_lut_in_use(vop2, vp)) {
  		drm_info(vop2->drm, "Gamma LUT can be enabled for only one CRTC at a time\n");
  		return -EINVAL;
-@@ -1881,8 +1936,15 @@
+@@ -1881,8 +1942,15 @@
  	struct vop2 *vop2 = vp->vop2;
  
  	/* In case of modeset, gamma lut update already happened in atomic enable */
@@ -121,7 +134,7 @@
  
  	vop2_post_config(crtc);
  
-@@ -2500,8 +2562,17 @@
+@@ -2500,8 +2568,17 @@
  		if (vop2->lut_regs) {
  			const struct vop2_video_port_data *vp_data = &vop2_data->vp[vp->id];
  
@@ -141,7 +154,7 @@
  		}
  		init_completion(&vp->dsp_hold_completion);
  	}
-@@ -2537,6 +2608,10 @@
+@@ -2537,6 +2614,10 @@
  	 * references the CRTC.
  	 */
  	list_for_each_entry_safe(crtc, tmpc, crtc_list, head) {
