@@ -1177,6 +1177,7 @@ print("RESULT installed " + ver)
         # the Store's own tile and the Apps shelf are never taken off the menu, whatever a catalog says
         cat = json.load(open(os.path.join(share, "catalog.json")))
         cat["apps"].append({"id": "shelf", "name": "Apps", "builtin": {"system": "storeapps"}})
+        cat["apps"].append({"id": "broken", "release": "malformed"})
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
@@ -1236,6 +1237,14 @@ print("RESULT installed " + ver)
             return os.path.dirname(latest_path)
 
         try:
+            for path in (latest_path, relcache_path):
+                if os.path.exists(path):
+                    os.remove(path)
+            srv_state.update(body=b'[{"message":"temporary failure"}]')
+            run("refresh")
+            check(row("ereaderds")[7] == "unknown",
+                  "http cache: no release information is not a confirmed unreleased app")
+            srv_state.update(body=ok_body)
             run("refresh")
             check(row("ereaderds")[5:8] == ["", "1.2.3", "install"] and srv_state["hits"][-1] is None,
                   "http cache: first fetch 200, eReaderDS 1.2.3 to install: %s hits=%s" % (row("ereaderds")[5:8], srv_state["hits"]))
@@ -1265,6 +1274,16 @@ print("RESULT installed " + ver)
             check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
                   and rc["casualducko/eReaderDS"]["body"][0]["tag_name"] == "v1.2.3",
                   "http cache: malformed 200 keeps last-good list and etag/body untouched")
+            srv_state.update(body=b'[{"message":"temporarily unavailable"}]')
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and json.load(open(relcache_path))["casualducko/eReaderDS"]["etag"] == '"v1"',
+                  "http cache: JSON error list cannot replace last-good releases")
+            srv_state.update(body=b'[{"tag_name":"v9.9","assets":"bad"}]')
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and json.load(open(relcache_path))["casualducko/eReaderDS"]["etag"] == '"v1"',
+                  "http cache: malformed asset list does not poison later installs")
             srv_state.update(etag='"v3"', body=b"[]")
             run("refresh")
             lat = json.load(open(latest_path))

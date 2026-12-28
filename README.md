@@ -67,6 +67,10 @@ It starts directly in the menu, releases display, input and audio resources when
 </table>
 <p align="center"><sub>Thank you all! Made a video about BananaOS? Tell us on <a href="https://discord.gg/3wf73cK2Qq">Discord</a>.</sub></p>
 
+## 0.8.3 EA (unreleased)
+
+Banana Store keeps the last known catalog, versions and available updates through temporary network failures and GitHub rate limits. If the Store has never been able to check a release, it shows **Unknown** instead of **Soon**. Press **START** to refresh once the connection returns. Downloads still need a working connection.
+
 <a id="new-in-0-6-0"></a>
 <img src="docs/img/readme/h-new.png" width="100%" alt="">
 
