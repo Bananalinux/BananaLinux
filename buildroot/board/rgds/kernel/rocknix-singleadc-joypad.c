@@ -346,18 +346,16 @@ static int joypad_amux_select(struct analog_mux *amux, int channel)
 /*----------------------------------------------------------------------------*/
 static int joypad_adc_read(struct analog_mux *amux, struct bt_adc *adc)
 {
-	int value;
-
+	int value, ret;
 
 	if (joypad_amux_select(amux, adc->amux_ch))
-		return 0;
+		return -EINVAL;
 
-	if (iio_read_channel_raw(amux->iio_ch, &value) < 0)
-		return 0;
+	ret = iio_read_channel_raw(amux->iio_ch, &value);
+	if (ret < 0)
+		return ret;
 
-	value *= adc->scale;
-
-	return value;
+	return value * adc->scale;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -589,17 +587,12 @@ static void joypad_adc_check(struct input_polled_dev *poll_dev)
 
 		/* Read first joystick axis */
 		vx = joypad_adc_read(joypad->amux, adcx);
-		if (!vx) {
-			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
+		if (!jp_sample_valid(vx, adcx->scale, adcx->cal_initialized))
 			continue;
-		}
 
-		/* Read second joystick axis */
 		vy = joypad_adc_read(joypad->amux, adcy);
-		if (!vy) {
-			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
+		if (!jp_sample_valid(vy, adcy->scale, adcy->cal_initialized))
 			continue;
-		}
 
 		/*
 		 * The first successful read after boot is the only one that sets
@@ -722,25 +715,9 @@ static void joypad_open(struct input_polled_dev *poll_dev)
 		struct bt_adc *adc = &joypad->adcs[nbtn];
 
 		adc->value = joypad_adc_read(joypad->amux, adc);
-		if (!adc->value) {
-			dev_err(joypad->dev, "saradc channels[%d]!\n", nbtn);
-			continue;
-		}
-		if (!adc->cal_initialized) {
-			adc->cal = adc->value;
+		if (jp_cal_recenter_on_open(&adc->stick, &adc->cal,
+					    adc->value, adc->scale))
 			adc->cal_initialized = true;
-			jp_cal_reset(&adc->stick);
-		} else {
-			/* Off by default: the reading is the centre, as before
-			 * this calibration existed, so a stick held while the
-			 * device was opened recovers at the next open.  With
-			 * partial learning on, a held stick must not become the
-			 * centre short endpoints are measured from.
-			 */
-			jp_cal_recenter_on_open(&adc->stick, &adc->cal,
-						adc->value, adc->max,
-						stick_partial_cal);
-		}
 		/* New session: keep learned spans, drop partial windows. */
 		jp_cal_reset_candidates(&adc->stick);
 		jp_center_track_reset(&adc->rest);

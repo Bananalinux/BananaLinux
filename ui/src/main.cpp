@@ -1436,7 +1436,12 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 		// sleep <ms>: as wait, but the time really passes (a helper process working meanwhile: the update download)
 		else if (op == "sleep") { double ms = 0; cs >> ms; usleep((useconds_t)(ms * 1000)); now += ms; settings.update(now); }
 		else if (op == "levels") logf("levels: %s", settings.levelsLine().c_str());	// the Volume and brightness rows' steps
-		else if (op == "upstate") { settings.update(now); logf("upstate: %s", settings.updateState().c_str()); }
+		else if (op == "upstate")
+		{
+			settings.update(now);
+			logf("upstate: %s", settings.updateState().c_str());
+			if (settings.takeUpdateResult() == Settings::REBOOT) logf("update: restart requested");
+		}
 		// type <text>: typed on the open keyboard at once (the rest of the command, spaces too; never logged)
 		else if (op == "type") { std::string t; std::getline(cs >> std::ws, t); settings.typeText(t); }
 		else if (op == "resumeboot") { ResumeLater later; resumeAfterPoweroff(lib, o.data, (testRun + "/resume-once").c_str(), &later, now); }	// as at boot after Power off after sleeping
@@ -4287,6 +4292,7 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			if (settingsView.update(now)) dirty = true;	// a Wi-Fi scan came back, a network joined
+			if (auto result = settingsView.takeUpdateResult(); result != Settings::NONE) applySettings(result);
 			if (settingsView.takeLibraryChanged()) roms.due = now;	// box art fetched: the library again, at home
 		}
 		else if (settingsView.syncWaitsForWifi() || settingsView.watchesSync())

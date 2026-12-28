@@ -66,7 +66,12 @@ partition_uuid() {
     _slot_partition=$(partition "$1")
     sed -n 's/^PARTUUID=//p' "/sys/class/block/${_slot_partition##*/}/uevent" 2>/dev/null
 }
-status() { echo "$*" > $STATUS.new && mv -f $STATUS.new $STATUS; }
+status() {
+    echo "$*" > "$STATUS.new" && mv -f "$STATUS.new" "$STATUS" || return 1
+    if [ "${BANANA_MENU_APPLY:-}" = yes ]; then
+        echo "$*" > "$STATUS.menu.new" && mv -f "$STATUS.menu.new" "$STATUS.menu"
+    fi
+}
 fail() {
     status "failed: $*"; echo "update: $*" >&2; rm -rf "$UPDATES/.unpack"
     [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null
@@ -409,7 +414,7 @@ apply)
     set_default $TO
     [ -d "$UPDATES/.unpack" ] && rm -rf "$UPDATES/.unpack"
     mkdir -p $DATA/logs; echo "$(date '+%Y-%m-%d %H:%M:%S') $PV to slot $TO from $(basename "$P")" >> $DATA/logs/updates.log
-    status "done $PV"
+    status "done $PV" || exit 1
     echo "update $PV written to slot $TO; restart to run it"
     ;;
 check)

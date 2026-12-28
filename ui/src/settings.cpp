@@ -103,16 +103,19 @@ namespace banana
 	}
 
 	// a file's new text beside it and renamed over
-	static void replaceFile(const std::string& path, const std::string& out)
+	static bool replaceFile(const std::string& path, const std::string& out)
 	{
-		std::string tmp = path + ".new";
-		FILE* w = fopen(tmp.c_str(), "w");
-		if (!w) return;
+		std::string tmp = path + ".new.XXXXXX";
+		int fd = mkstemp(tmp.data());
+		if (fd < 0) return false;
+		FILE* w = fdopen(fd, "w");
+		if (!w) { close(fd); unlink(tmp.c_str()); return false; }
 		// (a full card: the short copy is dropped and the old file kept, RetroArch's whole retroarch.cfg among them)
 		bool ok = fwrite(out.data(), 1, out.size(), w) == out.size();
 		ok &= fflush(w) == 0 && fsync(fileno(w)) == 0;
 		ok &= fclose(w) == 0;
-		if (!ok || rename(tmp.c_str(), path.c_str()) != 0) unlink(tmp.c_str());
+		if (!ok || rename(tmp.c_str(), path.c_str()) != 0) { unlink(tmp.c_str()); return false; }
+		return true;
 	}
 
 	void setConfValue(const std::string& path, const std::string& key, const std::string& value, const char* sep)
@@ -4673,9 +4676,19 @@ namespace banana
 	void Settings::pollUpdate()
 	{
 		nextStatus2 = now + 500;
-		ustatus = readLine(runDir + "/update-status");
-		if (ustatus.compare(0, 4, "done") == 0) { applying = false; updated = true; }
-		else if (ustatus.compare(0, 6, "failed") == 0) applying = false;
+		// Command-line installs have a separate status; only our own child can authorise a restart.
+		int status;
+		pid_t ended;
+		do { ended = waitpid(applyPid, &status, WNOHANG); } while (ended < 0 && errno == EINTR);
+		ustatus = readLine(runDir + "/update-status.menu");
+		if (!ended) return;
+		applying = false;
+		applyPid = -1;
+		updated = ended > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0 &&
+			ustatus.compare(0, 5, "done ") == 0 && ustatus.size() > 5;
+		restartPending = updated;
+		if (!updated && ustatus.compare(0, 8, "failed: ") != 0)
+			ustatus = "failed: the installer did not confirm completion";
 	}
 
 	// ---- over the air (#69): the update script's check and download -------------------------------------------------
@@ -4917,14 +4930,25 @@ namespace banana
 
 	void Settings::startApply(int i)
 	{
-		unlink((runDir + "/update-status").c_str());
-		ustatus = "starting";
-		applying = true;
-		updated = false;
+		updated = restartPending = false;
 		installView = true;
 		installVersion = pkgs[i].version;
 		nextStatus2 = now + 500;
-		spawn(updateTool.c_str(), "apply", pkgs[i].path.c_str());
+		if (unlink((runDir + "/update-status.menu").c_str()) && errno != ENOENT)
+		{
+			ustatus = "failed: could not clear previous install status";
+			return;
+		}
+		applyPid = fork();
+		if (applyPid == 0)
+		{
+			setsid();
+			if (setenv("BANANA_MENU_APPLY", "yes", 1)) _exit(127);
+			execl(updateTool.c_str(), updateTool.c_str(), "apply", pkgs[i].path.c_str(), (char*)nullptr);
+			_exit(127);
+		}
+		applying = applyPid > 0;
+		ustatus = applying ? "starting" : "failed: could not start the installer";
 	}
 
 	std::string Settings::updateState() const
@@ -4937,8 +4961,7 @@ namespace banana
 	}
 
 	// ---- Screen colours (#N3, #74) ---------------------------------------------------------------------------------
-	// The two panels rarely show the same white: each has its own correction (colors.h: the display's one colour table
-	// on one, banana-ui's own frames corrected on the other when both are). The page shows the same test pattern on
+	// The two panels rarely show the same white: each has its own correction. The page shows the same test pattern on
 	// both, each screen through its own values as they are tried (in software: the table off meanwhile, as changing it
 	// blanks the panel for a frame). The Screen row picks what the values change: the top, the bottom, or both, where a
 	// step moves both screens' own values together (so the difference between them stays); A keeps them.
@@ -5465,7 +5488,7 @@ namespace banana
 		int n = 2 + (int)pkgs.size();	// the online row, the beta channel, then the packages on the card
 		if (installView)
 		{
-			// the install's screen: nothing to do while it writes; then A restarts (written) and B goes back to the list
+			// A can retry a restart if init did not respond.
 			if (applying) return NONE;
 			if (updated && (k == Key::A || k == Key::START)) return REBOOT;
 			if (k == Key::A || k == Key::B) { installView = false; armed = -1; return MOVED; }
@@ -5559,7 +5582,7 @@ namespace banana
 		icon("gear", 50, 56, 3);
 		text("System", true, 17, 170, 62, p.muted, true, 1.4f);
 		text("Update", true, 30, 170, 88, p.ink);
-		std::string st = applying ? "Writing the update: " + ustatus : updated ? "Written: restart to run it" : ustatus.compare(0, 6, "failed") == 0 ? "Failed" : "Running " + (version.empty() ? std::string("dev") : version) + (slot.empty() ? "" : ", slot " + slot);
+		std::string st = applying ? "Writing the update: " + ustatus : updated ? "Written: restarting" : ustatus.compare(0, 6, "failed") == 0 ? "Failed" : "Running " + (version.empty() ? std::string("dev") : version) + (slot.empty() ? "" : ", slot " + slot);
 		text(fit(st, true, 22, 420), true, 22, 170, 130, p.accent);
 		// what the last check found
 		std::string found;
@@ -5881,6 +5904,28 @@ namespace banana
 		return f;
 	}
 
+	// The first track is the stable server key, but may be shared. A RomM set
+	// becomes playable when the generated playlist arrives, and leaves with it.
+	static std::string discEntry(const std::string& key)
+	{
+		size_t at = key.find("/.discs/");
+		if (at == std::string::npos) return key;
+		size_t end = key.find('/', at + 8);
+		return end == std::string::npos ? key : key.substr(0, at + 1) + key.substr(at + 8, end - at - 8) + ".m3u";
+	}
+
+	// A surviving shared track doesn't mean the game is playable. RomM writes
+	// .m3u; earlier downloads can have .m3p instead.
+	template<class Present>
+	static bool downloadPresent(const std::string& root, const std::string& key, Present present)
+	{
+		auto entry = discEntry(key);
+		if (present(root + "/" + entry)) return true;
+		if (entry == key) return false;
+		entry.back() = 'p';
+		return present(root + "/" + entry);
+	}
+
 	std::string Settings::takePickRows(const std::string& text)
 	{
 		// (the cursor on the same system and game after a refresh, wherever they are in the new list)
@@ -5919,7 +5964,10 @@ namespace banana
 				return it->second.count(path.substr(sl + 1)) > 0;
 			};
 			std::string sd2 = readLine(runDir + "/sd2/roms");
-			for (auto& g : games) g.there = present(romRoot + "/" + g.key) || (!sd2.empty() && present(sd2 + "/" + g.key));
+			for (auto& g : games)
+			{
+				g.there = downloadPresent(romRoot, g.key, present) || (!sd2.empty() && downloadPresent(sd2, g.key, present));
+			}
 		}
 		// (what failed stays said until the next look)
 		std::map<std::string, std::string> failed;
@@ -6049,9 +6097,10 @@ namespace banana
 	// a game's file on either card (the second's roms folder as the sd2 script names it), by its roms-relative path
 	bool Settings::gameOnCard(const std::string& rel) const
 	{
-		if (access((romRoot + "/" + rel).c_str(), F_OK) == 0) return true;
+		auto present = [](const std::string& path) { return access(path.c_str(), F_OK) == 0; };
+		if (downloadPresent(romRoot, rel, present)) return true;
 		std::string sd2 = readLine(runDir + "/sd2/roms");
-		return !sd2.empty() && access((sd2 + "/" + rel).c_str(), F_OK) == 0;
+		return !sd2.empty() && downloadPresent(sd2, rel, present);
 	}
 
 	std::vector<int> Settings::pickList() const
@@ -6991,7 +7040,7 @@ namespace banana
 			centred(std::to_string(pct) + "%", true, 22, 238, p.ink);
 		}
 		std::string note = applying ? "Don't turn the handheld off. Your games, saves and settings stay; the running version isn't touched until the restart. It takes a minute or two."
-			: updated ? "A restarts into the new version now. If it ever fails to start, Settings > System > Updates > Previous version brings this one back."
+			: updated ? "Restarting into the new version. If it ever fails to start, Settings > System > Updates > Previous version brings this one back."
 			: (ustatus.size() > 8 ? ustatus.substr(8) : std::string("no reason given")) + ". This version is untouched.";
 		wrapped(note, 20, 60, failed ? 200 : 300, 520, 4, failed ? p.ink : p.muted);
 		if (!applying)
@@ -7120,6 +7169,131 @@ namespace banana
 	}
 	static std::string baseOf(const std::string& name) { size_t d = name.rfind('.'); return d == std::string::npos || d == 0 ? name : name.substr(0, d); }
 
+	// a playlist reference resolved against its folder, "." and ".." folded out; "" when it climbs out of the roms folder
+	static std::string resolveDiscRef(const std::string& fromDir, const std::string& ref, const std::string& romsRoot)
+	{
+		std::string joined = !ref.empty() && ref[0] == '/' ? ref : fromDir + "/" + ref;
+		if (joined.size() <= romsRoot.size() + 1 || joined.compare(0, romsRoot.size(), romsRoot) != 0 || joined[romsRoot.size()] != '/') return "";
+		std::vector<std::string> parts;
+		std::string rel = joined.substr(romsRoot.size() + 1);
+		for (size_t at = 0; at <= rel.size();)
+		{
+			size_t slash = rel.find('/', at);
+			std::string part = rel.substr(at, (slash == std::string::npos ? rel.size() : slash) - at);
+			if (part == "..") { if (parts.empty()) return ""; parts.pop_back(); }
+			else if (!part.empty() && part != ".") parts.push_back(part);
+			if (slash == std::string::npos) break;
+			at = slash + 1;
+		}
+		std::string out = romsRoot;
+		for (auto& p : parts) out += "/" + p;
+		return parts.empty() ? "" : out;
+	}
+	static bool flushFolder(const std::string& path)
+	{
+		int fd = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+		if (fd < 0) return false;
+		int rc;
+		do { rc = fsync(fd); } while (rc && errno == EINTR);
+		close(fd);
+		return rc == 0;
+	}
+
+	// Only the named files under .discs/<title> belong to a RomM set. Never infer
+	// ownership from a stem or follow a directory link. Read descriptors before unlinking.
+	static bool removeDiscSet(const std::string& rom, const std::string& sysDir, const std::string& base,
+		const std::string& data, const std::string& runDir)
+	{
+		const std::string pool = sysDir + "/.discs", owned = pool + "/" + base;
+		if (base.empty() || base == "." || base == "..") return false;
+		std::map<std::string, std::vector<std::string>> refs;
+		std::map<std::string, std::string> files;
+		std::set<std::string> dirs;
+		struct stat root;
+		if (lstat(sysDir.c_str(), &root) || !S_ISDIR(root.st_mode)) return false;
+		std::vector<std::string> scan{sysDir};
+		while (!scan.empty())
+		{
+			std::string dir = scan.back(); scan.pop_back();
+			DIR* d = opendir(dir.c_str());
+			if (!d) return false;
+			bool ok = true;
+			for (;;)
+			{
+				errno = 0;
+				dirent* e = readdir(d);
+				if (!e) { ok = !errno; break; }
+				std::string name = e->d_name;
+				if (name == "." || name == ".." || (dir == sysDir && name == "media")) continue;
+				std::string p = dir + "/" + name;
+				struct stat st;
+				if (lstat(p.c_str(), &st)) { ok = false; break; }
+				if (S_ISDIR(st.st_mode)) { scan.push_back(p); continue; }
+				if (!S_ISREG(st.st_mode)) continue;
+				if (p.compare(0, owned.size() + 1, owned + "/") == 0) files[bsync::lower(p)] = p;
+				if (!bsync::discListName(p)) continue;
+				std::vector<std::string> names;
+				if (!bsync::playlistRefs(p, names)) { ok = false; break; }
+				auto& list = refs[bsync::lower(p)];
+				for (auto& n : names) list.push_back(bsync::lower(resolveDiscRef(dir, n, sysDir)));
+			}
+			closedir(d);
+			if (!ok) return false;
+		}
+		const auto key = bsync::lower(rom);
+		if (!refs.count(key)) return false;
+		std::set<std::string> mine, keep;
+		for (auto& p : refs.at(key))
+		{
+			if (!files.count(p)) continue;
+			mine.insert(p);
+			if (refs.count(p)) for (auto& track : refs.at(p)) if (files.count(track)) mine.insert(track);
+		}
+		// Protect both direct references and the tracks of shared cues, including
+		// a second cue in this same folder that isn't in our playlist.
+		for (auto& item : refs) if (item.first != key && !mine.count(item.first))
+			for (auto& p : item.second)
+			{
+				keep.insert(p);
+				if (refs.count(p)) keep.insert(refs.at(p).begin(), refs.at(p).end());
+			}
+		const auto xml = sysDir + "/gamelist.xml";
+		struct stat st;
+		if (!lstat(xml.c_str(), &st))
+		{
+			if (!S_ISREG(st.st_mode)) return false;
+			std::ifstream in(xml);
+			std::string text, out;
+			if (!in || !std::getline(in, text, '\0') || !in.eof()) return false;
+			if (!bsync::mergeGamelist(text, {rom.substr(sysDir.size() + 1)}, {}, out)) return false;
+			if (out != text && !replaceFile(xml, out)) return false;
+		}
+		else if (errno != ENOENT) return false;
+		// RomM keys a download by the first file, not necessarily the playlist.
+		std::set<std::string> drop;
+		for (auto& k : bsync::readListLines(data + "/homesync-get.txt"))
+			if (discEntry(k) == sysDir.substr(sysDir.rfind('/') + 1) + "/" + base + ".m3u" ||
+				k == sysDir.substr(sysDir.rfind('/') + 1) + "/" + rom.substr(sysDir.size() + 1)) drop.insert(k);
+		if (!drop.empty() && !bsync::editGetList(data, runDir, {}, drop)) return false;
+		// Leave the playlist as a retry point until its tracks and then its cues are gone.
+		static const std::set<std::string> types = {"bin", "chd", "cue", "gdi", "iso", "cdi", "pbp", "raw", "wav", "img", "flac", "ogg"};
+		for (bool descriptor : {false, true})
+		{
+			for (auto& p : mine)
+			{
+				if (keep.count(p) || !types.count(bsync::fileExtLower(p)) || bsync::discListName(p) != descriptor) continue;
+				const auto& file = files.at(p);
+				if (unlink(file.c_str()) && errno != ENOENT) return false;
+				for (auto d = file.substr(0, file.rfind('/')); d.size() >= owned.size(); d = d.substr(0, d.rfind('/'))) dirs.insert(d);
+			}
+			for (auto& d : dirs) if (!flushFolder(d)) return false;
+		}
+		if (!flushFolder(sysDir)) return false;
+		for (auto it = dirs.rbegin(); it != dirs.rend(); ++it) rmdir(it->c_str());
+		if (!lstat(pool.c_str(), &st) && S_ISDIR(st.st_mode)) { rmdir(owned.c_str()); rmdir(pool.c_str()); }
+		return true;
+	}
+
 	// the names of the games in the other systems' folders of a roms folder (each system's folder and one folder down,
 	// as the library reads them): what tells whether a save in a folder every system shares is this game's alone
 	static void otherSystemsGames(const std::string& roms, const std::string& mine, std::set<std::string>& names)
@@ -7157,88 +7331,95 @@ namespace banana
 	// looked in when no other system has a game of that name, on either card: deleting the GBA's "Donkey Kong Country"
 	// took the Super Nintendo game's save with it. DraStic's folders are a DS game's alone (nds): deleting another
 	// system's game of a DS game's name took the DS game's newest save.
-	static std::vector<std::string> deleteGameFiles(const std::string& data, const std::string& rom, bool all, bool nds)
+	static std::vector<std::string> deleteGameFiles(const std::string& data, const std::string& runDir, const std::string& rom, bool all, bool nds)
 	{
 		std::vector<std::string> gone;
 		if (!deletableRom(rom)) return gone;
 		std::string dir = rom.substr(0, rom.rfind('/')), file = rom.substr(rom.rfind('/') + 1), base = baseOf(file);
 		std::string sys = dir.substr(dir.rfind('/') + 1), root = data + "/..";
-		if (unlink(rom.c_str()) != 0) return gone;
-		gone.push_back(rom);
-		if (!all) return gone;
-		std::vector<std::string> others;	// the other games' names in the folder
-		if (DIR* d = opendir(dir.c_str()))
+		size_t at = rom.find("/roms/");		// (there: deletableRom)
+		std::string sysDir = rom.substr(0, rom.find('/', at + 6));
+		std::vector<std::string> targets;
+		std::vector<std::string> saveFolders;
+		const bool discSet = bsync::playlistName(rom) && dir == sysDir;
+		if (all)
 		{
-			while (dirent* e = readdir(d)) { std::string b = baseOf(e->d_name); if (e->d_name[0] != '.' && b != base && b.compare(0, base.size() + 1, base + ".") == 0) others.push_back(b); }
-			closedir(d);
-		}
-		// the other systems' games: this card's roms folder (the game's own), the data card's and the second card's
-		std::set<std::string> elsewhere;
-		{
-			std::string low = rom;
-			for (auto& c : low) c = (char)tolower((unsigned char)c);
-			size_t at = low.find("/roms/");		// (there: deletableRom)
-			std::string roms = rom.substr(0, at + 5), mine = rom.substr(at + 6, rom.find('/', at + 6) - at - 6);
-			for (const std::string& r : { roms, root + "/roms", std::string("/run/sd2/roms") }) otherSystemsGames(r, mine, elsewhere);
-		}
-		for (auto& n : elsewhere) if (n != base && n.compare(0, base.size() + 1, base + ".") == 0) others.push_back(n);
-		std::vector<std::string> dirs = { root + "/saves/" + sys, root + "/states/" + sys, dir, dir + "/artwork" };
-		if (!elsewhere.count(base)) { dirs.push_back(root + "/saves"); dirs.push_back(root + "/states"); }
-		if (nds) { dirs.push_back(root + "/drastic/backup"); dirs.push_back(root + "/drastic/savestates"); }
-		// a folder of saves named after the game (MAME's NVRAM): its files, then the folder
-		for (const std::string& sd : { root + "/saves/" + sys + "/" + base, root + "/states/" + sys + "/" + base })
-		{
-			DIR* d = opendir(sd.c_str());
-			if (!d)
+			std::vector<std::string> others;	// the other games' names in the folder
+			if (DIR* d = opendir(dir.c_str()))
 			{
-				continue;
+				while (dirent* e = readdir(d)) { std::string b = baseOf(e->d_name); if (e->d_name[0] != '.' && b != base && b.compare(0, base.size() + 1, base + ".") == 0) others.push_back(b); }
+				closedir(d);
 			}
-			std::vector<std::string> files;
-			while (dirent* e = readdir(d))
+			// the other systems' games: this card's roms folder (the game's own), the data card's and the second card's
+			std::set<std::string> elsewhere;
 			{
-				if (e->d_name[0] != '.')
-				{
-					files.push_back(sd + "/" + e->d_name);
-				}
-			}
-			closedir(d);
-			for (auto& f : files)
-			{
-				struct stat st;
-				if (stat(f.c_str(), &st) == 0 && S_ISREG(st.st_mode) && unlink(f.c_str()) == 0)
-				{
-					gone.push_back(f);
-				}
-			}
-			rmdir(sd.c_str());
-		}
-		if (DIR* d = opendir((dir + "/media").c_str()))
-		{
-			while (dirent* e = readdir(d)) if (e->d_name[0] != '.') dirs.push_back(dir + "/media/" + e->d_name);
-			closedir(d);
-		}
-		for (const std::string& dd : dirs)
-		{
-			DIR* d = opendir(dd.c_str());
-			if (!d) continue;
-			std::vector<std::string> mine;
-			while (dirent* e = readdir(d))
-			{
-				std::string n = e->d_name;
-				if (n.compare(0, base.size() + 1, base + ".") != 0) continue;
-				bool other = false;
-				for (auto& o : others) if (n.compare(0, o.size() + 1, o + ".") == 0) other = true;
-				std::string low = (dd + "/" + n);
+				std::string low = rom;
 				for (auto& c : low) c = (char)tolower((unsigned char)c);
-				if (!other && !hasFolder(low, "bios")) mine.push_back(dd + "/" + n);
+				std::string roms = rom.substr(0, at + 5), mine = rom.substr(at + 6, rom.find('/', at + 6) - at - 6);
+				for (const std::string& r : { roms, root + "/roms", std::string("/run/sd2/roms") }) otherSystemsGames(r, mine, elsewhere);
 			}
-			closedir(d);
-			for (auto& m : mine)
+			for (auto& n : elsewhere) if (n != base && n.compare(0, base.size() + 1, base + ".") == 0) others.push_back(n);
+			std::vector<std::string> dirs = { root + "/saves/" + sys, root + "/states/" + sys, dir + "/artwork" };
+			// A playlist's neighbouring images and a 3DS script's neighbouring ROM
+			// can be independent games, even when their stems are identical.
+			if (!discSet && sys != "3ds") dirs.push_back(dir);
+			if (!elsewhere.count(base)) { dirs.push_back(root + "/saves"); dirs.push_back(root + "/states"); }
+			if (nds) { dirs.push_back(root + "/drastic/backup"); dirs.push_back(root + "/drastic/savestates"); }
+			// a folder of saves named after the game (MAME's NVRAM): its files, and the folder when they have gone
+			for (const std::string& sd : { root + "/saves/" + sys + "/" + base, root + "/states/" + sys + "/" + base })
 			{
-				struct stat st;
-				if (stat(m.c_str(), &st) == 0 && S_ISREG(st.st_mode) && unlink(m.c_str()) == 0) gone.push_back(m);
+				DIR* d = opendir(sd.c_str());
+				if (!d) continue;
+				saveFolders.push_back(sd);
+				while (dirent* e = readdir(d))
+					if (e->d_name[0] != '.') targets.push_back(sd + "/" + e->d_name);
+				closedir(d);
+			}
+			if (DIR* d = opendir((dir + "/media").c_str()))
+			{
+				while (dirent* e = readdir(d)) if (e->d_name[0] != '.') dirs.push_back(dir + "/media/" + e->d_name);
+				closedir(d);
+			}
+			for (const std::string& dd : dirs)
+			{
+				DIR* d = opendir(dd.c_str());
+				if (!d) continue;
+				while (dirent* e = readdir(d))
+				{
+					std::string n = e->d_name;
+					if (n.compare(0, base.size() + 1, base + ".") != 0) continue;
+					bool other = false;
+					for (auto& o : others) if (n.compare(0, o.size() + 1, o + ".") == 0) other = true;
+					std::string low = (dd + "/" + n);
+					for (auto& c : low) c = (char)tolower((unsigned char)c);
+					if (!other && !hasFolder(low, "bios")) targets.push_back(dd + "/" + n);
+				}
+				closedir(d);
 			}
 		}
+		if (discSet)
+		{
+			int lock = open((runDir + "/sync.lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
+			if (lock < 0) return gone;
+			bool ok = !flock(lock, LOCK_EX | LOCK_NB) && removeDiscSet(rom, sysDir, base, data, runDir)
+				&& !unlink(rom.c_str()) && flushFolder(sysDir);
+			close(lock);
+			if (!ok) return gone;
+		}
+		else if (unlink(rom.c_str())) return gone;
+		gone.push_back(rom);
+		std::set<std::string> changed;
+		for (auto& t : targets) if (!unlink(t.c_str()))
+		{
+			gone.push_back(t);
+			if (discSet) changed.insert(t.substr(0, t.rfind('/')));
+		}
+		for (auto& d : saveFolders) if (!rmdir(d.c_str()) && discSet)
+		{
+			changed.erase(d);
+			changed.insert(d.substr(0, d.rfind('/')));
+		}
+		for (auto& d : changed) if (!flushFolder(d)) fprintf(stderr, "delete: could not flush %s\n", d.c_str());
 		return gone;
 	}
 
@@ -7510,8 +7691,8 @@ namespace banana
 				// two steps: the first A asks, the second deletes (any other key in between takes the question back)
 				if (!pgDelArmed) { pgDelArmed = true; return MOVED; }
 				pgDelArmed = false;
-				deletedFiles = deleteGameFiles(data, pgPath, pgDelAll, pgNds);
-				if (deletedFiles.empty()) { message = "The game couldn't be deleted: the card may be read-only."; return MOVED; }
+				deletedFiles = deleteGameFiles(data, runDir, pgPath, pgDelAll, pgNds);
+				if (std::find(deletedFiles.begin(), deletedFiles.end(), pgPath) == deletedFiles.end()) { message = "The game couldn't be deleted: the card may be read-only."; return MOVED; }
 				close();
 				return DELETED;
 			}
@@ -7588,8 +7769,8 @@ namespace banana
 				: row == PG_SYNC && !message.empty() ? message
 				: row == PG_SYNC ? "On: this game's saves sync with RomM. Off: they stay on this handheld only, for a playthrough of its own here; the server's are left as they are."
 				: row == PG_DELETE ? (!message.empty() ? message : std::string("Removes this game's file from the card: ") + pgRom + ". Left and right choose whether its saves, save "
-				  "states and box art go too, or stay (they come back if you copy the game again). Nothing else is touched: no other "
-				  "game, no BIOS. A asks first; A again deletes.")
+				  "states and box art go too, or stay (they come back if you copy the game again). A disc game's discs go "
+				  "with it either way, except a disc another game in the folder shares. No other game, no BIOS. A asks first; A again deletes.")
 				: row == PG_GUIDE ? (!message.empty() ? message : "A text file beside the game with its name: " + pgGuide.substr(pgGuide.rfind('/') + 1) +
 				  ". A reads it on both panels: L and R turn its pages, B comes back here, and it opens where you left it while the menu runs.")
 				: row == PG_ACH ? lang::tr("Every achievement of this game on RetroAchievements: which are unlocked (when, and softcore or hardcore) and which "

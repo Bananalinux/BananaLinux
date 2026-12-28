@@ -451,6 +451,22 @@ too; the credit for the emulation is the Snes9x authors' (`LICENSE` in the repo)
   another number takes it from a USB or Bluetooth keyboard, or a button given to R3 in RetroArch's Controls. R2
   stays the keypad's 3 here: 5200 games ask for their numbers on it.
 
+## Nintendo 3DS: Pocket Native and Peel 3DS
+
+One shelf (`[3ds]`, `roms/3ds`), two kinds of entry, told apart by their file (the system's `pick`, `run-3ds-pick`):
+
+- **Pocket Native launchers:** the `<game>.sh` beside its `Pocket Native` folder, copied as it is into `roms/3ds`,
+  run through `run-3ds` as before. The ROMs the kit keeps inside its folder are the kit's own, not shelf entries.
+- **Peel 3DS ROM files:** `.3ds .cci .cxi .3dsx .zcci`, the extensions Peel's own library scans in this folder,
+  run through `run-peel3ds` into Peel 3DS's `run-peel`; quitting comes back to this shelf. A `.cia` is an install
+  package for Peel's library, not a game it can start, so it is not listed. Peel 3DS not installed: the launcher
+  refuses with a message and the menu returns. Peel's saves and settings stay in `/data/peel`, Pocket Native's in
+  its folders beside the games.
+
+A `<game>.sh` and a `<game>.3dsx` of the same stem are two entries, each with its own `gamelist.xml` name and cover
+(by path), while a cover in `media/box/<stem>` serves either. Peel 3DS is offered for both handhelds (Store:
+`rgds`, `rgds-plus`; needs BananaOS 0.7.0).
+
 ## PSP and Dreamcast: EasyPSP and EasyCast
 
 PSP games (`roms/psp`: `.iso .cso .chd .pbp`) start in EasyPSP (PPSSPP) on the RG DS Plus, and Dreamcast games

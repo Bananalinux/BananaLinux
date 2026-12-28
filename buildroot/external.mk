@@ -45,6 +45,8 @@ define BANANA_LINUX_ROCKNIX_PATCHES
 endef
 LINUX_POST_PATCH_HOOKS += BANANA_LINUX_ROCKNIX_PATCHES
 define BANANA_LINUX_RGDS_DRIVERS
+	patch -p1 -F0 -N -d $(LINUX_DIR) < $(BANANA_RGDS)/kernel/rgds-cubic.patch
+	cp $(BANANA_RGDS)/kernel/rgds-cubic.h $(LINUX_DIR)/drivers/gpu/drm/rockchip/
 	cp $(BANANA_RGDS)/kernel/panel-generic-dsi.c $(LINUX_DIR)/drivers/gpu/drm/panel/
 	grep -q panel-generic-dsi.o $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile || \
 		echo 'obj-$$(CONFIG_DRM_MIPI_DSI) += panel-generic-dsi.o' >> $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile

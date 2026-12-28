@@ -781,6 +781,15 @@ namespace banana
 				for (auto& rel : rels)
 				{
 					if (ownPortMaster && rel == "PortMaster.sh") continue;
+					// the 3DS shelf: Pocket Native's kit folder holds the ROM it rebuilt each game from
+					// (roms/<title id>.3ds inside it, games/ beside it). Those are the kit's, not Peel ROM files to
+					// list: only the kit's launchers at that folder's top level are entries (the .sh beside it)
+					if (def.id == "3ds" && rel.rfind('.') != std::string::npos &&
+						lower(rel.substr(rel.rfind('.') + 1)) != "sh")
+					{
+						std::string first = lower(rel.substr(0, rel.find('/')));
+						if (first == "pocket native" || first == "pocket-native") continue;
+					}
 					Game g;
 					g.rel = (ri > 0 ? "@sd2/" : "") + rel; g.path = dir + "/" + rel;
 					std::string base = rel.substr(rel.rfind('/') == std::string::npos ? 0 : rel.rfind('/') + 1);

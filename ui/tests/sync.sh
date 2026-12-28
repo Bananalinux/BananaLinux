@@ -336,6 +336,19 @@ grep -q 'Banana Run' "$OUT/rc/banana/homesync-get-failed.txt" 2>/dev/null && bad
 grep -qF "$DK	" "$OUT/rc/banana/homesync-get-failed.txt" || bad "get: another game's failure went with it: $(cat "$OUT/rc/banana/homesync-get-failed.txt")"
 GETALL=0 bs rc sync > "$OUT/pick-fail4.log" 2>&1
 has "rc/roms/gba/Banana Run (USA).gba"
+# A deleted set stays available but isn't fetched unasked, even with old sync records.
+rm -rf "$OUT/rc/roms/psx/Disc Game (USA).m3u" "$OUT/rc/roms/psx/.discs/Disc Game (USA)"
+GETALL=0 bs rc sync > "$OUT/delete-forget.log" 2>&1 || bad "sync after deleting a disc game: $(tail -3 "$OUT/delete-forget.log")"
+[ -e "$OUT/rc/roms/psx/Disc Game (USA).m3u" ] && bad "get: a deleted disc game came back unasked"
+bs rc games | cut -f2 | grep -Fxq "$DK" || bad "get: a deleted disc set disappeared from the server list"
+bs rc get "$DK" >/dev/null
+GETALL=0 bs rc sync > "$OUT/delete-redownload.log" 2>&1 || bad "re-download of a disc game: $(tail -3 "$OUT/delete-redownload.log")"
+has "rc/roms/psx/Disc Game (USA).m3u"
+cmp -s "$OUT/rc/roms/psx/.discs/Disc Game (USA)/Disc Game (USA) (Disc 1).bin" "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).bin" || bad "get: a re-downloaded disc differs from the server's"
+cmp -s "$OUT/rc/roms/psx/.discs/Disc Game (USA)/Disc Game (USA) (Disc 1).cue" "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).cue" || bad "get: a re-downloaded cue differs from the server's"
+grep -q "$DK" "$OUT/rc/banana/homesync-get.txt" && bad "get: a re-downloaded disc game stayed on the list"
+GETALL=0 bs rc sync > "$OUT/delete-redownload2.log" 2>&1
+grep -q '^done: 0 files of games down, .* 0 errors$' "$OUT/delete-redownload2.log" || bad "get: sync after re-download: $(tail -3 "$OUT/delete-redownload2.log")"
 # (a game asked for during the saves comes after them, save.lock let go first: the sync after a game runs beside that
 # download at once, not after a 10 s wait for the lock)
 rm "$OUT/rc/roms/nds/Peel Quest (USA).nds"

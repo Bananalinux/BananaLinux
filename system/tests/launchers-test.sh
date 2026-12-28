@@ -1259,6 +1259,38 @@ check "$(DLP_CHILD=$DP7 r3 "$N3/Download Play.sh")" "0:$N3/games/download-play|$
 check "$(r3 "$K3/Game.sh" | cut -d'|' -f1)" "0:$K3/pocket-native/games/$ID3/game.3ds" "a launcher from before 0.7.0: as before, its game.3ds and data/ in pocket-native/games/"
 rm -rf "$P3/store" "$P3/roms7" "$P3/took"
 
+echo "run-3ds-pick and run-peel3ds: a ROM file goes to Peel 3DS, a Pocket Native launcher stays run-3ds's"
+check "$(sh "$L/run-3ds-pick" '/data/roms/3ds/Game.3ds')" "/usr/libexec/banana/run-peel3ds %ROM%" "a .3ds ROM file: Peel 3DS's run line"
+check "$(sh "$L/run-3ds-pick" '/data/roms/3ds/Homebrew.3DSX')" "/usr/libexec/banana/run-peel3ds %ROM%" "... in any case"
+check "[$(sh "$L/run-3ds-pick" '/data/roms/3ds/Pocket Native/Game.sh')]" "[]" "a Pocket Native launcher: nothing printed, the system's run-3ds stands"
+check "[$(sh "$L/run-3ds-pick" '/data/roms/3ds/Install.cia')]" "[]" "a .cia (an installer, not a startable game): nothing printed"
+# run-peel3ds against a made-up Peel 3DS install: Peel's own run-peel, from its folder, its status kept
+PP=$T/peel3ds; mkdir -p "$PP/data/store/apps/peel3ds" "$PP/data/roms/3ds" "$PP/bin" "$PP/mod/panfrost"
+printf '#!/bin/sh\necho "peel|$1|$(pwd)" >> "%s/ran"; [ -n "$PEEL_SWAP" ] && { rmdir "%s/mod/panfrost"; mkdir "%s/mod/mali_kbase"; }; exit ${PEEL_EXIT:-0}\n' "$PP" "$PP" "$PP" > "$PP/data/store/apps/peel3ds/run-peel"
+printf '#!/bin/sh\necho "rmmod $*" >> "%s/log"; rmdir "%s/mod/$1"\n' "$PP" "$PP" > "$PP/bin/rmmod"
+printf '#!/bin/sh\necho "modprobe $*" >> "%s/log"; mkdir "%s/mod/$1"\n' "$PP" "$PP" > "$PP/bin/modprobe"
+chmod +x "$PP/data/store/apps/peel3ds/run-peel" "$PP/bin/"*
+: > "$PP/data/roms/3ds/Game.3ds"; : > "$PP/data/roms/3ds/Install.cia"
+rp() {
+    : > "$PP/ran"; : > "$PP/log"
+    PATH="$PP/bin:$PATH" BANANA_DATA="$PP/data" BANANA_SYS_MODULE="$PP/mod" sh "$L/run-peel3ds" "$1" >/dev/null 2>&1
+    echo "$?:$(tr '\n' ' ' < "$PP/ran")|$(tr '\n' ' ' < "$PP/log")"
+}
+check "$(rp "$PP/data/roms/3ds/Game.3ds")" "0:peel|$PP/data/roms/3ds/Game.3ds|$PP/data/store/apps/peel3ds |" "the ROM file, from Peel's folder, Panfrost left alone"
+check "$(PEEL_EXIT=7 rp "$PP/data/roms/3ds/Game.3ds")" "7:peel|$PP/data/roms/3ds/Game.3ds|$PP/data/store/apps/peel3ds |" "Peel's exit status is the launcher's: the menu comes back either way"
+check "$(PEEL_SWAP=1 rp "$PP/data/roms/3ds/Game.3ds")" "0:peel|$PP/data/roms/3ds/Game.3ds|$PP/data/store/apps/peel3ds |rmmod mali_kbase modprobe panfrost " "gone with Mali's driver loaded: Panfrost back for the menu"
+check "$(rp "$PP/data/roms/3ds/Install.cia" | cut -d: -f1)" "1" "a .cia is refused here, Peel never started for it"
+check "$(rp "$PP/data/roms/3ds/Nope.3ds" | cut -d: -f1)" "1" "a ROM file that isn't there is refused"
+mv "$PP/data/store/apps/peel3ds" "$PP/peel.away"
+check "$(rp "$PP/data/roms/3ds/Game.3ds" | cut -d: -f1)" "1" "Peel 3DS not installed (its install untouched, only moved aside here): refused"
+check "[$(cat "$PP/ran" 2>/dev/null)]" "[]" "... and Peel was never started"
+mv "$PP/peel.away" "$PP/data/store/apps/peel3ds"
+# a quit from outside reaches Peel's session, as run-store-app's does for its tile
+printf '#!/bin/sh\ntrap '\''echo term >> "%s/ran"; exit 0'\'' TERM\necho started >> "%s/ran"\nwhile :; do sleep 1; done\n' "$PP" "$PP" > "$PP/data/store/apps/peel3ds/run-peel"
+chmod +x "$PP/data/store/apps/peel3ds/run-peel"; rm -f "$PP/ran"
+BANANA_DATA="$PP/data" BANANA_SYS_MODULE="$PP/mod" sh "$L/run-peel3ds" "$PP/data/roms/3ds/Game.3ds" >/dev/null 2>&1 & q=$!; sleep 1; kill -TERM $q; wait $q
+check "$(tr '\n' ' ' < "$PP/ran")" "started term " "a TERM to run-peel3ds ends the game in its session"
+
 echo "run-store-app: an app that ends with Mali's driver loaded gets Panfrost back for the menu"
 SA=$T/sapp; mkdir -p "$SA/bin" "$SA/mod" "$SA/app"
 printf '#!/bin/sh\necho "rmmod $*" >> "%s/log"; rmdir "%s/mod/$1"\n' "$SA" "$SA" > "$SA/bin/rmmod"

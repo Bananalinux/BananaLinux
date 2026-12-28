@@ -240,7 +240,7 @@ namespace bsync
 						std::string fn = fj->str("file_name");
 						if (fn.empty() || !safeRel(fn)) continue;
 						std::string ext = extOf(fn);
-						if (ext == "m3u" || ext == "txt" || ext == "pdf" || ext == "jpg" || ext == "png") continue;
+						if (ext == "m3u" || ext == "m3u8" || ext == "m3p" || ext == "txt" || ext == "pdf" || ext == "jpg" || ext == "png") continue;
 						MFile f;
 						f.path = dir + "/.discs/" + fsName + "/" + fn;
 						f.size = (long long)fj->num("file_size_bytes", -1);
