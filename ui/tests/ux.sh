@@ -724,3 +724,39 @@ ux_check ra-tile "homeid retroarch: app"
 ra_c=$(convert "$OUT/$size-ux-ra-tile-top.png" -crop "$(awk -v k=$ux_k 'BEGIN { printf "%dx%d+%d+%d", 20 * k, 20 * k, 70 * k, 165 * k }')" -format '%[fx:mean]' info: 2>/dev/null)
 ux_lt "${ra_c:-1}" 0.3 || { echo "FAIL $size: the RetroArch tile isn't RetroArch's dark icon (mean $ra_c)"; fail=1; }
 
+
+# the keyboard's text cursor: L and R move it a character, what is typed goes in there, B deletes the character before
+# it, a tap on the text puts it there (the start of "xqz" at x 39), and it stops at the ends
+ux_run kbcursor "home nds; press start; row Nintendo DS ds_name; press a; kbstate; type xyz; kbstate; press l; press l; kbstate; press a; kbstate; press r; kbstate; press b; kbstate; touch 1 39 40; kbstate; press r; press r; press r; press r; press r; press r; kbstate; press l2; press a; kbstate; press r2; press a; kbstate"
+ux_check kbcursor 'keyboard: "xyz|"'
+ux_check kbcursor 'keyboard: "x|yz"'
+ux_check kbcursor 'keyboard: "xq|yz"'
+ux_check kbcursor 'keyboard: "xqy|z"'
+ux_check kbcursor 'keyboard: "xq|z"'
+ux_check kbcursor 'keyboard: "|xqz"'
+ux_check kbcursor 'keyboard: "xqz|"'
+# L2 and R2 (as L and R to the menu): the symbols, the cursor stays
+ux_check kbcursor 'keyboard: "xqz\[|"'
+ux_check kbcursor 'keyboard: "xqz\[q|"'
+# a slide along the text: the cursor follows the finger (to the start, then back to the end), and stays where it let go
+ux_run kbslide "home nds; press start; row Nintendo DS ds_name; press a; type abcdef; touchdown 1 300 40; kbstate; touchmove 1 200 40; touchmove 1 39 40; kbstate; touchmove 1 300 40; touchup 1 300 40; kbstate"
+ux_check kbslide 'keyboard: "|abcdef"'
+[ "$(grep -c 'keyboard: "abcdef|"' "$OUT/$size-kbslide.log")" = 2 ] || { echo "FAIL $size: the cursor didn't follow the finger along the text: $(grep 'keyboard:' "$OUT/$size-kbslide.log" | tr '\n' ' ')"; fail=1; }
+
+# as a phone's keyboard: a key lights while the finger is on it (a slide lights the next one, the one let go on is
+# typed) and no key stays lit after; each key touched buzzes the motor once; Shift once is the next character's
+# capital, twice in a row locks it, once more lets it go; after taps, the first d-pad press only shows the selection
+ux_run kbphone "home nds; press start; row Nintendo DS ds_name; press a; kbstate; touchdown 1 45 175; kbstate; touchmove 1 105 175; kbstate; touchup 1 105 175; kbstate; \
+    press x; kbstate; touch 1 45 175; touch 1 45 175; kbstate; press x; press x; kbstate; touch 1 45 175; touch 1 105 175; kbstate; press x; touch 1 45 175; kbstate; \
+    press right; kbstate; press right; press a; kbstate"
+ux_check kbphone 'keyboard: "|" buzz=0'
+ux_check kbphone 'keyboard: "|" lit=1,0 touch buzz=1'
+ux_check kbphone 'keyboard: "|" lit=1,1 touch buzz=1'
+ux_check kbphone 'keyboard: "w|" touch buzz=1'
+ux_check kbphone 'keyboard: "w|" shift buzz=1'
+ux_check kbphone 'keyboard: "wQq|" touch buzz=3'
+ux_check kbphone 'keyboard: "wQq|" caps buzz=3'
+ux_check kbphone 'keyboard: "wQqQW|" caps touch buzz=5'
+ux_check kbphone 'keyboard: "wQqQWq|" touch buzz=6'
+ux_check kbphone 'keyboard: "wQqQWq|" buzz=6'
+ux_check kbphone 'keyboard: "wQqQWqw|" buzz=6'
