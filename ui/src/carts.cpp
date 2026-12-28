@@ -316,11 +316,12 @@ namespace banana
 			it.title = g.title;
 			it.sub = g.sub;
 			it.eyebrow = si.name;
-			it.stat[0] = g.plays; it.statLabel[0] = g.plays == "1" ? "Play" : "Plays";
+			it.stat[0] = g.plays; it.statLabel[0] = g.folder ? "Games" : g.plays == "1" ? "Play" : "Plays";
 			it.stat[1] = g.last; it.statLabel[1] = "Last played";
 			it.stat[2] = g.time; it.statLabel[2] = "Time";
 			it.achA = g.achA; it.achB = g.achB;
 			it.fav = g.fav;
+			it.folder = g.folder;
 			it.accent = rgbOf(si.accent);
 			items.push_back(it);
 		}
@@ -369,7 +370,13 @@ namespace banana
 	// ---- input -----------------------------------------------------------------------------------------------------
 	bool CartMenu::press(Button b)
 	{
-		if (launchAt >= 0 || count() == 0) return false;
+		if (launchAt >= 0) return false;
+        if(mView==rnds::UI::LIBRARY && b==rnds::UI::B){
+            const int previous=src->backLibrary();
+            if(previous>=0){mGame=previous;rebuild();pos=float(mGame);heroAt=now;heroDir=-1;return true;}
+            src->backToHome();mView=rnds::UI::HOME;rebuild();pos=float(mSys);heroAt=now;heroDir=-1;return true;
+        }
+        if(count()==0)return false;
 		int c = cursor();
 		auto startLaunch = [&](int game)
 		{
@@ -431,7 +438,9 @@ namespace banana
 			heroAt = now; heroDir = d;
 			return true;
 		}
-		case rnds::UI::A: startLaunch(c); return true;
+		case rnds::UI::A:
+            if(src->game(c).folder){const int next=src->openFolder(c);if(next<0)return false;mGame=next;rebuild();pos=float(mGame);heroAt=now;heroDir=1;return true;}
+            startLaunch(c); return true;
 		case rnds::UI::B:
 			src->backToHome();
 			mView = rnds::UI::HOME;
@@ -1014,6 +1023,7 @@ namespace banana
 		struct Chip { std::string key, label; };
 		std::vector<Chip> chips;
 		if (home) chips = { { "A", sel.app ? "Start" : "Open" }, { "X", "Resume" }, { "Y", "Favourite" } };
+		else if (sel.folder) chips = { { "A", "Open" }, { "B", "Back" }, { "L R", "Systems" } };
 		else chips = { { "A", "Play" }, { "B", "Back" }, { "Y", sel.fav ? "Unfavourite" : "Favourite" }, { "L R", "Systems" } };
 		size_t own = chips.size();
 		if (home || !items.empty())	// the host's own buttons after them (Source::hints), as many as fit the panel

@@ -1,4 +1,5 @@
 #include "library.h"
+#include "rom_folders.h"
 #include "lang.h"
 #include "pinyin_initials.h"
 #include "playtime.h"
@@ -128,6 +129,32 @@ namespace banana
 		return trim(r);
 	}
 
+	// Match an actual <game> opening tag, not <gameList> (or examples
+	// inside comments). With a <folder> before the first game, treating
+	// the wrapper as a game would read the folder's path and title.
+	static size_t nextGamelistGame(const std::string& xml, size_t at)
+	{
+		while ((at = xml.find('<', at)) != std::string::npos)
+		{
+			const char* endMarker = nullptr;
+			size_t prefix = 0;
+			if (!xml.compare(at, 4, "<!--")) { prefix = 4; endMarker = "-->"; }
+			else if (!xml.compare(at, 9, "<![CDATA[")) { prefix = 9; endMarker = "]]>"; }
+			else if (!xml.compare(at, 2, "<?")) { prefix = 2; endMarker = "?>"; }
+			if (endMarker)
+			{
+				at = xml.find(endMarker, at + prefix);
+				if (at == std::string::npos) break;
+				at += strlen(endMarker);
+				continue;
+			}
+			if (!xml.compare(at, 5, "<game") && at + 5 < xml.size() &&
+				(xml[at + 5] == '>' || std::isspace((unsigned char)xml[at + 5]))) return at;
+			++at;
+		}
+		return std::string::npos;
+	}
+
 	// file: the folder's gamelist.xml, or another list in the same form whose paths are the folder's too (a port's
 	// gameinfo.xml); entries already in out are kept
 	static void readGamelistFile(const std::string& dir, const std::string& file, std::map<std::string, GlEntry>& out, bool fallback)
@@ -145,7 +172,7 @@ namespace banana
 			if (p[0] != '/') return dir + "/" + p;
 			return p;
 		};
-		while ((at = x.find("<game", at)) != std::string::npos)
+		while ((at = nextGamelistGame(x, at)) != std::string::npos)
 		{
 			size_t end = x.find("</game>", at);
 			if (end == std::string::npos) break;
@@ -544,6 +571,22 @@ namespace banana
 		closedir(d);
 	}
 
+    static bool skipRomFolder(const std::string& name) { return lower(name) == "pocket-native"; }
+    static void listGroupedRoms(const std::string& dir,const std::vector<std::string>& exts,
+                                std::vector<std::string>& out,int maxDepth,std::vector<romfolders::Folder>& folders)
+    {
+        romfolders::walk(dir,folders,maxDepth,{},[&](const auto& entry,const std::string& rel){
+            std::error_code ec;
+            if(!entry.is_regular_file(ec)||ec)return;
+            const auto name=entry.path().filename().string();
+            const auto parent=entry.path().parent_path().filename().string();
+            if(romfolders::marked(parent)&&lower(name)==lower(parent+".png"))return;
+            const auto ln=lower(name);
+            for(const auto& ext:exts)
+                if(ln.size()>ext.size()+1 && ln.compare(ln.size()-ext.size()-1,std::string::npos,"."+ext)==0){out.push_back(rel);break;}
+        },skipRomFolder);
+    }
+
 	// media/<kind>/<rom name>.png or .jpg. Each folder is listed once a scan and looked up in memory: a name that
 	// isn't there walks the whole folder on exFAT, and every game missed in box/, cart/ and label/ and as .png before
 	// .jpg (a thousand games: thousands of walks of a thousand names). Matched without case, as exFAT opens them
@@ -608,23 +651,30 @@ namespace banana
 
 	// the folders under a system's folder that listRoms looks into (not art's or ES's own), to watch them as well: a game
 	// copied into one of them otherwise went unseen until the next scan for another reason
-	static void gameDirs(const std::string& dir, int depth, std::vector<std::string>& out)
-	{
-		if (depth >= 2) return;
-		DIR* d = opendir(dir.c_str());
-		if (!d) return;
-		while (dirent* e = readdir(d))
-		{
-			if (e->d_name[0] == '.' || (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN)) continue;
-			std::string ln = lower(e->d_name), full = dir + "/" + e->d_name;
-			if (ln == "media" || ln == "images" || ln == "videos" || ln == "manuals" || ln == "downloaded_images") continue;
-			struct stat st;
-			if (e->d_type == DT_UNKNOWN && (stat(full.c_str(), &st) || !S_ISDIR(st.st_mode))) continue;
-			out.push_back(full);
-			gameDirs(full, depth + 1, out);
-		}
-		closedir(d);
-	}
+    static void groupedGameDirs(const std::string& dir, int maxPlainDepth, std::vector<std::string>& out)
+    {
+        std::vector<romfolders::Folder> folders;
+        romfolders::walk(dir,folders,maxPlainDepth,{},{},skipRomFolder,&out);
+    }
+
+
+    static void gameDirs(const std::string& dir, int depth, std::vector<std::string>& out)
+    {
+        if (depth >= 2) return;
+        DIR* d = opendir(dir.c_str());
+        if (!d) return;
+        while (dirent* e = readdir(d))
+        {
+            if (e->d_name[0] == '.' || (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN)) continue;
+            std::string ln = lower(e->d_name), full = dir + "/" + e->d_name;
+            if (ln == "media" || ln == "images" || ln == "videos" || ln == "manuals" || ln == "downloaded_images") continue;
+            struct stat st;
+            if (e->d_type == DT_UNKNOWN && (stat(full.c_str(), &st) || !S_ISDIR(st.st_mode))) continue;
+            out.push_back(full);
+            gameDirs(full, depth + 1, out);
+        }
+        closedir(d);
+    }
 
 	std::vector<std::string> Library::watchDirs() const
 	{
@@ -642,7 +692,9 @@ namespace banana
 				for (const char* m : { "box", "cart", "label", "marquee" }) r.push_back(dir + "/media/" + m);
 				// the folders games are found in too (listRoms looks 2 deep); a system with a "changed" command, its
 				// folders' files too (Game & Watch's artwork zips, in artwork/)
-				if (!d.flat || !d.changed.empty()) gameDirs(dir, 0, r);
+				if (!d.folder.empty() && d.folder[0] != '/' && !lookOf(d.id).app && d.id != "storeapps" && d.run.compare(0,7,"banana:") != 0)
+                    groupedGameDirs(dir, d.flat && d.changed.empty() ? 0 : 2, r);
+                else if (!d.flat || !d.changed.empty()) gameDirs(dir,0,r);
 			}
 		}
 		return r;
@@ -730,6 +782,7 @@ namespace banana
 	void Library::scan()
 	{
 		forgetIconNames();
+        scope.clear(); visible.clear(); folderNames.clear(); viewShelf=-1;
 		loadState();
 		shelves.clear();
 		everything.clear();
@@ -764,7 +817,14 @@ namespace banana
 				if (ri > 0 && !def.folder.empty() && def.folder[0] == '/') continue;	// an absolute folder: one place
 				std::string dir = folderPath(rootList[ri], def.folder);
 				std::vector<std::string> rels;
-				listRoms(dir, "", def.exts, rels, 0, def.flat ? 0 : 2);
+                if (!isApp(def) && !def.folder.empty() && def.folder[0] != '/') {
+                    std::vector<romfolders::Folder> folders;
+                    listGroupedRoms(dir,def.exts,rels,def.flat ? 0 : 2,folders);
+                    for(const auto& f:folders){
+                        Game g; g.folder=true; g.rel=(ri>0?"@sd2/":"")+f.rel; g.path=f.path;
+                        g.title=f.name; g.box=f.icon.empty()?assets+"/folder.png":f.icon; sh.folders.push_back(std::move(g));
+                    }
+                } else listRoms(dir, "", def.exts, rels, 0, def.flat ? 0 : 2);
 				auto gl = readGamelist(dir, def.id == "ports");
 				// PortMaster is the system card's (roms/ports/PortMaster there is where every port looks for it, and the
 				// Store installs and removes it). A second card with its entry too (a card PortMaster was once put on)
@@ -901,7 +961,16 @@ namespace banana
 				if (!sh.games.empty()) shelves.push_back(sh);
 				continue;
 			}
-			bool launchable = !sh.games.empty();
+            std::map<std::string,size_t> folderIndex;
+            for(size_t i=0;i<sh.folders.size();i++)folderIndex.emplace(sh.folders[i].rel,i);
+            for(const auto& g:sh.games)
+                for(size_t slash=g.rel.find('/');slash!=std::string::npos;slash=g.rel.find('/',slash+1)){
+                    const auto f=folderIndex.find(g.rel.substr(0,slash));
+                    if(f!=folderIndex.end())++sh.folders[f->second].folderGames;
+                }
+            if(kids)sh.folders.erase(std::remove_if(sh.folders.begin(),sh.folders.end(),
+                [](const Game& folder){return folder.folderGames==0;}),sh.folders.end());
+            bool launchable = !sh.games.empty() || (!kids && !sh.folders.empty());
 			if (launchable || (!kids && (def.always || mode == "show"))) shelves.push_back(sh);
 		}
 		if (!apps.games.empty()) shelves.push_back(apps);
@@ -1044,6 +1113,7 @@ namespace banana
 		shelves.insert(shelves.begin(), front.begin(), front.end());
 		if (lib >= (int)shelves.size()) lib = 0;
 		groupRows();
+        viewShelf=-1; rebuildView();
 		changed = false;
 	}
 
@@ -1129,7 +1199,7 @@ namespace banana
 		int at = 0;
 		for (int i = 0; i < rows; i++)
 			if (!shelves[i].favorites && shelves[i].def.id == want) at = i;
-		lib = at;
+		lib = at; scope.clear(); rebuildView();
 		return at;
 	}
 
@@ -1170,6 +1240,7 @@ namespace banana
 	Game* Library::sourceOf(int shelf, int game, int* sys)
 	{
 		if (shelf < 0 || shelf >= (int)shelves.size()) return nullptr;
+        if(shelf==lib)game=rawGame(game);
 		Shelf& sh = shelves[shelf];
 		if (game < 0 || game >= (int)sh.games.size()) return nullptr;
 		if (!sh.favorites) { if (sys) *sys = shelf; return &sh.games[game]; }
@@ -1190,6 +1261,7 @@ namespace banana
 	const SystemDef& Library::systemOf(int game) const
 	{
 		const Shelf& sh = shelves[lib];
+        game=rawGame(game);
 		if (sh.favorites && game >= 0 && game < (int)sh.sysOf.size()) return shelves[sh.sysOf[game]].def;
 		if (sh.apps && game >= 0 && game < (int)sh.appDefs.size()) return sh.appDefs[game];
 		return sh.def;
@@ -1286,16 +1358,96 @@ namespace banana
 		return r;
 	}
 
+    const Game& Library::gameAt(int row) const {
+        const int index=visible.at(static_cast<size_t>(row));
+        return index<0?shelves[lib].folders.at(static_cast<size_t>(-index-1)):shelves[lib].games.at(static_cast<size_t>(index));
+    }
+    int Library::rawGame(int row) const {
+        return row>=0 && row<(int)visible.size() && visible[row]>=0?visible[row]:-1;
+    }
+    bool Library::isFolder(int row) const {
+        return row>=0 && row<(int)visible.size() && visible[row]<0;
+    }
+    void Library::rebuildView() {
+        visible.clear();
+        if(lib<0 || lib>=(int)shelves.size()){folderNames.clear();scopeRows.clear();scope.clear();viewShelf=-1;return;}
+        if(viewShelf!=lib){
+            scopeRows.clear();folderNames.clear();scopeRows[""];
+            const auto& shelf=shelves[lib];
+            for(const auto& f:shelf.folders){folderNames.insert(f.rel);scopeRows[f.rel];}
+            for(size_t i=0;i<shelf.folders.size();i++)
+                scopeRows[romfolders::parent(shelf.folders[i].rel,folderNames)].push_back(-1-int(i));
+            for(size_t i=0;i<shelf.games.size();i++)
+                scopeRows[romfolders::parent(shelf.games[i].rel,folderNames)].push_back(int(i));
+            for(auto& rows:scopeRows)std::stable_sort(rows.second.begin(),rows.second.end(),[&](int a,int b){
+                if((a<0)!=(b<0))return a<0;
+                if(a>=0)return a<b; // Keep the catalogue's title/sort-name ordering.
+                return lower(shelf.folders[-a-1].title)<lower(shelf.folders[-b-1].title);
+            });
+            viewShelf=lib;
+        }
+        if(!scopeRows.count(scope))scope.clear();
+        visible=scopeRows.at(scope);
+    }
+    int Library::rowForGame(int raw) const {
+        if(raw<0 || lib<0 || lib>=(int)shelves.size() || raw>=(int)shelves[lib].games.size())return -1;
+        const auto& rel=shelves[lib].games[raw].rel;
+        for(size_t i=0;i<visible.size();i++){
+            const int row=visible[i];
+            if(row==raw)return int(i);
+            if(row<0){const auto prefix=shelves[lib].folders[-row-1].rel+"/";if(rel.compare(0,prefix.size(),prefix)==0)return int(i);}
+        }
+        return -1;
+    }
+    int Library::openFolder(int row) {
+        if(!isFolder(row))return -1;
+        scope=gameAt(row).rel;rebuildView();return 0;
+    }
+    int Library::backLibrary() {
+        if(scope.empty())return -1;
+        const auto child=scope;scope=romfolders::parent(scope,folderNames);rebuildView();
+        for(size_t i=0;i<visible.size();i++)if(visible[i]<0 && shelves[lib].folders[-visible[i]-1].rel==child)return int(i);
+        return 0;
+    }
+    int Library::setFolder(int sys,const std::string& path) {
+        if(sys<0 || sys>=(int)shelves.size())return 0;
+        lib=sys;scope=path;rebuildView();return 0;
+    }
+    int Library::focusGame(int sys,const std::string& path) {
+        if(sys<0 || sys>=(int)shelves.size())return -1;
+        const auto& shelf=shelves[sys];
+        for(size_t i=0;i<shelf.games.size();i++)if(shelf.games[i].path==path){
+            lib=sys;scope.clear();rebuildView();scope=romfolders::parent(shelf.games[i].rel,folderNames);rebuildView();
+            return rowForGame(int(i));
+        }
+        return -1;
+    }
+    std::string Library::libraryPath() const {
+        if(scope.empty() || lib<0 || lib>=(int)shelves.size())return {};
+        std::vector<std::string> names;
+        for(auto p=scope;!p.empty();p=romfolders::parent(p,folderNames))
+            for(const auto& f:shelves[lib].folders)if(f.rel==p){names.push_back(f.title);break;}
+        std::string out=shelves[lib].def.name.empty()?shelves[lib].def.id:shelves[lib].def.name;
+        for(auto i=names.rbegin();i!=names.rend();++i){if(!out.empty())out+=" / ";out+=*i;}
+        return out;
+    }
+
 	int Library::gameCount()
 	{
-		return lib >= 0 && lib < (int)shelves.size() ? (int)shelves[lib].games.size() : 0;
+		return (int)visible.size();
 	}
 
 	rnds::GameInfo Library::game(int i)
 	{
 		rnds::GameInfo r;
 		if (i < 0 || i >= gameCount()) return r;
-		const Game& g = shelves[lib].games[i];
+        const Game& g = gameAt(i);
+        if(g.folder){
+            r.title=g.title;r.folder=true;r.box=g.box;r.icon=g.box;r.sub="Folder";
+            r.accent=accentOf(systemOf(i));
+            r.plays=std::to_string(g.folderGames);
+            return r;
+        }
 		r.title = g.title;
 		r.sub = !g.genre.empty() && !g.year.empty() ? g.genre + " · " + g.year : (!g.genre.empty() ? g.genre : (!g.year.empty() ? g.year : systemOf(i).name));
 		r.genre = g.genre; r.year = g.year;
@@ -1452,9 +1604,9 @@ namespace banana
 	int Library::openLibrary(int sys)
 	{
 		if (sys < 0 || sys >= (int)shelves.size()) return 0;
-		lib = sys;
-		int r = resumeIndex(shelves[sys]);
-		return r < 0 ? 0 : r;
+        lib=sys;scope.clear();rebuildView();
+        const int r=rowForGame(resumeIndex(shelves[sys]));
+        return r<0?0:r;
 	}
 
 	int Library::resumeGame(int sys)
@@ -1463,8 +1615,8 @@ namespace banana
 		// a group's tile: nothing started from it; the menu opens its row on the system of its last game and resumes
 		// there (main.cpp), so the game ends back in that system's list, as from its own tile
 		if (isGroupTile(sys)) { groupResume = sys; return -1; }
-		lib = sys;
-		return resumeIndex(shelves[sys]);
+        const int raw=resumeIndex(shelves[sys]);
+        return raw<0?-1:focusGame(sys,shelves[sys].games[raw].path);
 	}
 
 	void Library::toggleSystemFav(int sys)
@@ -1496,6 +1648,7 @@ namespace banana
 	std::string Library::emptyTitle()
 	{
 		if (dataFailed()) return "Can't read the card's games";
+        if(!scope.empty())return "No games yet";
 		if (lib < (int)shelves.size() && shelves[lib].search) return "No games match";
 		return lib < (int)shelves.size() && shelves[lib].favorites ? "Nothing here yet" : "No games yet";
 	}
@@ -1509,7 +1662,7 @@ namespace banana
 		// (bug hunt 0.5.1.1 BUG-ui-10), and a player who can't find Settings can't find anything else either
 		if (!library) r.push_back({ "START", "Settings" });
 		// (the game page: a DS game's emulator and shader, any game's name; not an app's, nor with Parental controls on)
-		if (library && game >= 0 && game < gameCount() && !(lib < (int)shelves.size() && shelves[lib].apps)) r.push_back({ "X", "Options" });
+		if (library && game >= 0 && game < gameCount() && !isFolder(game) && !(lib < (int)shelves.size() && shelves[lib].apps)) r.push_back({ "X", "Options" });
 		r.push_back({ "SELECT", "Search" });
 		return r;
 	}
@@ -1517,6 +1670,7 @@ namespace banana
 	std::string Library::emptyHint()
 	{
 		if (dataFailed()) return "The BANANA partition needs exFAT";
+        if(!scope.empty())return libraryPath();
 		if (lib >= (int)shelves.size()) return "";
 		const Shelf& s = shelves[lib];
 		if (s.search) return "SELECT searches again";
