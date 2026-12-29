@@ -1,0 +1,96 @@
+BananaOS: RG DDS, the portrait scaler copies repeated rows
+
+upright() placed every panel pixel on its own: a division and a load from
+another source row each, and every repeated row worked out again. Each source
+column is now turned once into a cached line and copied to the rows that show
+it, as the landscape scaler does. The picture is the same, byte for byte
+(tests/test_dds_upright.c).
+
+Board-local, on top of 0001. 0002 is the number of the shader-off patch in the
+in-tree BananaFront branch: this one applies with or without it.
+
+diff -r a/src/kms.c b/src/kms.c
+--- a/src/kms.c	2026-12-28 21:16:50.540377466 -0500
++++ b/src/kms.c	2026-12-28 21:16:50.562146957 -0500
+@@ -157,16 +157,27 @@
+ static void upright(buf_t *b, int x, int y, int w, int h,
+                     const void *pixels, int sw, int sh, int pitch, int bytes)
+ {
+-    // Native rows are logical columns. Walk contiguous destination pixels, never the padded stride.
+-    for (int i = 0; i < w; i++) {
++    // Native rows are logical columns. The scanout buffer is write-combined: each source column is turned once into a
++    // cached line (from its bottom up, no division per pixel), then copied to every native row that shows it.
++    // (on the stack: the overlay's thread calls this too)
++    if (w <= 0 || h <= 0) return;
++    uint32_t line[h];
++    int have = -1;
++    uint8_t *dst = (uint8_t *)b->map + (size_t)x * b->pitch + (size_t)(b->w - y - h) * bytes;
++    for (int i = 0; i < w; i++, dst += b->pitch) {
+         const int sx = (2 * i + 1) * sw / (2 * w);
+-        const uint8_t *src = (const uint8_t *)pixels + sx * bytes;
+-        uint8_t *dst = (uint8_t *)b->map + (size_t)(x + i) * b->pitch + (b->w - y - h) * bytes;
+-        for (int j = 0; j < h; j++) {
+-            const int sy = (2 * (h - j) - 1) * sh / (2 * h);
+-            if (bytes == 2) ((uint16_t *)dst)[j] = *(const uint16_t *)(src + sy * pitch);
+-            else ((uint32_t *)dst)[j] = *(const uint32_t *)(src + sy * pitch);
++        if (sx != have) {
++            const uint8_t *src = (const uint8_t *)pixels + sx * bytes;
++            // the row of j is (2 * (h - j) - 1) * sh / (2 * h): stepped down, with its remainder
++            int sy = (2 * h - 1) * sh / (2 * h), rem = (2 * h - 1) * sh % (2 * h);
++            for (int j = 0; j < h; j++) {
++                if (bytes == 2) ((uint16_t *)line)[j] = *(const uint16_t *)(src + sy * pitch);
++                else line[j] = *(const uint32_t *)(src + sy * pitch);
++                for (rem -= 2 * sh; rem < 0; rem += 2 * h) sy--;
++            }
++            have = sx;
+         }
++        memcpy(dst, line, (size_t)h * bytes);
+     }
+ }
+ 
+diff -r a/tests/test_dds_upright.c b/tests/test_dds_upright.c
+--- a/tests/test_dds_upright.c	1969-12-31 19:00:00.000000000 -0500
++++ b/tests/test_dds_upright.c	2026-12-28 21:16:50.562827661 -0500
+@@ -0,0 +1,42 @@
++// The RG DDS's portrait scaler against the plain formula, byte for byte.
++// cc -Isrc $(pkg-config --cflags libdrm) tests/test_dds_upright.c -ffunction-sections -Wl,--gc-sections -ldrm -lm
++#undef NDEBUG
++#include "../src/kms.c"
++#include <assert.h>
++
++static void same_as_formula(int panel, int w, int h, int sw, int sh, int bytes)
++{
++    const int x = (panel - w) / 2, y = (720 - h) / 2, pitch = (sw + 3) * bytes;
++    buf_t b = { .w = 720, .h = (uint32_t)panel, .pitch = (uint32_t)(736 * bytes) };
++    const size_t size = (size_t)b.h * b.pitch;
++    b.map = malloc(size);
++    uint8_t* want = malloc(size);
++    uint8_t* src = malloc((size_t)pitch * sh);
++    assert(b.map && want && src);
++    memset(b.map, 0xa5, size);  // (what the picture doesn't cover must stay as it was)
++    memset(want, 0xa5, size);
++    for (int i = 0; i < pitch * sh; i++) src[i] = (uint8_t)(i * 31 + i / 253);
++    for (int i = 0; i < w; i++)
++        for (int j = 0; j < h; j++) {
++            const int sx = (2 * i + 1) * sw / (2 * w), sy = (2 * (h - j) - 1) * sh / (2 * h);
++            memcpy(want + (size_t)(x + i) * b.pitch + (size_t)(720 - y - h + j) * bytes, src + sy * pitch + sx * bytes, bytes);
++        }
++    upright(&b, x, y, w, h, src, sw, sh, pitch, bytes);
++    assert(!memcmp(b.map, want, size));
++    free(src);
++    free(want);
++    free(b.map);
++}
++
++int main(void)
++{
++    static const int sizes[][5] = {  // panel, picture, source: scaled up, down and 1:1
++        { 1200, 800, 720, 160, 144 }, { 1200, 1080, 720, 240, 160 }, { 1200, 822, 720, 256, 224 }, { 960, 960, 720, 320, 240 },
++        { 1200, 960, 720, 640, 480 }, { 1200, 1200, 720, 1200, 720 }, { 1200, 1200, 720, 1280, 960 }, { 1200, 1200, 1, 384, 224 },
++        { 960, 2, 2, 160, 144 },      { 1200, 1198, 718, 319, 239 }
++    };
++    for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; i++)
++        for (int bytes = 2; bytes <= 4; bytes += 2)
++            same_as_formula(sizes[i][0], sizes[i][1], sizes[i][2], sizes[i][3], sizes[i][4], bytes);
++    puts("DDS upright: every size as the formula, RGB565 and XRGB8888");
++}

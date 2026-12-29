@@ -80,7 +80,9 @@ the headphone path's off state when selecting the speaker in a new UCM session.
 changes, written against BananaFront `1e087ab`, with DSI card selection for direct
 opens. They apply unchanged to this repository's `bananafront/` (`7c88832`), which
 the package builds; `package/bananafront` applies them on this board only.
-`system/tests/bananafront-rgdds-test.sh` runs BananaFront's tests with them.
+`0002` restores the upright picture when the shader goes off, and `0003` copies
+repeated rows of the turned picture. `system/tests/bananafront-rgdds-test.sh`
+runs BananaFront's tests with them.
 
 ## Updating
 
