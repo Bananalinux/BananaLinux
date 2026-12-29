@@ -1136,6 +1136,65 @@ print("RESULT installed " + ver)
         check(pre_rej and not os.path.exists(os.path.join(outside_dir, "created_outside")),
               "extract_zip rejects pre-existing escaping symlink without creating directories outside destination")
 
+        # Balatro Native (jesussaves-dev/balatro-bananaos): its tarball as released, one folder
+        # (balatrobanana/) whose app.json says root "." for its own folder. That "." is the folder the
+        # app.json sits in, not the unpack folder: re-rooting there loses bin/love-banana beside the
+        # folder and refuses a complete package ("Package incomplete"). The catalog here pins a URL
+        # release, so this case serves the same layout as a GitHub release instead.
+        def balatro_tar(v):
+            z = os.path.join(t, "dl", "v" + v, "balatro-banana-%s-bananaos-aarch64.tar.gz" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with tarfile.open(z, "w:gz") as tf:
+                def add(name, data, mode=0o644):
+                    info = tarfile.TarInfo("balatrobanana/" + name)
+                    info.size = len(data)
+                    info.mode = mode
+                    tf.addfile(info, io.BytesIO(data.encode()))
+                add("app.json", json.dumps({"id": "balatrobanana", "root": ".", "check": "bin/love-banana",
+                            "version_file": "VERSION", "version_match": "([0-9][0-9.]*)",
+                            "executable": ["launch.sh", "bin/love-banana", "installer/balatro_setup.py"],
+                            "keep": ["balatro-banana.love", "game-source.sha256", "Balatro.exe"],
+                            "launch": "launch.sh", "system": "balatrobanana",
+                            "folder": "/storage/.config/rocknixds/apps/balatrobanana", "entry": "Balatro.sh"}))
+                add("VERSION", v + "\n")
+                add("bin/love-banana", "elf\n", 0o755)
+                add("launch.sh", "#!/bin/sh\necho balatro\n", 0o755)
+                add("installer/balatro_setup.py", "#!/usr/bin/env python3\n", 0o755)
+            return asset(z)
+
+        release("jesussaves-dev/balatro-bananaos", "v1.0.0", [balatro_tar("1.0.0")])
+        cat = json.load(open(os.path.join(share, "catalog.json")))
+        for a in cat["apps"]:
+            if a["id"] == "balatrobanana":
+                a["release"] = {"github": "jesussaves-dev/balatro-bananaos", "tag_prefix": "v",
+                                "asset": "balatro-banana-{version}-bananaos-aarch64.tar.gz"}
+        with open(os.path.join(share, "catalog.json"), "w") as f:
+            json.dump(cat, f)
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.7.0\n")
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"
+        run("refresh")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0",
+              "install Balatro Native (its app.json root '.'): " + o.strip().splitlines()[-1])
+        ba = root + "/data/store/apps/balatrobanana"
+        check(os.access(ba + "/bin/love-banana", os.X_OK) and os.access(ba + "/launch.sh", os.X_OK),
+              "Balatro Native in /data/store/apps/balatrobanana, its program and launcher runnable")
+        entry = root + "/data/store/tiles/Balatro.sh"
+        text = open(entry).read() if os.path.exists(entry) else ""
+        check("exec '%s/launch.sh'" % ba in text, "the Apps shelf's Balatro.sh starts its launch.sh")
+        check(row("balatrobanana")[5:8] == ["1.0.0", "1.0.0", "installed"], "list: Balatro Native 1.0.0 installed")
+        with open(ba + "/Balatro.exe", "w") as f:
+            f.write("the user's purchased game\n")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0"
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "reinstall Balatro Native: its Balatro.exe kept")
+        o = run("remove", "balatrobanana")
+        check(o.strip().endswith("DONE") and not os.path.exists(entry)
+              and not os.path.exists(ba + "/bin/love-banana")
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "remove Balatro Native: tile and program gone, its Balatro.exe kept")
         # the Store's own tile and the Apps shelf are never taken off the menu, whatever a catalog says
         cat = json.load(open(os.path.join(share, "catalog.json")))
         cat["apps"].append({"id": "shelf", "name": "Apps", "builtin": {"system": "storeapps"}})
