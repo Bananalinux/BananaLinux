@@ -650,6 +650,11 @@ static int transfer_hold(void)
 	return st != 'T' && st != 't' && st != 'Z';
 }
 
+static int idle_held(void)
+{
+	return pid_of("/run/banana/awake.pid") || pid_of("/run/banana/files.pid") || transfer_hold();
+}
+
 /* /run/banana/panel-off (one-panel): the backlight of the panel a game leaves dark, and on a second line, for a
  * launcher that asked one_panel_dark to follow the game (run-port), that panel's DRM connector ("DSI-1"). 0 if none */
 static int panel_off_read(char *bl, size_t bln, char *conn, size_t connn)
@@ -1258,7 +1263,16 @@ static void suspend_now(const char *why)
 		 * Dark and awake instead, the game still paused, until the lid opens or the power button is pressed (back as
 		 * from a sleep), or the charger is pulled out (then a real sleep). Since 0.4.2 a power-button sleep too, not
 		 * only the lid's (#8: the light went out when the handheld was put to sleep on the charger). */
-		if (charger_online()) {
+		int plugged = charger_online();
+		/* A download may have started while the pre-sleep hooks or sync ran. Only idle sleep yields to it, not a
+		 * button press, a lid close or a battery-check wake, nor a handheld already dark on the charger. The lid as
+		 * it is now: shut meanwhile, the panels stay dark (its event is drained below). */
+		if (!cycles && !strcmp(why, "idle") && !(plugged && dark) && idle_held()) {
+			read_lid();
+			woke = "job started before idle suspend";
+			break;
+		}
+		if (plugged) {
 			dark_active = 1;
 			/* (no Power off after sleeping here: nothing drains, the charging light would go out, and the handheld is
 			 * picked up charged; unplugged, the deadline starts at the real sleep) */
@@ -2615,7 +2629,7 @@ int main(int argc, char **argv)
 		/* a job that must not be slept through (banana-scrape's downloads: its pid in /run/banana/awake.pid; a Files
 		 * job's: banana-ui's in /run/banana/files.pid; a download of Files': transfer_hold); looked at again every 5 s,
 		 * so the idle sleep, or the lid's, comes once it is over */
-		int awake = pid_of("/run/banana/awake.pid") != 0 || pid_of("/run/banana/files.pid") != 0 || transfer_hold();
+		int awake = idle_held();
 		if (awake && wait > 5) wait = 5;
 		/* (only deadlines still ahead: one already passed was acted on after the last poll, or is held back by what
 		 * the action checks (the charger, the lid, no backlight) and a uevent or an input event brings it back; counted
@@ -2709,9 +2723,11 @@ int main(int argc, char **argv)
 		if (quiet_scan()) undim();
 		if (recst.on && now >= recst.flush_at) { rec_flush(); recst.flush_at = now + 30; }
 		if (cfg.dim_min > 0 && !dimmed && !game && !lid_closed && now - last_input >= cfg.dim_min * 60.0) dim();
-		/* (not while charging: a sleep would put the charging light out; the menu stays dimmed instead) */
-		if (cfg.autosleep_min > 0 && !game && now - last_input >= cfg.autosleep_min * 60.0 && !charging_lately(now) &&
-		    !pid_of("/run/banana/awake.pid") && !pid_of("/run/banana/files.pid") && !transfer_hold())
+		/* (not while charging: a sleep would put the charging light out; the menu stays dimmed instead)
+		 * A held, dimmed menu wakes every 200 ms. Don't ask the DSP about charging until sleep is possible.
+		 * Recheck after the charger query: a job could have started while it blocked. */
+		if (cfg.autosleep_min > 0 && !game && now - last_input >= cfg.autosleep_min * 60.0 &&
+		    !idle_held() && !charging_lately(now) && !idle_held())
 			suspend_now("idle");
 		if (lid_sleep_at > 0 && now >= lid_sleep_at) { lid_sleep_at = 0; if (lid_closed) suspend_now("lid closed"); }
 		if (menu_sleep_at > 0 && now >= menu_sleep_at) { menu_sleep_at = 0; suspend_now("the menu's Sleep"); }

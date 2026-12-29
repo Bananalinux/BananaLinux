@@ -486,8 +486,27 @@ stop
 echo "14. a Files job (banana-ui's pid in files.pid) holds the idle sleep; once it is over, the handheld sleeps"
 setsid sleep 600 & JOB=$!
 echo $JOB > /run/banana/files.pid
-start "autosleep_minutes = 0.03" "dim_minutes = 0"     # 1.8 s
+start "autosleep_minutes = 0.03" "dim_minutes = 0.01"     # dim after 0.6 s, sleep due after 1.8 s
+# A slow charger must not block the daemon while the job alone rules out sleep.
+mkdir -p /sys/class/power_supply/charger
+echo USB > /sys/class/power_supply/charger/type
+mkfifo /sys/class/power_supply/charger/online
 sleep 2.5
+[ -f /run/banana/dim ] && ok "dimmed during the job" || bad "menu did not dim"
+if python3 - <<'EOF'
+import errno, os
+try:
+    fd = os.open('/sys/class/power_supply/charger/online', os.O_WRONLY | os.O_NONBLOCK)
+except OSError as e:
+    if e.errno != errno.ENXIO:
+        raise
+else:
+    os.write(fd, b'0\n')
+    os.close(fd)
+    raise SystemExit(1)
+EOF
+then ok "no charger query during a Files job"; else bad "charger query during a Files job"; fi
+rm -rf /sys/class/power_supply/charger
 asleep 2>/dev/null && { bad "it slept during a Files job"; wake; } || ok "no idle sleep during a Files job"
 rm -f /run/banana/files.pid
 sleep 3     # (bananad looks again within 5 s)
@@ -495,6 +514,40 @@ asleep && ok "asleep once the job is over" || bad "no idle sleep after the job"
 wake
 kill $JOB 2>/dev/null || true
 stop
+
+echo "14b. a job starts in the pre-sleep hooks"
+mkdir -p /etc/banana/sleep.d
+cat > /etc/banana/sleep.d/99-job <<'EOF'
+#!/bin/sh
+case $1 in
+pre) echo 1 > /run/banana/awake.pid ;;
+post) touch /run/test/job-post ;;
+esac
+EOF
+chmod +x /etc/banana/sleep.d/99-job
+start "autosleep_minutes = 0.02" "dim_minutes = 0"
+soon test -f /run/test/job-post && ok "post hooks ran without suspending" || bad "no post hook for late job"
+[ "$(cat /sys/class/backlight/backlight0/bl_power)" = 0 ] && ok "screen back on" || bad "screen stayed dark"
+stop
+rm -f /run/banana/awake.pid /run/test/job-post
+
+echo "14c. the lid shuts and the charger goes in while that job starts"
+cat > /etc/banana/sleep.d/99-job <<'EOF'
+#!/bin/sh
+case $1 in
+pre) echo 1 > /run/banana/awake.pid; echo 1 > /run/test/lid; echo 1 > /sys/class/power_supply/charger/online ;;
+post) touch /run/test/job-post ;;
+esac
+EOF
+mkdir -p /sys/class/power_supply/charger
+echo USB > /sys/class/power_supply/charger/type
+echo 0 > /sys/class/power_supply/charger/online
+start "autosleep_minutes = 0.02" "dim_minutes = 0"
+soon test -f /run/test/job-post && ok "awake for the job, not dark on the charger" || bad "no post hook with the charger in"
+[ "$(cat /sys/class/backlight/backlight0/bl_power)" != 0 ] && ok "panels dark under the shut lid" || bad "panels lit under the shut lid"
+stop
+rm -rf /etc/banana/sleep.d/99-job /run/banana/awake.pid /run/test/job-post /sys/class/power_supply/charger
+echo 0 > /run/test/lid
 # more scenarios, a file per topic (tests/sleep-test.d), run here in turn with the helpers above
 for t in "$HERE"/tests/sleep-test.d/*.sh; do [ -f "$t" ] && . "$t"; done
 
