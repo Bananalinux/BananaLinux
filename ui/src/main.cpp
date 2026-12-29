@@ -1169,6 +1169,15 @@ template <class U> static void afterShelves(Host& lib, U& ui)
 
 // a collection made, changed or deleted (Settings::COLLECTIONS, collections.h): the library read again, the menu on the
 // same system (by its id) and, in a list, the same game (by its path); a collection gone: the home row
+// the collections' tiles on the home row (Settings' Collections page's, Recently played and Favorites among them), not
+// every tile: the log line said the whole row's count
+static int collectionTiles(Host& lib)
+{
+	int n = 0;
+	for (int i = 0; i < lib.systemCount(); i++) if (!lib.shelf(i).coll.empty()) n++;
+	return n;
+}
+
 template <class U> static void afterCollections(Host& lib, U& ui)
 {
 	const bool inList = ui.view() == rnds::UI::LIBRARY;
@@ -1184,10 +1193,10 @@ template <class U> static void afterCollections(Host& lib, U& ui)
 		lib.openLibrary(at);
 		int gi = 0;
 		for (int i = 0; i < lib.gameCount(); i++) if (lib.gameAt(i).path == path) gi = i;
-		if (lib.gameCount() > 0) { ui.setLibrary(at, gi); logf("collections: %d on the home row, back in %s", lib.systemCount(), id.c_str()); return; }
+		if (lib.gameCount() > 0) { ui.setLibrary(at, gi); logf("collections: %d on the home row (of %d tiles), back in %s", collectionTiles(lib), lib.systemCount(), id.c_str()); return; }
 	}
 	ui.setHome(std::max(0, at));
-	logf("collections: %d on the home row", lib.systemCount());
+	logf("collections: %d on the home row (of %d tiles)", collectionTiles(lib), lib.systemCount());
 }
 
 // the recorder: the menu's screen when it changes (home, a system's library, a game being started)
