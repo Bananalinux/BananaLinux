@@ -65,6 +65,7 @@ namespace banana
 			{ "accent", "yellow", ENUM, ACCENTS, 0, 0 },
 			{ "accent_text", "auto", ENUM, ACCENT_TEXT, 0, 0 },
 			{ "theme", "dark", TEXT, nullptr, 0, 0 },
+			{ "cjk_font", "auto", TEXT, nullptr, 0, 0 },
 			{ "motion", "on", ENUM, ON_OFF, 0, 0 },
 			{ "ds_cart_art", "box", ENUM, DS_CART_ART, 0, 0 },
 			{ "homesync_games", "all", ENUM, ALL_CHOSEN, 0, 0 },

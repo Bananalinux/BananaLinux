@@ -34,6 +34,18 @@ namespace banana
 	// a system's icon: the theme's own for it (themeFiles.icons by system id), else def
 	std::string themedIcon(const std::string& systemId, const std::string& def);
 
+	// Custom CJK / fallback fonts placed in <dataDir>/fonts/ (and /usr/share/banana/fonts/): .ttf, .otf or .ttc
+	struct UserFont { std::string value, name; };
+	std::vector<UserFont> userFonts(const std::string& dataDir);
+
+	// Resolves and installs the fallback font for CJK/missing glyphs according to cjk_font:
+	//   "auto"    -> theme's fonts.fallback / fonts.cjk (if set), else built-in Fusion Pixel 12px
+	//   "default" -> built-in Fusion Pixel 12px (ignoring any theme override)
+	//   "<file>"  -> user font from <dataDir>/fonts/<file> (or /usr/share/banana/fonts/<file>) as a vector font,
+	//                falling back to Fusion Pixel if unreadable
+	// Returns true when a fallback font is active. Cached by (path, px) so repeated calls are cheap.
+	bool applyFallbackFont(const std::string& choice, const std::string& dataDir, const std::string& assetsDir, float deviceScale);
+
 	// a theme's "settings": { "glass": 14, "pane": "#14161e6b", "edge": "#ffffff30" }: Settings' panels frosted glass
 	// over the theme's pictures (glass.h), with that tint and hairline edge (ARGB), in Inter. blur 0: as before.
 	// "frost": { "top": ..., "bottom": ... }: those pictures already blurred (no blur on the handheld then)

@@ -2814,14 +2814,13 @@ int main(int argc, char** argv)
 		rnds::setTranslator(lang::tr32);
 		logf("language: %s (%s), translated by %s", lang::current().name.c_str(), lang::current().code.c_str(), lang::current().by.c_str());
 	}
-	// the characters Pixelify Sans lacks (CJK) from Fusion Pixel 12px, a pixel font drawn at whole multiples of 12 px;
-	// only read for a language that needs it (7 MB). scale: device px per CSS px
+	// the characters Pixelify Sans lacks (CJK): theme's fonts.fallback / fonts.cjk, a user font in banana/fonts,
+	// or built-in Fusion Pixel 12px (drawn at whole multiples of 12 px). scale: device px per CSS px
 	auto cjkFont = [&](float scale)
 	{
 		if (!lang::active()) return;
-		auto f = rnds::Font::load(o.assets + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf");
-		if (f) rnds::setFallbackFont(f, 12, scale);
-		else logf("language: no CJK font in %s/fonts", o.assets.c_str());
+		if (!applyFallbackFont(settings["cjk_font"], o.data, o.assets, scale))
+			logf("language: no CJK font in %s/fonts", o.assets.c_str());
 	};
 	// banana/themes on the card, for themes of one's own: the image's README and examples to start from (once)
 	if (access((o.data + "/themes").c_str(), F_OK) != 0 && access("/usr/share/banana/themes", F_OK) == 0)
@@ -2857,7 +2856,7 @@ int main(int argc, char** argv)
 		cjkFont(o.h / 480.0f);
 		// (the language names in their own script, as on the device: the setup's Language slide, the Language row)
 		if (!lang::active() && lang::available(langDir).size() > 1)
-			if (auto f = rnds::Font::load(o.assets + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")) rnds::setFallbackFont(f, 12, o.h / 480.0f);
+			applyFallbackFont(settings["cjk_font"], o.data, o.assets, o.h / 480.0f);
 		lib.scan();
 		return runHeadless(o, lib, variant, settings["theme"]);
 	}
@@ -2948,13 +2947,11 @@ int main(int argc, char** argv)
 	if (!lang::active() && lang::available(langDir).size() > 1)
 	{
 		const float sc = disp.height() / 480.0f;
-		const std::string path = o.assets + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf";
+		const std::string choice = settings["cjk_font"], dataDir = o.data, assetsDir = o.assets;
 		// (the first-time setup's first slide is Language: read before it, not beside it)
 		if (Settings::setupNeeded(o.data) || access((o.data + "/setup-step").c_str(), F_OK) == 0)
-		{
-			if (auto f = rnds::Font::load(path)) rnds::setFallbackFont(f, 12, sc);
-		}
-		else std::thread([path, sc] { if (auto f = rnds::Font::load(path)) rnds::setFallbackFont(f, 12, sc); }).detach();
+			applyFallbackFont(choice, dataDir, assetsDir, sc);
+		else std::thread([choice, dataDir, assetsDir, sc] { applyFallbackFont(choice, dataDir, assetsDir, sc); }).detach();
 	}
 	Menu* ui = uiPtr.get();
 	ui->setLog([](const std::string& m) { logf("%s", m.c_str()); });

@@ -156,6 +156,8 @@ namespace rnds
 	struct ThemeFiles
 	{
 		std::string fontRegular, fontMedium;		// .ttf
+		std::string fontFallback;					// .ttf / .otf / .ttc (CJK fallback override)
+		float fontFallbackPx = 0;					// >0: pixel grid size (e.g. 12); 0: vector font
 		std::string wallTop, wallBottom;			// pictures behind the top and bottom screens (scaled to fit)
 		std::string logo;							// the logo at the top (scaled to the default's size)
 		std::map<std::string, std::string> icons;	// system id -> .png

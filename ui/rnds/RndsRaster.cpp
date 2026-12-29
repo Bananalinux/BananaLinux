@@ -456,6 +456,7 @@ namespace rnds
 	// a CJK typeface is set at the same size as the Latin beside it), never under one pixel per pixel
 	static float fallbackSize(float device)
 	{
+		if (sFallbackPx <= 0) return device;
 		long k = std::lround(device / sFallbackPx);
 		return sFallbackPx * (float)(k < 1 ? 1 : k);
 	}

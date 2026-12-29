@@ -288,7 +288,7 @@ namespace banana
 			for (uint32_t c : { a.base, a.light, a.dark, a.band, a.low }) look += "|" + std::to_string(c);
 			for (auto& e : rnds::themeColors) look += "|" + e.first + "=" + std::to_string(e.second);
 			const rnds::ThemeFiles& f = rnds::themeFiles;
-			look += "|" + f.fontRegular + "|" + f.fontMedium + "|" + f.wallTop + "|" + f.wallBottom + "|" + f.logo + (f.dither ? "|d" : "|-") + (f.switches ? "|s" : "|-");
+			look += "|" + f.fontRegular + "|" + f.fontMedium + "|" + f.fontFallback + "|" + f.wallTop + "|" + f.wallBottom + "|" + f.logo + (f.dither ? "|d" : "|-") + (f.switches ? "|s" : "|-");
 			look += "|g" + std::to_string(glassLook.blur) + "," + std::to_string(glassLook.pane) + "," + std::to_string(glassLook.edge) + "," + glassLook.frostTop + "," + glassLook.frostBottom;
 			struct stat st;
 			std::string tp = themePath(value);
@@ -587,6 +587,13 @@ namespace banana
 			add(TO, "picture", "Text on accent", "The colour of the text on the selection.", menu, "accent_text",
 				{ "Auto", "Dark", "Light" }, { "auto", "dark", "light" });
 			hint({ "Dark or light, whichever reads better on the accent colour.", "Always dark text.", "Always light text." });
+			{
+				std::vector<std::string> fNames = { "Auto (theme / pixel)", "Pixel (built-in)" };
+				std::vector<std::string> fValues = { "auto", "default" };
+				for (auto& uf : userFonts(data)) { fNames.push_back(uf.name); fValues.push_back(uf.value); }
+				add(TO, "picture", "CJK font", "The font for Chinese and other characters a theme's font lacks. Drop .ttf or .otf files into banana/fonts on the card.",
+					menu, "cjk_font", fNames, fValues);
+			}
 			add(TO, "picture", "Game pictures", "What the games show: the cartridges, Glass's cards, Plaza's tiles.", menu, "ds_cart_art",
 				{ "Box art", "Game icon" }, { "box", "icon" });
 			hint({ "The covers Scrape artworks fetched. A game without one shows its own icon.",
@@ -1325,6 +1332,12 @@ namespace banana
 			it.names = { "Dark", "Light", "Carts" }; it.values = { "dark", "light", "carts" };
 			for (auto& t : userThemes()) { it.names.push_back(t.name); it.values.push_back(t.value); }
 		}
+		if (it.key == "cjk_font")
+		{
+			it.names = { "Auto (theme / pixel)", "Pixel (built-in)" };
+			it.values = { "auto", "default" };
+			for (auto& uf : userFonts(data)) { it.names.push_back(uf.name); it.values.push_back(uf.value); }
+		}
 		if (it.key == "DSFLIP_SHADER" || it.key == "kms.shader")
 			shaderChoices(data, it.names, it.values);
 		if (it.key.rfind("core.", 0) == 0)
@@ -1389,7 +1402,7 @@ namespace banana
 		// (not the theme: a user theme whose file has gone shows Dark, which is what the menu draws then)
 		// (not a DS shader that is nowhere: a card shader whose file has gone shows None, which is what the emulators draw then)
 		bool goneShader = (it.key == "DSFLIP_SHADER" || it.key == "kms.shader") && access(("/usr/lib/superdrastic/shaders/" + v + ".frag").c_str(), F_OK) != 0;
-		if (it.at < 0 && !v.empty() && it.key != "led_brightness" && it.key != "theme" && !goneShader) { it.names.push_back(v); it.values.push_back(v); it.at = (int)it.values.size() - 1; }
+		if (it.at < 0 && !v.empty() && it.key != "led_brightness" && it.key != "theme" && it.key != "cjk_font" && !goneShader) { it.names.push_back(v); it.values.push_back(v); it.at = (int)it.values.size() - 1; }
 		if (it.at < 0) it.at = 0;
 		// a system's own: "Same as all" says what that is now (the general row's value)
 		if (!it.inherit.empty())
@@ -1904,7 +1917,7 @@ namespace banana
 			{
 				// Theme options as they first were (the template's values); an accent the theme owns ("From the theme") stays
 				armed = -1;
-				for (const char* k : { "accent", "accent_text", "ds_cart_art", "motion" })
+				for (const char* k : { "accent", "accent_text", "cjk_font", "ds_cart_art", "motion" })
 					for (auto& x : items)
 						if (x.key == k && x.kind == Item::CHOICE)
 						{
@@ -1913,6 +1926,7 @@ namespace banana
 						}
 				rnds::accentTextMode = rnds::accentTextModeOf(settingDefault("accent_text"));
 				setVariant(getConfValue(data + "/settings.conf", "theme", "dark"));
+				applyFallbackFont(settingDefault("cjk_font"), data, assets, s);
 				toast("Theme options reset", "The accent, its text, the game pictures and motion as they first were.", 0x6ad07a, 1, 4000);
 				return THEME;
 			}
@@ -1959,7 +1973,13 @@ namespace banana
 		if (it.key == "theme")
 		{
 			setVariant(it.values[at]);
+			applyFallbackFont(getConfValue(data + "/settings.conf", "cjk_font", "auto"), data, assets, s);
 			for (auto& x : items) if (x.key == "accent") load(x);	// "From the theme", or the colours again
+			return THEME;
+		}
+		if (it.key == "cjk_font")
+		{
+			applyFallbackFont(it.values[at], data, assets, s);
 			return THEME;
 		}
 		if (it.key == "accent") { setVariant(getConfValue(data + "/settings.conf", "theme", "dark")); return THEME; }	// (saved above)
@@ -5700,7 +5720,7 @@ namespace banana
 			// names in any script: the CJK pixel font (only when no language has it already: replacing the fallback
 			// font deadlocks, see change())
 			cjkLoaded = true;
-			if (auto f = rnds::Font::load(assets + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")) rnds::setFallbackFont(f, 12, s);
+			applyFallbackFont(getConfValue(data + "/settings.conf", "cjk_font", "auto"), data, assets, s);
 		}
 		page = CREDITS;
 	}
@@ -6669,7 +6689,7 @@ namespace banana
 		// than English it is read already, and setFallbackFont must not replace it: its old font's destructor waits on
 		// the lock setFallbackFont holds): the list and the question show each language's own words
 		cjkLoaded = true;
-		if (auto f = rnds::Font::load(assets + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")) rnds::setFallbackFont(f, 12, s);
+		applyFallbackFont(getConfValue(data + "/settings.conf", "cjk_font", "auto"), data, assets, s);
 	}
 
 	void Settings::openLangPick(bool setup)
