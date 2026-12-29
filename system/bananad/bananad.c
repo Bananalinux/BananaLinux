@@ -38,10 +38,15 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <drm/drm.h>
+#include <arpa/inet.h>
 #include <drm/drm_mode.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/filter.h>
+#include <linux/if_ether.h>
+#include <linux/if_packet.h>
 #include <linux/input.h>
+#include <net/if.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -235,8 +240,9 @@ static int run(char *const argv[])
 		execvp(argv[0], argv);
 		_exit(127);
 	}
+	if (p < 0) return -1;
 	int st = 0;
-	if (p > 0) while (waitpid(p, &st, 0) < 0 && errno == EINTR) {}
+	while (waitpid(p, &st, 0) < 0) if (errno != EINTR) return -1;
 	return st;
 }
 
@@ -653,6 +659,89 @@ static int transfer_hold(void)
 static int idle_held(void)
 {
 	return pid_of("/run/banana/awake.pid") || pid_of("/run/banana/files.pid") || transfer_hold();
+}
+
+/* Wi-Fi's power saving, on the RG DDS only: on while the menu is dimmed and nothing runs, off otherwise (it delays what
+ * the handheld receives). An SSH copy or a stream leaves no pid file, so the traffic itself says when to stop: the
+ * first packet turns it off, and it is tried again WIFI_AGAIN seconds later. Not a neighbour check, a ping or a
+ * multicast report: the link's upkeep comes about once a minute, and one of those must not end the saving. A new
+ * association (libexec/banana/wifi turns the saving off then) asks for an address, which is a packet like any other */
+#define WIFI_QUIET 3	/* this long without a packet before it is turned on */
+#define WIFI_AGAIN 30
+static int wifi_dds, wifi_fd = -1, wifi_saved;
+static double wifi_due, wifi_again;
+
+/* a socket that is readable once a packet that counts was received or sent */
+static int wifi_watch(void)
+{
+	const char *test = getenv("BANANAD_TEST_TRAFFIC");
+	if (test) return open(test, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	struct sockaddr_ll addr = { .sll_family = AF_PACKET, .sll_protocol = htons(ETH_P_ALL), .sll_ifindex = (int)if_nametoindex("wlan0") };
+	if (!addr.sll_ifindex || read_int("/sys/class/net/wlan0/carrier", 0) != 1) return -1;
+	/* (protocol 0 until the filter is on: nothing gets in before it) */
+	int fd = socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+	if (fd < 0) return -1;
+	struct sock_filter code[] = {
+		BPF_STMT(BPF_LD | BPF_B | BPF_ABS, SKF_AD_OFF + SKF_AD_PKTTYPE),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PACKET_HOST, 1, 0),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PACKET_OUTGOING, 0, 11),
+		BPF_STMT(BPF_LD | BPF_H | BPF_ABS, SKF_AD_OFF + SKF_AD_PROTOCOL),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_ARP, 9, 0),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_IP, 0, 3),
+		BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 9),			/* IPv4: the protocol */
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 1, 6, 0),		/* ICMP */
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 2, 5, 4),		/* IGMP */
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_IPV6, 0, 3),
+		BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 6),			/* IPv6: the next header */
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 58, 2, 0),		/* ICMPv6 */
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 1, 0),		/* hop-by-hop: a multicast report */
+		BPF_STMT(BPF_RET | BPF_K, 1),
+		BPF_STMT(BPF_RET | BPF_K, 0),
+	};
+	struct sock_fprog filter = { .len = sizeof code / sizeof code[0], .filter = code };
+	if (setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &filter, sizeof filter) || bind(fd, (struct sockaddr *)&addr, sizeof addr)) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+static int wifi_set(int on)
+{
+	/* (the limit: the keys wait for this) */
+	char *args[] = { "timeout", "2", "iw", "dev", "wlan0", "set", "power_save", on ? "on" : "off", NULL };
+	return run(args) == 0;
+}
+
+/* normal latency; not tried again before "again" */
+static void wifi_cancel(double again)
+{
+	if (wifi_fd >= 0) close(wifi_fd);
+	wifi_fd = -1;
+	wifi_due = 0;
+	wifi_again = again;
+	if (wifi_saved && !wifi_set(0)) {	/* (still on: wifi_step asks again) */
+		say("Wi-Fi: power saving could not be turned off");
+		wifi_again = mono() + 5;
+	} else wifi_saved = 0;
+}
+
+static void wifi_step(int idle, double now)
+{
+	if (wifi_saved && wifi_fd < 0) {	/* it could not be turned off */
+		if (now >= wifi_again) wifi_cancel(now + WIFI_AGAIN);
+	} else if (!idle) {
+		if (wifi_fd >= 0 || wifi_again > 0) wifi_cancel(0);
+	} else if (wifi_fd < 0) {
+		if (now < wifi_again) return;
+		wifi_fd = wifi_watch();
+		if (wifi_fd >= 0) wifi_due = now + WIFI_QUIET;
+		else wifi_again = now + WIFI_AGAIN;	/* (no network) */
+	} else if (wifi_due > 0 && now >= wifi_due) {
+		wifi_due = 0;
+		wifi_saved = 1;	/* (also when iw failed halfway: turned off again then) */
+		if (!wifi_set(1)) wifi_cancel(now + WIFI_AGAIN);
+	}
 }
 
 /* /run/banana/panel-off (one-panel): the backlight of the panel a game leaves dark, and on a second line, for a
@@ -1231,6 +1320,7 @@ static void suspend_now(const char *why)
 {
 	/* (stopping: a TERM the loop took while it was busy, the stop next: no sleep before it) */
 	if (powering_off() || stopping) { static int told; if (!told++) say("no sleep (%s): shutting down", why); return; }
+	wifi_cancel(0);
 	term_to_loop = 0;	/* (a TERM while asleep or dark: gone at once, see on_term) */
 	double t0 = mono();
 	/* the panels dark first: the pre-sleep hooks (Wi-Fi down and its driver unloaded, Bluetooth down) take ~2 s on the
@@ -1426,6 +1516,7 @@ static void suspend_now(const char *why)
 
 static void shutdown_now(const char *why)
 {
+	wifi_cancel(0);
 	term_to_loop = 0;	/* (a TERM during its wait for the game: gone at once) */
 	say("shutting down (%s)", why);
 	shutting_down = 1;
@@ -2593,6 +2684,10 @@ int main(int argc, char **argv)
 		/* Bluetooth headphones coming and going (its own folder: nothing else written in /run/banana wakes us) */
 		wd_bt = inotify_add_watch(ino, BT_AUDIO_DIR, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE);
 	}
+	char board[32];
+	read_str("/etc/banana/board", board, sizeof board);
+	wifi_dds = !strcmp(board, "rgdds");
+	if (wifi_dds && read_int("/sys/class/net/wlan0/carrier", 0) == 1) wifi_set(0);	/* (left on by a bananad that was killed) */
 	unlink("/run/banana/bananad-ready");
 	open_inputs();
 	headphones = headphones_in();
@@ -2615,7 +2710,7 @@ int main(int argc, char **argv)
 
 	for (;;) {
 		term_to_loop = 1;	/* (again after a sleep or a shutdown_now that came back here) */
-		struct pollfd pf[MAXDEV + 3];
+		struct pollfd pf[MAXDEV + 4];
 		int n = 0;
 		for (int i = 0; i < ndev; i++) pf[n++] = (struct pollfd){ devfd[i], POLLIN, 0 };
 		int ino_at = -1, uev_at = -1, rs_at = -1;
@@ -2631,6 +2726,14 @@ int main(int argc, char **argv)
 		 * so the idle sleep, or the lid's, comes once it is over */
 		int awake = idle_held();
 		if (awake && wait > 5) wait = 5;
+		int wifi_at = -1;
+		if (wifi_dds) {
+			wifi_step(dimmed && !game && !awake && !lid_closed && !powering_off() && !pid_of("/run/banana/game.starting") &&
+			          !pid_of("/run/banana/transfer.pid"), tnow);
+			if (wifi_fd >= 0) { wifi_at = n; pf[n++] = (struct pollfd){ wifi_fd, POLLIN, 0 }; }
+			if (wifi_due > 0 && wifi_due - tnow < wait) wait = wifi_due - tnow;
+			if (wifi_saved && wifi_fd < 0 && wifi_again - tnow < wait) wait = wifi_again - tnow;
+		}
 		/* (only deadlines still ahead: one already passed was acted on after the last poll, or is held back by what
 		 * the action checks (the charger, the lid, no backlight) and a uevent or an input event brings it back; counted
 		 * here it spun this loop every 20 ms, on the charger for as long as the menu sat idle) */
@@ -2663,9 +2766,11 @@ int main(int argc, char **argv)
 		if (!stopping && !reload) ppoll(pf, n, &ts, &sigs_before);
 		sigprocmask(SIG_SETMASK, &sigs_before, NULL);
 		double now = mono();
+		if (wifi_at >= 0 && pf[wifi_at].revents) wifi_cancel(now + WIFI_AGAIN);
 		sound_poll();
 		if (stopping) {	/* a restart or a turn-off from the menu, an update: banana-ui's last events, then the card's copy */
 			if (rs_at >= 0) rec_sock_read(recsock);
+			wifi_cancel(0);
 			rec("bananad", "stopped (the handheld restarts or turns off)");
 			rec_flush();
 			exit(0);
