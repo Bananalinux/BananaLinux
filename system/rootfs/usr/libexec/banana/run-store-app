@@ -6,18 +6,15 @@
 export HOME=/data/home XDG_DATA_HOME=/data/home/.local/share XDG_CONFIG_HOME=/data/home/.config XDG_RUNTIME_DIR=/run
 mkdir -p $XDG_DATA_HOME $XDG_CONFIG_HOME
 export SDL_KMSDRM_FIRST=${BANANA_TOP:-DSI-2} TERM=linux
-# BananaOS kernels have no swap (CONFIG_SWAP unset): for BananaBrowser only, block per-launch
-# .banana_swapfile writes and clear any stale regular swapfile left by an interrupted run,
-# without affecting other Store apps, swap-enabled kernels, symlinks, or unrelated data.
+# BananaOS owns swap policy, whether or not the kernel supports swap. BananaBrowser must not create
+# its own SD swapfile or turn off the system's ZRAM. Keep this scoped to BananaBrowser, not other apps.
 NOSWAP=0
 NOSWAP_BIN=
+SWAPS_FILE=${BANANA_PROC_SWAPS:-/proc/swaps}
 case "$(basename "$1")" in
     BananaBrowser.sh)
-        SWAPS_FILE=${BANANA_PROC_SWAPS:-/proc/swaps}
-        if [ ! -r "$SWAPS_FILE" ]; then
-            NOSWAP=1
-            NOSWAP_BIN=${BANANA_NOSWAP_BIN:-/usr/libexec/banana-noswap}
-        fi
+        NOSWAP=1
+        NOSWAP_BIN=${BANANA_NOSWAP_BIN:-/usr/libexec/banana-noswap}
         ;;
 esac
 cleanup_stale_swap() {
@@ -27,6 +24,12 @@ cleanup_stale_swap() {
         [ ! -L "$_p" ] || return 0
     done
     _sf="$_d/roms/ports/BananaBrowser/userdata/.banana_swapfile"
+    # Never remove a file still registered as swap (e.g. from a manually configured system).
+    # Match the basename as well, since the data partition may be mounted through another path.
+    if [ -e "$SWAPS_FILE" ]; then
+        [ -r "$SWAPS_FILE" ] || return 0
+        awk 'NR > 1 && $1 ~ /(^|\/)\.banana_swapfile$/ { found=1 } END { exit found }' "$SWAPS_FILE" || return 0
+    fi
     [ -f "$_sf" ] && [ ! -L "$_sf" ] && rm -f "$_sf"
 }
 cleanup_stale_swap

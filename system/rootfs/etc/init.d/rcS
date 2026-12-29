@@ -60,6 +60,8 @@ banana-perf performance
 ip link set lo up 2>/dev/null
 hostname banana	# (before syslogd: it takes the name once, and the kernel's default is ROCKNIX's unfilled @DEVICENAME@)
 syslogd -O /run/banana/messages -s 256 -b 1
+# RAM-only swap; a missing device or failed setup must not stop the menu from coming up.
+/usr/libexec/banana/zram || logger -t zram "setup failed; continuing boot"
 
 # the card we booted from: the system is one of its two root slots (partitions 2 and 3, banana-root-a and -b; the
 # kernel's root= says which one booted), the games and settings its fourth partition. The card the root is on, asked of

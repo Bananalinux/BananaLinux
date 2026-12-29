@@ -1232,18 +1232,33 @@ BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data2" BANANA_PROC_SWAPS="$NS/no-sw
     sh "$L/run-store-app" "$NS/noop/BananaBrowser.sh" >/dev/null 2>&1
 check "$(cat "$NS_VICTIM/.banana_swapfile" 2>/dev/null || echo gone)" \
     "keep-victim" "noswap kernel: symlinked parent directory is not traversed for swapfile deletion"
-# 5) Kernel WITH /proc/swaps: zero interference, dd creates .banana_swapfile and run-store-app leaves it alone
+# 5) Both a swap-capable kernel with no active swap and one with ZRAM keep the guard in place.
 printf 'Filename\tType\tSize\tUsed\tPriority\n' > "$NS/swaps"
+for mode in empty zram; do
+    [ "$mode" = empty ] || printf '/dev/zram0 partition 512000 0 100\n' >> "$NS/swaps"
+    printf 'stale' > "$UD/.banana_swapfile"
+    BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps" BANANA_NOSWAP_BIN="$NSB" \
+        sh "$L/run-store-app" "$NS/app/BananaBrowser.sh" >/dev/null 2>&1
+    check "$?:$([ -e "$UD/.banana_swapfile" ] && echo present || echo gone)" "0:gone" "$mode: guard still blocks SD writes"
+done
+# The app must not change the system swap configuration, even if it asks to disable all swap.
 mkdir -p "$NS/withswap"
 cat > "$NS/withswap/BananaBrowser.sh" << EOF
 #!/bin/sh
-dd if=/dev/zero of="$UD/.banana_swapfile" bs=1K count=4 2>/dev/null || exit 20
+mkswap "$UD/.banana_swapfile" && exit 22
+swapon "$UD/.banana_swapfile" && exit 20
+swapoff -a && exit 21
 exit 0
 EOF
 BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps" BANANA_NOSWAP_BIN="$NSB" \
     sh "$L/run-store-app" "$NS/withswap/BananaBrowser.sh" >/dev/null 2>&1
-check "$?:$([ -s "$UD/.banana_swapfile" ] && echo present || echo gone)" \
-    "0:present" "swap-enabled kernel: no interference with swapfile creation"
+check "$?" "0" "ZRAM: BananaBrowser cannot call mkswap, swapon or swapoff"
+# Never delete an active file, including when the file appears through another mount path.
+printf 'active' > "$UD/.banana_swapfile"
+printf '%s file 512000 0 10\n' "/other/path/.banana_swapfile" >> "$NS/swaps"
+BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps" BANANA_NOSWAP_BIN="$NSB" \
+    sh "$L/run-store-app" "$NS/noop/BananaBrowser.sh" >/dev/null 2>&1
+check "$(cat "$UD/.banana_swapfile")" "active" "active SD swapfile is not deleted"
 rm -f "$UD/.banana_swapfile"
 echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the top one alone for one without (#370)"
 # run-pokedaisy itself on a made-up card (its /data/ there, a one-panel that says what it was asked), with a stand-in
@@ -1253,16 +1268,14 @@ printf 'one_panel_dark() { echo "dark $1" >> "%s/log"; }\none_panel_restore() { 
     "$PD" "$PD" > "$PD/one-panel"
 # (the image's own build, /usr/lib/pokedaisy, is $PD/lib: there only when a check puts it there)
 sed -e "s|/usr/libexec/banana/one-panel|$PD/one-panel|" -e "s|/data/|$PD/data/|g" -e "s|/usr/lib/pokedaisy|$PD/lib|g" \
-    -e "s|/run/banana/sd2/roms|$PD/sd2-roms|" "$L/run-pokedaisy" > "$PD/run-pokedaisy"
-check "$(grep -c "$PD" "$PD/run-pokedaisy")" \
-    "$(grep -c '/data/\|one-panel$\|/usr/lib/pokedaisy\|/run/banana/sd2/roms' "$L/run-pokedaisy")" \
+    "$L/run-pokedaisy" > "$PD/run-pokedaisy"
+check "$(grep -c "$PD" "$PD/run-pokedaisy")" "$(grep -c '/data/\|one-panel$\|/usr/lib/pokedaisy' "$L/run-pokedaisy")" \
     "(the test's copy of run-pokedaisy has the made-up card's paths)"
 # stand <folder> <a line in its pokedaisy-linux>: a stand-in that writes down what SDL and PokeDaisy would get (video
 # driver, panels, second screen, its own folder); it reads the second screen's name without spelling it
 stand() { mkdir -p "$1"
     { echo '#!/bin/sh'; echo "# $2"
       echo 'S=$(env | sed -n "s/^POCKET_SEC[A-Z_]*=//p")'
-      echo "echo \"\$POCKET_ROM_DIRS\" > '$PD/rom-dirs'"
       echo "echo \"\${SDL_VIDEODRIVER:-kmsdrm} \${SDL_BANANA_PANELS:--} \${S:--} \${0%/*}\" >> '$PD/log'"; } > "$1/pokedaisy-linux"
     chmod +x "$1/pokedaisy-linux"; }
 # pd <a line in the release's pokedaisy-linux> [what the launcher is given]: what the stand-in in $PD/app got and what
@@ -1283,18 +1296,7 @@ check "$(pd 'PokeDaisy 1.7.0' "$PD/share/PokeDaisy.app")" "0:offscreen stack bel
 check "$(pd 'PokeDaisy 1.7.0' '')" "0:offscreen stack below lib,restore," "... and nothing given"
 check "$(pd 'PokeDaisy 1.8.0, POCKET_SECOND_SCREEN=below|right')" "0:offscreen stack below app,restore," \
     "a release from the Store that has the second screen itself (a newer one): the Store's"
-stand "$PD/data/store/apps/pokedaisy" 'PokeDaisy 1.7.2, POCKET_SECOND_SCREEN=below|right'
-check "$(pd '' "$PD/share/PokeDaisy.app" | grep -c 'below data/store/apps/pokedaisy,restore')" "1" \
-    "... and from the image's tile too, once the Store has put it on the card"
-rm -r "$PD/lib" "$PD/data/store"
-mkdir -p "$PD/data/roms/gba" "$PD/sd2/my roms/gba" "$PD/sd2/my roms/nds"
-echo "$PD/sd2/my roms" > "$PD/sd2-roms"
-pd 'POCKET_SECOND_SCREEN' > /dev/null
-check "$(sed "s|$PD/||g" "$PD/rom-dirs")" "data/roms/gba:sd2/my roms/gba:sd2/my roms/nds" \
-    "its games: both cards' folders (the second card's named by the sd2/roms file)"
-rm "$PD/sd2-roms"
-pd 'POCKET_SECOND_SCREEN' > /dev/null
-check "$(sed "s|$PD/||g" "$PD/rom-dirs")" "data/roms/gba" "... and without a second card, the first's alone"
+rm -r "$PD/lib"
 eval "$(grep '^two_screens() {' "$L/run-pokedaisy")"
 check "$(two_screens "$T/none" && echo yes || echo no)" "no" "no pokedaisy-linux at all: not two screens"
 

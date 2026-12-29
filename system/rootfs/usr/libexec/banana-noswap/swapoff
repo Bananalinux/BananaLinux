@@ -1,0 +1,3 @@
+#!/bin/sh
+# BananaBrowser must not change the system swap configuration.
+exit 1

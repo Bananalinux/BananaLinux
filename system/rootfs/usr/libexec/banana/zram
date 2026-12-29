@@ -1,0 +1,36 @@
+#!/bin/sh
+# One volatile swap device, before the menu starts. Never create a swapfile or use a backing device.
+# banana.zram=0 on the kernel command line gives a no-swap boot for comparisons or troubleshooting.
+# The paths below can be replaced by the host test's made-up proc, sys and dev trees.
+P=${BANANA_ZRAM_PROC:-/proc}
+Z=${BANANA_ZRAM_SYS:-/sys/block/zram0}
+D=${BANANA_ZRAM_DEV:-/dev/zram0}
+
+fail() { echo "zram: $*" >&2; exit 1; }
+tune() {
+    echo 100 > "$P/sys/vm/swappiness" || return 1
+    echo 0 > "$P/sys/vm/page-cluster" || return 1
+}
+# Use a token match, not a substring of another kernel parameter.
+case " $(cat "$P/cmdline") " in *' banana.zram=0 '*) exit 0 ;; esac
+[ -r "$P/swaps" ] && [ -d "$Z" ] || fail "swap or ZRAM unavailable"
+# Don't add a device to a manually configured swap system, or reset an already active device.
+if awk 'NR > 1 { found=1 } END { exit !found }' "$P/swaps"; then
+    awk -v dev="$D" 'NR > 1 { n++; if ($1 == dev) own=1 } END { exit !(n == 1 && own) }' "$P/swaps" ||
+        fail "other swap already active"
+    tune || fail "cannot set VM policy"
+    exit 0
+fi
+[ "$(cat "$Z/disksize")" = 0 ] || fail "ZRAM already configured"
+# Start at half the kernel-visible RAM, rounded down to MiB. The disk is a logical limit, not preallocated RAM.
+size=$(awk '$1 == "MemTotal:" { printf "%.0f\n", int($2 / 2048) * 1048576 }' "$P/meminfo")
+case "$size" in ''|*[!0-9]*) fail "cannot read RAM size" ;; esac
+[ "$size" -gt 0 ] || fail "invalid RAM size"
+echo lz4 > "$Z/comp_algorithm" || fail "LZ4 unavailable"
+echo "$size" > "$Z/disksize" || fail "cannot size device"
+if ! mkswap "$D" >/dev/null || ! swapon -p 100 "$D"; then
+    echo 1 > "$Z/reset" || echo "zram: reset failed" >&2
+    fail "cannot activate device"
+fi
+# Reclaim anonymous pages when useful, and read back only the page requested (no SD seek to amortise).
+tune || fail "swap active, cannot set VM policy"

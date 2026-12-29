@@ -26,3 +26,8 @@ CONFIG_FEATURE_STAT_FORMAT=y
 CONFIG_FEATURE_FIND_DELETE=y
 # bzip2 -d: VCMI unpacks the libicudata.so.63 it links against with `bzip2 -fd` (only bunzip2 was there)
 CONFIG_BZIP2=y
+# compressed RAM swap at boot (and swapoff for diagnostics)
+CONFIG_MKSWAP=y
+CONFIG_SWAPON=y
+CONFIG_FEATURE_SWAPON_PRI=y
+CONFIG_SWAPOFF=y
