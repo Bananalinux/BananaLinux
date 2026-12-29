@@ -280,9 +280,11 @@ namespace banana
 		std::string v = applyTheme(value, getConfValue(data + "/settings.conf", "accent", "yellow"));
 		bool l = v == "light";
 		light = l;
+		std::string cjkChoice = getConfValue(data + "/settings.conf", "cjk_font", "auto");
+		if (cjkLoaded || lang::active()) applyFallbackFont(cjkChoice, data, assets, s);
 		// the boxes, texts and icons drawn again only for another look (theme, accent, a theme file changed): every
 		// Start press comes here, and drawing them all anew made each Settings open ~80 ms slower on the RG DS
-		std::string look = v + "|" + value + "|" + std::to_string(rnds::accentTextMode);
+		std::string look = v + "|" + value + "|" + std::to_string(rnds::accentTextMode) + "|" + cjkChoice;
 		{
 			const rnds::Accent& a = rnds::accent;
 			for (uint32_t c : { a.base, a.light, a.dark, a.band, a.low }) look += "|" + std::to_string(c);
@@ -1979,7 +1981,8 @@ namespace banana
 		}
 		if (it.key == "cjk_font")
 		{
-			applyFallbackFont(it.values[at], data, assets, s);
+			cjkLoaded = true;
+			setVariant(getConfValue(data + "/settings.conf", "theme", "dark"));
 			return THEME;
 		}
 		if (it.key == "accent") { setVariant(getConfValue(data + "/settings.conf", "theme", "dark")); return THEME; }	// (saved above)
