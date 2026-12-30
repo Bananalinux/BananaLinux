@@ -439,10 +439,7 @@ namespace
 		{
 			bool on = !chosen || chosen->count(gameKey(g));
 			for (auto& f : g.files) { if (on) { want[f.path] = &f; gameOf[f.path] = &g; } else keep.insert(f.path); }
-			if (!on)
-			{
-				continue;
-			}
+			if (!on) continue;
 			int known = -1;		// the card a file of the game was synced to and is still on: 0 this one, 1 the second
 			for (auto& f : g.files)
 			{

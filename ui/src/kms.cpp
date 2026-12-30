@@ -452,15 +452,25 @@ namespace banana
 	{
 		const ScreenColors& c = colors;
 		int target = c.tableScreen(prefer);
-		// the other screen corrected, when both are: what the menu draws there, corrected as it is copied out (#74).
-		// The buffers drawn before the change are copied again in full on the next frames.
-		int soft = target >= 0 && c.corrected(1 - target) ? 1 - target : -1;
+		if (fd < 0) return "no display";
+		bool both = c.corrected(0) && c.corrected(1);
+		// RG DS kernels expose VP0's independent 9-stop cube as a second gamma table.
+		// Older kernels share one 1D table: keep the menu's software fallback there.
+		uint64_t size[2] = {};
+		if (both)
+			for (int s = 0; s < 2; s++) crtcProp(fd, p[s].crtc, "GAMMA_LUT_SIZE", &size[s]);
+		bool dual = both && (size[0] == 9 || size[1] == 9);
+		int soft = both && !dual ? 1 - target : -1;
 		if (soft >= 0) softTable.build(c.cal[soft]);
 		if (soft != softScreen || soft >= 0)
 			for (int s = 0; s < 2; s++) p[s].missed[0] = p[s].missed[1] = Damage{ 0, 0, SW[s], H };
 		softScreen = soft;
-		if (fd < 0) return "no display";
-		// the other screen's table off first: the kernel refuses a second one
+		if (dual)
+		{
+			std::string error = setTable(target);
+			return error.empty() ? setTable(1 - target) : error;
+		}
+		// Clear unused tables before programming the remaining one.
 		for (int s = 0; s < 2; s++)
 		{
 			if (s == target) continue;
@@ -469,7 +479,12 @@ namespace banana
 			if (id && cur && drmModeObjectSetProperty(fd, p[s].crtc, DRM_MODE_OBJECT_CRTC, id, 0) != 0)
 				return std::string("clearing screen ") + std::to_string(s) + "'s table: " + strerror(errno);
 		}
-		if (target < 0) return "";
+		return target < 0 ? "" : setTable(target);
+	}
+
+	std::string Display::setTable(int target)
+	{
+		const ScreenColors& c = colors;
 		uint64_t size = 0;
 		uint32_t id = crtcProp(fd, p[target].crtc, "GAMMA_LUT", nullptr);
 		crtcProp(fd, p[target].crtc, "GAMMA_LUT_SIZE", &size);

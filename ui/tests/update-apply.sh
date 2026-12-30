@@ -100,6 +100,32 @@ run switch switch a || bad "switch: back to slot a refused (it holds a system)"
 [ "$(dflt switch)" = a ] || bad "switch: back to a didn't happen"
 [ "$(trial switch)" = "a b 0" ] || bad "switch: back to a left the trial '$(trial switch)', not 'a b 0'"
 
+# A UUID card can't install a system that would misidentify slot b as a.
+card uuid
+A=11111111-1111-4111-8111-111111111111 B=22222222-2222-4222-8222-222222222222
+echo "PARTUUID=$A" > "$F/sys/class/block/mmcblk0p2/uevent"
+echo "PARTUUID=$B" > "$F/sys/class/block/mmcblk0p3/uevent"
+E=$F/boot/extlinux/extlinux.conf
+sed -i "s/PARTLABEL=banana-root-a/PARTUUID=$A/;s/PARTLABEL=banana-root-b/PARTUUID=$B/" "$E"
+P=$(pkg uuid 0.5.3 x)
+D=$F/pkgsrc/banana-rgds-plus-0.5.3.update
+mkdir -p "$F/pkgsrc"
+tar -xf "$P" -C "$F/pkgsrc"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run uuid apply "$D" && bad "uuid: accepted a label-only package"
+echo 1 > "$D/root-partuuid"
+run uuid apply "$D" && bad "uuid: accepted an unhashed marker"
+(cd "$D" && sha256sum root-partuuid >> sha256sums)
+sed -i "s/$B/$A/" "$E"
+run uuid apply "$D" && bad "uuid: accepted slot a's UUID for b"
+sed -i "/^LABEL b/,\$ s/$A/$B root=PARTLABEL=banana-root-b/" "$E"
+run uuid apply "$D" && bad "uuid: accepted two roots"
+[ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] && [ "$(dflt uuid)" = a ] || bad "uuid: refused apply wrote the slot"
+sed -i 's/ root=PARTLABEL=banana-root-b//' "$E"
+run uuid apply "$D" && [ "$(dflt uuid)" = b ] || bad "uuid: apply to b"
+echo b > "$F/run/slot"
+run uuid switch a && [ "$(dflt uuid)" = a ] || bad "uuid: switch back to a"
+
 # 5. a package whose sha256sums lists no kernel (a sums file cut short): refused before anything on the card changes,
 # so Previous version (slot b's kernel) and slot b's root are as they were; and one without the root's line the same
 for miss in Image rootfs.squashfs; do
@@ -114,6 +140,22 @@ for miss in Image rootfs.squashfs; do
     [ "$(sha256sum < "$OUT/$c/dev/mmcblk0p3")" = "$before" ] || bad "$c: slot b's root was written though the package was refused"
     [ -e "$OUT/$c/data/banana/updates/.unpack" ] && bad "$c: the unpacked package was left on the card"
 done
+
+# 5a. a sums file whose last line has no newline: that file is checked too, before anything on the card is written
+card eof; P=$(pkg eof 0.5.3 x)
+D=$F/pkgsrc; mkdir -p "$D"; tar -xf "$P" -C "$D"
+U=banana-rgds-plus-0.5.3.update
+(cd "$D/$U" && sha256sum boot-confirm ./*.dtb rootfs.squashfs Image | sed 's# \./# #' > sha256sums &&
+    truncate -s -1 sha256sums) || exit 1
+echo damaged > "$D/$U/Image"
+tar -cf "$P" -C "$D" "$U"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run eof apply "$P" && bad "eof: installed a kernel that doesn't match the last line of sha256sums"
+grep -q '^failed: Image is damaged' "$F/run/update-status" || bad "eof: status is $(cat "$F/run/update-status")"
+[ "$(dflt eof)" = a ] && [ ! -e "$F/boot/trial" ] && [ "$(cat "$F/boot/b/Image")" = kernel-b-old ] &&
+    [ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] || bad "eof: the card was changed before the check"
+echo kernel-0.5.3 > "$D/$U/Image"
+run eof apply "$D/$U" && [ "$(dflt eof)" = b ] || bad "eof: refused a good package whose sums end without a newline"
 
 # 5b. a package with no device tree at all: refused before anything on the card is written
 card nodtb; P=$(pkg nodtb 0.5.3 x)

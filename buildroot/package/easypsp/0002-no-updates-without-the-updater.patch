@@ -1,0 +1,20 @@
+From: BananaOS
+Subject: [PATCH] settings: no update rows without the updater
+
+The image updates EasyPSP; without the updater the rows could only be greyed out, and the heading named an old version.
+---
+--- a/source/UI/Settings/SystemPage.cpp
++++ b/source/UI/Settings/SystemPage.cpp
+@@ -257,8 +257,11 @@
+ 	}).Image(ImageID("I_XMB"));
+ 
+ 	if (std::getenv("EASYPSP_DRM")) {
+-		page->Header("EasyPSP 0.0.4");
++		page->Header("EasyPSP");
+ 		page->Custom("EasyPSP controls", [](ViewGroup *parent) { return easypsp_controls_help::Add(parent); });
++	}
++	// BananaOS: part of the system image, updated with it: no updater of its own to offer
++	if (std::getenv("EASYPSP_DRM") && easypsp_update::tool() != nullptr) {
+ 		page->Custom("Updates", [](ViewGroup *systemSettings) -> View * {
+ 			auto *status = systemSettings->Add(new ChoiceWithCallbackValueDisplay("Updates", []() { return easypsp_update::status(); }));
+ 			status->OnClick.Add([](UI::EventParams &) {

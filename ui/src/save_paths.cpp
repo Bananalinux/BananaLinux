@@ -250,7 +250,7 @@ namespace bsync
 
 	bool romMatches(const std::string& romsRel, const std::vector<RomFile>& files, const Conf& c)
 	{
-		if (extOf(romsRel) != "m3u") return fileMatches(romsRel, files, c);
+		if (!playlistName(romsRel)) return fileMatches(romsRel, files, c);	// (.m3u, .m3u8, .m3p: the same playlist text)
 		// a disc set: every disc the .m3u lists is one of the ROM's files
 		std::ifstream f(romPath(romsRel));
 		int discs = 0;

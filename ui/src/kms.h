@@ -76,9 +76,7 @@ namespace banana
 		long stormCheck();
 		// the interrupts so far, for a cheap look every few seconds (-1: unknown)
 		static long long vopIrqCount();
-		// the screen colours (colors.h): the one table (GAMMA_LUT) on c.tableScreen()'s CRTC and none on the other; a
-		// second screen corrected is corrected in present() instead. Neutral values: none on either. Kept, so a lease
-		// takes the table to the game's screen. "" when it took, else what the kernel said
+		// Set CRTC curves for each corrected panel. Older kernels need the software fallback on the other panel.
 		std::string setColors(const ScreenColors& c);
 
 	private:
@@ -94,6 +92,7 @@ namespace banana
 		int softScreen = -1;
 		ColorTable softTable;
 		std::string applyColors(int prefer);
+		std::string setTable(int target);
 		int lightWaiting = 0;	// lightBoth's flips still to come (a member: an event late past its wait lands here)
 		Panel p[2];
 		bool makeBuf(Buf& b, int w, int h);

@@ -22,6 +22,8 @@ if [ "$2" = rgdds ]; then
     sed -i 's/^ttyS2::respawn:.*/ttyMSM0::respawn:\/sbin\/getty -L ttyMSM0 115200 vt100/' "$T/etc/inittab"
     sed -i 's/^ *core\.gba *= *.*/core.gba = mgba/' "$T/etc/banana/settings.conf"
 fi
+# when it was built: the clock never starts earlier (rcS: a clock chip that lost its time)
+printf '%s\n' "${SOURCE_DATE_EPOCH:-$(date -u +%s)}" > "$T/etc/banana/built"
 # which build this is, for a build that names itself (tools/fullsend/build-fw.sh refuses to build a worktree that
 # cannot record it, rather than shipping an image whose origin nobody can tell)
 if [ -n "${BANANA_BUILD_ID:-}" ]; then

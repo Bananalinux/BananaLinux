@@ -50,8 +50,8 @@ nothing is downloaded). `ui/tests/ota.sh` runs all of it against a stand-in serv
 
 1. The boot ROM loads U-Boot from sector 64. U-Boot is built with no boot delay, no environment and only the SD card
    as a target (ROCKNIX's Quartz64-based configuration for these handhelds, `board/rgds/uboot-*`).
-2. U-Boot reads `extlinux.conf` and starts the `DEFAULT` slot's kernel with `root=PARTLABEL=banana-root-a` (or
-   `-b`) `rootfstype=squashfs ro rootwait quiet`. There is no initramfs: the kernel mounts the root itself.
+2. U-Boot reads `extlinux.conf` and starts the `DEFAULT` slot's kernel with `root=PARTUUID=<slot GPT UUID>` and
+   `rootfstype=squashfs ro rootwait quiet`. Older cards still use `root=PARTLABEL=banana-root-a` (or `-b`). There is no initramfs: the kernel mounts the root itself.
 3. Everything the menu needs is built into the kernel: the two DSI panels (the generic DSI panel driver), the
    buttons (ROCKNIX's ADC joypad driver), the touchscreens, the RK817 codec and the speaker amplifiers, the battery.
    Wi-Fi and Panfrost are modules, loaded by rcS after the menu is up (there is no udev; bananad loads the
@@ -704,8 +704,9 @@ above against a made-up `/sys` in its own namespaces (a FIFO for `/sys/power/sta
 Two idle minutes in the menu dim both panels to 30% (`dim_minutes`, `dim_percent`); the first press brings them
 back, and a game is never dimmed. bananad itself sleeps in `poll()` until something is due (the battery look once a
 minute, the dim or sleep deadline, a pending save), so an idle handheld wakes it about once a minute. Hold power
-2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at 3% and discharging shuts
-down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
+2 s to shut down; volume keys change the mixer, F + volume the backlights; a battery at
+`battery_shutdown_percent` or under (0 as shipped, the gauge's own empty) and discharging, or falling with a
+charger plugged in, shuts down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
 (the settings screen writes it and sends SIGHUP).
 
 ## What it costs
@@ -806,3 +807,10 @@ merges them in listed order and the OTG fragment overrides `# CONFIG_USB_GADGET 
 the generic DSI panel
 and joypad drivers (built in via `external.mk`), the input-polldev patch the joypad driver needs, its U-Boot
 patches, and the RK3568 BL31 it boots with. A newer ROCKNIX is one command and a diff.
+
+The OTG port (`usb_host0_xhci` on `usb2phy0_otg`; the DC port only charges) is dual-role: the PHY's ID pin makes it a
+host while a host cable or adapter is in, and an idle device otherwise, so its xHCI is not there to fail a suspend.
+Its 5 V is the RK817's `OTG_SWITCH`, on only as a host (`vbus-supply`, `linux-patches/5-mainline-rockchip-012`) and
+off in sleep. While it is on the RK817 can't charge from the DC port, and `013` keeps the 5 V from counting as a
+charger. Neither tree describes the connector's CC pins, so which adapters pull the ID pin low is for a handheld to
+say.

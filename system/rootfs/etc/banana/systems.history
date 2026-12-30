@@ -1,13 +1,17 @@
 # The values earlier BananaOS systems.conf files shipped and this one doesn't (tools/systems-history.sh, from git):
 # systems-merge takes such a value on the card for the old default it is, so this image's value is used.
 # id<TAB>key<TAB>value
+3ds	aliases	3ds, nintendo 3ds, pocket native
+3ds	ext	sh
 arcade	perf	balanced
 cps1	perf	balanced
 cps2	perf	balanced
+dreamcast	ext	chd cdi gdi cue m3u
 gameandwatch	ext	zip
 gb	ext	gb zip
 gba	ext	gba zip
 gbc	ext	gbc gb zip
+megacd	ext	chd cue m3u
 megadrive	ext	md gen bin smd zip
 n64	ext	n64 z64 v64 zip
 nds	ext	nds dsi cia zip
@@ -16,11 +20,19 @@ nds	run	/usr/libexec/banana/run-drastic %ROM%
 neogeo	perf	balanced
 nes	ext	nes zip
 nes	run	/usr/libexec/banana/run-retroarch fceumm %ROM%
+pcenginecd	ext	chd cue ccd m3u
+pokedaisy	ext	app
+pokedaisy	folder	/usr/share/banana/apps/pokedaisy
+pokedaisy	maker	PokeDaisy
+pokedaisy	name	PokeDaisy
+pokedaisy	perf	balanced
+pokedaisy	run	/usr/libexec/banana/run-pokedaisy %ROM%
 ports	always	yes
 ports	maker	PC
 ports	run	/bin/sh %ROM%
 psp	run	/usr/libexec/banana/run-psp %ROM%
 psx	ext	chd cue bin iso img mdf pbp m3u
+psx	ext	chd cue pbp m3u
 psx	perf	balanced
 psx	run	/usr/libexec/banana/run-retroarch pcsx_rearmed %ROM%
 randomizer	perf	balanced

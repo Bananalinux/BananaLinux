@@ -917,7 +917,7 @@ struct EventNotice
 		return came;
 	}
 };
-// The home-server game sync has its own end-of-game notice.
+// The home server sync after a game (gamesync::syncAfterGame, in the background): what it did, said in the banner at
 // the top as Files' and Bshare's news are, so leaving a game says whether its save reached the server. banana-sync
 // writes its lines to a file of this game end's own, <run>/gameend-<ms>.status ("running ..." then "done <games>
 // <removed> <up> <down> <conflicts> <errors>|<first error or note>"), so an earlier game's sync still going, which
@@ -1052,7 +1052,8 @@ static bool launchPath(Host& lib, const std::string& want)
 	for (int s = 0; s < lib.shelfCount(); s++)
 		for (int i = 0; i < (int)lib.shelf(s).games.size(); i++)
 			if (lib.shelf(s).games[i].path == want && !lib.shelf(s).favorites) { lib.openLibrary(lib.reveal(s)); lib.launch(i); return true; }	// (a system inside a group's tile: the group's row)
-	return false;
+	// (a system Shown systems keeps off the row: Open RetroArch with RetroArch hidden)
+	return lib.launchOffRow(want);
 }
 
 // a game's title in the library by its path (its file's name, without the extension, when it isn't there)
@@ -1481,7 +1482,12 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 		// sleep <ms>: as wait, but the time really passes (a helper process working meanwhile: the update download)
 		else if (op == "sleep") { double ms = 0; cs >> ms; usleep((useconds_t)(ms * 1000)); now += ms; settings.update(now); }
 		else if (op == "levels") logf("levels: %s", settings.levelsLine().c_str());	// the Volume and brightness rows' steps
-		else if (op == "upstate") { settings.update(now); logf("upstate: %s", settings.updateState().c_str()); }
+		else if (op == "upstate")
+		{
+			settings.update(now);
+			logf("upstate: %s", settings.updateState().c_str());
+			if (settings.takeUpdateResult() == Settings::REBOOT) logf("update: restart requested");
+		}
 		// type <text>: typed on the open keyboard at once (the rest of the command, spaces too; never logged)
 		else if (op == "type") { std::string t; std::getline(cs >> std::ws, t); settings.typeText(t); }
 		else if (op == "resumeboot") { ResumeLater later; resumeAfterPoweroff(lib, o.data, (testRun + "/resume-once").c_str(), &later, now); }	// as at boot after Power off after sleeping
@@ -2246,6 +2252,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				unlink((testRun + "/resume-once").c_str());	// (its launcher's to remove)
 				gamePlays();
 			}
+			if (lib.dropOffRow()) logf("launch: the off-row shelf gone");	// (launchOffRow's: this start's only)
 		}
 		else if (gate.active())
 		{
@@ -2717,6 +2724,7 @@ struct BottomIdle
 	bool owned = false;			// banana-ui is managing the bottom (the marker is written, the timer armed)
 	bool dimmed = false;
 	double last = 0;
+	WakeTouch wake;				// the touch that brought it back: not the page's
 
 	static int readInt(const std::string& p)
 	{
@@ -2763,10 +2771,14 @@ struct BottomIdle
 		return level;
 	}
 	// a touch on the panel, an achievement shown on it: the timer restarts, and a dimmed bottom comes back at once
-	void activity(double now)
+	// (true: it was dimmed)
+	bool activity(double now)
 	{
 		last = now;
-		if (dimmed) { write(want()); dimmed = false; }
+		if (!dimmed) return false;
+		write(want());
+		dimmed = false;
+		return true;
 	}
 	// bananad changed the brightness (F + volume writes every backlight): adopt the level it just set, so the next
 	// restore cannot put an older one back
@@ -3198,12 +3210,11 @@ int main(int argc, char** argv)
 		if (access("/run/banana/recording", F_OK) == 0)
 			be.fill(std::round(be.width(0) - be.originX(0) - 16 * scale), std::round(6 * scale), std::round(6 * scale), std::round(6 * scale), rnds::Color::hex(0xff3b30));
 		if (!settingsView.isOpen()) drawTimeLeft(lib, *ui, settingsView);	// (under the notices)
-		if (drawNotice(t)) {}
+		// one thing at the top at a time: the wait before a game, else a notice, else the sync after a game, else the
+		// rest. As separate statements a notice was drawn twice, and the level, a popup or the toast over it
 		std::string gl1, gl2;
 		if (gate.text(gl1, gl2)) settingsView.popup(gl1, gl2);
-		else if (low.showing(t)) settingsView.notice(low.title, low.body, low.percent);
-		else if (bsNotice.showing(t)) settingsView.banner(bsNotice.title, bsNotice.body, bsNotice.sign, bsNotice.accent);
-		else if (fetchNotice.showing(t)) settingsView.banner(fetchNotice.title, fetchNotice.body, fetchNotice.sign, fetchNotice.accent);
+		else if (drawNotice(t)) {}
 		else if (gameEnd.showing(t)) settingsView.banner(gameEnd.title, gameEnd.body, gameEnd.sign, gameEnd.accent);
 		else if (osdUntil > t) settingsView.level(osdLabel, osdPercent);
 		else if (int k = looking())
@@ -3334,8 +3345,8 @@ int main(int argc, char** argv)
 		if (ev.type == InputEvent::PRESS || ev.type == InputEvent::TOUCH_DOWN)
 		{
 			double t = nowMs();
-			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t);	// (all hidden, whichever showed)
-			if (lowWas || bsWas || fetchWas || eventWas) dirty = true;
+			bool lowWas = low.hide(t), bsWas = bsNotice.hide(t), fetchWas = fetchNotice.hide(t), eventWas = events.hide(t), endWas = gameEnd.hide(t);	// (all hidden, whichever showed)
+			if (lowWas || bsWas || fetchWas || eventWas || endWas) dirty = true;
 		}
 		// the sync before a game: the menu is waiting, not listening. B plays now, a press ends a notice, and a question
 		// takes A, X and B
@@ -3704,6 +3715,8 @@ int main(int argc, char** argv)
 				want = true;
 				logf("panel tap %s %.0f %.0f", w.c_str(), tx, ty);
 			}
+			// a pad came or went (its dead fd would wake the poll below at once, a core busy for the rest of the game)
+			if (input.rescanDue()) input.open(o.touch, disp.width(), disp.height());
 			pollfd fds[40];
 			int in[32], ni = input.fds(in, 32), nf = 0;
 			int outAt = -1, pidAt = -1;
@@ -3745,6 +3758,7 @@ int main(int argc, char** argv)
 						if (ev.screen != panelScreen) return;	// touch only on the panel
 						if (ev.type == InputEvent::TOUCH_MOVE)	// (the GBA companion's pages scroll by drag)
 						{
+							if (bottomIdle.wake.take(ev.type, false)) return;
 							std::lock_guard<std::mutex> l(worker.uiLock);
 							settingsView.gameTouchMove(ev.x, ev.y);
 							want = true;
@@ -3754,7 +3768,7 @@ int main(int argc, char** argv)
 						// a touch on the panel brings a dimmed bottom back (BottomIdle); the game's buttons don't: the
 						// panel dims beside a game being played (a QA tester: "goes back with button input, which
 						// defeats the point")
-						bottomIdle.activity(nowMs());
+						if (bottomIdle.wake.take(ev.type, bottomIdle.activity(nowMs()))) return;
 						Settings::GameAction a;
 						{
 							std::lock_guard<std::mutex> l(worker.uiLock);
@@ -3782,6 +3796,7 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			bsNotice.showPlaytime("up", 0, nowMs());
+			lib.dropOffRow();	// (launchOffRow's shelf: this start's only)
 			ui->setLibrary(lib.currentShelf(), game);	// (back from the ready screen's "Starting...": no game comes)
 			sound.play("notify");
 			dirty = true;
@@ -4308,8 +4323,10 @@ int main(int argc, char** argv)
 			std::ifstream(PROGRESS) >> achA >> achB;
 			recordPlay(lib, o.data, game, secs, achA, achB);	// (a start that failed straight away isn't a play)
 		}
+		// (launchOffRow's shelf: this start's only; the menu as it was, where the Settings were opened)
+		const bool offRow = lib.dropOffRow();
 		ui->dataChanged();
-		backFromGame(lib, *ui, game);
+		if (!offRow) backFromGame(lib, *ui, game);
 		if (disp.isOpen()) irisFromGame(disp, be, *ui);
 		if (!forceStorm && stormIrqs >= 0 && disp.isOpen())
 		{
@@ -4431,13 +4448,15 @@ int main(int argc, char** argv)
 		{
 			// the display controller's interrupt storm, looked at every 10 s without waiting: over 20000 a second on
 			// average since the last look, the full check (it measures again and switches the panels off and on)
-			static double stormAt = 0;
+			// (a game in between makes the time since then longer)
+			static double stormAt = 0, stormFrom = 0;
 			static long long stormIrqs = -1;
 			if (now >= stormAt)
 			{
 				long long c = Display::vopIrqCount();
-				if (stormIrqs >= 0 && c >= 0 && stormAt > 0 && (c - stormIrqs) / 10 > 20000) disp.stormCheck();
+				if (stormIrqs >= 0 && c >= 0 && stormAt > 0 && (c - stormIrqs) * 1000 / (now - stormFrom) > 20000) disp.stormCheck();
 				stormIrqs = Display::vopIrqCount();
+				stormFrom = now;
 				stormAt = now + 10000;
 			}
 		}
@@ -4445,6 +4464,7 @@ int main(int argc, char** argv)
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			if (settingsView.update(now)) dirty = true;	// a Wi-Fi scan came back, a network joined
+			if (auto result = settingsView.takeUpdateResult(); result != Settings::NONE) applySettings(result);
 			if (settingsView.takeLibraryChanged()) roms.due = now;	// box art fetched: the library again, at home
 		}
 		else if (settingsView.syncWaitsForWifi() || settingsView.watchesSync())
@@ -4519,7 +4539,7 @@ int main(int argc, char** argv)
 		{
 			g = gateGame;
 			gateGame = -1;
-			if (gate.backed()) { dirty = true; continue; }
+			if (gate.backed()) { lib.dropOffRow(); dirty = true; continue; }
 			runGame(g);
 			continue;
 		}
@@ -4590,7 +4610,6 @@ int main(int argc, char** argv)
 		}
 		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; sound.play("notify"); }
 		if (events.check(now)) { logf("notice: %s", events.title.c_str()); recordEvent("notice", "%s", events.title.c_str()); dirty = true; sound.play("notify"); }
-		if (bsNotice.check(now)) { logf("notice: %s", bsNotice.title.c_str()); dirty = true; }
 		if (gameEnd.check(now)) { logf("notice: %s: %s", gameEnd.title.c_str(), gameEnd.body.c_str()); dirty = true; }
 		if (fetchDone)
 		{

@@ -67,6 +67,10 @@ It starts directly in the menu, releases display, input and audio resources when
 </table>
 <p align="center"><sub>Thank you all! Made a video about BananaOS? Tell us on <a href="https://discord.gg/3wf73cK2Qq">Discord</a>.</sub></p>
 
+## 0.8.3 EA (unreleased)
+
+Banana Store keeps the last known catalog, versions and available updates through temporary network failures and GitHub rate limits. If the Store has never been able to check a release, it shows **Unknown** instead of **Soon**. Press **START** to refresh once the connection returns. Downloads still need a working connection.
+
 <a id="new-in-0-6-0"></a>
 <img src="docs/img/readme/h-new.png" width="100%" alt="">
 
@@ -77,7 +81,7 @@ The full list: the [0.6.0 release notes](https://github.com/Bananalinux/BananaLi
 **0.6.0.1** (over Wi-Fi): Update keeps finding new versions when BananaOS's GitHub home moves to the Bananalinux organization. Install it before the move; 0.6.0 and older stop finding updates there.
 
 - **No more silent speakers on the RG DS Plus:** the amplifiers start when the sound does, so a game started after the menu sat idle has sound on both speakers (#272 by VektorKnight).
-- **Nintendo 3DS:** a shelf for games rebuilt with [Pocket Native](https://github.com/whovian64/pocket-native)'s PC kit from your own dumps (copy the kit's "Pocket Native" folder into `roms/3ds`), on both handhelds.
+- **Nintendo 3DS:** put `.3ds`, `.cci`, `.cxi`, `.3dsx` or `.zcci` games in `roms/3ds` and install Peel 3DS from the Store. The same shelf runs [Pocket Native](https://github.com/whovian64/pocket-native) `.sh` launchers from the kit's "Pocket Native" folder. Open `.cia` installers in Peel itself.
 - **Commodore 64 at full speed** on the RG DS Plus, the panel at the C64's 50 Hz in BananaFront, and the on-screen keyboard types into C64 and ZX Spectrum games there.
 - **Box art per screen:** pick the top and bottom screens' covers (libretro, TwilightBoxart or IGDB) for all games, a system or one game.
 - **New in the Store:** Pixelado Party (Pixelado Dev), Banana Kana (Parzival3971), EasyCast and EasyPSP (artmanul7), PokeDaisy and Pocket Native.
@@ -308,11 +312,11 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | ZX Spectrum | Fuse |
 | PlayStation | PCSX ReARMed, SwanStation or Beetle PSX |
 | N64 | Mupen64Plus-Next or ParaLLEl N64 |
-| PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus, downloaded at the first game; PPSSPP on the RG DS |
-| Dreamcast (RG DS Plus) | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7, downloaded at the first game |
+| PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus; PPSSPP on the RG DS |
+| Dreamcast | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7 (not yet tried on the RG DS) |
 | Amstrad CPC | Caprice32 |
 | DOS | DOSBox Pure |
-| Nintendo 3DS (RG DS Plus) | [Pocket Native](https://github.com/whovian64/pocket-native): games rebuilt on a PC with its kit from your own dumps, copied as its "Pocket Native" folder into roms/3ds |
+| Nintendo 3DS | Peel 3DS (Store) for ROM files, [Pocket Native](https://github.com/whovian64/pocket-native) for games rebuilt with its PC kit. Keep the kit's folder intact in `roms/3ds`. |
 | Master System, Game Gear, SG-1000 | PicoDrive, Genesis Plus GX or Gearsystem |
 | Mega CD, 32X | PicoDrive (Mega CD also Genesis Plus GX) |
 | Famicom Disk System | FCEUmm, Nestopia UE or Mesen |
@@ -501,7 +505,7 @@ Thanks to:
 - casualducko: the zero-copy panel patch for LÖVE apps on both panels (eReaderDS).
 - swouapiy: the shutdown animation (the boot animation backwards).
 - The Pokémon companion is inspired by [PokeDaisy](https://github.com/lidor30/pokedaisy) by Lidor Itzhari (lidor30), the companion app for Android handhelds with two screens. BananaOS's is its own code, written from the games' documented data.
-- 3DS games on the RG DS Plus run in [Pocket Native](https://github.com/whovian64/pocket-native) by whovian64, a fork of fearkov's [Zakuro](https://github.com/fearkov/zakuro) (MIT); BananaOS also comes with [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by the PokeDaisy team (pokedaisy.com, GPL-3.0).
+- 3DS games on the RG DS Plus run in [Pocket Native](https://github.com/whovian64/pocket-native) by whovian64, a fork of fearkov's [Zakuro](https://github.com/fearkov/zakuro) (MIT); the Store has [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by the PokeDaisy team (pokedaisy.com, GPL-3.0).
 - The menu is ROCKNIXDS Pixel, from [ROCKNIXDS](https://github.com/Bananalinux/ROCKNIXDS), where BananaOS started. Banana's mark is the bunch of BananaUI, redrawn as pixel art.
 - The RG DS's kernel support, device trees and drivers come from [ROCKNIX](https://rocknix.org). DS emulation is DraStic by Exophase (through [SuperDrastic](https://github.com/Bananalinux/SuperDrastic)) and [melonDS](https://melonds.kuribo64.net/)'s core (BananaDS).
 - [Retro Game Corps](https://www.youtube.com/@RetroGameCorps), [forthenext](https://www.youtube.com/@forthenext) and [Trenton Faykus](https://www.youtube.com/@trentonfaykus) for showing BananaOS to a lot of people, and GammaOS for all the inspiration.

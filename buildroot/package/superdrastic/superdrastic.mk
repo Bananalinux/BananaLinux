@@ -34,22 +34,21 @@ SUPERDRASTIC_RC = src/third_party/rcheevos
 SUPERDRASTIC_CFLAGS = $(filter-out -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64,$(TARGET_CFLAGS)) -DNDEBUG
 define SUPERDRASTIC_BUILD_CMDS
 	cd $(@D) && $(HOST_DIR)/bin/python3 src/rast/kerngen.py src/rast/rast_kern.S
-	cd $(@D) && \
-		rm -rf obj && mkdir -p obj && \
-		DS_VER="$$(cat VERSION)-banana" && \
-		SRCS="src/dsflip.c src/shader.c src/audio.c src/ra.c src/ui.c src/volume.c src/cpugov.c src/resume.c src/menu.c src/lang.c src/lid.c \
-			$(SUPERDRASTIC_RC)/src/rc_client.c $(SUPERDRASTIC_RC)/src/rc_compat.c $(SUPERDRASTIC_RC)/src/rc_util.c \
-			$(SUPERDRASTIC_RC)/src/rc_version.c $(SUPERDRASTIC_RC)/src/rcheevos/*.c $(SUPERDRASTIC_RC)/src/rapi/*.c \
-			$(SUPERDRASTIC_RC)/src/rhash/*.c \
-			src/rast/rast.c src/rast/b0.c src/rast/fused.c src/rast/fused_neon.c src/rast/fused_asm.c src/rast/defer.c \
-			src/rast/hr.c src/rast/comp.c src/rast/rast_kern.S src/rast/spec/*.c" && \
-		printf '%s\n' $$SRCS | xargs -P $(PARALLEL_JOBS) -I{} sh -c ' \
-			out="obj/$$(printf "%s" "$$1" | tr / _).o"; \
-			exec $(TARGET_CC) $(SUPERDRASTIC_CFLAGS) -O2 -fPIC -Wall -Wno-unused-function \
-				-DDSFLIP_VERSION="\"'"$$DS_VER"'\"" -DRC_DISABLE_LUA -DRC_CLIENT_SUPPORTS_HASH \
-				-I$(STAGING_DIR)/usr/include/libdrm -I$(SUPERDRASTIC_RC)/include -I$(SUPERDRASTIC_RC)/src -Isrc/third_party/stb \
-				-c "$$1" -o "$$out"' _ {} && \
-		$(TARGET_CC) $(SUPERDRASTIC_CFLAGS) -O2 -shared -fPIC -o libsuperdrastic.so obj/*.o $(TARGET_LDFLAGS) -ldrm -lpthread -lm
+	# Expand the globs once. Link in the original source order, not the order the workers finish or an obj/*.o glob.
+	cd $(@D) && version="$$(cat VERSION)-banana" && set -- \
+		src/dsflip.c src/shader.c src/audio.c src/ra.c src/ui.c src/volume.c src/cpugov.c src/resume.c src/menu.c src/lang.c src/lid.c \
+		$(SUPERDRASTIC_RC)/src/rc_client.c $(SUPERDRASTIC_RC)/src/rc_compat.c $(SUPERDRASTIC_RC)/src/rc_util.c \
+		$(SUPERDRASTIC_RC)/src/rc_version.c $(SUPERDRASTIC_RC)/src/rcheevos/*.c $(SUPERDRASTIC_RC)/src/rapi/*.c \
+		$(SUPERDRASTIC_RC)/src/rhash/*.c \
+		src/rast/rast.c src/rast/b0.c src/rast/fused.c src/rast/fused_neon.c src/rast/fused_asm.c src/rast/defer.c \
+		src/rast/hr.c src/rast/comp.c src/rast/rast_kern.S src/rast/spec/*.c && \
+		printf '%s\n' "$$@" | xargs -P $(PARALLEL_JOBS) -I{} \
+			$(TARGET_CC) $(SUPERDRASTIC_CFLAGS) -O2 -fPIC -Wall -Wno-unused-function \
+			-DDSFLIP_VERSION="\"$$version\"" -DRC_DISABLE_LUA -DRC_CLIENT_SUPPORTS_HASH \
+			-I$(STAGING_DIR)/usr/include/libdrm -I$(SUPERDRASTIC_RC)/include -I$(SUPERDRASTIC_RC)/src -Isrc/third_party/stb \
+			-c {} -o {}.o && \
+		$(TARGET_CC) $(SUPERDRASTIC_CFLAGS) -O2 -shared -fPIC -o libsuperdrastic.so \
+			$$(printf '%s.o\n' "$$@") $(TARGET_LDFLAGS) -ldrm -lpthread -lm
 endef
 
 define SUPERDRASTIC_INSTALL_TARGET_CMDS

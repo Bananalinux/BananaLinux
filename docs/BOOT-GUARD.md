@@ -33,7 +33,7 @@ The rollback uses only what is already on the card: the previous slot's kernel, 
 `extlinux` label, and the previous slot keeps its own root. The running slot's kernel and root are never written.
 `extlinux.conf` is written to a new file, checked for `DEFAULT`, the previous slot's `LABEL`, its
 `LINUX /<slot>/Image`, its `FDT` (or `FDTDIR`) pointing at something on the card, and its `APPEND ...
-root=PARTLABEL=banana-root-<slot>` (a label whose root is another slot's is refused), synced, and renamed over the
+root=PARTUUID=<slot GPT UUID>` or the legacy `root=PARTLABEL=banana-root-<slot>` (another slot's root is refused), synced, and renamed over the
 old one; a rename that cannot happen leaves the old file and a `rollback-failed` note. The trial file is written
 the same way. This is what keeps an interrupted write from making the card unbootable.
 

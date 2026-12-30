@@ -104,11 +104,15 @@ jobs:
         run: sudo system/bananad/tests/sleep-test.sh
       - name: Stick calibration (the runtime axis maths, host C99)
         run: cc -std=c99 -Wall -Wextra -Werror -O2 buildroot/board/rgds/kernel/stick-cal-test.c -o /tmp/stick-cal-test && /tmp/stick-cal-test
+      - name: Bottom screen colour table (DMA packing, host C99)
+        run: cc -std=c99 -Wall -Wextra -Werror -O2 buildroot/board/rgds/kernel/rgds-cubic-test.c -o /tmp/rgds-cubic-test && /tmp/rgds-cubic-test
       - name: DS launchers (run-drastic's drastic.cfg changes, nds-saves, against a made-up card)
         # (as root: run-port's mounts for a port on the second card, in a namespace of their own)
         run: sudo sh system/tests/launchers-test.sh
       - name: Crash records (ramoops in both device trees, boot-log's copy of pstore against made-up files)
         run: sh system/tests/pstore-test.sh
+      - name: OTG port's role and 5V
+        run: sh system/tests/otg-test.sh
       - name: Build stamp (post-build.sh records the build id a build names itself, against a made-up target)
         run: sh system/tests/post-build-test.sh
       - name: RG DDS shelf (what its post-build.sh makes of the shared systems.conf)

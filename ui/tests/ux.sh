@@ -187,6 +187,34 @@ for f in "roms/gba/Biosphere.gba" "roms/gba/Wait... What.gba"; do
     [ -e "$UXFX/$f" ] && { echo "FAIL $size: no Delete for $f"; fail=1; rm -f "$UXFX/$f"; }
 done
 [ -e "$UXFX/roms/gba/Orchard Tactics.gba" ] && [ -e "$UXFX/roms/gba/Tiny Fruit Advance.gba" ] || { echo "FAIL $size: Delete game (names) took another game"; fail=1; }
+# A RomM set: retry after the first track was already removed. A shared cue, a
+# same-stem unrelated file and files outside the owned directory must survive.
+ps="$UXFX/roms/psx"
+setdir="$ps/.discs/Alpha"
+mkdir -p "$setdir" "$ps/nested" "$UXFX/run"
+printf '%s\n' '.discs/Alpha/one.cue' '.discs/Alpha/two.chd' '.discs/Alpha/shared.cue' 'Other.chd' '.discs/Alpha/link/test.chd' > "$ps/Alpha.m3p"
+printf 'FILE "missing.bin" BINARY\nFILE "track 2.bin" BINARY\n' > "$setdir/one.cue"
+printf 'FILE "shared.bin" BINARY\n' > "$setdir/shared.cue"
+for f in 'track 2.bin' one.img two.chd shared.bin; do echo data > "$setdir/$f"; done
+echo ../.discs/Alpha/shared.cue > "$ps/nested/Zulu.m3u"
+echo data > "$ps/Other.chd"; echo data > "$ps/nested/test.chd"; ln -s "$ps/nested" "$setdir/link"
+echo '<gameList><game><path>./Alpha.m3p</path></game><game><path>./Other.chd</path></game></gameList>' > "$ps/gamelist.xml"
+printf 'psx/.discs/Alpha/one.cue\ngba/Other.gba\n' > "$UXFX/data/homesync-get.txt"
+ux_run delete-set "lib psx 0; press x; press up; press a; press a; wait 300" BANANA_RUN="$UXFX/run"
+for f in Alpha.m3p .discs/Alpha/one.cue '.discs/Alpha/track 2.bin' .discs/Alpha/two.chd; do
+    [ ! -e "$ps/$f" ] || { echo "FAIL $size: Delete set left $f"; fail=1; }
+done
+for f in Other.chd nested/test.chd .discs/Alpha/shared.cue .discs/Alpha/shared.bin .discs/Alpha/one.img; do
+    [ -e "$ps/$f" ] || { echo "FAIL $size: Delete set took $f"; fail=1; }
+done
+if grep -q Alpha "$ps/gamelist.xml" "$UXFX/data/homesync-get.txt" || ! grep -q Other.chd "$ps/gamelist.xml" || ! grep -q Other.gba "$UXFX/data/homesync-get.txt"; then
+    echo "FAIL $size: Delete set metadata or queue"; fail=1
+fi
+mkdir -p "$ps/.discs/Again"; echo data > "$ps/.discs/Again/disc.chd"; echo .discs/Again/disc.chd > "$ps/Again.m3u"
+echo unrelated > "$ps/Again.notes"
+ux_run delete-whole "lib psx 0; press x; press up; press right; press a; press a; wait 300" BANANA_RUN="$UXFX/run"
+[ -f "$ps/Again.notes" ] || { echo "FAIL $size: Delete with saves took an unrelated sibling"; fail=1; }
+[ ! -e "$ps/Again.m3u" ] && [ ! -d "$ps/.discs/Again" ] || { echo "FAIL $size: whole set left behind"; fail=1; }
 # Networks: a saved network with a password, and a nearer one of the same name with none. With both in reach the row is
 # the one with the password (A joins it with the saved password); with only the open one, A doesn't join it and the
 # saved password stays (it put an open network in its place, joined from then on wherever one of that name was)
@@ -723,4 +751,13 @@ sed "s#/usr/share/banana/apps/retroarch#$RAFX/ra#" "$HERE/../system/rootfs/etc/b
 ux_check ra-tile "homeid retroarch: app"
 ra_c=$(convert "$OUT/$size-ux-ra-tile-top.png" -crop "$(awk -v k=$ux_k 'BEGIN { printf "%dx%d+%d+%d", 20 * k, 20 * k, 70 * k, 165 * k }')" -format '%[fx:mean]' info: 2>/dev/null)
 ux_lt "${ra_c:-1}" 0.3 || { echo "FAIL $size: the RetroArch tile isn't RetroArch's dark icon (mean $ra_c)"; fail=1; }
+# Open RetroArch with RetroArch hidden in Shown systems: its entry still starts (a shelf of its own for that start,
+# off the row, gone after it), and the row is as it was
+RAD=$RAFX/data-hidden; rm -rf "$RAD"; cp -R "$UXFX/data" "$RAD"; echo "shelf.retroarch = hide" >> "$RAD/settings.conf"
+"$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --banana "$HERE/assets/banana" \
+    --systems "$RAFX/systems.conf" --roms "$UXFX/roms" --data "$RAD" --script "home nds; launchpath $RAFX/ra/RetroArch.app; wait 300; homeid retroarch" \
+    2> "$OUT/$size-ra-hidden.log" && { echo "FAIL $size: RetroArch hidden: homeid found it on the row"; fail=1; } || :    # (2: as it should)
+ux_check ra-hidden "launch 0: $RAFX/ra/RetroArch.app (system retroarch)"
+ux_check ra-hidden "launch: the off-row shelf gone"
+ux_check ra-hidden "homeid retroarch: not on the shelf"
 

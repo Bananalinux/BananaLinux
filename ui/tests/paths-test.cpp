@@ -149,6 +149,12 @@ int main(int argc, char** argv)
 	expect(romMatches("psx/Empty (USA).m3u", { d1 }, c), false, "an .m3u listing no disc");
 	put(ROMS + "/psx/Out (USA).m3u", "../../banana/romsync.json\n");
 	expect(romMatches("psx/Out (USA).m3u", { d1 }, c), false, "an .m3u naming a file outside the roms folder");
+	put(ROMS + "/psx/Disc Game (USA).m3u8", "#EXTM3U\n#EXTINF:-1,Disc 1\n.discs/Disc Game (USA)/Disc 1.chd\n#EXTINF:-1,Disc 2\n.discs/Disc Game (USA)/Disc 2.chd\n");
+	expect(romMatches("psx/Disc Game (USA).m3u8", { d1, d2 }, c), true, "a disc set whose .m3u8 lists the server's discs");
+	expect(romMatches("psx/Disc Game (USA).m3u8", { d1 }, c), false, "an .m3u8 with a disc the server hasn't");
+	put(ROMS + "/psx/Disc Game (USA).m3p", ".discs/Disc Game (USA)/Disc 1.chd\n.discs/Disc Game (USA)/Disc 2.chd\n");
+	expect(romMatches("psx/Disc Game (USA).m3p", { d1, d2 }, c), true, "a disc set whose .m3p lists the server's discs");
+	expect(romMatches("psx/Disc Game (USA).m3p", { d1 }, c), false, "an .m3p with a disc the server hasn't");
 
 	if (!fails) fprintf(stderr, "paths-test: all passed\n");
 	return fails ? 1 : 0;

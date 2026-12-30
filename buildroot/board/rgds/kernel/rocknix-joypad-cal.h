@@ -334,44 +334,27 @@ static inline void jp_cal_update(struct jp_cal_axis *cal, int delta,
 }
 
 /*
- * Re-centre when a program opens the device.
- *
- * With partial endpoint learning off -- the default, and the only mode a
- * healthy unit runs in -- the reading becomes the centre on every open, as
- * the driver did before this calibration existed.  A stick that was held
- * while the device was opened is then corrected by the next open, once it has
- * been let go, and the learned spans move with the centre.  That recovery is
- * the whole point of re-centring at open, so it must not depend on where the
- * reading falls.
- *
- * With partial learning on, a stick held at an end stop must not become the
- * centre from which short endpoints are then measured, so the reading is
- * adopted only inside a window.  That window is measured against @max, the
- * advertised report range, and not against the ADC's own range (0..2046 at
- * scale 2, where a healthy stick rests near 1023): it accepts
- * [max - max/3, max + max/3] = [1200, 2400].  A real rest point falls outside
- * it, and a stick held near the middle of the report range falls inside it --
- * the opposite of what the window is for.  It is kept as it was, because
- * reworking it needs evtest evidence from a unit that is actually short; that
- * is also why the default must not depend on it.
+ * RK3568 SARADC is ten bit. The advertised ABS limit is a tuned output
+ * range, not the centre of the unipolar input. Never adopt an end stop as
+ * rest on an emulator handoff. A rail IS a valid sample once centred.
  */
-static inline int jp_cal_recenter_on_open(struct jp_cal_axis *cal,
-					  int *center, int value, int max,
-					  int allow_partial)
+static inline int jp_rest_candidate(int value, int scale)
 {
-	long long diff = (long long)value - max;
+	int midpoint = 512 * scale;
 
-	if (!allow_partial) {
-		jp_cal_shift_center(cal, value - *center);
-		*center = value;
-		return 1;
-	}
+	return midpoint > 0 && value >= midpoint - midpoint / 3 &&
+	       value <= midpoint + midpoint / 3;
+}
 
-	if (max <= 0)
-		return 0;
-	if (diff < 0)
-		diff = -diff;
-	if (diff > max / 3)
+static inline int jp_sample_valid(int value, int scale, int initialized)
+{
+	return value >= 0 && (initialized || jp_rest_candidate(value, scale));
+}
+
+static inline int jp_cal_recenter_on_open(struct jp_cal_axis *cal,
+					  int *center, int value, int scale)
+{
+	if (!jp_rest_candidate(value, scale))
 		return 0;
 	jp_cal_shift_center(cal, value - *center);
 	*center = value;

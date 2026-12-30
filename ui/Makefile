@@ -7,6 +7,8 @@ ALSA ?= 1
 CXXFLAGS ?= -O2
 override CXXFLAGS += -std=c++17 -Wall -Wno-unused-function
 override LDLIBS += -lpthread
+# (not the first rule below, which is one object's)
+.DEFAULT_GOAL := banana-ui
 
 SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/tune.cpp src/buzz.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/settings_grid.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/homegrid.cpp src/cart3d.cpp src/theme.cpp src/pokemon.cpp src/pokemap.cpp src/gamecomp.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
 # (the DS Pokémon companion: the overlay BananaDS shows, its pages, the ROM reader, the guide data)
@@ -20,7 +22,9 @@ SRC += src/settings_servers.cpp src/nas.cpp src/sysfolders.cpp src/fetch/names.c
 # (the Achievements page: a game's list from RetroAchievements, the game identified with rcheevos' rhash)
 SRC += src/achievements.cpp src/settings_achievements.cpp
 PKGS = freetype2 libdrm zlib
-UI_COMMON_FLAGS = -Isrc -I$(RC)/include $(shell $(PKG_CONFIG) --cflags $(PKGS) 2>/dev/null)
+RC = third_party/rcheevos
+# Ask once per make, not once per translation unit.
+UI_COMMON_FLAGS := -Isrc -I$(RC)/include $(shell $(PKG_CONFIG) --cflags $(PKGS) 2>/dev/null)
 UI_LIBS = $(shell $(PKG_CONFIG) --libs $(PKGS))
 ifeq ($(ALSA),1)
 UI_LIBS += $(shell $(PKG_CONFIG) --libs alsa)
@@ -28,41 +32,57 @@ endif
 
 # per-compiler object directory so host and cross builds (and ALSA=0/ALSA=1 sound.cpp) never collide,
 # enabling parallel -j builds, incremental rebuilds with -MMD -MP header tracking, and ccache hits
-OBJ_DIR = obj/$(notdir $(CXX))
+# (CXX may be more than one word: "ccache g++")
+OBJ_DIR = obj/$(notdir $(firstword $(filter-out ccache %/ccache,$(CXX))))
 COMMON_SRC = $(filter-out src/sound.cpp,$(SRC))
 UI_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(filter %.cpp,$(COMMON_SRC))) \
 	$(patsubst %.c,$(OBJ_DIR)/%.o,$(filter %.c,$(COMMON_SRC))) \
 	$(OBJ_DIR)/src/sound-a$(ALSA).o
 
-$(OBJ_DIR)/%.o: %.cpp
+# Make compares dates, not command lines. Keep the stamp's date when the options match. The linked binaries
+# have shared names, so switching back to an older set of objects must also invalidate the link.
+.PHONY: FORCE
+FORCE:
+RC_DIR = rc-obj/$(notdir $(firstword $(filter-out ccache %/ccache,$(CC))))
+$(RC_DIR)/.flags: options = $(CC) $(CFLAGS)
+PKG_CONTEXT = $(PKG_CONFIG)|$(PKG_CONFIG_PATH)|$(PKG_CONFIG_LIBDIR)|$(PKG_CONFIG_SYSROOT_DIR)
+$(OBJ_DIR)/.flags: options = $(CXX)|$(CXXFLAGS)|$(PKG_CONTEXT)|$(UI_COMMON_FLAGS)
+obj/.link: options = $(CC)|$(CFLAGS)|$(CXX)|$(CXXFLAGS)|$(LDFLAGS)|$(LDLIBS)|$(PKG_CONTEXT)
+obj/.alsa: options = $(ALSA)
+obj/.smb: options = $(SMB)
+$(RC_DIR)/.flags $(OBJ_DIR)/.flags obj/.link obj/.alsa obj/.smb: FORCE
+	@mkdir -p $(@D)
+	@printf '%s\n' '$(subst ','"'"',$(options))' > $@.tmp && \
+		if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
+
+$(OBJ_DIR)/%.o: %.cpp $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(UI_COMMON_FLAGS) -MMD -MP -c -o $@ $<
 
 # bcomp.c and bovl.c are compiled as C++ (as the monolithic banana-ui command and complink-test always did)
-$(OBJ_DIR)/%.o: %.c
+$(OBJ_DIR)/%.o: %.c $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(UI_COMMON_FLAGS) -MMD -MP -x c++ -c -o $@ $<
 
-$(OBJ_DIR)/src/sound-a0.o: src/sound.cpp
+$(OBJ_DIR)/src/sound-a0.o: src/sound.cpp $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(UI_COMMON_FLAGS) -MMD -MP -c -o $@ $<
 
-$(OBJ_DIR)/src/sound-a1.o: src/sound.cpp
+$(OBJ_DIR)/src/sound-a1.o: src/sound.cpp $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(UI_COMMON_FLAGS) -DBANANA_ALSA $(shell $(PKG_CONFIG) --cflags alsa) -MMD -MP -c -o $@ $<
 
 # rcheevos' rhash (third_party/rcheevos: only its hashing): C, so built with CC, its objects linked in (no archive: the
 # host's ar may not index a cross build's objects); a folder per compiler, so a host build's objects never go into a
 # device build. Upstream code: its warnings off
-RC = third_party/rcheevos
 RC_SRC = $(wildcard $(RC)/src/rhash/*.c) $(RC)/src/rc_compat.c
-RC_DIR = rc-obj/$(notdir $(CC))
 RC_OBJ = $(patsubst $(RC)/src/%.c,$(RC_DIR)/%.o,$(RC_SRC))
-$(RC_DIR)/%.o: $(RC)/src/%.c $(wildcard $(RC)/include/*.h $(RC)/src/*.h $(RC)/src/rhash/*.h)
+$(RC_DIR)/%.o: $(RC)/src/%.c $(RC_DIR)/.flags
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -O2 -I$(RC)/include -w -c -o $@ $<
+	$(CC) $(CFLAGS) -O2 -I$(RC)/include -w -MMD -MP -c -o $@ $<
+-include $(RC_OBJ:.o=.d)
 
-banana-ui: $(UI_OBJ) $(RC_OBJ)
+banana-ui: $(UI_OBJ) $(RC_OBJ) obj/.alsa
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UI_OBJ) $(RC_OBJ) $(UI_LIBS) $(LDLIBS)
 
 # box art, title screens, genres and years from libretro's free collections, TwilightBoxart and IGDB (Settings and the
@@ -78,7 +98,7 @@ banana-sync: $(SYNC_OBJ)
 
 # Bshare (the shelf's tile): files to and from phones and computers with LocalSend, run by banana-ui while Receive
 # is on or its page is open (settings_bshare.cpp)
-$(OBJ_DIR)/src/bshare.o: src/bshare.cpp
+$(OBJ_DIR)/src/bshare.o: src/bshare.cpp $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(shell $(PKG_CONFIG) --cflags libcurl libcrypto) -MMD -MP -c -o $@ $<
 
@@ -99,11 +119,11 @@ FETCH_FLAGS = -DFETCH_NO_SMB
 endif
 FETCH_OBJ_DIR = $(OBJ_DIR)/fetch-smb$(SMB)
 FETCH_OBJ = $(patsubst %.cpp,$(FETCH_OBJ_DIR)/%.o,$(FETCH_SRC))
-$(FETCH_OBJ_DIR)/%.o: %.cpp
+$(FETCH_OBJ_DIR)/%.o: %.cpp $(OBJ_DIR)/.flags
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(FETCH_FLAGS) $(shell $(PKG_CONFIG) --cflags $(FETCH_PKGS)) -MMD -MP -c -o $@ $<
 
-banana-fetch: $(FETCH_OBJ)
+banana-fetch: $(FETCH_OBJ) obj/.smb
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(FETCH_OBJ) \
 		$(shell $(PKG_CONFIG) --libs $(FETCH_PKGS)) -lpthread
 
@@ -122,6 +142,20 @@ banana-turnshim.so: src/turnshim.c
 libasound_module_pcm_banana_eq.so: src/eq/pcm_banana_eq.c src/eq/eq.h
 	$(CC) $(CFLAGS) $(LDFLAGS) -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -shared -fPIC -DPIC \
 		$(shell $(PKG_CONFIG) --cflags alsa) -o $@ $< $(shell $(PKG_CONFIG) --libs alsa) -lm
+
+banana-ui banana-scrape banana-sync banana-bshare banana-fetch banana-leaseshim.so libasound_module_pcm_banana_eq.so: obj/.link
+
+# Buildroot supplies the Store sources. Start both apps alongside the menu, under the same job limit.
+ifdef STORE_APPS
+banana-activity banana-randomizer: banana-%: $(OBJ_DIR)/banana-%.o obj/.link
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $<
+
+$(OBJ_DIR)/banana-activity.o: $(STORE_APPS)/activity/banana-activity.cpp $(OBJ_DIR)/.flags
+$(OBJ_DIR)/banana-randomizer.o: $(STORE_APPS)/randomizer/banana-randomizer.cpp $(OBJ_DIR)/.flags
+$(OBJ_DIR)/banana-activity.o $(OBJ_DIR)/banana-randomizer.o:
+	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+-include $(OBJ_DIR)/banana-activity.d $(OBJ_DIR)/banana-randomizer.d
+endif
 
 host:
 	$(MAKE) ALSA=0 banana-ui
@@ -157,6 +191,10 @@ tests/ach-test: tests/ach-test.cpp $(ACH_OBJS) src/achievements.h src/settings_c
 # which box art each screen shows: a game's, a system's or all games' choice (tests/run.sh runs it)
 tests/boxart-pick-test: tests/boxart-pick-test.cpp src/boxart_pick.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/boxart-pick-test.cpp
+
+# every system with games has a thumbnails collection the scrape fetches from (tests/run.sh runs it; #589)
+tests/artsystems-test: tests/artsystems-test.cpp src/artsystems.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/artsystems-test.cpp
 
 # a PBP's own name from its PARAM.SFO, as the scrape matches it (tests/run.sh runs it)
 tests/pbp-test: tests/pbp-test.cpp src/pbp.h
@@ -229,6 +267,9 @@ tests/sd2-race-test: tests/sd2-race-test.cpp $(LIB_TEST_OBJS) src/library.h src/
 # PICO-8 cart artwork and cover precedence
 tests/pico8-art-test: tests/pico8-art-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/pico8-art-test.cpp $(LIB_TEST_OBJS) -lpthread
+
+tests/threeds-test: tests/threeds-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/threeds-test.cpp $(LIB_TEST_OBJS) -lpthread
 # PortMaster's installed gameinfo artwork and its precedence against gamelist.xml
 tests/portmaster-art-test: tests/portmaster-art-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/portmaster-art-test.cpp $(LIB_TEST_OBJS) -lpthread
@@ -237,6 +278,12 @@ tests/portmaster-art-test: tests/portmaster-art-test.cpp $(LIB_TEST_OBJS) src/li
 # lang.cpp)
 tests/arcade-tile-test: tests/arcade-tile-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/arcade-tile-test.cpp $(LIB_TEST_OBJS) -lpthread
+# Y (Favorite) on the home row: systems take a star, the collections don't (#553)
+tests/collection-fav-test: tests/collection-fav-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/collection-fav-test.cpp $(LIB_TEST_OBJS) -lpthread
+# Open RetroArch with RetroArch hidden: its shelf off the row, kept by a rescan before the start, gone after it
+tests/offrow-test: tests/offrow-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/offrow-test.cpp $(LIB_TEST_OBJS) -lpthread
 
 install:
 	install -D -m 755 banana-ui $(DESTDIR)/usr/bin/banana-ui
@@ -269,10 +316,11 @@ install:
 clean:
 	rm -rf obj rc-obj
 	rm -f tests/kms-transform-test tests/board-test banana-turnshim.so
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
+	rm -f banana-activity banana-randomizer
+	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/collection-fav-test tests/offrow-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/artsystems-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
-	rm -f tests/colors-test
+	rm -f tests/colors-test tests/threeds-test
 
 .PHONY: host install clean
 

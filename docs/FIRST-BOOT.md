@@ -40,7 +40,7 @@ found to write the card incorrectly, and the handheld then fails to boot.
 
 A build's `banana-<handheld>-<version>.update.tar` goes in `banana/updates/` on the card (from a computer, or over
 Wi-Fi with Settings > File sharing on); Settings > System > Updates > Update lists it, A twice writes it to the card's other
-system slot and checks it, A restarts into it. The version before stays on the card: if the new one doesn't reach
+system slot, checks it and restarts automatically. The version before stays on the card: if the new one doesn't reach
 the menu in two minutes, Banana restarts into the version before by itself, and Settings > System >
 Previous version switches back by hand. Nothing on the data partition (games, saves, settings) is touched by
 either. [BOOT-GUARD.md](BOOT-GUARD.md) has what the guard can and cannot save.

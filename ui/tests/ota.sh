@@ -247,7 +247,17 @@ FX=$OUT/fixture
 # the update script as it is, but apply only noted (the host has no slots to write)
 cat > "$OUT/update-tool.sh" <<EOT
 #!/bin/sh
-[ "\$1" = apply ] && { echo "\$*" >> "$OUT/applied.txt"; echo "done 0.4.3" > "\$BANANA_RUN/update-status"; exit 0; }
+if [ "\$1" = apply ]; then
+    echo "\$*" >> "$OUT/applied.txt"
+    case \$BANANA_RUN in
+        */ui-failed/run) echo "failed: verification" > "\$BANANA_RUN/update-status.menu"; exit 1 ;;
+        */ui-interrupted/run) kill -TERM \$\$ ;;
+        */ui-incomplete/run) echo "writing 90%" > "\$BANANA_RUN/update-status.menu"; exit 0 ;;
+    esac
+    echo "done 0.4.3" > "\$BANANA_RUN/update-status.menu"
+    case \$BANANA_RUN in */ui-conflict/run) exit 1 ;; esac
+    exit 0
+fi
 exec $SH "$UPD" "\$@"
 EOT
 chmod +x "$OUT/update-tool.sh"
@@ -269,12 +279,20 @@ clean() {   # (a download a test left running stopped first)
 }
 # check, download (a process of its own: the page polls it), install through apply
 clean
-ui flow "$GOOD" "upstate; shot open; press a; upstate; shot found; press a; sleep 1500; upstate; sleep 2500; upstate; shot ready; press a; upstate; press a; sleep 1000; upstate; shot applied"
+ui flow "$GOOD" "upstate; shot open; press a; upstate; shot found; press a; sleep 1500; upstate; sleep 2500; upstate; shot ready; press a; upstate; press a; sleep 1000; upstate; upstate; shot applied"
 upstate flow 'row "Check for updates" tag "" act "Check" state -'
 upstate flow 'row "Download Banana 0.4.3" tag "1 MB" act "Download" state newer latest 0.4.3'
 upstate flow 'row "Install Banana 0.4.3" tag "Downloaded" act "Install" .* dl "ready .*banana-rgds-0.4.3.update.tar" packages 1'
 upstate flow 'row "Install Banana 0.4.3" tag "Press A again" act "Confirm"'
 upstate flow 'status "done 0.4.3"'
+[ "$(grep -c 'update: restart requested' "$OUT/ui-flow.log")" = 1 ] || bad "ui flow: expected one automatic restart"
+for case_name in failed interrupted incomplete conflict; do
+    mkdir -p "$OUT/ui-$case_name/run"
+    echo "done old" > "$OUT/ui-$case_name/run/update-status"
+    ui "$case_name" "$GOOD" "press down; press down; press a; press a; sleep 1000; upstate; upstate"
+    upstate "$case_name" 'status "failed:'
+    if grep -q 'update: restart requested' "$OUT/ui-$case_name.log"; then bad "$case_name restarted"; fi
+done
 grep -q "^apply $FX/data/updates/banana-rgds-0.4.3.update.tar$" "$OUT/applied.txt" 2>/dev/null || bad "ui flow: apply wasn't handed the download: $(cat "$OUT/applied.txt" 2>/dev/null)"
 # cancelled from the page, then the row offers to carry on
 clean

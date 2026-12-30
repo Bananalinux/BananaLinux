@@ -80,17 +80,11 @@ uses the formula and table of [ctyldsley/rg-dds-overdrive](https://github.com/ct
 
 Pocket Native (both images: `buildroot/package/pocket-native`, the 3DS shelf; MIT, by whovian64 and fearkov, with the
 third-party licences its build lists in THIRD_PARTY_LICENSES.txt) is downloaded as a prebuilt zip made by
-`tools/pocket-native/make-runtime.sh` from its release tag; it holds no game code or data. PokeDaisy (both images:
-`buildroot/package/pokedaisy`; GPL-3.0, by the PokeDaisy team, with its cores' mGBA and armGBA: MPL-2.0, DSperate:
-GPL-3.0, zlib) is built from its 1.7.0 source with one change, `buildroot/package/pokedaisy/0001-*.patch` (its
-companion on the second screen, until a PokeDaisy release has it); the image has its licences, the patch and where
-its source is in /usr/lib/pokedaisy. On BananaOS versions without it, the Store downloads its release from
-pokedaisy.com. BananaBrowser (MIT, by belzerra) is not in the image: the Store downloads its release zip from GitHub
+`tools/pocket-native/make-runtime.sh` from its release tag; it holds no game code or data. PokeDaisy (GPL-3.0,
+by the PokeDaisy team) is not in the image: the Store downloads its release from pokedaisy.com. BananaBrowser (MIT, by
+belzerra) is not in the image: the Store downloads its release zip from GitHub
 (the upstream archive bundles Debian ARM64 runtime libraries including WPE WebKit, GStreamer, Mesa, GLib, libstdc++,
 libx265 and DejaVu fonts).
-
-`tools/pocket-native/make-runtime.sh` from its release tag; it holds no game code or data. PokeDaisy (GPL-3.0) is not
-in the image: the Store downloads its release from pokedaisy.com.
 
 DOSBox Pure, the DOS core (`buildroot/package/libretro-dosbox-pure`, GPL-2.0, by Bernhard Schelling on DOSBox by the
 DOSBox Team), is downloaded at build time.
@@ -100,7 +94,26 @@ The RG DDS image has three more libretro cores, each built from its project's so
 (`buildroot/package/libretro-flycast`, GPL-2.0, by flyinghead and the reicast authors) and ScummVM
 (`buildroot/package/libretro-scummvm`, GPL-3.0-or-later, by the ScummVM Team, libretro's port).
 
-Not in the image and not downloaded at build time: EasyPSP and EasyCast (github.com/artmanul7/easypsp,
-github.com/artmanul7/easycast; PPSSPP and Flycast, GPL-2.0-or-later, with Arm's Mali userspace driver under Arm's
-end-user licence and the GPL-2.0 mali_kbase kernel module). The handheld fetches their author's own release, with
-its licences and source archive, when a PSP or Dreamcast game is first started (usr/libexec/banana/run-easy).
+In the RG DS and RG DS Plus images: EasyPSP and EasyCast (`buildroot/package/easypsp`, `buildroot/package/easycast`; github.com/artmanul7/easypsp and
+github.com/artmanul7/easycast) are by artmanul7. EasyPSP is
+PPSSPP (GPL-2.0-or-later, by Henrik Rydgård and the PPSSPP contributors, with FFmpeg and the other libraries in its
+`ext/`), with parts of mkaflowski's PPSSPP-Duo. EasyCast is Flycast (GPL-2.0-or-later, by flyinghead and the Flycast and
+Reicast contributors, with the libraries in its `core/deps/`). Both are built from the complete source archives of their
+releases with BananaOS's patches (in the package folders, under the same licence), which is the corresponding source of
+the programs in the image. Their licences are in the image at /usr/share/licenses. EasyPSP needs SDL 3 and SDL_ttf 3 (zlib
+licence, `buildroot/package/sdl3`, `sdl3_ttf`), and both the Khronos Vulkan loader (Apache-2.0). EasyCast's
+choice of the panel for SDL 2's Vulkan window is a patch of artmanul7's (`buildroot/patches/sdl2/0004-*`). All of it is downloaded
+at build time.
+
+Their GPU module (`buildroot/package/mali-kbase`, GPL-2.0 with the Linux syscall note, by Arm; from
+github.com/ROCKNIX/mali_kbase, with ROCKNIX's RK3566 patches and one from ievy3's Peel 3DS) is downloaded and built
+with the kernel.
+
+**Arm's Vulkan library for the Mali-G52** (`buildroot/package/mali-vulkan`, `/usr/lib/banana/mali/libmali.so.1`) is
+**proprietary**, without source, under a separate licence. It is Arm's file unchanged, downloaded at build
+time from the mirror of Rockchip's libmali that ROCKNIX uses (github.com/JeffyCN/mirrors). Arm's end-user licence
+(LES-PRE-20769, in the image at /usr/share/licenses/mali-vulkan) allows passing it on only together with programs for
+devices with a Mali GPU and with that licence and its notices; it forbids reverse engineering, and Arm can end it with 30
+days' notice. Whoever passes a BananaOS image on is bound by it too. No GPL program here is linked to the library: the
+Vulkan loader opens it at run time. An image without it, and without the two emulators: take BR2_PACKAGE_MALI_VULKAN,
+BR2_PACKAGE_EASYPSP and BR2_PACKAGE_EASYCAST out of the defconfig (PSP games then start in PPSSPP).
