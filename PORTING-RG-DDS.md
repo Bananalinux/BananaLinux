@@ -61,7 +61,7 @@ not Adreno 735; `rocknix-extra-firmware` only ships RK3566's `aw88166_acf.bin`.
     `FIRMWARE="extra-firmware"`, `ADDITIONAL_PACKAGES="openabl inputplumber"`).
   - `bootloader/update.sh` (updates dtbs/loader/openabl on `/flash`; not used by Banana's separate card).
 - **ROCKNIX kernel package**: base `OpenHandheldCollective/linux` commit
-  `66fca582bc040f959280a73546b35dc264697185` ("OHC: Add CI", 7.4.0-rc3 base) +
+  `66fca582bc040f959280a73546b35dc264697185` ("OHC: Add CI", 7.4.0-rc3 base; built since 0.8.3 from v7.4-rc3 and `linux-patches/0000-*`) +
   the 54 SM7675 patches + ROCKNIX `packages/linux/patches/default` if any [verified `packages/linux/package.mk` SM7675
   case]. The archived test kernel `7.4.0-rc3-dds3` (artifacts `/home/dev/artifacts/c4c5`) additionally carries 7
   upstream-accepted backports (GMU/adreno series + DSI AHB clock suspend fix) and diagnostic instrumentation. The

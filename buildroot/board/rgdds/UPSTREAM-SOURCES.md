@@ -40,7 +40,11 @@ below; no ROCKNIX userspace is required at runtime.
 ## Kernel
 
 - Base: OpenHandheldCollective Linux, commit
-  `66fca582bc040f959280a73546b35dc264697185` (Buildroot downloads the tarball).
+  `66fca582bc040f959280a73546b35dc264697185`. GitHub no longer has that commit (404 since the
+  branch was rewritten), so Buildroot downloads mainline's `v7.4-rc3`, whose hash is in
+  `patches/linux/linux.hash`, and `linux-patches/0000-linux-7.4.y-ohc-66fca582.patch` turns it into
+  that commit's source. `tools/check-rgdds-kernel.sh` proves the result is its git tree,
+  `18dbc32f675c3de01e9da0c7d40c3d34508af98d`.
 - `linux-dds.config` is ROCKNIX's SM7675 `linux.aarch64.conf` as a starting point.
   `linux-banana.fragment` holds BananaOS's changes on top; the merged result is what
   builds. The config is vendored here and edited as BananaOS's own.

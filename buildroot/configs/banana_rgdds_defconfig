@@ -27,11 +27,12 @@ BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgds/post-build.
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/post-image.sh"
 BR2_ROOTFS_POST_SCRIPT_ARGS="rgdds"
 
-# kernel: OHC 7.4-rc3 base + ROCKNIX's SM7675 RG DDS series (vendored in board/rgdds/linux-patches; provenance in
+# kernel: v7.4-rc3 + OHC's linux-7.4.y changes (linux-patches/0000-*: GitHub no longer has its commit 66fca582) +
+# ROCKNIX's SM7675 RG DDS series (vendored in board/rgdds/linux-patches; provenance in
 # board/rgdds/UPSTREAM-SOURCES.md), plus the Campaign 4/5 upstream backports in linux-patches/9001-*.patch .. 9015-*.patch
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
-BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/OpenHandheldCollective/linux/archive/66fca582bc040f959280a73546b35dc264697185.tar.gz"
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/torvalds/linux/archive/refs/tags/v7.4-rc3.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/linux-dds.config"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_BANANA_PATH)/board/rgdds/linux-banana.fragment"
