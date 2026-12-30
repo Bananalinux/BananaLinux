@@ -478,10 +478,8 @@ static std::string gbaRunFor(Settings& sv, const std::map<std::string, std::stri
 	auto on = [&](const char* k) { auto it = conf.find(k); return it != conf.end() && it->second == "on"; };
 	bool comp = false;
 	compapp::Def app;
-	const auto allowed = conf.find("companion_app");	// (on unless said otherwise: settings from before it lack the line)
-	const bool appAllowed = allowed == conf.end() || allowed->second != "off";
 	if (gbads && choice.empty())
-		comp = (on("pokemon_companion") && pkmn::Companion::knows(rom)) || (appAllowed && compapp::find("gba", rom, app)) ||
+		comp = (on("pokemon_companion") && pkmn::Companion::knows(rom)) || compapp::find("gba", rom, app) ||
 			(on("game_companion") && (!gcomp::findDef(data + "/companions", rom, nullptr, "gba").empty() ||
 				!gcomp::findDef("/usr/share/banana/companions", rom, nullptr, "gba").empty()));
 	std::string own;
@@ -2838,6 +2836,8 @@ int main(int argc, char** argv)
 	o.data = envOr("BANANA_DATA", o.data);
 	o.top = envOr("BANANA_TOP", o.top);
 	o.touch = envOr("BANANA_TOUCH", o.touch);
+	// (for the apps started from here: a companion app's own tile says whether this BananaOS starts companions)
+	setenv("BANANA_COMPANION_API", std::to_string(compapp::API).c_str(), 1);
 	// --panels-on: rcS's first step at the boot (in the background): both panels powered up while the boot mounts the
 	// card and starts the menu (on the RG DS Plus that power-up is ~1.2 s, on the RG DS ~0.3 s, and the menu waited for
 	// it); the menu's own open then finds them lit. Nothing else read or drawn
@@ -3867,7 +3867,7 @@ int main(int argc, char** argv)
 		bool appOn = false;
 		{
 			compapp::Def d;
-			if (disp.isOpen() && (panel || sd.id == "nds") && settings["companion_app"] != "off" && compapp::find(sd.id, rom, d))
+			if (disp.isOpen() && (panel || sd.id == "nds") && compapp::find(sd.id, rom, d))
 			{
 				if (!compLink.open() && !compLink.create()) logf("companion: no shared memory: %s", strerror(errno));
 				std::string theme = settings["theme"];

@@ -8,9 +8,9 @@ In banana-ui: `ui/src/compapp.{h,cpp}`; an app as small as it gets is `stub()` i
 
 ## For the player
 
-Settings > Other systems > **Companion app** (`companion_app` in settings.conf, on; the row shows once an app is
-installed): on, an installed app is used for the games it takes, whether the built-in companions are on or off. Off:
-only the built-in ones. An app that doesn't start leaves the game to the built-in ones too. Its output is in
+An installed app is used for the games it takes, whether the built-in companions are on or off. BananaOS has no setting
+for it: turning it off is the app's own affair (a switch on the screen its tile opens, say), and an app that is off
+takes no game, which leaves them all to the built-in companions. So does one that doesn't start. Its output is in
 `/data/banana/logs/companion-app.log`, for the last game.
 
 ## The app's folder
@@ -31,12 +31,15 @@ run = companion
 | `run` | the program (or a script with a `#!` line), in the folder |
 | `name` | for the log |
 
-The Store installs one as any app; without `entry` in its catalog entry it gets no tile, for there is nothing to open.
+The Store installs one as any app: with a tile when its catalog entry has a `menu`, opened as other apps are. What a tile
+starts has `BANANA_COMPANION_API` in its environment, so an app can tell a BananaOS that starts companions from one that
+doesn't.
 
 ## Which games
 
 Before a game of those systems starts: `<run> --takes <system> <rom>`, in the app's folder. Exit status 0: the app takes
-it. Look at the ROM's header and no more: the player is waiting. No answer in 1.5 s is a no. The ROM may be a `.zip` or a
+it. Look at the ROM's header (and the app's
+own switch) and no more: the player is waiting. No answer in 1.5 s is a no. The ROM may be a `.zip` or a
 `.7z`. The first app (by folder name) that takes the game has it.
 
 ## Beside a game
