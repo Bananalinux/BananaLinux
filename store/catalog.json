@@ -1561,6 +1561,63 @@
           "image": "images/balatrobanana-icon.png"
         }
       }
+    },
+    {
+      "id": "bulkslash-rgds",
+      "name": "Bulk Slash",
+      "tile": "Bulk Slash",
+      "kind": "game",
+      "developer": "wootbeer, KClough",
+      "genre": "Shooter",
+      "players": "1",
+      "releasedate": "20261228T000000",
+      "accent": "#1B3FA8",
+      "summary": "[Community] wootbeer's port of Bulk Slash, for your own Saturn disc with the English patch.",
+      "description": "[Community] An RG DS Plus build of wootbeer's native port of Bulk Slash, the Saturn mech shooter, made from its decompilation: the game on the top screen, the radar, energy, points, time and speed on the bottom one, 30 fps, with save states. No disc comes with it. Put the image of your own disc with the English patch 1.001 in roms/ports/bulkslash-rgds/disc/ (CHD, or CUE with its BIN files). The Japanese disc doesn't work. Back or Select opens the settings, with Quit. Tested on the RG DS Plus only.",
+      "icon": "apps/bulkslash-rgds/icon.png",
+      "screenshots": [
+        "apps/bulkslash-rgds/screen-top.png",
+        "apps/bulkslash-rgds/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/bulkslashdecomp",
+        "tag_prefix": "rgds-v",
+        "asset": "bulkslash-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/bulkslash-rgds",
+        "dest": "/storage/roms/ports/bulkslash-rgds",
+        "check": "bulkslash",
+        "keep": [
+          "disc",
+          "data",
+          "config",
+          "cache",
+          "env.sh",
+          "box-placed.png"
+        ],
+        "executable": [
+          "launch.sh",
+          "bulkslash",
+          "rgds-say",
+          "menu-picture.sh"
+        ],
+        "post_install": "menu-picture.sh",
+        "pre_remove": "menu-picture.sh"
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Bulk Slash (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
     }
   ]
 }
