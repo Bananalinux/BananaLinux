@@ -22,7 +22,7 @@ indent_style = tab
 indent_style = space
 indent_size = 4
 
-# the web tools, JSON (themes, companions, the catalogue) and the workflow: two
+# the web tools, JSON (themes, the catalogue) and the workflow: two
 [*.{js,mjs,json,html,css,yml}]
 indent_style = space
 indent_size = 2

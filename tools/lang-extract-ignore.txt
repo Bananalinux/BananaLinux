@@ -48,13 +48,6 @@ failed: $*
 @~Nintendo - .*
 @~Sega - .*
 @~Sony - .*
-# game codes and the games' own names (game names aren't translated)
-AXVE
-AXPE
-BPEE
-BPRE
-BPGE
-@~Pokémon (Ruby|Sapphire|Emerald|FireRed|LeafGreen)
 # the FPS counter (numbers)
 %d.%d FPS  emu %d
 %d.%d FPS
@@ -67,7 +60,6 @@ PAUSED
 RetroAchievements test
 # contexts the code asks lang::tr for (not shown themselves)
 Second screen (RetroArch games)
-Pokémon types
 # logs and internal lines that read like text
 @~texture cache at its budget.*
 modeset failed: %s

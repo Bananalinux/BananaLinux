@@ -3,7 +3,7 @@
 # - pick takes, prints nothing, fails, is missing, names a menu page, or hangs (killed with its process group at 3 s)
 # - no pick set runs none
 # - devnull fd > 2 is not leaked to the pick child
-# - integration with gbaRunFor() (#322): per-game choice and companion override take precedence over [gba] pick
+# - integration with gbaRunFor() (#322): per-game choice and a companion app's games take precedence over [gba] pick
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OWN=0
 if [ -z "${OUT:-}" ]; then
@@ -46,35 +46,35 @@ pick nopick ""; grep -q "pick (" "$PK/nopick.log" && { echo "FAIL pick nopick: a
 grep -q "launch [0-9]*: " "$PK/nopick.log" || { echo "FAIL pick nopick: no launch"; fail=1; }
 
 # gbaRunFor() (#322) + pickRun() integration on [gba]
-if [ ! -f "$OUT/poke.gba" ]; then
-    make -s -C "$HERE" tests/pokemon-test >/dev/null && "$HERE/tests/pokemon-test" "$OUT" >/dev/null 2>&1
+# (the stand-in companion app, which takes A_poke.gba: compapp-test.cpp's stub())
+if [ ! -d "$OUT/compapps" ]; then
+    make -s -C "$HERE" tests/compapp-test >/dev/null && "$HERE/tests/compapp-test" "$OUT/compapps"
 fi
 GR=$PK/gba; mkdir -p "$GR/data" "$GR/roms/gba" "$GR/gbads"
 : > "$GR/gbads/launch.sh"
-cp "$OUT/poke.gba" "$GR/roms/gba/A_Emerald.gba"
+head -c 512 /dev/zero > "$GR/roms/gba/A_poke.gba"
 head -c 512 /dev/zero > "$GR/roms/gba/B_Other.gba"
 cat > "$GR/gbads/banana-play.sh" <<'EOF3'
 echo "/data/gbads/play.sh %ROM%"
 EOF3
 awk -v cmd="sh '$GR/gbads/banana-play.sh' --pick %ROM%" '{print} /^\[gba\]$/{print "pick = " cmd}' \
     "$HERE/../system/rootfs/etc/banana/systems.conf" > "$GR/systems.conf"
+GA=$OUT/compapps
 gpick() {
-    "$HERE/banana-ui" --headless "$GR/$1-" --size 640x480 --assets "$HERE/assets/rnds" --systems "$GR/systems.conf" \
+    BANANA_COMPANION_APPS="$GA" "$HERE/banana-ui" --headless "$GR/$1-" --size 640x480 --assets "$HERE/assets/rnds" --systems "$GR/systems.conf" \
         --roms "$GR/roms" --data "$GR/data" --script "homeid gba; press a; wait 500; $2 press a; wait 3000; press a; wait 500" \
         2> "$GR/$1.log" || { echo "FAIL pick-gba $1: banana-ui exited $?"; fail=1; }
 }
 gpcheck() { grep -q "$2" "$GR/$1.log" || { echo "FAIL pick-gba $1: no '$2' ($(grep -h 'pick (\|gba:\|launch ' "$GR/$1.log" | head -3))"; fail=1; }; }
-echo "pokemon_companion = on" > "$GR/data/settings.conf"
 : > "$GR/data/gba-per-game.conf"
 gpick comp ""
 gpcheck comp "pick (gba): skipped (gba choice/companion: /usr/libexec/banana/run-retroarch gpsp %ROM%)"
-echo "pokemon_companion = off" > "$GR/data/settings.conf"
 gpick other "press right; wait 200; "
 gpcheck other "pick (gba): /data/gbads/play.sh %ROM%"
 echo "B_Other.gba = banana" > "$GR/data/gba-per-game.conf"
 gpick banana "press right; wait 200; "
 gpcheck banana "pick (gba): skipped (gba choice/companion: /usr/libexec/banana/run-retroarch gpsp %ROM%)"
-echo "A_Emerald.gba = gbads" > "$GR/data/gba-per-game.conf"
+echo "A_poke.gba = gbads" > "$GR/data/gba-per-game.conf"
 gpick gbads ""
 gpcheck gbads "pick (gba): skipped (gba choice/companion: banana-perf performance >/dev/null 2>&1; exec bash '$GR/gbads/launch.sh' %ROM%)"
 

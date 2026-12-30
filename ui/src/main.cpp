@@ -25,13 +25,6 @@
 #include "settings.h"
 #include "compapp.h"
 #include "complink.h"
-#include "nds/overlay.h"
-#include "nds/pages_page.h"
-#include "nds/session.h"
-#include "gba/host.h"
-#include "nds/rom.h"
-#include "nds/romfile.h"
-#include "nds/guide.h"
 #include "recorder.h"
 #include "settings_defaults.h"
 #include "theme.h"
@@ -461,10 +454,10 @@ static std::string gbadsInstalled()
 	return "";
 }
 
-// the line a Game Boy Advance game starts with (gbarun.h, #322): GBA DS's on the list gives a game a companion on
-// the game panel is for the list's own line; the game page's choice (banana/gba-per-game.conf) wins.
-//   conf the menu's settings.conf, data the card's banana/ folder, image the image's systems list
-static std::string gbaRunFor(Settings& sv, const std::map<std::string, std::string>& conf, const std::string& data,
+// the line a Game Boy Advance game starts with (gbarun.h, #322): GBA DS's on the list gives a game a companion app
+// takes the list's own line; the game page's choice (banana/gba-per-game.conf) wins.
+//   data the card's banana/ folder, image the image's systems list
+static std::string gbaRunFor(Settings& sv, const std::string& data,
 	const std::string& image, const std::string& rom, const std::string& listRun,
 	const std::string& listPick = "", bool* decided = nullptr)
 {
@@ -475,13 +468,8 @@ static std::string gbaRunFor(Settings& sv, const std::map<std::string, std::stri
 	std::string dir = gbarun::gbadsDir(listRun);
 	if (dir.empty()) dir = gbarun::gbadsDir(listPick);
 	if (dir.empty()) dir = gbadsInstalled();
-	auto on = [&](const char* k) { auto it = conf.find(k); return it != conf.end() && it->second == "on"; };
-	bool comp = false;
 	compapp::Def app;
-	if (gbads && choice.empty())
-		comp = (on("pokemon_companion") && pkmn::Companion::knows(rom)) || compapp::find("gba", rom, app) ||
-			(on("game_companion") && (!gcomp::findDef(data + "/companions", rom, nullptr, "gba").empty() ||
-				!gcomp::findDef("/usr/share/banana/companions", rom, nullptr, "gba").empty()));
+	const bool comp = gbads && choice.empty() && compapp::find("gba", rom, app);
 	std::string own;
 	{
 		std::ifstream f(data + "/systems.conf");
@@ -1182,112 +1170,6 @@ template <class U> static void recordView(U& ui, Host& lib)
 	else if (ui.gameIndex() >= 0) recordEvent("menu", "starting: %s (%s)", lib.gameAt(ui.gameIndex()).title.c_str(), name.c_str());
 }
 
-// the headless test's BananaDS (ndsoverlay below): the companion overlay's presenter in a child process, by bovl.h alone
-// as BananaDS's compoverlay.cpp does it: it waits for the icon, opens, takes the first picture, drags a finger over the
-// page and takes the next one by its changed part, then a tap on the page's own Back to game must ask for the close.
-// The pictures: <out>ndsoverlay-{icon,open,drag}.png. 0 when everything held
-static int ndsPresenterTest(const std::string& file, const std::string& out, bool pages = false)
-{
-	auto fail = [](const char* why) { fprintf(stderr, "ndsoverlay presenter: FAIL %s\n", why); return 1; };
-	bovl_shm* s = nullptr;
-	if (bovl_attach(file.c_str(), &s) != 0) return fail("no file");
-	bovl_presenter_ready(s, 1);
-	const int W = (int)s->width, H = (int)s->height;
-	auto wait = [](const std::function<bool()>& f, int ms) { for (int i = 0; i < ms / 5; i++) { if (f()) return true; usleep(5000); } return f(); };
-	auto png = [&](const std::string& name, const uint16_t* px, int w, int h, int stride)
-	{
-		std::vector<uint8_t> rgb((size_t)w * h * 3);
-		for (int y = 0; y < h; y++)
-			for (int x = 0; x < w; x++)
-			{
-				const uint16_t v = px[(size_t)y * stride + x];
-				uint8_t* d = &rgb[((size_t)y * w + x) * 3];
-				d[0] = (uint8_t)((v >> 11) << 3 | (v >> 13)); d[1] = (uint8_t)(((v >> 5) & 63) << 2 | ((v >> 9) & 3)); d[2] = (uint8_t)((v & 31) << 3 | ((v >> 2) & 7));
-			}
-		stbi_write_png((out + name).c_str(), w, h, 3, rgb.data(), w * 3);
-	};
-	// the icon (over mid-grey, as on a game)
-	static bovl_icon ic;
-	uint32_t iseq = 0;
-	if (!wait([&] { return bovl_icon_read(s, &iseq, &ic) == 1 && ic.on; }, 3000)) return fail("no icon");
-	if (!ic.w || !ic.h || (!pages && ic.badge != 2) || ic.corner != BOVL_CORNER_TR) return fail("the icon's fields");
-	{
-		// a tap counts 4 mm past the plate (the picture's inner sides hold the badge's 9 px of the look past it): the panels
-		// are 81 mm (640 px) and 87 mm (1024 px) wide
-		const double mm = (ic.slop + std::lround(9 * H / 480.0)) / (W / (W >= 1024 ? 87.0 : 81.0));
-		if (mm < 3.9) { fprintf(stderr, "ndsoverlay presenter: slop %u px = %.1f mm past the plate\n", ic.slop, mm); return fail("the icon's tap area is too small"); }
-	}
-	{
-		std::vector<uint16_t> g(ic.w * ic.h);
-		for (size_t i = 0; i < g.size(); i++)
-		{
-			const uint32_t p = ic.px[i], a = p >> 24, k = 255 - a;
-			const uint32_t r = ((p >> 16) & 255) + 0x80 * k / 255, gg = ((p >> 8) & 255) + 0x80 * k / 255, b = (p & 255) + 0x80 * k / 255;
-			g[i] = (uint16_t)((r >> 3) << 11 | (gg >> 2) << 5 | (b >> 3));
-		}
-		png("ndsoverlay-icon.png", g.data(), (int)ic.w, (int)ic.h, (int)ic.w);
-	}
-	const bovl_rect icon{ W - (int)ic.margin - (int)ic.w, (int)ic.margin, (int)ic.w, (int)ic.h };
-	bovl_set_rects(s, icon, bovl_rect{ 0, 0, W, H });
-	// open: the first picture made for this opening
-	std::vector<uint16_t> pic((size_t)W * H, 0);
-	uint64_t has = 0;
-	bovl_set_open(s, 1);
-	const uint32_t seq = bovl_open_seq(s);
-	bovl_slot h;
-	auto take = [&](uint32_t wantSeq) -> bool
-	{
-		const int k = bovl_claim(s, has, &h);
-		if (k < 0) return false;
-		const bool ok = h.open_seq == wantSeq;
-		if (ok)
-		{
-			const bovl_rect c = bovl_changed(s, has, h.frame);
-			const uint16_t* src = bovl_pixels(s, (uint32_t)k);
-			for (int y = c.y; y < c.y + c.h; y++) memcpy(&pic[(size_t)y * W + c.x], &src[(size_t)y * (s->stride / 2) + c.x], (size_t)c.w * 2);
-			has = h.frame;
-		}
-		bovl_release(s);
-		return ok;
-	};
-	if (!wait([&] { return take(seq); }, 3000)) return fail("no picture after opening");
-	png("ndsoverlay-open.png", pic.data(), W, H, W);
-	size_t lit = 0;
-	for (uint16_t v : pic) lit += v != 0;
-	if (lit < pic.size() / 2) return fail("the picture is mostly black");
-	if (pages)	// (the companion's pages: the picture is the check; Back to game in the icon's place is BananaDS's own)
-	{
-		bovl_set_open(s, 0);
-		usleep(100000);
-		bovl_detach(s);
-		fprintf(stderr, "ndsoverlay presenter: pages: icon %ux%u badge %u, %d px lit\n", ic.w, ic.h, ic.badge, (int)lit);
-		return 0;
-	}
-	const std::vector<uint16_t> opened = pic;
-	// a finger down and dragged: the page draws a dot under it; the next picture comes by its changed part
-	const uint32_t ms = 1000;
-	bovl_touch_push(s, BOVL_TOUCH_DOWN, W / 6, H * 3 / 4, ms);
-	bovl_touch_push(s, BOVL_TOUCH_MOVE, W / 5, H * 3 / 4, ms + 16);
-	bovl_touch_push(s, BOVL_TOUCH_MOVE, W / 4, H * 3 / 4, ms + 32);
-	const uint64_t before = has;
-	if (!wait([&] { take(seq); return has > before && pic[(size_t)(H * 3 / 4) * W + W / 4] != opened[(size_t)(H * 3 / 4) * W + W / 4]; }, 3000))
-		return fail("no dot under the finger");
-	png("ndsoverlay-drag.png", pic.data(), W, H, W);
-	if (memcmp(pic.data(), opened.data(), (size_t)W * 2 * (H / 8))) return fail("the drag changed the page's title too");	// (the counters below it change)
-	bovl_touch_push(s, BOVL_TOUCH_UP, W / 4, H * 3 / 4, ms + 48);
-	// the page's Back to game, left of the icon (BananaDS takes the icon's own place itself): the painter asks to close
-	const int bx = icon.x - (int)(40 * H / 480.0f), by = icon.y + (int)(20 * H / 480.0f);
-	bovl_touch_push(s, BOVL_TOUCH_DOWN, bx, by, ms + 100);
-	bovl_touch_push(s, BOVL_TOUCH_UP, bx, by, ms + 150);
-	uint32_t want = 1;
-	if (!wait([&] { return bovl_take_request(s, &want) && want == 0; }, 3000)) return fail("Back to game didn't ask to close");
-	bovl_set_open(s, 0);
-	usleep(100000);
-	bovl_detach(s);
-	fprintf(stderr, "ndsoverlay presenter: icon %ux%u, pictures %llu, %d px lit\n", ic.w, ic.h, (unsigned long long)has, (int)lit);
-	return 0;
-}
-
 // Parental controls' play time left today, over every theme's status bar (where its menu says, timeLeftAt), as the
 // menu shows it: nothing with no limit
 static void drawTimeLeft(Library& lib, const Menu& ui, Settings& settings)
@@ -1431,7 +1313,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			int at = -1;
 			for (int i = 0; i < lib.systemCount(); i++) if (lib.shelf(i).def.id == "gba") at = i;
 			if (at < 0) { logf("gbarun: no gba system"); return 2; }
-			logf("gbarun %s: %s", rom.c_str(), gbaRunFor(settings, readSettings(o.data), o.data, o.systems, rom, lib.shelf(at).def.run).c_str());
+			logf("gbarun %s: %s", rom.c_str(), gbaRunFor(settings, o.data, o.systems, rom, lib.shelf(at).def.run).c_str());
 		}
 		// ended <game>: the program started from the open shelf has ended (what the handheld's loop does then)
 		// gameclose: the game panel's game has ended (what runGame does with the panel then)
@@ -1774,30 +1656,16 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 		}
 		else if (op == "gamepanel")
 		{
-			// gamepanel <screen> <rom>: the game panel for a RetroArch game on the other screen, with the Pokémon
-			// companion and its pages when the ROM is a game it knows (its tables read before going on), as gamePanel
-			// runs them for a real game
+			// gamepanel <screen> <rom>: the game panel for a RetroArch game on the other screen, as gamePanel runs it for a
+			// real game
 			int scr = 1; std::string rom;
 			cs >> scr;
 			std::getline(cs >> std::ws, rom);
-			static pkmn::Companion comp;
-			static std::unique_ptr<gba::Host> host;
-			settings.gbaRelease();
-			host.reset();
-			bool pk = comp.open(rom);
-			for (int i = 0; pk && i < 300 && !comp.tables(); i++) usleep(10000);
-			settings.companion = pk ? &comp : nullptr;
-			if (pk)
-			{
-				mkdir((o.headless + "gba-state").c_str(), 0755);
-				host = std::make_unique<gba::Host>(comp, o.headless + "gba-state", false);
-			}
 			static VirtualKeyboard testVkbd;	// (tests: the panel's Keys tile without a /dev/uinput device)
 			settings.gameKeyboard(getenv("BANANA_TEST_VKBD") ? &testVkbd : nullptr);
 			settings.gamePpsspp(getenv("BANANA_TEST_PSP") != nullptr);	// (tests: a PSP game's panel)
-			settings.gameOpen("Pokemon Test", "Game Boy Advance", scr, true);
-			settings.gbaAttach(host.get());
-			logf("gamepanel %s: companion %s", rom.c_str(), pk ? comp.game()->name : "none");
+			settings.gameOpen("Panel Test", "Game Boy Advance", scr, true);
+			logf("gamepanel %s", rom.c_str());
 		}
 		else if (op == "apppanel")
 		{
@@ -1807,8 +1675,6 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			cs >> scr;
 			std::getline(cs >> std::ws, rom);
 			compapp::Def d;
-			settings.companion = nullptr;
-			settings.gameComp = nullptr;
 			const std::string cf = o.headless + "app-companion.shm";
 			if (!compapp::find("gba", rom, d)) { logf("apppanel %s: no app takes it", rom.c_str()); continue; }
 			testApp.stop();
@@ -1862,48 +1728,6 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			testLink.close();
 			logf("appstop: %.0f ms", nowMs() - t);
 		}
-		else if (op == "pokefeed")
-		{
-			// pokefeed <file>: the companion's requests, then the file as RetroArch's answers to them; a read the file has
-			// no answer for (the save's, which the pages ask for) answered with zeros: nothing there
-			std::string path;
-			std::getline(cs >> std::ws, path);
-			if (!settings.companion) { logf("pokefeed: no companion"); return 2; }
-			std::string r = settings.companion->requests(now);
-			std::ifstream f(path);
-			std::stringstream b;
-			b << f.rdbuf();
-			std::string d = b.str();
-			std::istringstream asked(r);
-			for (std::string line; std::getline(asked, line);)
-			{
-				std::istringstream w(line);
-				std::string cmd, addr; int len = 0;
-				if (!(w >> cmd >> addr >> len) || cmd != "READ_CORE_MEMORY" || d.find("READ_CORE_MEMORY " + addr + " ") != std::string::npos) continue;
-				d += "READ_CORE_MEMORY " + addr;
-				for (int i = 0; i < len; i++) d += " 00";
-				d += "\n";
-			}
-			settings.companion->feed(d.data(), d.size());
-			settings.gameUpdate(now);
-			const pkmn::Snapshot& sn = settings.companion->snapshot();
-			logf("pokefeed %s: asked %d, party %zu, battle %d, foes %zu, view %s", path.c_str(), (int)std::count(r.begin(), r.end(), '\n'),
-				sn.party.size(), (int)sn.inBattle, sn.foes.size(), settings.gamePanelView().c_str());
-		}
-		else if (op == "gcpanel")
-		{
-			// gcpanel <screen> <definitions folder> <rom>: the game panel with the game companion (gamecomp.h) when a
-			// definition there matches the ROM
-			int scr = 1; std::string dir, rom;
-			cs >> scr >> dir;
-			std::getline(cs >> std::ws, rom);
-			static gcomp::Engine gc;
-			bool on = gc.open(rom, dir);
-			settings.companion = nullptr;
-			settings.gameComp = on ? &gc : nullptr;
-			settings.gameOpen("Companion Test", "Game Boy Advance", scr, true);
-			logf("gcpanel %s: companion %s", rom.c_str(), on ? gc.game()->title.c_str() : "none");
-		}
 		else if (op == "achdone")
 		{
 			// achdone: real time until the Achievements page's list (and its badges asked for so far) is there, 10 s at most;
@@ -1939,42 +1763,6 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			std::getline(cs >> std::ws, dir);
 			settings.gameRom(dir + "/test.gba", dir);
 			logf("gstates %s", dir.c_str());
-		}
-		else if (op == "ndsoverlay")
-		{
-			// ndsoverlay [rom]: the DS companion's overlay (nds/overlay.h) end to end, as on the handheld: this process
-			// paints in runWhileGame while a child plays BananaDS's part (ndsPresenterTest); the game's end is the child's.
-			// Without a ROM the overlay's test page; with one of the nine games the companion's pages with its ROM data
-			std::string romPath;
-			std::getline(cs >> std::ws, romPath);
-			const std::string f = o.headless + "companion-overlay.shm";
-			nds::setAssets(o.assets);
-			nds::Overlay ov;
-			if (!ov.create(o.w, o.h, f)) { logf("ndsoverlay: no file"); return 2; }
-			std::unique_ptr<nds::OverlayPage> page;
-			if (romPath.empty()) page = nds::makeTestPage(ov);
-			else
-			{
-				std::string err;
-				auto r = nds::loadRom(romPath, o.headless + "nds-cache", &err);
-				if (!r) { logf("ndsoverlay: %s: %s", romPath.c_str(), err.c_str()); return 2; }
-				auto pp = std::make_unique<nds::PagesPage>(ov, o.assets, variant == "light");
-				nds::PageData d;
-				d.rom = r;
-				pp->setData(d);
-				page = std::move(pp);
-				logf("ndsoverlay: %s", r->game.title.c_str());
-			}
-			fflush(nullptr);
-			pid_t pid = fork();
-			if (pid == 0) _exit(ndsPresenterTest(f, o.headless, !romPath.empty()));
-			int status = 0;
-			nds::runWhileGame(ov, *page, pid, status);
-			const bool ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
-			logf("ndsoverlay: the presenter %s; %llu pictures sent (%.0f KB)", ok ? "passed" : "FAILED", (unsigned long long)ov.framesSent,
-				ov.bytesSent / 1024.0);
-			ov.close();
-			if (!ok || access(f.c_str(), F_OK) == 0) return 1;
 		}
 		else if (op == "rablock")
 		{
@@ -2019,48 +1807,6 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			settings.gameUpdate(now);
 			logf("rablock %s: state %u rp '%s' near %d", path.c_str(), ra.state, ra.rp, nn);
 		}
-		else if (op == "gcaudit")
-		{
-			// gcaudit <definitions folder>: every definition's pages drawn once (nothing read): what may want a look
-			std::string dir;
-			std::getline(cs >> std::ws, dir);
-			std::istringstream idx(gcomp::makeIndex(dir));
-			std::string ln;
-			int n = 0, issues = 0;
-			while (std::getline(idx, ln))
-			{
-				if (ln.empty() || ln[0] == '#') continue;
-				std::string why;
-				auto d = gcomp::loadDef(dir + "/" + ln.substr(0, ln.find('\t')), &why);
-				if (!d) { logf("gcaudit %s: %s", ln.c_str(), why.c_str()); issues++; continue; }
-				static gcomp::Engine gc;
-				gc.openDef(d);
-				gc.requests(0);
-				settings.companion = nullptr;
-				settings.gameComp = &gc;
-				settings.gameOpen(d->title, "Game Boy Advance", 1, true);
-				issues += settings.gcAudit([&](const std::string& l) { logf("gcaudit %s", l.c_str()); });
-				settings.gameClose();
-				settings.gameComp = nullptr;
-				n++;
-			}
-			logf("gcaudit: %d definitions, %d to look at", n, issues);
-		}
-		else if (op == "gcfeed")
-		{
-			// gcfeed <file>: the game companion's requests (logged), then the file as RetroArch's answers ("-": none)
-			std::string path;
-			std::getline(cs >> std::ws, path);
-			if (!settings.gameComp) { logf("gcfeed: no companion"); return 2; }
-			std::string r = settings.gameComp->requests(now + 1e9);	// (always due)
-			std::string d;
-			if (path != "-") { std::ifstream f(path); std::stringstream b; b << f.rdbuf(); d = b.str(); }
-			settings.gameComp->feed(d.data(), d.size());
-			settings.gameUpdate(now);
-			std::string one = r;
-			std::replace(one.begin(), one.end(), '\n', ';');
-			logf("gcfeed %s: asked %d (%s) seen %d", path.c_str(), settings.gameComp->reads(), one.c_str(), (int)settings.gameComp->snapshot().seen);
-		}
 		else if (op == "gbutton")
 		{
 			// gbutton <f|back|l2|r2|l3|r3>: that button pressed while the game runs (F: the menu; a Companion button
@@ -2081,20 +1827,6 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			const Settings::GameAction act = settings.gameTouch(x * k, y * k, false);
 			settings.gameUpdate(now);
 			logf("gtouch %.0f %.0f: action %d keys %d view %s", x, y, (int)act, settings.gameKeysOpen() ? 1 : 0, settings.gamePanelView().c_str());
-		}
-		else if (op == "gbahost")
-		{
-			// gbahost: waits (up to 10 s) for the GBA companion's ROM data (gamepanel's host)
-			if (!settings.companion) { logf("gbahost: no companion"); return 2; }
-			for (int i = 0; i < 1000; i++)
-			{
-				settings.gameUpdate(now);
-				if (settings.gbaReady() != 0) break;
-				usleep(10000);
-			}
-			settings.gameUpdate(now);
-			logf("gbahost: %s %s view %s", settings.gbaReady() > 0 ? "ready" : settings.gbaReady() < -1 ? "unsupported" : settings.gbaReady() < 0 ? "failed" : "timeout",
-				settings.gbaTitle().c_str(), settings.gamePanelView().c_str());
 		}
 		else if (op == "gshot")
 		{
@@ -2238,7 +1970,7 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 				bool decided = false;
 				if (sd.id == "gba")
 				{
-					std::string r = gbaRunFor(settings, readSettings(o.data), o.data, o.systems, rom, sd.run, sd.pick, &decided);
+					std::string r = gbaRunFor(settings, o.data, o.systems, rom, sd.run, sd.pick, &decided);
 					if (decided && !sd.pick.empty()) logf("pick (%s): skipped (gba choice/companion: %s)", sd.id.c_str(), r.c_str());
 				}
 				if (!decided) pickRun(sd, rom);	// (the system's pick, if it has one, as a launch runs it: logged)
@@ -3104,15 +2836,12 @@ int main(int argc, char** argv)
 	double gameEnded = -1e9;
 	double quietUntil = 0;	// no frame before this: the last one flipped nothing (see present below)
 	int lastMinute = -1;
-	pkmn::Companion companion;	// the game panel's Pokémon companion (pokemon.h), for the game running
 	std::string gameRomPath;	// the running game's file (the game panel's save states)
 	std::string gameSysId;		// its system (the game panel's achievements list)
 	CompLink compLink;	// the emulator's memory export (complink.h), when the emulator attaches to it (BananaFront, BananaDS)
 	compapp::App compApp;			// an installed companion app (compapp.h) beside the game running, its overlay's file, and
 	compapp::OverlayFile compAppOverlay;	// RetroArch read for it
 	compapp::Relay compAppRelay;
-	nds::Overlay ndsOverlay;	// the DS companion's picture for BananaDS's bottom screen (nds/overlay.h)
-	gcomp::Engine gameComp;		// or its game companion (gamecomp.h), for another GBA game with a definition
 	if (settingsView.bshareReceiving()) Settings::bshareServe(true);	// (Bshare's Receive on: seen from the start)
 	LowBattery low;
 	BshareNotice bsNotice;
@@ -3488,7 +3217,7 @@ int main(int argc, char** argv)
 	// change, touch on the panel's screen (when the panel is there and that screen has a touchscreen: the RG DS's top one
 	// too, with the game on the bottom) turned into RetroArch's commands through the pipe
 	// on its stdin (stdin_cmd_enable), until the game ends
-	// (outFd: RetroArch's stdout, for the Pokémon companion's replies; -1 without one)
+	// (outFd: RetroArch's stdout, for a companion app's replies; -1 without one)
 	// the game panel's on-screen keyboard (a computer's game): a virtual keyboard of its own, made before the game
 	// starts so the emulator sees it as a keyboard plugged in, gone when the game ends (vkbd.h)
 	VirtualKeyboard vkbd;
@@ -3499,26 +3228,14 @@ int main(int argc, char** argv)
 	auto gamePanel = [&](pid_t pid, int& status, int gameScreen, int cmdFd, int outFd, const std::string& title, const std::string& sysName)
 	{
 		const int panelScreen = 1 - gameScreen;
-		// the GBA Pokémon companion's pages (gba/panel.h, their data gba/host.h): every game the companion opens
-		std::unique_ptr<gba::Host> gbaHost;
-		if (outFd >= 0 && companion.active())
-		{
-			mkdir((o.data + "/cache").c_str(), 0755);
-			mkdir((o.data + "/cache/gba-companion").c_str(), 0755);
-			gbaHost = std::make_unique<gba::Host>(companion, o.data + "/cache/gba-companion",
-				false);	// (challenge mode is the companion app's)
-		}
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
-			settingsView.companion = outFd >= 0 && companion.active() ? &companion : nullptr;
-			settingsView.gameComp = outFd >= 0 && gameComp.active() ? &gameComp : nullptr;
 			settingsView.link = compLink.open() ? &compLink : nullptr;	// (the emulator's RA block, once it attaches)
 			settingsView.gameRom(gameRomPath);
 			settingsView.gameSystem(gameSysId);
 			settingsView.gameKeyboard(keysOn ? &vkbd : nullptr);
 			settingsView.gamePpsspp(pspGame);
 			settingsView.gameOpen(title, sysName, panelScreen, input.hasTouch(panelScreen));
-			settingsView.gbaAttach(gbaHost.get());
 			if (compApp.pid() > 0 && !settingsView.appAttach(compAppOverlay.file())) logf("companion app: its overlay couldn't be shown");
 		}
 		gameNoticeScreen = panelScreen;	// (the notifications on the panel meanwhile)
@@ -3557,16 +3274,14 @@ int main(int argc, char** argv)
 			if (w == pid || (w < 0 && errno != EINTR)) break;
 			double t = nowMs();
 			bottomIdle.tick(t);	// the bottom game panel dims on its own idle timer too (the game is on the other)
-			if (outFd >= 0)
+			if (outFd >= 0 && compApp.pid() > 0)
 			{
-				// the companion's reads of the game's memory, on RetroArch's stdin beside the tiles' commands
-				// (a companion app reads through the export itself: only what RetroArch has to be asked for it goes out here)
-				const bool app = compApp.pid() > 0;
-				std::string r = app ? compAppRelay.requests(compLink.raw(), t) : companion.active() ? companion.requests(t) : gameComp.requests(t);
-				// through the emulator's memory export when it attached to it (BananaFront), else RetroArch's stdin
-				if (!r.empty() && (app || !compLink.send(r)) && !pipeWrite(cmdFd, r.data(), r.size()) && !pipeWarned) { logf("companion: the command pipe is full or closed"); pipeWarned = true; }
+				// a companion app reads the game's memory through the export itself; only what RetroArch has to be asked for it
+				// goes out here, on its stdin beside the tiles' commands
+				const std::string r = compAppRelay.requests(compLink.raw(), t);
+				if (!r.empty() && !pipeWrite(cmdFd, r.data(), r.size()) && !pipeWarned) { logf("companion: the command pipe is full or closed"); pipeWarned = true; }
 			}
-			if (compLink.attached() != linkSeen)	// (once a game: the log says which way the companion reads)
+			if (compLink.attached() != linkSeen)	// (once a game: the log says which way a companion app reads)
 			{
 				linkSeen = !linkSeen;
 				if (linkSeen) logf("companion: the emulator attached to its memory export (shared memory)");
@@ -3577,19 +3292,6 @@ int main(int argc, char** argv)
 				std::lock_guard<std::mutex> l(worker.uiLock);
 				settingsView.appEnded();
 				want = true;
-			}
-			if (compLink.waiting())
-			{
-				std::string rep = compLink.receive();
-				if (!rep.empty())
-				{
-					if (companion.active()) companion.feed(rep.data(), rep.size());
-					else
-					{
-						std::lock_guard<std::mutex> l(worker.uiLock);
-						gameComp.feed(rep.data(), rep.size());
-					}
-				}
 			}
 			{
 				// the notifications meanwhile: on the panel, lit
@@ -3620,18 +3322,15 @@ int main(int argc, char** argv)
 				}
 			}
 			// for testing over SSH (as /run/banana/launch): "x y" in /run/banana/panel-tap, a tap on the game panel at
-			// that place of a 640x480 panel (the companion's tabs and pages, with no hands on the handheld)
+			// that place of a 640x480 panel (the tiles and a companion app's pages, with no hands on the handheld)
 			if (access("/run/banana/panel-tap", F_OK) == 0)
 			{
-				// ("tab N": the game companion's page N, 0-6, 7 the Game tab)
 				float tx = -1, ty = -1;
-				std::string w;
-				{ std::ifstream f("/run/banana/panel-tap"); f >> w; if (w == "tab") f >> tx; else { tx = (float)atof(w.c_str()); f >> ty; } }
+				{ std::ifstream f("/run/banana/panel-tap"); if (!(f >> tx >> ty)) tx = ty = -1; }
 				unlink("/run/banana/panel-tap");
 				float k = disp.height() / 480.0f;
 				std::lock_guard<std::mutex> l(worker.uiLock);
-				if (w == "tab") settingsView.gcShow((int)tx);
-				else if (tx >= 0 && ty >= 0)
+				if (tx >= 0 && ty >= 0)
 				{
 					settingsView.gameTouch(tx * k, ty * k, true);
 					// (the tap's command goes to the emulator as a finger's would: a slot loaded from the States view...)
@@ -3639,7 +3338,7 @@ int main(int argc, char** argv)
 					command(a, " (panel-tap)");
 				}
 				want = true;
-				logf("panel tap %s %.0f %.0f", w.c_str(), tx, ty);
+				logf("panel tap %.0f %.0f", tx, ty);
 			}
 			pollfd fds[40];
 			int in[32], ni = input.fds(in, 32), nf = 0;
@@ -3649,7 +3348,7 @@ int main(int argc, char** argv)
 			if (outFd >= 0) { outAt = nf; fds[nf++] = { outFd, POLLIN, 0 }; }
 			if (pidFd >= 0) { pidAt = nf; fds[nf++] = { pidFd, POLLIN, 0 }; }
 			// (a companion app's pictures and requests are looked for too)
-			if (poll(fds, nf, compApp.pid() > 0 ? settingsView.appWait(t) : compLink.waiting() ? 10 : 100) <= 0) continue;	// (an export's answer is looked for, not signalled)
+			if (poll(fds, nf, compApp.pid() > 0 ? settingsView.appWait(t) : 100) <= 0) continue;
 			if (pidAt >= 0 && (fds[pidAt].revents & POLLIN)) continue;	// it ended: waitpid above
 			if (fds[0].revents & POLLIN) disp.handleEvents();
 			if (outAt >= 0 && (fds[outAt].revents & POLLIN))
@@ -3658,15 +3357,7 @@ int main(int argc, char** argv)
 				char buf[16384];
 				ssize_t n;
 				while ((n = read(outFd, buf, sizeof buf)) > 0)
-				{
 					if (compApp.pid() > 0) compAppRelay.feed(buf, (size_t)n);
-					else if (companion.active()) companion.feed(buf, (size_t)n);
-					else
-					{
-						std::lock_guard<std::mutex> l(worker.uiLock);	// (the panel reads its snapshot while drawing)
-						gameComp.feed(buf, (size_t)n);
-					}
-				}
 			}
 			for (int i = 1; i <= ni; i++)
 				if (fds[i].revents & POLLIN)
@@ -3682,7 +3373,7 @@ int main(int argc, char** argv)
 						}
 						if (ev.type == InputEvent::RELEASE) return;
 						if (ev.screen != panelScreen) return;	// touch only on the panel
-						if (ev.type == InputEvent::TOUCH_MOVE)	// (the GBA companion's pages scroll by drag)
+						if (ev.type == InputEvent::TOUCH_MOVE)	// (a companion app's pages scroll by drag)
 						{
 							std::lock_guard<std::mutex> l(worker.uiLock);
 							settingsView.gameTouchMove(ev.x, ev.y);
@@ -3705,13 +3396,6 @@ int main(int argc, char** argv)
 		}
 		if (pidFd >= 0) ::close(pidFd);
 		gameNoticeScreen = -1;
-		if (gbaHost)
-		{
-			// (before gbaHost goes: the panel's pages let go of it; the Session saves the journey as it stops)
-			std::lock_guard<std::mutex> l(worker.uiLock);
-			settingsView.gbaRelease();
-			logf("gba companion: %llu states handed to the logic", (unsigned long long)gbaHost->fed);
-		}
 		if (compAppOverlay.raw())
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
@@ -3743,7 +3427,7 @@ int main(int argc, char** argv)
 		std::string run;
 		bool gbaDecided = false;
 		if (sd.id == "gba")
-			run = gbaRunFor(settingsView, settings, o.data, "/etc/banana/systems.conf", rom, sd.run, sd.pick, &gbaDecided);
+			run = gbaRunFor(settingsView, o.data, "/etc/banana/systems.conf", rom, sd.run, sd.pick, &gbaDecided);
 		if (!gbaDecided)
 			run = pickRun(sd, rom);
 		std::string cmd = replaceAll(replaceAll(run, "%ROM%", shellQuote(rom)), "%SYSTEM%", shellQuote(sd.id));
@@ -3800,7 +3484,7 @@ int main(int argc, char** argv)
 		};
 		bool panel = ra && own("retroarch_panel") != "off" && disp.isOpen();
 		int gameScreen = 0, leaseFd = -1, cmdFd = -1, outFd = -1;
-		const char* OUT = "/run/banana/retroarch.out";	// RetroArch's stdout, for the Pokémon companion
+		const char* OUT = "/run/banana/retroarch.out";	// RetroArch's stdout, for a companion app
 		if (panel)
 		{
 			// the panel RetroArch is set to use (Settings > Other systems > Screen: video_monitor_index 2 the top, 1 the
@@ -3852,18 +3536,9 @@ int main(int argc, char** argv)
 			if (vkbd.open("Banana game panel keys")) logf("game panel: PPSSPP's hotkeys through a virtual keyboard");
 			else logf("game panel: no virtual keyboard for PPSSPP's hotkeys: %s", strerror(errno ? errno : EINVAL));
 		}
-		// Settings > Other systems > Second screen > Pokémon companion, for a Pokémon game it knows (the ROM header): RetroArch's stdout
-		// through a pipe the panel reads (held open both ways here: no end seen when RetroArch quits, and RetroArch
-		// never meets a pipe with no reader)
-		companion.close();
-		gameComp.close();
-		// Settings > Other systems > Second screen > Game companion: the same for another GBA game with a definition in
-		// /data/banana/companions (the card's own, written or tried out there) or /usr/share/banana/companions
-		// (gamecomp.h; the Pokémon games are the Pokémon companion's). A translation is lang/<code>/ under either
-		// folder, words put over the English definition (which is still the one matched and read).
-		// a companion app (compapp.h, docs/COMPANION-APPS.md) that takes the game: instead of either, and of the DS one below.
-		// It is up and painting before the emulator starts, which looks for both files as it does; one that fails leaves
-		// the game to the built-in ones
+		// a companion app (compapp.h, docs/COMPANION-APPS.md) that takes the game: its pages on the game panel, or over a DS
+		// game's bottom screen. It is up and painting before the emulator starts, which looks for both files as it does;
+		// one that fails leaves the game without a companion
 		bool appOn = false;
 		{
 			compapp::Def d;
@@ -3882,7 +3557,7 @@ int main(int argc, char** argv)
 						{ "BANANA_COMPANION_VIEW", panel ? "panel" : "overlay" },
 						{ "BANANA_SYSTEM", sd.id }, { "BANANA_ROM", rom }, { "BANANA_DATA", o.data }, { "BANANA_THEME", theme },
 					}, compAppOverlay, o.data + "/logs/companion-app.log");
-				logf("companion app: %s (%s) %s", d.name.c_str(), d.id.c_str(), appOn ? "takes the game" : "didn't start: the built-in companions");
+				logf("companion app: %s (%s) %s", d.name.c_str(), d.id.c_str(), appOn ? "takes the game" : "didn't start");
 				if (appOn && panel) compAppRelay.open(BCOMP_DEFAULT_PATH);
 				if (!appOn)
 				{
@@ -3891,100 +3566,13 @@ int main(int argc, char** argv)
 				}
 			}
 		}
-		bool pkOn = !appOn && panel && sd.id == "gba" && settings["pokemon_companion"] == "on" && companion.open(rom);
-		// (any system with a definition: the GBA's in the folder itself, another system's in <folder>/<system>/, schema 2)
-		bool gcOn = !appOn && !pkOn && panel && settings["game_companion"] == "on" &&
-			((access("/data/banana/companions", F_OK) == 0 && gameComp.open(rom, "/data/banana/companions", sd.id)) ||
-				gameComp.open(rom, "/usr/share/banana/companions", sd.id));	// (the card's own first)
-		if (pkOn || gcOn || (appOn && panel))
+		if (appOn && panel)
 		{
+			// RetroArch's stdout through a pipe the panel reads (held open both ways here: no end seen when RetroArch quits,
+			// and RetroArch never meets a pipe with no reader)
 			unlink(OUT);
 			if (mkfifo(OUT, 0600) == 0) outFd = ::open(OUT, O_RDWR | O_NONBLOCK | O_CLOEXEC);
-			if (outFd < 0) { logf("companion: no pipe for RetroArch's replies"); companion.close(); gameComp.close(); }
-			else if (pkOn) logf("pokemon companion: %s", companion.game()->name);
-			else if (gcOn) logf("game companion: %s (%s%s%s)", gameComp.game()->title.c_str(), gameComp.game()->file.c_str(),
-				gameComp.game()->translation.empty() ? "" : ", words from ", gameComp.game()->translation.c_str());
-		}
-		// the DS Pokémon companion (alpha; settings.conf nds_companion): no panel of its own beside a DS game, so its
-		// pages go to BananaDS through the companion overlay (nds/overlay.h), which BananaDS shows on the bottom screen
-		// when its icon is tapped. test: the overlay's test page for any DS game (the overlay's own checks and cost
-		// runs); on: the companion's pages for the nine games, wired with them (nds/pages). SuperDrastic never
-		// attaches: then nothing shows and the loop below just waits for the game, as before
-		// (read at each start: a test flips it in the file between two games, and the Settings row writes the file)
-		std::unique_ptr<nds::OverlayPage> ndsPage;
-		nds::PagesPage* ndsPages = nullptr;
-		std::future<nds::PageData> ndsLoad;	// (the ROM's data read in the background while the game starts)
-		auto ndsStop = std::make_shared<std::atomic<bool>>(false);	// (the game ended: ndsLoad stops waiting for an unpacked zip)
-		auto ndsHints = std::make_shared<nds::RamHints>();			// (ndsLoad's too: what the ROM tells the RAM reader)
-		uint8_t ndsHdr[0x200] = {};
-		const std::string ndsMode = !appOn && !panel && sd.id == "nds" && disp.isOpen() ? getConfValue(o.data + "/settings.conf", "nds_companion", "off") : "off";
-		if (ndsMode == "test" || ndsMode == "on")
-		{
-			nds::Game g;
-			if (ndsMode == "on")
-			{
-				// (a zipped game: the header of the DS game inside it - the library lists .zip for the DS)
-				if (!nds::romHeader(rom, ndsHdr)) memset(ndsHdr, 0, sizeof ndsHdr);
-				g = nds::detectGame(ndsHdr, sizeof ndsHdr);
-			}
-			nds::setAssets(o.assets);
-			const bool known = g.id != nds::GameId::NONE || (ndsMode == "on" && nds::maybeRomHack(ndsHdr, sizeof ndsHdr));	// (the reader decides)
-			if ((ndsMode == "test" || known) && ndsOverlay.create(disp.width(), disp.height()))
-			{
-				if (ndsMode == "test") ndsPage = nds::makeTestPage(ndsOverlay);
-				else
-				{
-					auto pp = std::make_unique<nds::PagesPage>(ndsOverlay, o.assets, variant == "light");
-					nds::PageData reading;
-					reading.reading = true;
-					pp->setData(reading);
-					ndsPages = pp.get();
-					ndsPage = std::move(pp);
-					// the ROM's names, sprites, places and trainers (decoded once, then from the card's cache) and our
-					// guide for the game; the game's memory (the party, battles) comes through CompLink (nds/ram)
-					const std::string cache = o.data + "/cache/nds-companion";
-					ndsLoad = std::async(std::launch::async, [rom, cache, hdr = std::vector<uint8_t>(ndsHdr, ndsHdr + sizeof ndsHdr), stop = ndsStop, hints = ndsHints]
-					{
-						nds::PageData d;
-						std::string err;
-						nds::RomLoadInfo info;
-						// a zipped game: the ROM reader reads the copy run-bananads unpacks it to, once that is whole (up to 2
-						// minutes: a big zip on a slow card; given up when the game ends - run-bananads failed, a full card)
-						std::string path = rom;
-						if (nds::romZipped(rom) && (path = nds::waitUnzipped(rom, "/data/bananads/unzipped", hdr.data(), *stop, 120000)).empty())
-						{
-							logf("nds companion: the unpacked game didn't appear in /data/bananads/unzipped");
-							return d;
-						}
-						nds::useModernTypeChart(false);	// (the DS games: their own chart; a GBA hack may have left Generation VI's on)
-						auto r = nds::loadRom(path, cache, &err, &info);
-						d.rom = r;
-						if (r)
-						{
-							nds::useModernTypeChart(r->game.modern);	// (an hg-engine hack: Fairy and Generation VI's chart)
-							auto gd = std::make_shared<nds::GuideData>();
-							const nds::GuideResolver res = nds::guideResolver(*r);
-							std::string why;
-							// (the pages and the session need a guide object, an empty one when the game's file is missing or
-							// bad: without it the session never started and the pages said "Waiting for your save")
-							if (!nds::loadGuide(r->game, *gd, &why, &res)) { logf("nds companion: no guide: %s", why.c_str()); *gd = nds::GuideData(); }
-							d.guide = gd;
-							logf("nds companion: %s read in %.0f ms%s", r->game.title.c_str(), info.ms, info.fromCache ? " (from the cache)" : "");
-							// (the battle overlay's bytes: "a battle is on" in any revision, nds/ram.h)
-							*hints = nds::ramHints(*r);
-							logf("nds companion: %s rev %d, battle code at %08x", r->game.code.c_str(), r->game.revision, hints->battleSig.addr);
-						}
-						else logf("nds companion: the game's data didn't read: %s", err.c_str());
-						return d;
-					});
-				}
-			}
-			if (!ndsPage) { if (ndsMode == "test" || known) logf("nds companion: no overlay file: %s", strerror(errno)); ndsOverlay.close(); }
-			else
-			{
-				logf("nds companion: %s (%dx%d)", ndsMode == "test" ? "the overlay's test page" : g.title.c_str(), disp.width(), disp.height());
-				if (!compLink.create()) logf("companion: no shared memory: %s", strerror(errno));
-			}
+			if (outFd < 0) logf("companion: no pipe for RetroArch's replies");
 		}
 		if (!panel)
 		{
@@ -4035,12 +3623,7 @@ int main(int argc, char** argv)
 				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
 				if (outFd >= 0) setenv("BANANA_RA_OUT", OUT, 1);
 			}
-			if (ndsPage)
-			{
-				setenv(BOVL_ENV, ndsOverlay.file().c_str(), 1);
-				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
-			}
-			else if (appOn && !panel)	// (BananaDS shows a companion app's picture as it does the built-in one's)
+			if (appOn && !panel)	// (BananaDS shows a companion app's picture over the game's bottom screen)
 			{
 				setenv(BOVL_ENV, compAppOverlay.file().c_str(), 1);
 				setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
@@ -4070,49 +3653,6 @@ int main(int argc, char** argv)
 			if (panel)
 			{
 				gamePanel(pid, status, gameScreen, cmdFd, outFd, lib.gameAt(game).title, sd.name);
-			}
-			else if (ndsPage)
-			{
-				// the ROM's data and the guide once read (ndsLoad), then the game's memory: the Session polls it over
-				// CompLink (BananaDS's export), works out the advice again when the game changed, and keeps the journey
-				// log and the notices seen on the card per game + trainer (nds/session)
-				// (the Session runs on a thread of its own, nds::SessionThread: the paint loop only takes what changed; CompLink
-				// is the Session's alone while the game runs)
-				nds::PageData ndsBase;
-				std::unique_ptr<nds::SessionThread> ndsSession;
-				nds::runWhileGame(ndsOverlay, *ndsPage, pid, status, [&](double)
-				{
-					if (!ndsPages) return;
-					if (ndsLoad.valid() && ndsLoad.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-					{
-						ndsBase = ndsLoad.get();
-						ndsPages->setData(ndsBase);
-						if (ndsBase.rom && ndsBase.guide)
-						{
-							auto ss = std::make_unique<nds::Session>(ndsBase.rom, ndsBase.guide, o.data + "/cache/nds-companion");
-							ss->send = [&](const std::string& l) { return compLink.send(l); };
-							ss->receive = [&] { return compLink.receive(); };
-							ss->setChallenge(false);	// (the companion app's: its record of a run stays in the same file, not shown here)
-							ss->setHints(*ndsHints);
-							ndsSession = std::make_unique<nds::SessionThread>(std::move(ss));
-						}
-					}
-					if (!ndsSession) return;
-					ndsSession->markSeen(ndsPages->takeSeen());
-					ndsSession->setSeason(ndsPages->raw().seasonPick());	// (Gen V: the season picked on Here)
-					nds::SessionThread::Snapshot sn;
-					if (ndsSession->take(sn))
-					{
-						nds::PageData d = ndsBase;
-						d.live = sn.live;
-						d.advice = sn.advice;
-						d.journey = sn.journey;
-						d.seenNotices = sn.seen;
-						ndsPages->setData(d);
-					}
-				});
-				ndsSession.reset();	// (stopped before CompLink closes)
-				logf("nds companion: %llu pictures sent (%.0f KB)", (unsigned long long)ndsOverlay.framesSent, ndsOverlay.bytesSent / 1024.0);
 			}
 			else if (appOn)
 			{
@@ -4147,14 +3687,6 @@ int main(int argc, char** argv)
 			compAppOverlay.close();
 			if (!panel) compLink.close();
 		}
-		if (ndsPage)
-		{
-			*ndsStop = true;
-			if (ndsLoad.valid()) ndsLoad.wait();	// (a game quit while its data was still being read)
-			ndsPage.reset();
-			ndsOverlay.close();
-			compLink.close();
-		}
 		gamesync::releaseSaves(saveLock);
 		const double ended = nowMs();
 		if (panel)
@@ -4165,8 +3697,6 @@ int main(int argc, char** argv)
 				if (settingsView.gameProgress(a, b)) std::ofstream(PROGRESS) << a << " " << b << "\n";	// RetroArch's, as the panel had it
 				settingsView.gameKeyboard(nullptr);
 				settingsView.gameClose();
-				settingsView.companion = nullptr;
-				settingsView.gameComp = nullptr;
 				settingsView.link = nullptr;
 			}
 			vkbd.close();	// (the game's keyboard gone from /dev/input as the game is)
@@ -4174,8 +3704,6 @@ int main(int argc, char** argv)
 			unlink(FIFO);
 			if (outFd >= 0) { ::close(outFd); unlink(OUT); }
 			compLink.close();
-			companion.close();
-			gameComp.close();
 			input.close();
 			disp.close();
 		}

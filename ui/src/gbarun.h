@@ -2,12 +2,12 @@
 // banana-ui: the line a Game Boy Advance game starts with (#322). GBA DS (kyannon/gba-ds, a Store app) can take over
 // the Game Boy Advance list: it rewrites the card's banana/systems.conf so [gba] runs its banana-play.sh, keeping the
 // list's own line as a comment ("# gba-ds: run = ..."). The menu decides how the two screens are shared from the line
-// before the game starts (a run-retroarch line gets one panel, the other is the game panel with the companions), and
-// GBA DS's line asks for both: a Pokémon game GBA DS doesn't support then ran in RetroArch with no game panel, and the
+// before the game starts (a run-retroarch line gets one panel, the other is the game panel, with a companion app's pages), and
+// GBA DS's line asks for both: a game GBA DS doesn't support then ran in RetroArch with no game panel, and the
 // bottom screen stayed black. So the line is picked game by game:
 //   - the game page's choice (banana/gba-per-game.conf, "<ROM file name> = banana|gbads"), when there is one;
-//   - else, with GBA DS's line on the list, a game a companion on the game panel is for (the Pokémon companion, the
-//     game companion) gets the list's own line, so the companion is there as without GBA DS;
+//   - else, with GBA DS's line on the list, a game an installed companion app takes (compapp.h) gets the list's own
+//     line, so the app's pages are there as without GBA DS;
 //   - else the list's line, as before.
 // Header-only, no I/O: main.cpp reads the files, tests/gbarun-test.cpp tries the choices.
 #include <istream>
@@ -79,7 +79,7 @@ namespace banana
 		// the line for one game.
 		//   listRun   the Game Boy Advance list's run line (/run/banana/systems.conf)
 		//   choice    the game page's: "" (as the list), "banana" (Banana's own emulator), "gbads"
-		//   companion a companion on the game panel is for this game (and switched on)
+		//   companion an installed companion app takes this game
 		//   ownRun    the list's own line (markedRun, else the image's, else DEFAULT_RUN)
 		//   dir       GBA DS's folder ("" when it isn't there): the one its line names, else where it is installed
 		inline std::string pick(const std::string& listRun, const std::string& choice, bool companion,

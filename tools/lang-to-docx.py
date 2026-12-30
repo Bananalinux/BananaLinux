@@ -322,7 +322,7 @@ def main():
     shown = tot["kept"] + tot["changed"] + tot["new"] - sys_st["kept"] - sys_st["changed"] - sys_st["new"]
     title = "BananaOS %s: text to translate" % a.version
     intro_text = ("Every piece of English text BananaOS shows on screen: its menu, settings and setup, the bottom screen "
-                  "for RetroArch games (with the Pokémon companion), and the in-game menus and pop-ups of its two DS "
+                  "for RetroArch games, and the in-game menus and pop-ups of its two DS "
                   "emulators (BananaDS and SuperDrastic). %d lines in %d parts, plus the system names at the end. "
                   "Since %s: %d new lines, %d changed, %d no longer used (left in place, marked in the Notes)."
                   % (shown, n_parts, old_version, tot["new"], tot["changed"], tot["unused"] + tot["notshown"]))

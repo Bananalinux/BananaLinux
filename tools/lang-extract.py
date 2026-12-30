@@ -348,7 +348,6 @@ BL_UI = [
     ("ui/src/wifi.cpp", "settings", "Settings: Wi-Fi and the keyboard"),
     ("ui/src/bluetooth.cpp", "settings", "Settings: Bluetooth"),
     ("ui/src/scrape.cpp", "settings", "Box art download"),
-    ("ui/src/pokemon.cpp", "settings", "Pokémon companion (second screen)"),
 ]
 SD_FILES = [("src/menu.c", "In-game menu (L3)"), ("src/ui.c", "In-game menu (L3)"), ("src/ra.c", "RetroAchievements pop-ups"),
             ("src/resume.c", "Quick resume pop-ups"), ("src/shader.c", "In-game menu: shader names"),
@@ -467,14 +466,11 @@ def gather(args):
 
 # Where a new line goes when no line of the last document came from the same function (file:function -> Where)
 FUNC_WHERE = [
-    (r"ui/src/settings.cpp:(poke\w*|statusColour)$", "Pokémon companion (second screen)"),
-    (r"ui/src/pokemon.cpp:(statusName)$", "Pokémon companion (second screen)"),
     (r"ui/src/settings.cpp:gameRender$", "Second screen (RetroArch games)"),
     (r"themes/", "Menu (layout themes)"),
     (r"ui/src/library.cpp:hints$", "Menu: the button hints"),
     (r"bd:bananads/src/frontend_kms.cpp:shader_label$", "In-game menu: shader names"),
     (r"bd:bananads/src/frontend_kms.cpp:mh_\w+$", "In-game menu (L3)"),
-    (r"ui/src/pokemon.cpp:\w+$", "Pokémon companion (second screen)"),
     (r"ui/src/settings.cpp:(renderBluetooth|btUpdate|btAct|btRow|bt\w*)", "Settings: Bluetooth"),
     (r"ui/src/bluetooth.cpp:", "Settings: Bluetooth"),
     (r"ui/src/settings.cpp:(renderColors|pressColors)", "Settings: screen colours"),
@@ -487,8 +483,7 @@ FUNC_WHERE = [
     (r"ui/src/settings.cpp:build$", "Settings: options and their help texts"),
 ]
 # Where values that are a context the code asks for (lang::tr(context, text)): kept exactly, they are the key
-CONTEXT_WHERE = {"Pokémon types"}	# ("Second screen (RetroArch games)" too, but its lines are the last document's)
-TYPES_RE = r"ui/src/pokemon.cpp:$"
+CONTEXT_WHERE = {"Pokémon types"}	# (in the older documents; "Second screen (RetroArch games)" too, but its lines are the last document's)
 
 
 def load_list(name):
@@ -514,8 +509,6 @@ def extract(args):
                 where = w
                 fn = fn + "\x00fixed"
                 break
-        if re.match(TYPES_RE, fn) and re.fullmatch(r"[A-Z][a-z]+", text):
-            where = "Pokémon types"
         kept.append((part, where, text, src, fn))
     for l in load_list("lang-extract-extra.txt"):
         p = l.split("\t")

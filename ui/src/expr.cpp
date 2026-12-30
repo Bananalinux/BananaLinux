@@ -389,7 +389,7 @@ namespace banana
 				auto b = [](double y) { return (uint32_t)std::min(255.0, std::max(0.0, y * 255 + 0.5)); };
 				return EV(colorText(b(N(3, 1)) << 24 | b(r + m) << 16 | b(g + m) << 8 | b(bb + m)));
 			}
-			// bits, for the game companion's values (gamecomp.h): on the numbers as 32-bit unsigned integers
+			// bits: on the numbers as 32-bit unsigned integers
 			if (fn == FN("band") || fn == FN("bor") || fn == FN("bxor") || fn == FN("shl") || fn == FN("shr") || fn == FN("bit") || fn == FN("popcount"))
 			{
 				auto U = [&](size_t k) { double d = N(k); return d < 0 ? (uint32_t)(int64_t)d : (uint32_t)(uint64_t)d; };

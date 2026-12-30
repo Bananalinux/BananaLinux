@@ -2,15 +2,15 @@
 
 A companion can be a program of its own: installed from the Store, updated by its own releases, no new BananaOS needed.
 BananaOS starts it with a game it is for and gives it two things: the game's memory, and a picture on the second screen.
-What the app shows is its own affair. The built-in companions (docs/COMPANIONS.md) stay for the games no app takes.
+What the app shows is its own affair. BananaOS has no companions of its own.
 
 In banana-ui: `ui/src/compapp.{h,cpp}`; an app as small as it gets is `stub()` in `ui/tests/compapp-test.cpp`.
 
 ## For the player
 
-An installed app is used for the games it takes, whether the built-in companions are on or off. BananaOS has no setting
-for it: turning it off is the app's own affair (a switch on the screen its tile opens, say), and an app that is off
-takes no game, which leaves them all to the built-in companions. So does one that doesn't start. Its output is in
+An installed app is used for the games it takes. BananaOS has no setting for it: turning it off is the app's own affair
+(a switch on the screen its tile opens, say), and an app that is off takes no game. A game no app takes, or whose app
+doesn't start, has the game panel's own tiles alone. The app's output is in
 `/data/banana/logs/companion-app.log`, for the last game.
 
 ## The app's folder

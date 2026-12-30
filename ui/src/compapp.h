@@ -1,17 +1,15 @@
 #pragma once
-// banana-ui: companion apps - a companion that is a program of its own, installed from the Store and updated on its own,
-// in place of the built-in ones for the games it knows. The contract with such an app is docs/COMPANION-APPS.md.
+// banana-ui: companion apps - a companion that is a program of its own, installed from the Store and updated on its own. The contract with such an app is docs/COMPANION-APPS.md.
 //
 // An app's folder (/data/store/apps/<id>) has a companion.conf: its name, the systems it is for, the program. Before a
 // game of those systems starts the program is asked whether it takes it (--takes <system> <rom>); if so it runs beside
 // the game. It reads the game's memory through the companion export (bcomp.h: it is the consumer) and paints its pages
 // into the companion overlay (bovl.h: it is the painter). Who shows the picture:
 //   - a game with the game panel (GBA...): banana-ui, on the panel (Panel below, the overlay's presenter);
-//   - a DS game: BananaDS, over the game's bottom screen, as with the built-in DS companion.
+//   - a DS game: BananaDS, over the game's bottom screen, opened by the app's icon there.
 // An emulator that doesn't attach to the export but answers READ_CORE_MEMORY (RetroArch) is read for it by Relay.
 #include "bcomp.h"
 #include "bovl.h"
-#include "panelpages.h"
 #include "../rnds/RndsUI.h"
 #include <functional>
 #include <memory>
@@ -98,23 +96,23 @@ namespace banana::compapp
 
 	// the app's picture on the game panel: the overlay's presenter. Its pages show from the start; until the first
 	// picture is there (or for an app that ended) the panel is its menu
-	class Panel : public PanelPages
+	class Panel
 	{
 	public:
 		~Panel() { close(); }
 		bool open(rnds::Backend* be, int screen, int w, int h, const std::string& path);
 		void close();
 		void ended() { dead = true; }	// (the app is gone: the menu, no icon)
-		bool active() const override { return shm && !dead; }
-		bool pagesShown() const override { return active() && wantOpen && have; }
-		bool update(double nowMs) override;
-		void draw() override;
-		void touch(bool down, int x, int y, double nowMs) override;
-		void touchMove(int x, int y, double nowMs) override;
-		void showMenu() override { setOpen(false); }
-		void toggle(double) override { setOpen(!wantOpen); }
-		int badge() const override;
-		std::string view() const override { return !active() ? "" : pagesShown() ? "pages:app" : "game"; }
+		bool active() const { return shm && !dead; }
+		bool pagesShown() const { return active() && wantOpen && have; }
+		bool update(double nowMs);
+		void draw();
+		void touch(bool down, int x, int y, double nowMs);
+		void touchMove(int x, int y, double nowMs);
+		void showMenu() { setOpen(false); }
+		void toggle(double) { setOpen(!wantOpen); }
+		int badge() const;
+		std::string view() const { return !active() ? "" : pagesShown() ? "pages:app" : "game"; }
 		// how long the loop may wait before it looks again (ms): short while pictures and touches come, for they have no
 		// wake-up of their own
 		int wait(double nowMs) const;

@@ -19,10 +19,7 @@
 #include "bluetooth.h"
 #include "colors.h"
 #include "speaker_eq.h"
-#include "pokemon.h"
-#include "gamecomp.h"
 #include "compapp.h"
-#include "gba/panel.h"
 #include "achievements.h"
 #include "lang.h"
 #include "gamesync.h"
@@ -33,8 +30,6 @@
 #include <set>
 #include <string>
 #include <vector>
-
-namespace banana::gba { class Host; }
 
 namespace banana
 {
@@ -144,8 +139,7 @@ namespace banana
 		void gameRender();
 		GameAction gameTouch(float x, float y, bool down);	// device px on the panel's screen
 		bool gameKeysOpen() const { return gKeysOpen; }	// (tests: the panel's keyboard page is up)
-		// (tests: what the GBA Pokémon companion's panel shows: "game" (the tiles), "pages:<page>", "" without one; the
-		// game companion's: "game" or "gc:<page>")
+		// (tests: what a companion app's panel shows: "game" (the tiles), "pages:app", "" without one)
 		std::string gamePanelView() const;
 		// a Game Boy Advance game's own emulator (the game page; banana/gba-per-game.conf, "<ROM file name> = banana|gbads",
 		// no line: as the list; gbarun.h)
@@ -154,12 +148,8 @@ namespace banana
 		// F's combos are printed), a button whose job is Companion (Settings > Other systems > Buttons > Game Boy
 		// Advance: Back's, by default) switches between the menu and the companion. True: the panel changed
 		bool gameButton(int code, double nowMs);
-		void gameTouchMove(float x, float y);				// a press moving (the GBA companion's pages scroll by drag)
-		// the GBA Pokémon companion's pages (gba/panel.h) for the game the host runs one for: host, null none (after
-		// gameOpen, with companion set); gbaRelease before the host goes
-		void gbaAttach(gba::Host* host);
-		void gbaRelease();
-		// an installed companion app's pages instead (compapp.h): the overlay file it paints into (after gameOpen);
+		void gameTouchMove(float x, float y);				// a press moving (a companion app's pages scroll by drag)
+		// an installed companion app's pages (compapp.h): the overlay file it paints into (after gameOpen);
 		// appRelease before the file goes, appEnded when the app did in the middle of a game
 		bool appAttach(const std::string& overlay);
 		void appRelease();
@@ -167,22 +157,10 @@ namespace banana
 		int appWait(double nowMs) const { return appPanel.wait(nowMs); }	// (the loop's next look, ms: compapp::Panel::wait)
 		uint64_t appFrames() const { return appPanel.frames; }
 		bool gamePanelDark() const { return gPanelDark; }
-		int gbaReady() const { return gbaPanel.ready(); }			// (tests: 1 its data read, -1 none, 0 not yet)
-		std::string gbaTitle() const { return gbaPanel.title(); }
 		bool gameProgress(int& unlocked, int& total);			// the game's achievements, once the server said
-		// the Pokémon companion (pokemon.h), when the host runs one for this game: the party, the battle and the
-		// achievements as tabs in the panel's middle box (set before gameOpen, null after gameClose)
-		pkmn::Companion* companion = nullptr;
-		// the game companion (gamecomp.h) for another GBA game with a definition: its seven pages as tabs, the same way
-		// (set before gameOpen, null after gameClose; never both)
-		gcomp::Engine* gameComp = nullptr;
 		// the emulator's memory export (complink.h), when it attached to it: its RetroAchievements block (rich presence,
 		// unlocks, the achievements closest to done) replaces RetroArch's log (set before gameOpen, null after gameClose)
 		const CompLink* link = nullptr;
-		// (tests) every page of the game companion's game drawn once, its values as read so far: a line for each page
-		// that needs more than one screen, a tab that falls back to the page's kind, a short reference page
-		int gcAudit(const std::function<void(const std::string&)>& log);
-		void gcShow(int view) { gcView = view; gcScreen = 0; gcList = gcRow = -1; if (gameComp) gameComp->want(view >= gcomp::NUM_PAGES ? -1 : view); }	// (tests)
 		// box art (banana-scrape) finished since the last call: the library is read again
 		bool takeLibraryChanged() { bool r = libChanged; libChanged = false; return r; }
 
@@ -986,11 +964,8 @@ namespace banana
 		static constexpr float GACH_Y = 80, GACH_PITCH = 72, GACH_H = 66;
 		static constexpr int GACH_ROWS = 4;
 		float gAchBtnX = 0, gAchBtnW = 0;	// the List button on the achievements box, as last drawn (0: none)
-		gba::Panel gbaPanel;		// the GBA Pokémon companion's pages
-		compapp::Panel appPanel;	// (a companion app's: never both)
-		PanelPages& compPages() { return appPanel.active() ? (PanelPages&)appPanel : gbaPanel; }
-		const PanelPages& compPages() const { return appPanel.active() ? (const PanelPages&)appPanel : gbaPanel; }
-		// the companion's switch (either companion): the icon on the menu's header, the button that switches
+		compapp::Panel appPanel;	// a companion app's pages
+		// the companion's switch: the icon on the menu's header, the button that switches
 		std::vector<int> gCompKeys;	// (the buttons whose job is Companion: evdev codes, read at gameOpen)
 		rnds::TexPtr gIconTex;
 		int gIconBadge = -1;
@@ -998,36 +973,14 @@ namespace banana
 		bool compCorner(float lx, float ly) const;	// (CSS px: the top-right corner, the icon's and Menu's place)
 		void compIcon();
 		void compToggle();
-		void compMenu();
 		void pager(const SPal& p, int page, int pages, const std::string& left);
 		// a pager's back and on buttons, side by side (w x h each, gap between): drawn, greyed at the first and the
 		// last page; a tap on them: -1 back, 1 on, 0 neither (each button's whole box and a little around it)
 		struct PagerButtons { float x, y, w, h, gap; };
-		static const PagerButtons PAGER;	// (the game companion's pages)
+		static const PagerButtons PAGER;	// (the achievements list's)
 		void pagerButtons(const SPal& p, int page, int pages, const PagerButtons& b);
 		int pagerStep(float lx, float ly, const PagerButtons& b) const;
-		// the game companion's views: a page (gcomp::PageId) or GC_GAME (the panel's tiles); within a page, its screen
-		// (a page longer than the panel is paged); a list's row opened (its fields in full); where the tabs and the
-		// rows were drawn (for touch)
-		enum { GC_GAME = gcomp::NUM_PAGES, GC_TABS = gcomp::NUM_PAGES + 1 };	// (GC_GAME: the menu)
-		int gcView = 0, gcScreen = 0, gcScreens = 1, gcList = -1, gcRow = -1, gcLast = 0;	// (gcLast: the page the menu left)
-		bool gcFightAtMenu = false;	// (a fight was on when the menu was shown: back to the page left, not Battle)
-		bool gcBattle = false;
-		float gcTabX[GC_TABS] = {}, gcTabW[GC_TABS] = {};
-		struct GcHit { float y0, y1; int list, row; };
-		std::vector<GcHit> gcHits;
-		struct GcBlock { const gcomp::Widget* w; int part; float h; };	// a widget, or one of its rows/paragraphs
-		void gcRender(const SPal& p);
-		void gcTabs(const SPal& p);
-		void gcMenuButton(const SPal& p);
-		void gcRowView(const SPal& p);
-		std::vector<GcBlock> gcBlocks(const gcomp::Page& pg, float width);
-		void gcBlock(const SPal& p, const GcBlock& b, float x, float y, float w);
-		std::string gcValue(const gcomp::Val& v, const std::string& enumName, const std::string& format) const;
-		int wrapLines(const std::string& t, float size, float width);
 		float num(const std::string& t, float size, float x, float top, const rnds::Color& c, bool measureOnly = false);
-		float chip(const std::string& label, uint32_t rgb, float x, float y, bool measureOnly = false);
-		void hpBar(int hp, int maxHp, float x, float y, float w, uint32_t rgb = 0);
 		void sprite(const char* const* rows, int h, float x, float y, int k, const std::function<rnds::Color(char)>& colour);
 		void box(const std::string& kind, bool on, float x, float y, float w, float h);
 		bool glassBox(const std::string& kind, bool on, float x, float y, float w, float h);

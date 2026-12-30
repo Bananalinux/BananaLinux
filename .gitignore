@@ -9,8 +9,6 @@
 /ui/tests/servers/share/
 /ui/tests/servers/tls/
 /ui/tests/out/
-/ui/tests/pokemon-test
-/ui/tests/gamecomp-test
 /ui/tests/lang-test
 /ui/tests/input-test
 /ui/tests/boxart-pick-test
@@ -20,8 +18,6 @@
 /ui/tests/playtime-test
 /ui/tests/away-test
 /ui/tests/wav-test
-/ui/tests/gba-hidden-items
-/ui/tests/nds-pages-test
 /ui/fuzz/out/
 /ui/tests/vault-test
 /ui/tests/gamesync-test
@@ -34,19 +30,7 @@
 # Python bytecode
 __pycache__/
 *.pyc
-/ui/tests/nds-rom-test
-/ui/tests/nds-rom-dump
-/ui/tests/nds-townmap-test
-/ui/tests/gba-live-test
-/ui/tests/gba-pages-test
-/ui/tests/gba-rom-test
-/ui/tests/gba-items-gen
 /ui/tests/soft-base-test
-/ui/tests/gba-exp-test
-/ui/tests/gba-expitems-gen
-ui/tests/nds-logic-test
-ui/tests/nds-ram-test
-ui/tests/nds-romfile-test
 /ui/tests/eq-test
 /ui/tests/textfile-test
 /ui/tests/json-test

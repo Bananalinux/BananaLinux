@@ -18,7 +18,7 @@ namespace banana
 	namespace
 	{
 		// 7-Zip (7zz, shipped for Files): a .7z, and zip members compressed with bzip2, LZMA, Deflate64... (QA's fresh
-		// 0.5.1 card: Emerald in such a zip got "game companion: no ROM header")
+		// 0.5.1 card: Emerald in such a zip had no ROM header)
 		const char* sevenZip()
 		{
 			static const char* c[] = { "/usr/bin/7zz", "/usr/libexec/banana/7zz", "/usr/bin/7z" };

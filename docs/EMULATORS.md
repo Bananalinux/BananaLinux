@@ -213,7 +213,8 @@ joystick buttons no pad has (30-33; put back after the game), and bananad sends 
 stdin pipe when the button is pressed without F. PlayStation and N64 games keep the four buttons, which they use.
 The Game Boy Advance's page has a fifth row, **Back** (the button beside F, `ra_btn_back.gba`: Companion, the
 template's, or Nothing - it is no RetroPad button, so RetroArch's jobs aren't offered), and a job of its own for all
-five, **Companion**: banana-ui switches the second screen between its menu and the Pokémon or Game companion;
+five, **Companion**: banana-ui switches the second screen between its menu and a companion app's pages
+([COMPANION-APPS.md](COMPANION-APPS.md));
 `run-retroarch` takes an L2/R2/L3/R3 with that job off the game as it does for Nothing.
 The left stick works as the d-pad in every system but N64 (RetroArch's `input_player1_analog_dpad_mode = "1"`, for the
 run only); a PlayStation game with the core's DualShock pad keeps its analog stick.
@@ -423,7 +424,7 @@ too; the credit for the emulation is the Snes9x authors' (`LICENSE` in the repo)
 - **What differs from Snes9x**: only changes that measured faster on the handhelds' stress ROM and left the picture and sound bit-identical
   (checked on 70 example ROMs and the stress ROM's three variants, and EarthBound's first minute on the Plus): a lazily advanced SPC700 timer set,
   rendering in 16-line bands (all layers of a band before the next, for the A55's shared cache), profile-guided optimisation with a profile
-  recorded on the Plus; plus the complete libretro memory map for the game companion (WRAM $7E0000, cartridge SRAM at the virtual $1000000, SA-1 I-RAM).
+  recorded on the Plus; plus the complete libretro memory map for a companion app (WRAM $7E0000, cartridge SRAM at the virtual $1000000, SA-1 I-RAM).
 - **Measured** (tools/stress-roms/snes v4, BananaFront on the RG DS Plus, 1992 MHz, the stress loop): retro_run per frame racer / action / town / audio:
   Snes9x 3.97 / 3.98 / 5.12 / 3.66 ms -> BananaSNES 3.51 / 3.53 / 4.32 / 3.17 ms (-11 to -16%); SA-1 variant -15%, Super FX variant -9%; with BananaFront's
   clock governor the stock core needs a 1156 MHz mean for the same smoothness, BananaSNES holds 805 MHz. Against RetroArch + Snes9x the whole process uses

@@ -15,7 +15,7 @@ itself builds and is tested on a PC. People's side of this page: [CONTRIBUTING.m
 | `system/rootfs` | the root overlay: `etc/init.d/rcS`, the launchers and scripts in `usr/libexec/banana` (busybox ash), default settings in `etc/banana` |
 | `buildroot/` | the external tree: `configs/*_defconfig`, `package/*`, `board/rgds` (kernel and U-Boot patches, device trees, image layout) |
 | `store/` | the Store's `catalog.json`, the apps that come with the image (`apps/activity`) |
-| `tools/` | generators and checks run on a PC: translations (`lang-*.py`), `companions/validate.py`, `qemu-boot.sh`, `theme-studio/` |
+| `tools/` | generators and checks run on a PC: translations (`lang-*.py`), `qemu-boot.sh`, `theme-studio/` |
 | `docs/`, `web/` | the documents; the GitHub Pages site |
 
 ## Commands, and how long they take (4 cores)
@@ -28,7 +28,6 @@ itself builds and is tested on a PC. People's side of this page: [CONTRIBUTING.m
 | `make -C system/bananad CFLAGS="-O2 -Werror"` | seconds | CI's build; warnings are errors there, and for `CC=aarch64-linux-gnu-gcc` too |
 | `system/bananad/tests/sleep-test.sh` | 3 min | root (it mounts in a namespace of its own) |
 | `sh system/tests/launchers-test.sh` | 2 s | |
-| `python3 tools/companions/validate.py -q` | under a second | |
 | `make rgds` / `make rgds-plus` | an hour or more | the image: downloads Buildroot and builds everything; not for a quick check |
 
 `ui/tests/run.sh` has no way to run one section: to check one thing, run the unit test that covers it, or start
@@ -59,7 +58,7 @@ After a change, run what CI runs for that part (`.github/workflows/ci.yml`): bes
 
 - A bare `make` prints the help. `make rgds` and the like start an hour-long build and a Buildroot clone.
 - The themes (`system/rootfs/usr/share/banana/themes/*.json`, `docs/themes/*.json`) hold comments: a strict JSON
-  parser refuses them. `store/catalog.json`, `docs/theme.schema.json` and the companions are strict JSON.
+  parser refuses them. `store/catalog.json` and `docs/theme.schema.json` are strict JSON.
 - `ui/tests/run.sh` as root moves into a mount namespace with an empty `/run` and `/data`; as a user it writes
   nothing there. Its output and pictures are in `ui/tests/out` (ignored by git); `FAIL` lines are what to look for.
 - `make ui` builds the helpers only when their libraries are there and says so when it skips one; `make test` then
