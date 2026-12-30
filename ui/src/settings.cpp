@@ -1023,6 +1023,7 @@ namespace banana
 		add(S, "gear", "Apps in play time", "Whether the time spent in apps (the Store, Activity, Banana Player, PortMaster and the other Store apps) counts as play time, in the menu and in Activity. Games and ports always count.",
 			menu, "playtime_apps", { "Counted", "Not counted" }, { "on", "off" });
 		items.back().hints = { "Apps count as play time, as games do.", "Only games count. Time already counted stays." };
+		add(S, "gamepad", "Stick calibration", "Set the center, range and deadzone of the built-in sticks. Changes are not applied until saved.", "", "stick_calibration", {}, {}, Item::PAGE);
 		add(S, "gear", "Updates", "New versions of Banana: checking, installing, and going back.", "", "sys_updates", {}, {}, Item::PAGE);
 		add(D, "picture", "Scrape artworks", "Covers, logos and title screens: fetch them, for the systems you pick.", "", "sys_boxart", {}, {}, Item::PAGE);
 		// the account the first-time setup asks for, here too (#56: skipped there, logging in meant the whole setup again):
@@ -1784,6 +1785,7 @@ namespace banana
 			if (it.key == "developer") { recordEvent("settings", "Developer options"); openSection("Developer options"); return MOVED; }
 			if (it.key == "scrape") { startScrape(); return MOVED; }
 			if (it.key == "colors") { openColors(); return MOVED; }
+			if (it.key == "stick_calibration") { openStickCalibration(); return MOVED; }
 			if (it.key == "speaker_eq_page") { openEq(); return MOVED; }
 			if (it.key == "share_account") { startEntry(ENTRY_SMB_USER, "File sharing", "Name", LIST, shareUser()); return MOVED; }
 			if (it.key == "igdb_account") { startEntry(ENTRY_IGDB_ID, "IGDB login", "Twitch app's Client ID", LIST, account("igdb_client_id")); return MOVED; }
@@ -2042,6 +2044,7 @@ namespace banana
 		if (page == ARTPICK) return pressArt(k);
 		if (page == COLORS) return pressColors(k);
 		if (page == SPEAKEREQ) return pressEq(k);
+		if (page == STICKCAL) return pressStickCalibration(k);
 		if (page == UPDATES) return pressUpdates(k);
 		if (page == SETUP) return pressSetup(k);
 		if (page == THEMES) return pressThemes(k);
@@ -2297,6 +2300,7 @@ namespace banana
 		if (page == ARTPICK) return touchArt(cx, cy);
 		if (page == COLORS) return touchColors(cx, cy);
 		if (page == SPEAKEREQ) return touchEq(cx, cy);
+		if (page == STICKCAL) return touchStickCalibration(cx, cy);
 		if (page == THEMES) return touchThemes(cx, cy);
 		if (page == CREDITS) { if (downY >= 418 && downY <= 466 && downX < 320) return pressCredits(Key::B); return NONE; }
 		if (page == PICKGAMES) { if (downY >= 418 && downY <= 466 && downX < 320) return pressPickGames(Key::B); return NONE; }
@@ -3320,6 +3324,7 @@ namespace banana
 		if (page == ARTPICK) { renderArt(); return; }
 		if (page == COLORS) { renderColors(); return; }
 		if (page == SPEAKEREQ) { renderEq(); return; }
+		if (page == STICKCAL) { renderStickCalibration(); return; }
 		if (page == UPDATES) { renderUpdates(); return; }
 		if (page == SETUP) { renderSetup(); return; }
 		if (page == THEMES) { renderThemes(); return; }
@@ -3600,7 +3605,7 @@ namespace banana
 		waited |= pollSyncStatus(t, false);
 		waited |= pollGetRestart();
 		if (!mOpen) return false;
-		bool levels = false;
+		bool levels = page == STICKCAL && updateStickCalibration(t);
 		if (now >= nextLevels)
 		{
 			// the keys (bananad) move the volume and the backlights while this page is open: read them again each
@@ -3820,6 +3825,8 @@ namespace banana
 
 	int Settings::pageWake(double t) const
 	{
+		if (page == STICKCAL && (stickCount || stickPage == SC_WRITING))
+			return stickPage == SC_WRITING ? 100 : std::max(0, (int)std::ceil(stickNext - t));
 		// (Home server: a probe's or a pairing's answer, and the pairing screen's countdown)
 		if (hsBusy() || (hsStep && hsJob.running())) return 100;
 		if (hsStep == 3) return page == HOMESRV ? 250 : 500;
