@@ -2615,6 +2615,15 @@ namespace banana
 		}
 	}
 
+	void Settings::trimCache()
+	{
+		const size_t full = budget;
+		budget = full / 4;
+		evict();
+		budget = full;
+		thumbTex.clear();	// (the theme gallery's previews, left with it open: 11 MB a theme on a 1024x768 panel)
+	}
+
 	Settings::CacheStats Settings::cacheStats() const
 	{
 		CacheStats st;
@@ -6889,8 +6898,8 @@ namespace banana
 					return THEME;
 				}
 			return NONE;
-		case Key::B: page = LIST; return MOVED;
-		case Key::START: page = LIST; mOpen = false; return CLOSED;
+		case Key::B: page = LIST; thumbTex.clear(); return MOVED;
+		case Key::START: page = LIST; thumbTex.clear(); mOpen = false; return CLOSED;
 		default: return NONE;
 		}
 		if (thSel < thTop) thTop = thSel / 3 * 3;

@@ -304,7 +304,9 @@ static pid_t pid_of(const char *pidfile)
 	unsigned long long started = 0;
 	int got = fscanf(f, "%d %llu", &p, &started);
 	fclose(f);
-	if (got < 1 || p <= 0 || kill(p, 0) != 0) return 0;
+	/* (never init or bananad itself: a game.pid naming init made the shutdown and the sleep signal init's group, which
+	 * is kill(-1, ...), every process there is) */
+	if (got < 1 || p <= 1 || p == getpid() || kill(p, 0) != 0) return 0;
 	/* (no file-time test: /proc/<pid>'s times are when its inode was first looked up, not the process's start, so a
 	 * live game looked "newer" than its pid file; only the start time in the file can tell a reused pid) */
 	if (!started) return p;
@@ -318,6 +320,14 @@ static pid_t pid_of(const char *pidfile)
 	q += 2;
 	for (int i = 0; i < 19 && *q; i++) { while (*q && *q != ' ') q++; while (*q == ' ') q++; }
 	return strtoull(q, NULL, 10) == started ? p : 0;
+}
+
+/* the game's process group, 0 when it has none of its own to signal: never init's (kill(-1, ...) is every process) nor
+ * bananad's (a launcher that hasn't made its group yet is still in ours) */
+static pid_t game_pgrp(pid_t game)
+{
+	pid_t pg = getpgid(game);
+	return pg > 1 && pg != getpgrp() ? pg : 0;
 }
 
 /* banana-ui's pid, by its name in /proc */
@@ -1262,7 +1272,7 @@ static double playtime_step(double now)
 		double next = left > 600 ? left - 600 : left > 60 ? left - 60 : left;
 		return next < 60 ? next : 60;
 	}
-	pid_t pg = getpgid(game);
+	pid_t pg = game_pgrp(game);
 	if (pt_closing != game) {
 		/* the end: saved and closed */
 		pt_save(); pt_saved_at = now;
@@ -1377,7 +1387,7 @@ static void suspend_now(const char *why)
 	lid_held = 0;
 	in_sleep = 1; away_update();	/* (#338: from here to the wake, no play time) */
 	pid_t game = pid_of("/run/banana/game.pid");
-	pid_t pg = game ? getpgid(game) : 0;
+	pid_t pg = game ? game_pgrp(game) : 0;
 	if (pg > 0) game_signal(game, pg, SIGSTOP);	/* DraStic's dynarec mustn't run on while the clocks drop (ROCKNIX's finding) */
 	hooks("pre", 0);
 	sync();
@@ -1600,7 +1610,7 @@ static void shutdown_now(const char *why)
 	mark_powering_off();
 	pid_t game = pid_of("/run/banana/game.pid");
 	if (game) {
-		pid_t pg = getpgid(game);
+		pid_t pg = game_pgrp(game);
 		char rom[1024] = "";
 		if (pg > 0 && (pgrp_member(pg, "drastic") || pgrp_member(pg, "bananads"))) game_rom(game, rom, sizeof rom);
 		kill(pg > 0 ? -pg : game, SIGTERM);	/* let the emulator write its saves */
@@ -2608,7 +2618,7 @@ static void handle(const struct input_event *e)
 		 * its own that works the same everywhere. Once, in PICO-8's Splore: back to Splore (back_once_at, below) */
 		if (e->value == 1) {
 			static double back_at;
-			pid_t g = pid_of("/run/banana/game.pid"), pg = g ? getpgid(g) : 0;
+			pid_t g = pid_of("/run/banana/game.pid"), pg = g ? game_pgrp(g) : 0;
 			int port = g && pg > 0 && pgrp_member(pg, "run-port"), pico8 = g && pg > 0 && pgrp_member(pg, "pico8_64");
 			if (!port && !pico8) { back_at = back_once_at = 0; break; }
 			if (now - back_at > BACK_TWICE) { back_at = now; if (pico8) back_once_at = now + BACK_TWICE; break; }
@@ -2940,7 +2950,7 @@ int main(int argc, char **argv)
 		 * nothing (twice quits) */
 		if (back_once_at > 0 && now >= back_once_at) {
 			back_once_at = 0;
-			pid_t g = pid_of("/run/banana/game.pid"), pg = g ? getpgid(g) : 0, p;
+			pid_t g = pid_of("/run/banana/game.pid"), pg = g ? game_pgrp(g) : 0, p;
 			if (pg > 0 && (p = pgrp_member(pg, "pico8_64")) && access("/run/banana/pico8-splore", F_OK) == 0) {
 				close(open("/run/banana/pico8-back", O_WRONLY | O_CREAT, 0644));
 				sleep_log("back: PICO-8 back to Splore");

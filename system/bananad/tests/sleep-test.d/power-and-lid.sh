@@ -27,6 +27,18 @@ kill -0 $GAME 2>/dev/null && bad "the game wasn't told to quit" || ok "the game 
 stop
 POWEROFF=0
 
+echo "power 2b. a game.pid that names bananad itself (or init) isn't a game: the shutdown signals no one's group"
+start "power_long_ms = 400"
+echo $BD > /run/banana/game.pid
+ev $EV_KEY $KEY_POWER 1
+for i in $(seq 30); do [ $POWEROFF = 1 ] && break; sleep 0.1; done
+[ $POWEROFF = 1 ] && ok "shut down at once" || bad "no shutdown, or it waited for 'the game' (itself)"
+ev $EV_KEY $KEY_POWER 0
+kill -0 $BD 2>/dev/null && ok "bananad didn't signal itself" || bad "bananad was signalled by its own shutdown"
+stop
+echo $GAME > /run/banana/game.pid
+POWEROFF=0
+
 echo "power 3. a shutdown waits for a game that takes a moment to write its saves"
 rm -f /run/test/saved
 setsid sh -c 'trap "sleep 1; touch /run/test/saved; exit 0" TERM; while :; do sleep 0.1; done' 2>/dev/null & GAME=$!
