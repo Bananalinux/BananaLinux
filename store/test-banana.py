@@ -660,19 +660,19 @@ print("RESULT installed " + ver)
         check("exec /usr/libexec/banana/run-pokedaisy '/data/store/apps/pokedaisy' \"$@\"" in text,
               "its Apps shelf entry runs run-pokedaisy with its folder")
         check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.6.2.2", "installed"], "list: PokeDaisy 1.6.2.2 installed: %s" % row("pokedaisy")[5:8])
-        # 1.7.0 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
-        pd["release"] = dict(rel, version="1.7.0")
+        # 1.7.3 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
+        pd["release"] = dict(rel, version="1.7.3")
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
-        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.0", "update"],
-              "list: PokeDaisy 1.7.0 offered: %s" % row("pokedaisy")[5:8])
+        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.3", "update"],
+              "list: PokeDaisy 1.7.3 offered: %s" % row("pokedaisy")[5:8])
         o = run("update", "pokedaisy")
-        check(o.strip().splitlines()[-1] == "DONE 1.7.0", "update PokeDaisy: " + o.strip().splitlines()[-1])
-        check(open(pdd + "/VERSION").read() == "1.7.0\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
-              "PokeDaisy 1.7.0 in place")
-        check(row("pokedaisy")[5:8] == ["1.7.0", "1.7.0", "installed"],
-              "list: PokeDaisy 1.7.0 installed: %s" % row("pokedaisy")[5:8])
+        check(o.strip().splitlines()[-1] == "DONE 1.7.3", "update PokeDaisy: " + o.strip().splitlines()[-1])
+        check(open(pdd + "/VERSION").read() == "1.7.3\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
+              "PokeDaisy 1.7.3 in place")
+        check(row("pokedaisy")[5:8] == ["1.7.3", "1.7.3", "installed"],
+              "list: PokeDaisy 1.7.3 installed: %s" % row("pokedaisy")[5:8])
         check(open(root + "/data/apps/pokedaisy/saves/game.sav").read() == "a save\n", "its saves kept by the update")
         o = run("remove", "pokedaisy")
         check(o.strip().endswith("DONE") and not os.path.exists(entry) and not os.path.exists(pdd), "remove PokeDaisy: entry and app gone")
