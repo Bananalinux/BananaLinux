@@ -1561,6 +1561,69 @@
           "image": "images/balatrobanana-icon.png"
         }
       }
+    },
+    {
+      "id": "freedom-radio",
+      "name": "Freedom Radio",
+      "tile": "FreedomRadio",
+      "kind": "app",
+      "developer": "TheFreedomWays",
+      "genre": "Media",
+      "players": "1",
+      "releasedate": "20261227T200000",
+      "accent": "#9EB84A",
+      "summary": "Web radio on both screens: the station list below, what is playing above.",
+      "description": "A web radio made for the two screens: the stations are a phone book on the bottom one, and the top one shows what is playing (the station, the group's path, the song title the stream carries and a 20-step volume scale). Continents, countries and provinces go up to five levels deep, and inside a group numbers come first, then Latin names, then Chinese. A plays the highlighted station, Y pauses, a long SELECT adds it to Favourites, B goes back, START opens Settings (theme, language, the tick between stations, volume, timer) and X turns both panels off while the audio keeps playing; a long HOME leaves to the menu. Moving to another station plays a short tick, the sound of a dial, before the stream starts; it can be switched off in Settings. Favourites and Recently played sit beside the stations. A stream that stalls says so within a second (buffering, then disconnected) and reconnects once by itself; Y retries a failed station, and the list stays usable either way. Station data is plain JSON in data/stations (name, url and group, in the order written); Favourites, what was played and the settings stay in the app's data folder over updates. Made by TheFreedomWays (free software, MIT). Runs on the RG DS and the RG DS Plus, the layout following the panels' size.",
+      "icon": "apps/freedom-radio/icon.png",
+      "screenshots": [
+        "apps/freedom-radio/screen-play.png",
+        "apps/freedom-radio/screen-play-en.png",
+        "apps/freedom-radio/screen-list.png",
+        "apps/freedom-radio/screen-list-en.png",
+        "apps/freedom-radio/screen-menu.png",
+        "apps/freedom-radio/screen-menu-en.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "TheFreedomWays/FreedomRadio",
+        "tag_prefix": "v",
+        "asset": "FreedomRadio-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": "FreedomRadio",
+        "dest": "/storage/.config/rocknixds/freedom-radio",
+        "check": "bin/freedom-radio",
+        "keep": [
+          "data/state.txt",
+          "data/favorites.json",
+          "data/recent.json",
+          "data/theme.txt",
+          "data/lang.txt",
+          "data/tune.txt"
+        ],
+        "executable": [
+          "launch.sh",
+          "bin/freedom-radio"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+      },
+      "menu": {
+        "system": "freedomradio",
+        "folder": "/storage/.config/rocknixds/apps/freedom-radio",
+        "entry": "FreedomRadio.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "assets/icon-256.png"
+        }
+      }
     }
   ]
 }
