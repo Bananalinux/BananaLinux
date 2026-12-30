@@ -146,7 +146,7 @@ over it (#96). The emulators' own save states (`.dss`, `.mst`) are not shared.
 
 With RomM, states sync only when `homesync_states` is on, and DraStic's (`drastic/savestates`) don't sync at all. A
 state from the server is never put in place by itself: it goes to the vault (`banana/save-vault/states`), because
-loading one puts the game's memory back over a newer battery save. Settings > Network > Home server > Manage saves can
+loading one puts the game's memory back over a newer battery save. Settings > Network > Home server > Save sync > Manage saves can
 put one back, as a choice. Romhost's Homeport decides for itself which states move, and places them.
 
 ## Settings

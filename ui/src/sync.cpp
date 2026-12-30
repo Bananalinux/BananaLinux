@@ -47,7 +47,7 @@
 //   banana-sync trust                          the certificate cert last showed, trusted for that server from here on
 //   banana-sync blank <file> [<folder>]        exit 0 when the save is blank (a core's fresh one); folder: under saves/
 // The card: --root /data (saves/, states/, drastic/), --roms <root>/roms, --conf <root>/banana/romsync.json,
-// --settings <root>/banana/settings.conf (homesync_roms, homesync_roms_to, homesync_states, homesync_auto,
+// --settings <root>/banana/settings.conf (homesync_roms, homesync_roms_to, homesync_saves, homesync_states, homesync_auto,
 // homesync_launch, homesync.<system>, homesync_ca: a PEM file of the CA that signed an https server's certificate,
 // homesync_tls = off: no certificate checked (banana/homesync-server.pem, written by trust: the one certificate a
 // server of its own making is checked against); homesync_slot = custom with homesync_slot_name: the RomM slot saves sync
@@ -1309,6 +1309,40 @@ namespace
 		bool queued = false;
 		Conf c = loadConf();
 		if (!c.paired()) { if (autoWhy.empty()) status("error not paired"); return 2; }
+		// RomM kept for its games only (homesync_saves = off, Save sync's Sync saves): no save is sent or fetched, by
+		// any run. The syncs that start by themselves are the saves', so none runs; one asked for brings the games
+		// waiting in Get games and nothing else; and a run that is only for saves (--saves-only, one game's by --rom,
+		// a save settled) is refused. A settled save still going was a sync of every save on a RomM before 5.4,
+		// where such a run can't be kept to one game
+		const bool savesOff = c.backend == "romm" && get("homesync_saves", "on") == "off";
+		if (savesOff && !autoWhy.empty()) return 0;
+		if (savesOff && (savesOnly || !onlyRom.empty() || !settleKey.empty()))
+		{
+			say("saves: not synced with this server (homesync_saves)");
+			status("error Sync saves is off");
+			return 2;
+		}
+		if (savesOff)
+		{
+			gamesOnly = true;
+			// (no run comes to the saves' part below, where a save's write that a power cut left half done is finished.
+			// A kept copy put back and the server's taken from the vault still write saves, so one cut short stayed so,
+			// the save missing with its new file beside it. Finished here, from the card's own files and their record,
+			// before the server is asked anything: after the games' part it was finished only by a run the server
+			// answered, as one it doesn't answer ends at its first question, and those two writes need no network)
+			if (!dryRun && !gameRunning() && lockSaves(0))
+			{
+				if (!gameRunning())
+				{
+					takeSaves(c, loadConf());
+					holdSaves = true;
+					std::string rec = journalRecover(&c, [&] { return saveConf(c); });
+					holdSaves = false;
+					for (size_t a = 0, e; (e = rec.find('\n', a)) != std::string::npos; a = e + 1) say("  journal: %s", rec.substr(a, e - a).c_str());
+				}
+				unlockSaves();
+			}
+		}
 		if (!autoWhy.empty())
 		{
 			std::string a = get("homesync_auto", "off");
@@ -1469,7 +1503,7 @@ namespace
 			return had;
 		};
 		// (Get games' own run, --games-only: the games asked for and nothing else, the saves left to the syncs that are for them)
-		if (gamesOnly) say("saves: left to the syncs for them (--games-only)");
+		if (gamesOnly) say(savesOff ? "saves: not synced with this server (homesync_saves)" : "saves: left to the syncs for them (--games-only)");
 		// (the games' part stopped, nothing of it recorded any more: the saves aren't looked at for a pairing that may be
 		// gone, with a token only this run still holds, none of what it did there to be kept)
 		else if (stopped) say("saves: left alone, the run stopped");
@@ -1775,6 +1809,13 @@ int main(int argc, char** argv)
 		std::string can = choiceOf(from == &c.conflicts, n);
 		if (heldForDs(c, args[1])) return answer("DraStic's and BananaDS's saves differ: start the game first");
 		if (can != "both" && !bothHeld(n)) return answer("not a conflict: " + n.why);
+		// (keeping the card's sends it: not with Sync saves off, when nothing goes to the server. The server's, from the
+		// vault, and a kept copy put back need no network and stay)
+		{
+			auto set = readConf(SETTINGS);
+			auto sv = set.find("homesync_saves");
+			if (c.backend == "romm" && sv != set.end() && sv->second == "off") return answer("Sync saves is off: turn it on to send this handheld's save");
+		}
 		if (c.device.empty() && c.backend == "romm") return answer("this handheld's can be kept once it is a RomM device (pair again)");
 		settleKey = args[1];
 		STATUS = RUN + "/resolve.status";	// (the menu's Sync row is another run's)
