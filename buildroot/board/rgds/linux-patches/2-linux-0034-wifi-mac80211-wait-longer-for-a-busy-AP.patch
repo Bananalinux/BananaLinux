@@ -1,0 +1,33 @@
+From: Squirbie <246656821+Squirbie@users.noreply.github.com>
+Subject: [PATCH] wifi: mac80211: wait longer for a busy AP to answer an association request
+
+Once the AP has acked the association request, its response is waited for
+HZ / 10, and after three tries the association is given up: about a third
+of a second in all. An AP with a big download going through it may take
+longer than that to answer. Next to one, with a second machine listening
+on the channel, the response came in all six tries that timed out, 0.56 to
+1.45 s after the first request, when the station had already given up.
+
+After an ack, wait a second per try. A request that was not acked is sent
+again at once as before.
+
+--- a/net/mac80211/mlme.c
++++ b/net/mac80211/mlme.c
+@@ -43,6 +43,8 @@
+ #define IEEE80211_ASSOC_TIMEOUT		(HZ / 5)
+ #define IEEE80211_ASSOC_TIMEOUT_LONG	(HZ / 2)
+ #define IEEE80211_ASSOC_TIMEOUT_SHORT	(HZ / 10)
++/* the AP has the request (it acked it) but may be too busy to answer at once */
++#define IEEE80211_ASSOC_TIMEOUT_ACKED	(HZ)
+ #define IEEE80211_ASSOC_MAX_TRIES	3
+ 
+ #define IEEE80211_ADV_TTLM_SAFETY_BUFFER_MS (100 * USEC_PER_MSEC)
+@@ -9087,7 +9089,7 @@
+ 			 */
+ 			if (status_acked) {
+ 				ifmgd->assoc_data->timeout =
+-					jiffies + IEEE80211_ASSOC_TIMEOUT_SHORT;
++					jiffies + IEEE80211_ASSOC_TIMEOUT_ACKED;
+ 				run_again(sdata, ifmgd->assoc_data->timeout);
+ 			} else {
+ 				ifmgd->assoc_data->timeout = jiffies - 1;
