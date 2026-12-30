@@ -71,7 +71,7 @@ namespace banana
 			std::string title, sub, eyebrow;
 			std::string stat[3], statLabel[3];
 			int achA = 0, achB = 0;
-			bool fav = false, app = false;
+			bool fav = false, app = false, folder = false;
 			uint32_t accent = 0x4a8af0;
 		};
 		std::vector<Item> items;

@@ -191,6 +191,12 @@ tests/portmaster-art-test: tests/portmaster-art-test.cpp src/library.cpp src/lib
 
 # the arcade systems in one tile on the home row (systems.conf's group =); library.cpp with what it reads (parental.cpp,
 # lang.cpp)
+# opt-in ROM folders and the first game's gamelist metadata, including nested folders
+tests/rom-folders-test: tests/rom-folders-test.cpp src/rom_folders.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/rom-folders-test.cpp
+tests/rom-folder-library-test: tests/rom-folder-library-test.cpp src/library.cpp src/library.h src/rom_folders.h src/parental.cpp src/lang.cpp
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/rom-folder-library-test.cpp src/library.cpp src/parental.cpp src/lang.cpp -lpthread
+
 tests/arcade-tile-test: tests/arcade-tile-test.cpp src/library.cpp src/library.h src/parental.cpp src/parental.h src/lang.cpp src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/arcade-tile-test.cpp src/library.cpp src/parental.cpp src/lang.cpp -lpthread
 
@@ -223,7 +229,7 @@ install:
 
 clean:
 	rm -rf rc-obj
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test
+	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/rom-folders-test tests/rom-folder-library-test
 	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
