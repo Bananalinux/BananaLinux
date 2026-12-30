@@ -1521,7 +1521,7 @@
       "developer": "jesussaves-dev",
       "genre": "Cards",
       "players": "1",
-      "releasedate": "20261228T000000",
+      "releasedate": "20261230T000000",
       "accent": "#14423e",
       "summary": "[Official] Native dual-screen Balatro port. Bring your own game file.",
       "description": "[Official] Native BananaOS port of Balatro for RG DS and RG DS Plus: full game on the top panel, your hand in a touch strip on the bottom panel. Requires YOUR purchased copy of Balatro — copy Balatro.exe (or Balatro.love) into the app folder before first launch and the game is built on-device from your files; nothing game-related is downloaded. Not affiliated with or endorsed by LocalThunk or Playstack.",
@@ -1531,10 +1531,10 @@
         "rgds-plus"
       ],
       "release": {
-        "url": "https://github.com/jesussaves-dev/balatro-bananaos/releases/download/v1.0.1/balatro-banana-1.0.1-bananaos-aarch64.tar.gz",
-        "version": "1.0.1",
-        "sha256": "48a53c274b26b2cba1967414543a08821d9464f7f2a72cf540c77d3aa688c608",
-        "size": 2301512
+        "url": "https://github.com/jesussaves-dev/balatro-bananaos/releases/download/v1.0.2/balatro-banana-1.0.2-bananaos-aarch64.tar.gz",
+        "version": "1.0.2",
+        "sha256": "875982fe73cd4ddd29aa8fb6dcdc5790d53186a8610d386af0f154325d8f0090",
+        "size": 2302801
       },
       "package": {
         "root": "balatrobanana",
