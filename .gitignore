@@ -17,6 +17,7 @@
 /ui/tests/board-test
 /ui/tests/boxart-pick-test
 /ui/tests/artsystems-test
+/ui/tests/threeds-test
 /ui/tests/gbarun-test
 /ui/tests/lang-raw-test
 /ui/tests/settings-test

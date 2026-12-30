@@ -3746,7 +3746,7 @@ int main(int argc, char** argv)
 				logf("panel tap %s %.0f %.0f", w.c_str(), tx, ty);
 			}
 			// a pad came or went (its dead fd would wake the poll below at once, a core busy for the rest of the game)
-			if (input.rescanDue()) input.open(o.touch, disp.width(), disp.height());
+			if (input.rescanDue()) openTouch();
 			pollfd fds[40];
 			int in[32], ni = input.fds(in, 32), nf = 0;
 			int outAt = -1, pidAt = -1;

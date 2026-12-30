@@ -1597,6 +1597,8 @@ rk() { rm -f "$RK/calls" "$RK/ticks" "$RK/stuck" "$RK/alive" "$RK/after"; : > "$
     # (the programs found by name get kill, a function here: it says what went where, and lets them go on a TERM)
     RK=$RK PATH="$RK/bin:$PATH" sh -c 'G=; kill() { echo "kill $*" >> "$RK/calls"; [ "$1" = -TERM ] && [ ! -e "$RK/stuck" ] && rm -f "$RK/alive"; return 0; }
         sleep() { "$RK/bin/sleep" "$@"; }; . "$RK/step.sh"'; tr '\n' ';' < "$RK/calls" | sed 's/banana-ui retroarch drastic//g' | tr -s ' '; }
+sed -n '/^case \$G in/p' "$R/system/rootfs/etc/init.d/rcK" > "$RK/pid.sh"
+check "$(for G in 1 01 0 -1 12x '' 4242; do . "$RK/pid.sh"; echo "[$G]"; done | tr -d '\n')" "[][][][][][][4242]" "a game.pid that names init or no process is no game"
 check "$(rk stuck)" "-TERM banana-ui banana-sync;kill -TERM 4001;-KILL ;" "a game ignoring SIGTERM is killed (and the sync, which has its own 10 s, is not)"
 check "$(cat "$RK/ticks" 2>/dev/null | wc -l | tr -d ' ')" "61" "...after the 6 s of waiting (60 tenths), and a last 0.2 s for the card to be let go"
 check "$(rk polite)" "-TERM banana-ui banana-sync;kill -TERM 4001;" "a game that goes on SIGTERM is not killed"

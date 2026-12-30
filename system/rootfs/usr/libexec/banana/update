@@ -82,6 +82,11 @@ fail() {
 # what was just written, read back from the card and not from memory (the page cache holds what was written, so a
 # card that dropped the writes would still hash right)
 uncache() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; }
+put() {   # put <package file> <name>: a file of the package into the slot being written, read back from the card
+    cp "$DIR/$1" "$BOOT/$TO/$2.new" && sync && mv -f "$BOOT/$TO/$2.new" "$BOOT/$TO/$2" || fail "can't write $BOOT/$TO/$2"
+    uncache
+    [ "$(hash_of "$BOOT/$TO/$2")" = "$(hash_of "$DIR/$1")" ] || fail "$BOOT/$TO/$2 reads back wrong"
+}
 boot_rw() { [ -n "$TEST_BOOT" ] || mount -o remount,rw "$BOOT" || fail "the boot partition can't be written"; }
 boot_ro() { sync; [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null; }
 # the boot partition's layout, read from what is on the card: extlinux.conf (U-Boot) or OpenABL's BLS entries
@@ -138,7 +143,7 @@ bls_loader_ok() {   # bls_loader_ok <slot> <loader.conf>: its default names the 
     bls_entry_ok "$1"
 }
 bls_write_entry() {   # bls_write_entry <slot> <dtb>: its entry, the options taken from the entry running now
-    _e=$(bls_entry "$1"); _k=$(kernel_of "$1"); _opt=
+    _e=$(bls_entry "$1"); _k=Image.gz; _opt=
     for _s in "$SLOT" "$1" a b; do
         _o=$(awk '$1 == "options" { sub(/^options[[:space:]]+/, ""); print; exit }' "$(bls_entry "$_s")" 2>/dev/null)
         [ -n "$_o" ] && { _opt=$_o; break; }
@@ -466,9 +471,7 @@ apply)
     # the root is written to its own partition by the dd loop below, not beside the kernel: the boot partition is
     # 64 MB and a root is bigger than that, so copying it there filled the partition, the copy failed, and the
     # update stopped with the slot's kernel and device tree unwritten
-    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v '^rootfs.squashfs$')
-    # OpenABL starts a gzipped EFI-stub kernel supplied as the package's Image payload.
-    [ "$SCHEME" = bls ] && BOOT_FILES=$(printf '%s\n' $BOOT_FILES | grep -v '^Image$')
+    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v -e '^rootfs.squashfs$' -e '^Image$')
     for f in $PKG_FILES; do
         grep -q "^[0-9a-f]\{64\} [ *]$f\$" "$DIR/sha256sums" || fail "the package's sha256sums doesn't list $f: download it again"
     done
@@ -513,29 +516,21 @@ apply)
     uncache
     status "verifying"
     [ "$(head -c "$SIZE" "$PART" | sha256sum | cut -d' ' -f1)" = "$ROOT_HASH" ] || fail "slot $TO reads back wrong"
-    # the kernel and device tree beside it, then the switch
+    # the device tree and kernel beside it, then the switch
     boot_rw
     mkdir -p "$BOOT/$TO"
-    if [ $SCHEME = bls ]; then
-        cp "$DIR/Image" "$BOOT/$TO/Image.gz.new" && mv -f "$BOOT/$TO/Image.gz.new" "$BOOT/$TO/Image.gz" ||
-            fail "can't write $BOOT/$TO/Image.gz"
-        uncache
-        [ "$(hash_of "$BOOT/$TO/Image.gz")" = "$(hash_of "$DIR/Image")" ] ||
-            fail "$BOOT/$TO/Image.gz reads back wrong"
-    fi
-    for f in $BOOT_FILES; do
-        cp "$DIR/$f" "$BOOT/$TO/$f.new" && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
-        uncache
-        [ "$(hash_of "$BOOT/$TO/$f")" = "$(hash_of "$DIR/$f")" ] || fail "$BOOT/$TO/$f reads back wrong"
-    done
     # a package from before boot confirmation (no boot-confirm) mustn't inherit the mark: the guard would wait on a
     # system that can't create boot-ok
     [ -f "$DIR/boot-confirm" ] || rm -f "$BOOT/$TO/boot-confirm"
     # device trees the package doesn't have would be old ones: they go, and so does a kernel of the other name
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
     if [ $SCHEME = bls ]; then rm -f "$BOOT/$TO/Image"; else rm -f "$BOOT/$TO/Image.gz"; fi
-    # the slot's BLS entry, naming what was just written (OpenABL reads it before the switch)
+    for f in $BOOT_FILES; do put "$f" "$f"; done
+    # the slot's BLS entry, naming what is written here (OpenABL reads it before the switch)
     if [ $SCHEME = bls ]; then bls_write_entry $TO "$(basename "$DTB")" || fail "can't write slot $TO's boot entry"; fi
+    # the kernel last, on the card before it has its name: Previous version takes a slot with one for a whole system
+    # (OpenABL starts a gzipped EFI-stub kernel, the package's Image)
+    if [ $SCHEME = bls ]; then put Image Image.gz; else put Image Image; fi
     boot_ro
     rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot (before the switch: a cut between)
     set_default $TO

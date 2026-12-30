@@ -100,6 +100,18 @@ run switch switch a || bad "switch: back to slot a refused (it holds a system)"
 [ "$(dflt switch)" = a ] || bad "switch: back to a didn't happen"
 [ "$(trial switch)" = "a b 0" ] || bad "switch: back to a left the trial '$(trial switch)', not 'a b 0'"
 
+# 4b. cut off after the root, as the device tree is written: the slot has no kernel yet, so Previous version is refused
+card dtbcut; P=$(pkg dtbcut 0.5.3 x)
+printf '#!/bin/sh\nfor a; do case "$a" in */b/*.dtb) exit 1;; esac; done\nexec /bin/mv "$@"\n' > "$OUT/dtbcut/bin/mv"
+chmod +x "$OUT/dtbcut/bin/mv"
+mv() { for a; do case "$a" in */b/*.dtb) return 1;; esac; done; command mv "$@"; }
+export -f mv
+if run dtbcut apply "$P"; then bad "dtbcut: an apply without its device tree reported success"; fi
+unset -f mv
+[ -e "$OUT/dtbcut/boot/b/Image" ] && bad "dtbcut: slot b has a kernel before its device tree"
+run dtbcut switch && bad "dtbcut: Previous version switched to a slot without its device tree"
+[ "$(dflt dtbcut)" = a ] || bad "dtbcut: the default is $(dflt dtbcut), not a"
+
 # A UUID card can't install a system that would misidentify slot b as a.
 card uuid
 A=11111111-1111-4111-8111-111111111111 B=22222222-2222-4222-8222-222222222222
@@ -385,6 +397,16 @@ grep -q '^linux /b/Image.gz$' "$OUT/bls/boot/loader/entries/banana-b.conf" || ba
 grep -q '^devicetree /b/sm7675-anbernic-rg-dds.dtb$' "$OUT/bls/boot/loader/entries/banana-b.conf" || bad "bls: slot b's entry doesn't name its device tree"
 grep -q 'root=PARTLABEL=banana-root-b' "$OUT/bls/boot/loader/entries/banana-b.conf" || bad "bls: slot b's entry doesn't name its root"
 [ "$(trial bls)" = "b a 0" ] || bad "bls: after a good apply the trial is '$(trial bls)', not 'b a 0'"
+# cut off as the device tree is written: no kernel yet, so Previous version is refused
+blscard blscut; P=$(pkgbls blscut 0.5.3 x)
+cp "$OUT/dtbcut/bin/mv" "$OUT/blscut/bin/mv"
+mv() { for a; do case "$a" in */b/*.dtb) return 1;; esac; done; command mv "$@"; }
+export -f mv
+if runbls blscut apply "$P"; then bad "blscut: an apply without its device tree reported success"; fi
+unset -f mv
+[ -e "$OUT/blscut/boot/b/Image.gz" ] && bad "blscut: slot b has a kernel before its device tree"
+runbls blscut switch && bad "blscut: Previous version switched to a slot without its device tree"
+[ "$(dfltbls blscut)" = banana-a ] || bad "blscut: the default is $(dfltbls blscut), not banana-a"
 echo b > "$OUT/bls/run/slot"    # the restart after the apply
 runbls bls switch a || bad "bls: Previous version back to a refused"
 [ "$(dfltbls bls)" = banana-a ] || bad "bls: back to a didn't happen: $(dfltbls bls)"
