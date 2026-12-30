@@ -28,7 +28,7 @@ A pixel-art menu, two DS emulators and a system built around your handheld's two
 </p>
 
 > [!WARNING]
-> **Beta 0.6.0.** An update over Wi-Fi on top of 0.5.0: install 0.5.0 from its card image, then update in Settings › System › Update. Read the known issues under [Status](#status) before installing. If something goes wrong, [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md) explains which logs to include in a report.
+> **0.8.3.** Back up your saves, then read [its notes](docs/0.8.3.md): which handhelds it was tried on, how to install, update and go back, and the known issues. If something goes wrong, [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md) explains which logs to include in a report.
 
 <a id="what-it-is"></a>
 <img src="docs/img/readme/h-what.png" width="100%" alt="">
@@ -67,9 +67,15 @@ It starts directly in the menu, releases display, input and audio resources when
 </table>
 <p align="center"><sub>Thank you all! Made a video about BananaOS? Tell us on <a href="https://discord.gg/3wf73cK2Qq">Discord</a>.</sub></p>
 
-## 0.8.3 EA (unreleased)
+## New in 0.8.3
 
-Banana Store keeps the last known catalog, versions and available updates through temporary network failures and GitHub rate limits. If the Store has never been able to check a release, it shows **Unknown** instead of **Soon**. Press **START** to refresh once the connection returns. Downloads still need a working connection.
+The full list, and how to install, update and go back: [the 0.8.3 notes](docs/0.8.3.md).
+
+- **EasyPSP and EasyCast are built in** on the RG DS and RG DS Plus; PokeDaisy now comes from the Store.
+- **More memory for games:** the menu gives back what its pictures used when a game starts.
+- **The Store survives a bad connection:** it keeps the last known list, versions and updates, and says **Unknown** when it never could check. **START** checks again.
+- **Sleep, charging and shutdown fixes**, and a power cut no longer leaves a half-written file.
+- **Game & Watch** takes the buttons again, and file sharing runs at full Wi-Fi speed.
 
 <a id="new-in-0-6-0"></a>
 <img src="docs/img/readme/h-new.png" width="100%" alt="">
