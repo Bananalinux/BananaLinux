@@ -84,6 +84,7 @@ namespace banana
 			{ "bottom_dim_percent", "25", INTEGER, nullptr, 0, 100 },
 			{ "wifi", "on", ENUM, ON_OFF, 0, 0 },
 			{ "bluetooth", "off", ENUM, ON_OFF, 0, 0 },
+			{ "zram", "off", ENUM, ON_OFF, 0, 0 },
 			// (in the template since Bluetooth audio, but not here: normalizeSettings kept the card's line as an unknown
 			// key and added the template's again at every start, 36 lines of it on the Plus)
 			{ "bt_audio", "latency", ENUM, BT_AUDIO, 0, 0 },

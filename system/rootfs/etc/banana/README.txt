@@ -39,6 +39,10 @@ Bluetooth: Settings > Network > Bluetooth switches it on (off at first: it costs
 finds controllers, headphones and speakers in pairing mode and pairs them (A). While Bluetooth headphones are
 connected the sound plays on them and the volume keys change their volume. Pairings: banana/bluetooth.tar.
 
+Compressed memory: Settings > System > Compressed memory (off at first) compresses the menu's memory while a game
+runs, so the game has more. It costs a little processor time and never writes to the card. The same page shows how
+much memory the menu held when the last game started, and how much of it the game got.
+
 Speaker EQ: Settings > Look & sound > Speaker EQ evens out the speakers (never the headphones): a profile
 measured for this handheld, or one of your own, and seven sliders to adjust it by ear. Your own: a .txt in banana/speaker-eq in
 Equalizer APO's parametric format (what AutoEq and REW export: "Preamp: -3 dB", "Filter 1: ON PK Fc 1000 Hz Gain -4 dB

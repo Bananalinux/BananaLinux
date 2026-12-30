@@ -44,6 +44,7 @@
 #include "nas.h"
 #include "gamesync.h"
 #include "gbarun.h"
+#include "menumem.h"
 
 #include <algorithm>
 #include <atomic>
@@ -3922,8 +3923,11 @@ int main(int argc, char** argv)
 			_exit(127);
 		}
 		int status = 0;
+		// the menu's memory: how much it holds, and compressed for the game when that is on (Settings > System)
+		menumem::Squeeze squeeze;
 		if (pid > 0)
 		{
+			squeeze.start();
 			{
 				// bananad: the game to pause before a sleep, and no idle dim or sleep while it runs. Written to a
 				// new file and renamed, and closed here: the stream used to stay open (unflushed) until the game
@@ -3989,6 +3993,8 @@ int main(int argc, char** argv)
 			}
 			else while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
 			unlink("/run/banana/game.pid");
+			const std::string mem = squeeze.stop();
+			if (!mem.empty()) logf("%s", mem.c_str());
 		}
 		nas::pauseRunner(fetchPaths, false);
 		if (ndsPage)
