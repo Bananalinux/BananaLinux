@@ -100,6 +100,18 @@ run switch switch a || bad "switch: back to slot a refused (it holds a system)"
 [ "$(dflt switch)" = a ] || bad "switch: back to a didn't happen"
 [ "$(trial switch)" = "a b 0" ] || bad "switch: back to a left the trial '$(trial switch)', not 'a b 0'"
 
+# 4b. cut off after the root, as the device tree is written: the slot has no kernel yet, so Previous version is refused
+card dtbcut; P=$(pkg dtbcut 0.5.3 x)
+printf '#!/bin/sh\nfor a; do case "$a" in */b/*.dtb) exit 1;; esac; done\nexec /bin/mv "$@"\n' > "$OUT/dtbcut/bin/mv"
+chmod +x "$OUT/dtbcut/bin/mv"
+mv() { for a; do case "$a" in */b/*.dtb) return 1;; esac; done; command mv "$@"; }
+export -f mv
+if run dtbcut apply "$P"; then bad "dtbcut: an apply without its device tree reported success"; fi
+unset -f mv
+[ -e "$OUT/dtbcut/boot/b/Image" ] && bad "dtbcut: slot b has a kernel before its device tree"
+run dtbcut switch && bad "dtbcut: Previous version switched to a slot without its device tree"
+[ "$(dflt dtbcut)" = a ] || bad "dtbcut: the default is $(dflt dtbcut), not a"
+
 # A UUID card can't install a system that would misidentify slot b as a.
 card uuid
 A=11111111-1111-4111-8111-111111111111 B=22222222-2222-4222-8222-222222222222

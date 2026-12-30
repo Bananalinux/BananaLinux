@@ -352,7 +352,7 @@ apply)
     # the root is written to its own partition by the dd loop below, not beside the kernel: the boot partition is
     # 64 MB and a root is bigger than that, so copying it there filled the partition, the copy failed, and the
     # update stopped with the slot's kernel and device tree unwritten
-    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v '^rootfs.squashfs$')
+    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v -e '^rootfs.squashfs$' -e '^Image$')
     for f in $PKG_FILES; do
         grep -q "^[0-9a-f]\{64\} [ *]$f\$" "$DIR/sha256sums" || fail "the package's sha256sums doesn't list $f: download it again"
     done
@@ -396,19 +396,20 @@ apply)
     uncache
     status "verifying"
     [ "$(head -c "$SIZE" "$PART" | sha256sum | cut -d' ' -f1)" = "$ROOT_HASH" ] || fail "slot $TO reads back wrong"
-    # the kernel and device tree beside it, then the switch
+    # the device tree and kernel beside it, then the switch
     boot_rw
     mkdir -p "$BOOT/$TO"
-    for f in $BOOT_FILES; do
-        cp "$DIR/$f" "$BOOT/$TO/$f.new" && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
-        uncache
-        [ "$(hash_of "$BOOT/$TO/$f")" = "$(hash_of "$DIR/$f")" ] || fail "$BOOT/$TO/$f reads back wrong"
-    done
     # a package from before boot confirmation (no boot-confirm) mustn't inherit the mark: the guard would wait on a
     # system that can't create boot-ok
     [ -f "$DIR/boot-confirm" ] || rm -f "$BOOT/$TO/boot-confirm"
     # device trees the package doesn't have would be old ones: they go
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
+    # the kernel last, on the card before it has its name: Previous version takes a slot with one for a whole system
+    for f in $BOOT_FILES Image; do
+        cp "$DIR/$f" "$BOOT/$TO/$f.new" && sync && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
+        uncache
+        [ "$(hash_of "$BOOT/$TO/$f")" = "$(hash_of "$DIR/$f")" ] || fail "$BOOT/$TO/$f reads back wrong"
+    done
     boot_ro
     rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot (before the switch: a cut between)
     set_default $TO
