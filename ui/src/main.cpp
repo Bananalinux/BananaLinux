@@ -23,6 +23,7 @@
 #include "arrival.h"
 #include "lang.h"
 #include "settings.h"
+#include "compapp.h"
 #include "complink.h"
 #include "nds/overlay.h"
 #include "nds/pages_page.h"
@@ -476,8 +477,11 @@ static std::string gbaRunFor(Settings& sv, const std::map<std::string, std::stri
 	if (dir.empty()) dir = gbadsInstalled();
 	auto on = [&](const char* k) { auto it = conf.find(k); return it != conf.end() && it->second == "on"; };
 	bool comp = false;
+	compapp::Def app;
+	const auto allowed = conf.find("companion_app");	// (on unless said otherwise: settings from before it lack the line)
+	const bool appAllowed = allowed == conf.end() || allowed->second != "off";
 	if (gbads && choice.empty())
-		comp = (on("pokemon_companion") && pkmn::Companion::knows(rom)) ||
+		comp = (on("pokemon_companion") && pkmn::Companion::knows(rom)) || (appAllowed && compapp::find("gba", rom, app)) ||
 			(on("game_companion") && (!gcomp::findDef(data + "/companions", rom, nullptr, "gba").empty() ||
 				!gcomp::findDef("/usr/share/banana/companions", rom, nullptr, "gba").empty()));
 	std::string own;
@@ -1317,6 +1321,10 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 		return stbi_write_png(path.c_str(), o.w, o.h, 3, rgb.data(), o.w * 3) != 0;
 	};
 	ui.setHome(0);
+	compapp::App testApp;	// (apppanel, appfeed)
+	compapp::OverlayFile testOverlay;
+	compapp::Relay testRelay;
+	CompLink testLink;
 	Settings settings(&be, o.assets, o.data, o.h / 480.0f, variant);
 	settings.setFontDir(o.banana + "/fonts");
 	settings.setVariant(theme);	// (as the handheld: a theme's look and fonts, Carts' and Glass' Inter)
@@ -1792,6 +1800,69 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			settings.gameOpen("Pokemon Test", "Game Boy Advance", scr, true);
 			settings.gbaAttach(host.get());
 			logf("gamepanel %s: companion %s", rom.c_str(), pk ? comp.game()->name : "none");
+		}
+		else if (op == "apppanel")
+		{
+			// apppanel <screen> <rom>: the game panel for a game an installed companion app takes ($BANANA_COMPANION_APPS), the
+			// app itself running, as runGame starts it. appfeed plays RetroArch
+			int scr = 1; std::string rom;
+			cs >> scr;
+			std::getline(cs >> std::ws, rom);
+			compapp::Def d;
+			settings.companion = nullptr;
+			settings.gameComp = nullptr;
+			const std::string cf = o.headless + "app-companion.shm";
+			if (!compapp::find("gba", rom, d)) { logf("apppanel %s: no app takes it", rom.c_str()); continue; }
+			testApp.stop();
+			settings.appRelease();
+			const bool up = testLink.create(cf) && testOverlay.create(o.w, o.h, o.headless + "app-overlay.shm") &&
+				testApp.start(d, { { "BANANA_COMPANION_API", "1" }, { BCOMP_ENV, cf }, { BOVL_ENV, testOverlay.file() }, { "BANANA_COMPANION_VIEW", "panel" },
+					{ "BANANA_SYSTEM", "gba" }, { "BANANA_ROM", rom }, { "BANANA_DATA", o.data }, { "BANANA_THEME", theme } }, testOverlay, o.headless + "app.log");
+			testRelay.open(cf);
+			settings.gameOpen("Companion App Test", "Game Boy Advance", scr, true);
+			logf("apppanel %s: %s %s", rom.c_str(), d.id.c_str(), up && settings.appAttach(testOverlay.file()) ? "up" : "FAILED");
+		}
+		else if (op == "appfeed")
+		{
+			// appfeed <ms> <file>: that long (real time) of the panel's loop, the file RetroArch's answers to what the app asks
+			// (a read it has none for: zeros)
+			double ms = 0; std::string path;
+			cs >> ms;
+			std::getline(cs >> std::ws, path);
+			std::map<std::string, std::string> have;
+			std::ifstream f(path);
+			for (std::string l; std::getline(f, l);)
+				if (l.compare(0, 17, "READ_CORE_MEMORY ") == 0) { const size_t sp = l.find(' ', 17); have[l.substr(17, sp - 17)] = l; }
+			size_t asked = 0;
+			for (const double from = nowMs(); nowMs() - from < ms; usleep(4000))
+			{
+				std::istringstream is(testRelay.requests(testLink.raw(), nowMs()));
+				for (std::string l; std::getline(is, l);)
+				{
+					std::istringstream w(l);
+					std::string cmd, addr; int len = 0;
+					w >> cmd >> addr >> len;
+					std::string r = have.count(addr) ? have[addr] : "READ_CORE_MEMORY " + addr;
+					if (!have.count(addr)) for (int i = 0; i < len; i++) r += " 00";
+					r += "\n";
+					testRelay.feed(r.data(), r.size());
+					asked++;
+				}
+				now += 4;
+				settings.gameUpdate(now);
+				settings.gameRender();
+			}
+			logf("appfeed: asked %zu, pictures %llu, view %s", asked, (unsigned long long)settings.appFrames(), settings.gamePanelView().c_str());
+		}
+		else if (op == "appstop")
+		{
+			const double t = nowMs();
+			testApp.stop();
+			settings.appRelease();
+			testRelay.close();
+			testOverlay.close();
+			testLink.close();
+			logf("appstop: %.0f ms", nowMs() - t);
 		}
 		else if (op == "pokefeed")
 		{
@@ -3037,6 +3108,9 @@ int main(int argc, char** argv)
 	std::string gameRomPath;	// the running game's file (the game panel's save states)
 	std::string gameSysId;		// its system (the game panel's achievements list)
 	CompLink compLink;	// the emulator's memory export (complink.h), when the emulator attaches to it (BananaFront, BananaDS)
+	compapp::App compApp;			// an installed companion app (compapp.h) beside the game running, its overlay's file, and
+	compapp::OverlayFile compAppOverlay;	// RetroArch read for it
+	compapp::Relay compAppRelay;
 	nds::Overlay ndsOverlay;	// the DS companion's picture for BananaDS's bottom screen (nds/overlay.h)
 	gcomp::Engine gameComp;		// or its game companion (gamecomp.h), for another GBA game with a definition
 	if (settingsView.bshareReceiving()) Settings::bshareServe(true);	// (Bshare's Receive on: seen from the start)
@@ -3445,6 +3519,7 @@ int main(int argc, char** argv)
 			settingsView.gamePpsspp(pspGame);
 			settingsView.gameOpen(title, sysName, panelScreen, input.hasTouch(panelScreen));
 			settingsView.gbaAttach(gbaHost.get());
+			if (compApp.pid() > 0 && !settingsView.appAttach(compAppOverlay.file())) logf("companion app: its overlay couldn't be shown");
 		}
 		gameNoticeScreen = panelScreen;	// (the notifications on the panel meanwhile)
 		be.invalidate();
@@ -3485,14 +3560,23 @@ int main(int argc, char** argv)
 			if (outFd >= 0)
 			{
 				// the companion's reads of the game's memory, on RetroArch's stdin beside the tiles' commands
-				std::string r = companion.active() ? companion.requests(t) : gameComp.requests(t);
+				// (a companion app reads through the export itself: only what RetroArch has to be asked for it goes out here)
+				const bool app = compApp.pid() > 0;
+				std::string r = app ? compAppRelay.requests(compLink.raw(), t) : companion.active() ? companion.requests(t) : gameComp.requests(t);
 				// through the emulator's memory export when it attached to it (BananaFront), else RetroArch's stdin
-				if (!r.empty() && !compLink.send(r) && !pipeWrite(cmdFd, r.data(), r.size()) && !pipeWarned) { logf("companion: the command pipe is full or closed"); pipeWarned = true; }
+				if (!r.empty() && (app || !compLink.send(r)) && !pipeWrite(cmdFd, r.data(), r.size()) && !pipeWarned) { logf("companion: the command pipe is full or closed"); pipeWarned = true; }
 			}
 			if (compLink.attached() != linkSeen)	// (once a game: the log says which way the companion reads)
 			{
 				linkSeen = !linkSeen;
 				if (linkSeen) logf("companion: the emulator attached to its memory export (shared memory)");
+			}
+			if (compApp.pid() > 0 && !compApp.running())
+			{
+				logf("companion app: it ended before the game: the panel's menu");
+				std::lock_guard<std::mutex> l(worker.uiLock);
+				settingsView.appEnded();
+				want = true;
 			}
 			if (compLink.waiting())
 			{
@@ -3564,7 +3648,8 @@ int main(int argc, char** argv)
 			for (int i = 0; i < ni; i++) fds[nf++] = { in[i], POLLIN, 0 };
 			if (outFd >= 0) { outAt = nf; fds[nf++] = { outFd, POLLIN, 0 }; }
 			if (pidFd >= 0) { pidAt = nf; fds[nf++] = { pidFd, POLLIN, 0 }; }
-			if (poll(fds, nf, compLink.waiting() ? 10 : 100) <= 0) continue;	// (an export's answer is looked for, not signalled)
+			// (a companion app's pictures and requests are looked for too)
+			if (poll(fds, nf, compApp.pid() > 0 ? settingsView.appWait(t) : compLink.waiting() ? 10 : 100) <= 0) continue;	// (an export's answer is looked for, not signalled)
 			if (pidAt >= 0 && (fds[pidAt].revents & POLLIN)) continue;	// it ended: waitpid above
 			if (fds[0].revents & POLLIN) disp.handleEvents();
 			if (outAt >= 0 && (fds[outAt].revents & POLLIN))
@@ -3574,7 +3659,8 @@ int main(int argc, char** argv)
 				ssize_t n;
 				while ((n = read(outFd, buf, sizeof buf)) > 0)
 				{
-					if (companion.active()) companion.feed(buf, (size_t)n);
+					if (compApp.pid() > 0) compAppRelay.feed(buf, (size_t)n);
+					else if (companion.active()) companion.feed(buf, (size_t)n);
 					else
 					{
 						std::lock_guard<std::mutex> l(worker.uiLock);	// (the panel reads its snapshot while drawing)
@@ -3625,6 +3711,12 @@ int main(int argc, char** argv)
 			std::lock_guard<std::mutex> l(worker.uiLock);
 			settingsView.gbaRelease();
 			logf("gba companion: %llu states handed to the logic", (unsigned long long)gbaHost->fed);
+		}
+		if (compAppOverlay.raw())
+		{
+			std::lock_guard<std::mutex> l(worker.uiLock);
+			logf("companion app: %llu pictures shown", (unsigned long long)settingsView.appFrames());
+			settingsView.appRelease();
 		}
 	};
 
@@ -3769,18 +3861,48 @@ int main(int argc, char** argv)
 		// /data/banana/companions (the card's own, written or tried out there) or /usr/share/banana/companions
 		// (gamecomp.h; the Pokémon games are the Pokémon companion's). A translation is lang/<code>/ under either
 		// folder, words put over the English definition (which is still the one matched and read).
-		bool pkOn = panel && sd.id == "gba" && settings["pokemon_companion"] == "on" && companion.open(rom);
+		// a companion app (compapp.h, docs/COMPANION-APPS.md) that takes the game: instead of either, and of the DS one below.
+		// It is up and painting before the emulator starts, which looks for both files as it does; one that fails leaves
+		// the game to the built-in ones
+		bool appOn = false;
+		{
+			compapp::Def d;
+			if (disp.isOpen() && (panel || sd.id == "nds") && settings["companion_app"] != "off" && compapp::find(sd.id, rom, d))
+			{
+				if (!compLink.open() && !compLink.create()) logf("companion: no shared memory: %s", strerror(errno));
+				std::string theme = settings["theme"];
+				{
+					std::lock_guard<std::mutex> l(worker.uiLock);
+					if (panel && variant == "light" && settings["retroarch_panel_theme"] == "dark") theme = "dark";
+				}
+				appOn = compLink.open() && compAppOverlay.create(disp.width(), disp.height()) &&
+					compApp.start(d, {
+						{ "BANANA_COMPANION_API", std::to_string(compapp::API) },
+						{ BCOMP_ENV, BCOMP_DEFAULT_PATH }, { BOVL_ENV, compAppOverlay.file() },
+						{ "BANANA_COMPANION_VIEW", panel ? "panel" : "overlay" },
+						{ "BANANA_SYSTEM", sd.id }, { "BANANA_ROM", rom }, { "BANANA_DATA", o.data }, { "BANANA_THEME", theme },
+					}, compAppOverlay, o.data + "/logs/companion-app.log");
+				logf("companion app: %s (%s) %s", d.name.c_str(), d.id.c_str(), appOn ? "takes the game" : "didn't start: the built-in companions");
+				if (appOn && panel) compAppRelay.open(BCOMP_DEFAULT_PATH);
+				if (!appOn)
+				{
+					compAppOverlay.close();
+					if (!panel) compLink.close();
+				}
+			}
+		}
+		bool pkOn = !appOn && panel && sd.id == "gba" && settings["pokemon_companion"] == "on" && companion.open(rom);
 		// (any system with a definition: the GBA's in the folder itself, another system's in <folder>/<system>/, schema 2)
-		bool gcOn = !pkOn && panel && settings["game_companion"] == "on" &&
+		bool gcOn = !appOn && !pkOn && panel && settings["game_companion"] == "on" &&
 			((access("/data/banana/companions", F_OK) == 0 && gameComp.open(rom, "/data/banana/companions", sd.id)) ||
 				gameComp.open(rom, "/usr/share/banana/companions", sd.id));	// (the card's own first)
-		if (pkOn || gcOn)
+		if (pkOn || gcOn || (appOn && panel))
 		{
 			unlink(OUT);
 			if (mkfifo(OUT, 0600) == 0) outFd = ::open(OUT, O_RDWR | O_NONBLOCK | O_CLOEXEC);
 			if (outFd < 0) { logf("companion: no pipe for RetroArch's replies"); companion.close(); gameComp.close(); }
 			else if (pkOn) logf("pokemon companion: %s", companion.game()->name);
-			else logf("game companion: %s (%s%s%s)", gameComp.game()->title.c_str(), gameComp.game()->file.c_str(),
+			else if (gcOn) logf("game companion: %s (%s%s%s)", gameComp.game()->title.c_str(), gameComp.game()->file.c_str(),
 				gameComp.game()->translation.empty() ? "" : ", words from ", gameComp.game()->translation.c_str());
 		}
 		// the DS Pokémon companion (alpha; settings.conf nds_companion): no panel of its own beside a DS game, so its
@@ -3795,7 +3917,7 @@ int main(int argc, char** argv)
 		auto ndsStop = std::make_shared<std::atomic<bool>>(false);	// (the game ended: ndsLoad stops waiting for an unpacked zip)
 		auto ndsHints = std::make_shared<nds::RamHints>();			// (ndsLoad's too: what the ROM tells the RAM reader)
 		uint8_t ndsHdr[0x200] = {};
-		const std::string ndsMode = !panel && sd.id == "nds" && disp.isOpen() ? getConfValue(o.data + "/settings.conf", "nds_companion", "off") : "off";
+		const std::string ndsMode = !appOn && !panel && sd.id == "nds" && disp.isOpen() ? getConfValue(o.data + "/settings.conf", "nds_companion", "off") : "off";
 		if (ndsMode == "test" || ndsMode == "on")
 		{
 			nds::Game g;
@@ -3918,6 +4040,11 @@ int main(int argc, char** argv)
 				setenv(BOVL_ENV, ndsOverlay.file().c_str(), 1);
 				if (compLink.open()) setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
 			}
+			else if (appOn && !panel)	// (BananaDS shows a companion app's picture as it does the built-in one's)
+			{
+				setenv(BOVL_ENV, compAppOverlay.file().c_str(), 1);
+				setenv(BCOMP_ENV, BCOMP_DEFAULT_PATH, 1);
+			}
 			execl("/bin/sh", "sh", "-c", cmd.c_str(), (char*)nullptr);
 			_exit(127);
 		}
@@ -3987,10 +4114,39 @@ int main(int argc, char** argv)
 				ndsSession.reset();	// (stopped before CompLink closes)
 				logf("nds companion: %llu pictures sent (%.0f KB)", (unsigned long long)ndsOverlay.framesSent, ndsOverlay.bytesSent / 1024.0);
 			}
+			else if (appOn)
+			{
+				// the app and BananaDS do it all between them; one that ended before the game: its icon off the game's screen
+				const int pidFd = (int)syscall(SYS_pidfd_open, pid, 0);
+				for (;;)
+				{
+					const pid_t w = waitpid(pid, &status, WNOHANG);
+					if (w == pid || (w < 0 && errno != EINTR)) break;
+					if (compApp.pid() > 0 && !compApp.running())
+					{
+						logf("companion app: it ended before the game");
+						bovl_painter_stop(compAppOverlay.raw());
+						bovl_request_open(compAppOverlay.raw(), 0);
+					}
+					pollfd p{ pidFd, POLLIN, 0 };
+					if (pidFd >= 0) poll(&p, 1, 1000);
+					else usleep(200000);
+				}
+				if (pidFd >= 0) ::close(pidFd);
+			}
 			else while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
 			unlink("/run/banana/game.pid");
 		}
 		nas::pauseRunner(fetchPaths, false);
+		if (appOn)
+		{
+			const double t = nowMs();
+			compApp.stop();	// (it keeps its journey log as it ends)
+			logf("companion app: ended in %.0f ms", nowMs() - t);
+			compAppRelay.close();
+			compAppOverlay.close();
+			if (!panel) compLink.close();
+		}
 		if (ndsPage)
 		{
 			*ndsStop = true;

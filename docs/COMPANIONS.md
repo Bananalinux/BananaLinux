@@ -6,6 +6,9 @@ Pokémon companion's look: **Status, Detail, Battle, Map, Bag, Collection, Progr
 panel's own tiles and achievements. The Pokémon games (Ruby, Sapphire, Emerald, FireRed, LeafGreen and the hacks built
 on them) keep the Pokémon companion (`pokemon_companion`); the game companion never takes them.
 
+A companion can also be an app of its own, installed from the Store and used in place of these for the games it takes:
+[COMPANION-APPS.md](COMPANION-APPS.md).
+
 The companion idea is PokeDaisy's (https://github.com/lidor30/pokedaisy, by Lidor Itzhari).
 
 ## How it works (ui/src/gamecomp.{h,cpp}, the panel in ui/src/settings.cpp `gc*`)

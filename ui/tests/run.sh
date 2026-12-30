@@ -1474,6 +1474,27 @@ for s in lib lib2 page llib folder wifi bt; do
         [ "$d" = 0 ] || { echo "FAIL: verbatim: $s-$p differs from English ($d px): a name went through the translator"; fail=1; }
     done
 done
+# companion apps (compapp.h, docs/COMPANION-APPS.md): a program of its own beside the game, a stand-in for one here (the
+# unit test's), run by banana-ui on the game panel: its picture, a touch, its Menu, the switch, RetroArch read for it
+make -s -C "$HERE" tests/compapp-test >/dev/null && "$HERE/tests/compapp-test" 2> "$OUT/compapp-test.log" || { echo "FAIL companion apps: $(grep FAIL "$OUT/compapp-test.log" | head -3)"; fail=1; }
+"$HERE/tests/compapp-test" "$OUT/compapps"
+for size in 640x480 1024x768; do
+    AL=$OUT/$size-compapp.log
+    BANANA_COMPANION_APPS="$OUT/compapps" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
+        --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$FX/data" \
+        --script "home nds; apppanel 1 /no.gba; apppanel 1 $OUT/poke.gba; appfeed 1300 $OUT/poke-party.txt; gshot app-pages; gtouch 100 200; appfeed 100 /dev/null; \
+            gshot app-touched; gtouch 620 20; appfeed 100 /dev/null; gshot app-menu; gbutton back; appfeed 100 /dev/null; gbutton f; appstop; gshot app-gone" 2> "$AL" ||
+        { echo "FAIL $size: banana-ui (a companion app) exited $?"; fail=1; }
+    acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: no '$1' (a companion app)"; fail=1; }; }
+    acheck "apppanel /no.gba: no app takes it"
+    acheck "apppanel .*poke.gba: standin up"
+    acheck "RetroArch's memory read for it"
+    acheck "appfeed: asked 3, pictures [1-9][0-9]*, view pages:app"	# (the probe, the app's two)
+    acheck "appfeed: asked 0, pictures [0-9]*, view game"
+    acheck "gbutton f: switched view game"
+    acheck "appstop: "
+    grep appfeed "$AL" | tail -1 | grep -q "view pages:app" || { echo "FAIL $size: the companion button didn't bring a companion app's pages back"; fail=1; }
+done
 # the DS companion's overlay (nds/overlay.h, COMPANION-SPEC section 10) end to end: banana-ui paints the test page
 # while a child plays BananaDS's part (the icon, a tap open, a drag, the page's Back to game), at both panel sizes;
 # the pictures it took are left as <size>-ndsoverlay-{icon,open,drag}.png

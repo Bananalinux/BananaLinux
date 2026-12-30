@@ -813,6 +813,13 @@ namespace banana
 			add(SS, "gamepad", "Challenge mode", "For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.",
 				menu, "gba_challenge", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "The companion shows everything as usual.", "It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on." };
+			// (only with one installed: the row would be about nothing)
+			if (!compapp::installed().empty())
+			{
+				add(SS, "gamepad", "Companion app", "A companion from the Store, instead of the built-in ones for the GBA and DS games it knows.",
+					menu, "companion_app", { "Off", "On" }, { "off", "on" });
+				items.back().hints = { "The built-in companions, as their own rows say.", "The installed app's companion. A GBA game also needs Second screen on, a DS game BananaDS." };
+			}
 			add(SS, "gamepad", "Game companion", "Info about other GBA games on the second screen. Inspired by PokeDaisy.",
 				menu, "game_companion", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "No companion.", "Status, the fight, the map, the bag and your progress. Needs Second screen on." };

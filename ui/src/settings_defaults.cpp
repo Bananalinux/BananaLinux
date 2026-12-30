@@ -131,6 +131,7 @@ namespace banana
 			{ "retroarch_panel_theme", "theme", ENUM, PANEL_THEME, 0, 0 },
 			{ "pokemon_companion", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "game_companion", "off", ENUM, ON_OFF, 0, 0, true },
+			{ "companion_app", "on", ENUM, ON_OFF, 0, 0, true },
 			{ "boxart_source", "libretro", ENUM, BOXART, 0, 0 },
 			{ "boxart_top", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },
 			{ "boxart_bottom", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },

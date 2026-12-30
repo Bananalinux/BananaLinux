@@ -616,6 +616,7 @@ namespace banana
 		gStateName.clear();
 		gBadges.clear();
 		gbaRelease();
+		appRelease();
 		if (gPanelDark) { gPanelDark = false; setVariant(getConfValue(data + "/settings.conf", "theme", "dark")); }
 	}
 
@@ -633,23 +634,30 @@ namespace banana
 
 	void Settings::gbaRelease() { gbaPanel.close(); }
 
+	bool Settings::appAttach(const std::string& overlay)
+	{
+		return appPanel.open(be, gScreen, (int)std::lround(640 * s), (int)std::lround(480 * s), overlay);
+	}
+
+	void Settings::appRelease() { appPanel.close(); }
+
 	std::string Settings::gamePanelView() const
 	{
 		if (gAchOpen) return "achievements";
-		if (gbaPanel.active() || !gameComp || !gameComp->active()) return gbaPanel.view();
+		if (compPages().active() || !gameComp || !gameComp->active()) return compPages().view();
 		return gcView == GC_GAME ? "game" : std::string("gc:") + gcomp::pageIdName(gcView);
 	}
 
 	// ---- the companion's switch (either companion): the icon on the menu's header in the top-right corner, the pages'
 	// Menu in the same place (the DS companion's way: nds/overlay.h); the back button (a job of Companion); F the menu
 
-	bool Settings::compOn() const { return gbaPanel.active() || (gameComp && gameComp->active()); }
+	bool Settings::compOn() const { return compPages().active() || (gameComp && gameComp->active()); }
 
 	bool Settings::compCorner(float lx, float ly) const { return lx >= 512 && ly < 72; }
 
 	void Settings::compMenu()
 	{
-		if (gbaPanel.active()) { gbaPanel.showMenu(); return; }
+		if (compPages().active()) { compPages().showMenu(); return; }
 		if (!gameComp || !gameComp->active() || gcView == GC_GAME) return;
 		gcLast = gcView;
 		const gcomp::Def* d = gameComp->game();
@@ -662,7 +670,7 @@ namespace banana
 	{
 		gDown = gFlash = -1;
 		gStates = false;
-		if (gbaPanel.active()) { gbaPanel.toggle(now); return; }
+		if (compPages().active()) { compPages().toggle(now); return; }
 		if (!gameComp || !gameComp->active()) return;
 		if (gcView != GC_GAME) { compMenu(); return; }
 		// (back on the page the menu left - Status for a Battle page whose fight is over -, Battle when a fight started
@@ -680,7 +688,7 @@ namespace banana
 	{
 		if (!compOn() || gKeysOpen) return false;
 		now = nowMs;	// (a press can come long after the last update: the pages' notices and animations from now)
-		const bool onComp = gbaPanel.active() ? gbaPanel.pagesShown() : gcView != GC_GAME;
+		const bool onComp = compPages().active() ? compPages().pagesShown() : gcView != GC_GAME;
 		if (code == BTN_MODE) { if (!onComp) return false; compMenu(); return true; }	// (F: the menu, where its combos are)
 		if (std::find(gCompKeys.begin(), gCompKeys.end(), code) == gCompKeys.end()) return false;
 		compToggle();
@@ -689,8 +697,8 @@ namespace banana
 
 	void Settings::compIcon()
 	{
-		// the DS companion's icon (iconPicture), its badge the GBA pages' new notices; drawn again when the count changes
-		const int badge = gbaPanel.active() ? gbaPanel.badge() : 0;
+		// the DS companion's icon (iconPicture), its badge the GBA (or an app's) pages' new notices; drawn again when the count changes
+		const int badge = compPages().active() ? compPages().badge() : 0;
 		if (!gIconTex || badge != gIconBadge)
 		{
 			nds::setAssets(assets);
@@ -701,7 +709,7 @@ namespace banana
 		if (gIconTex) be->draw(gIconTex, std::round(X(638)) - gIconTex->w, std::round(X(2)), (float)gIconTex->w, (float)gIconTex->h, Color(1, 1, 1, 1));
 	}
 
-	void Settings::gameTouchMove(float x, float y) { gbaPanel.touchMove((int)x, (int)y, now); }
+	void Settings::gameTouchMove(float x, float y) { compPages().touchMove((int)x, (int)y, now); }
 
 	bool Settings::gameUpdate(double t)
 	{
@@ -725,6 +733,7 @@ namespace banana
 			if (raw->gen != gSeen) changed = true;
 			if (raw->awards != awardsSeen) { awardsSeen = raw->awards; wake = true; }
 		}
+		if (appPanel.update(t)) changed = true;		// (a companion app's newest picture)
 		if (gbaPanel.update(t)) changed = true;	// (the GBA companion's pages: the host's newest, a battle's start and end)
 		if (companion && companion->takeChanged()) changed = true;	// (the tiles' Battle tab)
 		if (gameComp && gameComp->takeChanged())
@@ -794,10 +803,10 @@ namespace banana
 			}
 			return G_NONE;
 		}
-		if (gbaPanel.pagesShown())
+		if (compPages().pagesShown())
 		{
 			// the GBA companion's pages: theirs, all of the panel; their Back to game shows the tiles
-			gbaPanel.touch(down, (int)x, (int)y, now);
+			compPages().touch(down, (int)x, (int)y, now);
 			return G_NONE;
 		}
 		bool gamePage = !(gameComp && gameComp->active() && gcView != GC_GAME);
@@ -984,9 +993,9 @@ namespace banana
 		if (gKeysOpen) { gameKeysFrame(p); be->endScreen(); return; }	// (the panel is the keyboard while it is open)
 		if (gAchOpen) { gameAchFrame(p); be->endScreen(); return; }	// (and the achievements list while it is)
 		bool pk = companion && companion->active();
-		if (gbaPanel.pagesShown())
+		if (compPages().pagesShown())
 		{
-			gbaPanel.draw();
+			compPages().draw();
 			be->endScreen();
 			return;
 		}

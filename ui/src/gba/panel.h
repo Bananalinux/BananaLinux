@@ -6,6 +6,7 @@
 // first: "Reading your game" till the ROM's data is read, "No game data" when it can't be; a ROM hack not supported:
 // "Not supported" alone. A battle starting shows the Battle page, its end the Party page (while the pages show).
 #include "../nds/pages.h"
+#include "../panelpages.h"
 #include <memory>
 #include <string>
 
@@ -17,7 +18,7 @@ namespace banana::gba
 {
 	class Host;
 
-	class Panel
+	class Panel : public PanelPages
 	{
 	public:
 		// how the pages are drawn: the off-screen target, the panel's screen, its size in device px, the rnds assets,
@@ -27,23 +28,23 @@ namespace banana::gba
 		// a game with the companion starts (host and comp: the game's; both stay until close). The pages show at once
 		void open(Host* host, pkmn::Companion* comp, const Look& look);
 		void close();		// (before the host goes)
-		bool active() const;
-		bool pagesShown() const { return active() && pages && onPages; }
+		bool active() const override;
+		bool pagesShown() const override { return active() && pages && onPages; }
 
 		// each turn of the menu's loop: the host's newest data, the battle's start and end. True: draw again
-		bool update(double nowMs);
-		void draw();		// the pages (pagesShown), within the frame the caller began
+		bool update(double nowMs) override;
+		void draw() override;	// the pages (pagesShown), within the frame the caller began
 		// a touch on the pages (pagesShown): their Menu shows the menu
-		void touch(bool down, int x, int y, double nowMs);
-		void touchMove(int x, int y, double nowMs);
+		void touch(bool down, int x, int y, double nowMs) override;
+		void touchMove(int x, int y, double nowMs) override;
 
 		// the switch: the pages (on the page a new notice is for, else Battle in a battle, else where they were) or the menu
 		void showPages(double nowMs);
-		void showMenu() { onPages = false; }
-		void toggle(double nowMs) { if (pagesShown()) showMenu(); else showPages(nowMs); }
-		int badge() const;			// the icon's red count: the pages' notices not yet seen
+		void showMenu() override { onPages = false; }
+		void toggle(double nowMs) override { if (pagesShown()) showMenu(); else showPages(nowMs); }
+		int badge() const override;		// the icon's red count: the pages' notices not yet seen
 
-		std::string view() const;	// (tests) "pages:<page>", "game" (the menu) or "" without a game
+		std::string view() const override;// (tests) "pages:<page>", "game" (the menu) or "" without a game
 		int ready() const;			// (tests) the ROM's data: 1 read, -1 couldn't be, -2 a hack not supported, 0 not yet (or no game)
 		std::string title() const;	// (tests) the game's title, once read
 

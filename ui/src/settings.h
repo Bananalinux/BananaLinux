@@ -21,6 +21,7 @@
 #include "speaker_eq.h"
 #include "pokemon.h"
 #include "gamecomp.h"
+#include "compapp.h"
 #include "gba/panel.h"
 #include "achievements.h"
 #include "lang.h"
@@ -158,6 +159,14 @@ namespace banana
 		// gameOpen, with companion set); gbaRelease before the host goes
 		void gbaAttach(gba::Host* host);
 		void gbaRelease();
+		// an installed companion app's pages instead (compapp.h): the overlay file it paints into (after gameOpen);
+		// appRelease before the file goes, appEnded when the app did in the middle of a game
+		bool appAttach(const std::string& overlay);
+		void appRelease();
+		void appEnded() { appPanel.ended(); }
+		int appWait(double nowMs) const { return appPanel.wait(nowMs); }	// (the loop's next look, ms: compapp::Panel::wait)
+		uint64_t appFrames() const { return appPanel.frames; }
+		bool gamePanelDark() const { return gPanelDark; }
 		int gbaReady() const { return gbaPanel.ready(); }			// (tests: 1 its data read, -1 none, 0 not yet)
 		std::string gbaTitle() const { return gbaPanel.title(); }
 		bool gameProgress(int& unlocked, int& total);			// the game's achievements, once the server said
@@ -978,6 +987,9 @@ namespace banana
 		static constexpr int GACH_ROWS = 4;
 		float gAchBtnX = 0, gAchBtnW = 0;	// the List button on the achievements box, as last drawn (0: none)
 		gba::Panel gbaPanel;		// the GBA Pokémon companion's pages
+		compapp::Panel appPanel;	// (a companion app's: never both)
+		PanelPages& compPages() { return appPanel.active() ? (PanelPages&)appPanel : gbaPanel; }
+		const PanelPages& compPages() const { return appPanel.active() ? (const PanelPages&)appPanel : gbaPanel; }
 		// the companion's switch (either companion): the icon on the menu's header, the button that switches
 		std::vector<int> gCompKeys;	// (the buttons whose job is Companion: evdev codes, read at gameOpen)
 		rnds::TexPtr gIconTex;
