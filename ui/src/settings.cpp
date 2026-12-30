@@ -738,9 +738,6 @@ namespace banana
 			add(BD, "nds", "NDS Pokémon companion (alpha)", "A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.",
 				menu, "nds_companion", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "No companion.", "A small icon in the touch screen's corner opens your battle, party, what to catch here, a guide and the Pokédex. The game keeps running." };
-			add(BD, "nds", "Challenge mode", "For a Nuzlocke-style run. Needs the NDS Pokémon companion on.",
-				menu, "nds_challenge", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "The companion shows everything as usual.", "The companion keeps your first encounter on each route and the Pokémon you lost." };
 			add(BD, "nds", "Hotkeys", "The buttons that do something in BananaDS's games.", "", "hotkeys_bds", {}, {}, Item::PAGE);
 			add(BD, "nds", "Reset BananaDS", "Restores BananaDS's settings. Saves, states and game clocks stay. Press A twice.",
 				"", "nds-reset-bananads", { "" }, { "" }, Item::ACTION);
@@ -809,10 +806,6 @@ namespace banana
 			add(SS, "gamepad", "Pokémon companion", "The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.",
 				menu, "pokemon_companion", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "No companion.", "Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on." };
-			// (the DS companion's challenge mode for the GBA games: gba/host.h's Session, read at each game's start)
-			add(SS, "gamepad", "Challenge mode", "For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.",
-				menu, "gba_challenge", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "The companion shows everything as usual.", "It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on." };
 			add(SS, "gamepad", "Game companion", "Info about other GBA games on the second screen. Inspired by PokeDaisy.",
 				menu, "game_companion", { "Off", "On" }, { "off", "on" });
 			items.back().hints = { "No companion.", "Status, the fight, the map, the bag and your progress. Needs Second screen on." };

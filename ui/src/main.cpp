@@ -3506,7 +3506,7 @@ int main(int argc, char** argv)
 			mkdir((o.data + "/cache").c_str(), 0755);
 			mkdir((o.data + "/cache/gba-companion").c_str(), 0755);
 			gbaHost = std::make_unique<gba::Host>(companion, o.data + "/cache/gba-companion",
-				getConfValue(o.data + "/settings.conf", "gba_challenge", "off") == "on");	// (its own row: Second screen)
+				false);	// (challenge mode is the companion app's)
 		}
 		{
 			std::lock_guard<std::mutex> l(worker.uiLock);
@@ -4092,7 +4092,7 @@ int main(int argc, char** argv)
 							auto ss = std::make_unique<nds::Session>(ndsBase.rom, ndsBase.guide, o.data + "/cache/nds-companion");
 							ss->send = [&](const std::string& l) { return compLink.send(l); };
 							ss->receive = [&] { return compLink.receive(); };
-							ss->setChallenge(getConfValue(o.data + "/settings.conf", "nds_challenge", "off") == "on");
+							ss->setChallenge(false);	// (the companion app's: its record of a run stays in the same file, not shown here)
 							ss->setHints(*ndsHints);
 							ndsSession = std::make_unique<nds::SessionThread>(std::move(ss));
 						}
