@@ -110,6 +110,8 @@ EOF
 fi
 
 # ---- inside: pid 1 is this shell, so bananad's "shut down" (SIGUSR2 to init) comes here ------------------------
+# (outside a PID namespace of its own, the shutdowns under test would go to the machine's real init)
+[ $$ -eq 1 ] || { echo "sleep-test.sh --inside: not pid 1 of a PID namespace, nothing run" >&2; exit 1; }
 W=$2 ROOTFS=$3
 POWEROFF=0
 trap 'POWEROFF=1' USR2
