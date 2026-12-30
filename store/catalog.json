@@ -1556,7 +1556,10 @@
       "menu": {
         "system": "balatrobanana",
         "folder": "/storage/.config/rocknixds/apps/balatrobanana",
-        "entry": "Balatro.sh"
+        "entry": "Balatro.sh",
+        "media": {
+          "image": "images/balatrobanana-icon.png"
+        }
       }
     }
   ]

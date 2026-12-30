@@ -1157,6 +1157,7 @@ print("RESULT installed " + ver)
                             "launch": "launch.sh", "system": "balatrobanana",
                             "folder": "/storage/.config/rocknixds/apps/balatrobanana", "entry": "Balatro.sh"}))
                 add("VERSION", v + "\n")
+                add("images/balatrobanana-icon.png", "png\n")
                 add("bin/love-banana", "elf\n", 0o755)
                 add("launch.sh", "#!/bin/sh\necho balatro\n", 0o755)
                 add("installer/balatro_setup.py", "#!/usr/bin/env python3\n", 0o755)
@@ -1183,6 +1184,8 @@ print("RESULT installed " + ver)
         entry = root + "/data/store/tiles/Balatro.sh"
         text = open(entry).read() if os.path.exists(entry) else ""
         check("exec '%s/launch.sh'" % ba in text, "the Apps shelf's Balatro.sh starts its launch.sh")
+        check("<image>./images/balatrobanana-icon.png</image>" in open(root + "/data/store/tiles/gamelist.xml").read(),
+              "its line in the shelf's list has its picture")
         check(row("balatrobanana")[5:8] == ["1.0.0", "1.0.0", "installed"], "list: Balatro Native 1.0.0 installed")
         with open(ba + "/Balatro.exe", "w") as f:
             f.write("the user's purchased game\n")
