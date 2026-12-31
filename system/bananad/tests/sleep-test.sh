@@ -544,11 +544,13 @@ kill $JOB 2>/dev/null || true
 stop
 
 echo "14b. a job starts in the pre-sleep hooks"
+setsid sleep 600 & JOB=$!
+echo $JOB > /run/test/job     # (a process of its own: bananad takes no pid file that names init)
 mkdir -p /etc/banana/sleep.d
 cat > /etc/banana/sleep.d/99-job <<'EOF'
 #!/bin/sh
 case $1 in
-pre) echo 1 > /run/banana/awake.pid ;;
+pre) cat /run/test/job > /run/banana/awake.pid ;;
 post) touch /run/test/job-post ;;
 esac
 EOF
@@ -563,7 +565,7 @@ echo "14c. the lid shuts and the charger goes in while that job starts"
 cat > /etc/banana/sleep.d/99-job <<'EOF'
 #!/bin/sh
 case $1 in
-pre) echo 1 > /run/banana/awake.pid; echo 1 > /run/test/lid; echo 1 > /sys/class/power_supply/charger/online ;;
+pre) cat /run/test/job > /run/banana/awake.pid; echo 1 > /run/test/lid; echo 1 > /sys/class/power_supply/charger/online ;;
 post) touch /run/test/job-post ;;
 esac
 EOF
@@ -574,7 +576,8 @@ start "autosleep_minutes = 0.02" "dim_minutes = 0"
 soon test -f /run/test/job-post && ok "awake for the job, not dark on the charger" || bad "no post hook with the charger in"
 [ "$(cat /sys/class/backlight/backlight0/bl_power)" != 0 ] && ok "panels dark under the shut lid" || bad "panels lit under the shut lid"
 stop
-rm -rf /etc/banana/sleep.d/99-job /run/banana/awake.pid /run/test/job-post /sys/class/power_supply/charger
+kill $JOB 2>/dev/null || true
+rm -rf /etc/banana/sleep.d/99-job /run/banana/awake.pid /run/test/job /run/test/job-post /sys/class/power_supply/charger
 echo 0 > /run/test/lid
 # more scenarios, a file per topic (tests/sleep-test.d), run here in turn with the helpers above
 for t in "$HERE"/tests/sleep-test.d/*.sh; do [ -f "$t" ] && . "$t"; done
