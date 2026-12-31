@@ -88,7 +88,7 @@ The full list: the [0.6.0 release notes](https://github.com/Bananalinux/BananaLi
 **0.6.0.1** (over Wi-Fi): Update keeps finding new versions when BananaOS's GitHub home moves to the Bananalinux organization. Install it before the move; 0.6.0 and older stop finding updates there.
 
 - **No more silent speakers on the RG DS Plus:** the amplifiers start when the sound does, so a game started after the menu sat idle has sound on both speakers (#272 by VektorKnight).
-- **Nintendo 3DS:** put `.3ds`, `.cci`, `.cxi`, `.3dsx` or `.zcci` games in `roms/3ds` and install Peel 3DS from the Store. The same shelf runs [Pocket Native](https://github.com/whovian64/pocket-native) `.sh` launchers from the kit's "Pocket Native" folder. Open `.cia` installers in Peel itself.
+- **Nintendo 3DS:** put `.3ds`, `.cci`, `.cxi`, `.3dsx` or `.zcci` games in `roms/3ds` and install Peel 3DS from the Store. The same shelf runs [Pocket Native](https://github.com/whovian64/pocket-native) games, rebuilt from your own dumps right on the handheld with its app from the Store, or on a PC with its kit (copy the kit's "Pocket Native" folder into `roms/3ds`). Open `.cia` installers in Peel itself.
 - **Commodore 64 at full speed** on the RG DS Plus, the panel at the C64's 50 Hz in BananaFront, and the on-screen keyboard types into C64 and ZX Spectrum games there.
 - **Box art per screen:** pick the top and bottom screens' covers (libretro, TwilightBoxart or IGDB) for all games, a system or one game.
 - **New in the Store:** Pixelado Party (Pixelado Dev), Banana Kana (Parzival3971), EasyCast and EasyPSP (artmanul7), PokeDaisy and Pocket Native.
@@ -323,7 +323,7 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | Dreamcast | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7 (not yet tried on the RG DS) |
 | Amstrad CPC | Caprice32 |
 | DOS | DOSBox Pure |
-| Nintendo 3DS | Peel 3DS (Store) for ROM files, [Pocket Native](https://github.com/whovian64/pocket-native) for games rebuilt with its PC kit. Keep the kit's folder intact in `roms/3ds`. |
+| Nintendo 3DS | Peel 3DS (Store) for ROM files, [Pocket Native](https://github.com/whovian64/pocket-native) for games rebuilt from your own dumps, with its app from the Store or on a PC with its kit. Keep its folder intact in `roms/3ds`. |
 | Master System, Game Gear, SG-1000 | PicoDrive, Genesis Plus GX or Gearsystem |
 | Mega CD, 32X | PicoDrive (Mega CD also Genesis Plus GX) |
 | Famicom Disk System | FCEUmm, Nestopia UE or Mesen |
