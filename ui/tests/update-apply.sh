@@ -111,6 +111,17 @@ unset -f mv
 [ -e "$OUT/dtbcut/boot/b/Image" ] && bad "dtbcut: slot b has a kernel before its device tree"
 run dtbcut switch && bad "dtbcut: Previous version switched to a slot without its device tree"
 [ "$(dflt dtbcut)" = a ] || bad "dtbcut: the default is $(dflt dtbcut), not a"
+# 4c. a kernel the card doesn't keep whole: it never gets its name, so Previous version is refused
+card badkernel; P=$(pkg badkernel 0.5.3 x)
+printf '#!/bin/sh\n/bin/cp "$@" || exit 1\nfor a; do :; done\ncase "$a" in */b/Image*.new) echo rot >> "$a";; esac\n' > "$OUT/badkernel/bin/cp"
+chmod +x "$OUT/badkernel/bin/cp"
+cp() { command cp "$@" || return 1; case "${!#}" in */b/Image*.new) echo rot >> "${!#}";; esac; }
+export -f cp
+if run badkernel apply "$P"; then bad "badkernel: an apply whose kernel reads back wrong reported success"; fi
+unset -f cp
+[ -e "$OUT/badkernel/boot/b/Image" ] && bad "badkernel: slot b has a kernel that reads back wrong"
+run badkernel switch && bad "badkernel: Previous version switched to a slot whose kernel reads back wrong"
+[ "$(dflt badkernel)" = a ] || bad "badkernel: the default is $(dflt badkernel), not a"
 
 # A UUID card can't install a system that would misidentify slot b as a.
 card uuid

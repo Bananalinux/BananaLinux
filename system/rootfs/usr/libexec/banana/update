@@ -80,6 +80,12 @@ fail() {
 # what was just written, read back from the card and not from memory (the page cache holds what was written, so a
 # card that dropped the writes would still hash right)
 uncache() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; }
+put() {   # put <package file> <name>: a file of the package into the slot being written, named once the card reads it back
+    cp "$DIR/$1" "$BOOT/$TO/$2.new" || fail "can't write $BOOT/$TO/$2"
+    uncache
+    [ "$(hash_of "$BOOT/$TO/$2.new")" = "$(hash_of "$DIR/$1")" ] || { rm -f "$BOOT/$TO/$2.new"; fail "$BOOT/$TO/$2 reads back wrong"; }
+    mv -f "$BOOT/$TO/$2.new" "$BOOT/$TO/$2" && sync || fail "can't write $BOOT/$TO/$2"
+}
 boot_rw() { [ -n "$TEST_BOOT" ] || mount -o remount,rw "$BOOT" || fail "the boot partition can't be written"; }
 boot_ro() { sync; [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null; }
 default_slot() { sed -n 's/^DEFAULT *//p' "$BOOT/extlinux/extlinux.conf" 2>/dev/null | head -n 1; }
@@ -383,7 +389,7 @@ apply)
     # boot ran half a system, with no menu to pick another) and no kernel (Previous version, update switch, only goes to
     # a slot with one: after a cut-off write it went to the half-written root)
     [ "$(default_slot)" = "$TO" ] && set_default $SLOT
-    boot_rw; rm -f "$BOOT/$TO/Image"; boot_ro
+    boot_rw; rm -f "$BOOT/$TO/Image" || fail "can't remove slot $TO's kernel"; boot_ro
     # the root, in 16 MB pieces so the progress can be told
     CHUNK=16
     pieces=$(( (SIZE + CHUNK * 1048576 - 1) / (CHUNK * 1048576) ))
@@ -405,11 +411,7 @@ apply)
     # device trees the package doesn't have would be old ones: they go
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
     # the kernel last, on the card before it has its name: Previous version takes a slot with one for a whole system
-    for f in $BOOT_FILES Image; do
-        cp "$DIR/$f" "$BOOT/$TO/$f.new" && sync && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
-        uncache
-        [ "$(hash_of "$BOOT/$TO/$f")" = "$(hash_of "$DIR/$f")" ] || fail "$BOOT/$TO/$f reads back wrong"
-    done
+    for f in $BOOT_FILES Image; do put "$f" "$f"; done
     boot_ro
     rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot (before the switch: a cut between)
     set_default $TO
