@@ -1,10 +1,6 @@
 #pragma once
-// Screen colours (#N3, #74): each panel has its own correction. The RG DS's display controller (RK3566/RK3568 VOP2)
-// has a single colour table: the kernel takes one on one screen at a time ("Gamma LUT can be enabled for only one CRTC
-// at a time"), and switches it off for a frame to change it (so the calibration page previews in software). One
-// screen corrected: the table on it. Both corrected: the table on one (tableScreen), and banana-ui corrects what it
-// draws on the other itself (ColorTable, in kms.cpp's present()); a program that draws on that screen itself (a DS
-// emulator on both panels) shows it uncorrected.
+// Screen colours (#N3, #74): each panel has its own correction. On RK3568, VP0's cube and VP1's
+// shared gamma table persist in DRM state. Older kernels need software correction on the menu's panel.
 // Per channel out = black + (1 - black) * gain * brightness * in^gamma.
 // Kept in banana/screen-colors.conf: target = top | bottom | both (the screen the page's values change), top.red ..
 // top.black and bottom.red .. bottom.black; and, for an older BananaOS that corrects one screen, screen = top | bottom

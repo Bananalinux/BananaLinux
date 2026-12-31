@@ -10,9 +10,9 @@ A pixel-art menu, two DS emulators and a system built around your handheld's two
 
 <p align="center">
   <a href="https://bananaos-cfw.dev">Website</a> ·
-  <a href="https://github.com/Bananalinux/BananaLinux/releases/tag/v0.5.0">Download</a> ·
+  <a href="https://github.com/Bananalinux/BananaLinux/releases/tag/v0.8.3">Download</a> ·
   <a href="#get-it">Install</a> ·
-  <a href="#new-in-0-5-3-6">What's new</a> ·
+  <a href="#new-in-0-8-3">What's new</a> ·
   <a href="#seen-on-youtube">Videos</a> ·
   <a href="#status">Known issues</a> ·
   <a href="https://bananalinux.github.io/BananaLinux/save-mover/">Move your saves</a> ·
@@ -28,7 +28,7 @@ A pixel-art menu, two DS emulators and a system built around your handheld's two
 </p>
 
 > [!WARNING]
-> **Beta 0.6.0.** An update over Wi-Fi on top of 0.5.0: install 0.5.0 from its card image, then update in Settings › System › Update. Read the known issues under [Status](#status) before installing. If something goes wrong, [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md) explains which logs to include in a report.
+> **0.8.3.** Back up your saves, then read [its notes](docs/0.8.3.md): which handhelds it was tried on, how to install, update and go back, and the known issues. If something goes wrong, [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md) explains which logs to include in a report.
 
 <a id="what-it-is"></a>
 <img src="docs/img/readme/h-what.png" width="100%" alt="">
@@ -67,6 +67,17 @@ It starts directly in the menu, releases display, input and audio resources when
 </table>
 <p align="center"><sub>Thank you all! Made a video about BananaOS? Tell us on <a href="https://discord.gg/3wf73cK2Qq">Discord</a>.</sub></p>
 
+<a id="new-in-0-8-3"></a>
+## New in 0.8.3
+
+The full list, and how to install, update and go back: [the 0.8.3 notes](docs/0.8.3.md).
+
+- **EasyPSP and EasyCast are built in** on the RG DS and RG DS Plus; PokeDaisy now comes from the Store.
+- **More memory for games:** the menu gives back what its pictures used when a game starts.
+- **The Store survives a bad connection:** it keeps the last known list, versions and updates, and says **Unknown** when it never could check. **START** checks again.
+- **Sleep, charging and shutdown fixes**, and a power cut no longer leaves a half-written file.
+- **Game & Watch** takes the buttons again, and file sharing runs at full Wi-Fi speed.
+
 <a id="new-in-0-6-0"></a>
 <img src="docs/img/readme/h-new.png" width="100%" alt="">
 
@@ -77,7 +88,7 @@ The full list: the [0.6.0 release notes](https://github.com/Bananalinux/BananaLi
 **0.6.0.1** (over Wi-Fi): Update keeps finding new versions when BananaOS's GitHub home moves to the Bananalinux organization. Install it before the move; 0.6.0 and older stop finding updates there.
 
 - **No more silent speakers on the RG DS Plus:** the amplifiers start when the sound does, so a game started after the menu sat idle has sound on both speakers (#272 by VektorKnight).
-- **Nintendo 3DS:** a shelf for games rebuilt with [Pocket Native](https://github.com/whovian64/pocket-native) from your own dumps, on both handhelds: right on the handheld with its app from the Store, or on a PC with its kit (copy the kit's "Pocket Native" folder into `roms/3ds`).
+- **Nintendo 3DS:** put `.3ds`, `.cci`, `.cxi`, `.3dsx` or `.zcci` games in `roms/3ds` and install Peel 3DS from the Store. The same shelf runs [Pocket Native](https://github.com/whovian64/pocket-native) games, rebuilt from your own dumps right on the handheld with its app from the Store, or on a PC with its kit (copy the kit's "Pocket Native" folder into `roms/3ds`). Open `.cia` installers in Peel itself.
 - **Commodore 64 at full speed** on the RG DS Plus, the panel at the C64's 50 Hz in BananaFront, and the on-screen keyboard types into C64 and ZX Spectrum games there.
 - **Box art per screen:** pick the top and bottom screens' covers (libretro, TwilightBoxart or IGDB) for all games, a system or one game.
 - **New in the Store:** Pixelado Party (Pixelado Dev), Banana Kana (Parzival3971), EasyCast and EasyPSP (artmanul7), PokeDaisy and Pocket Native.
@@ -193,12 +204,12 @@ The easiest route is the [BananaLinux Flasher](https://github.com/jesussaves-ai/
 - Windows: download `BananaLinuxFlasher.exe` from [its releases](https://github.com/jesussaves-ai/banana-linux-flasher/releases/latest) and run it as administrator. It is an unsigned community build, so SmartScreen may ask: More info > Run anyway.
 - Linux and macOS: run it from source with Python 3 and Tkinter (`python3 flash_banana.py`).
 
-Or flash by hand: download the image for your handheld from the [0.5.0 release](https://github.com/Bananalinux/BananaLinux/releases/tag/v0.5.0) and open it in [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (Choose OS > Use custom image) without unzipping it. Avoid balenaEtcher: several people have found it writes the card incorrectly, and the handheld then fails to boot.
+Or flash by hand: download the image for your handheld from the [0.8.3 release](https://github.com/Bananalinux/BananaLinux/releases/tag/v0.8.3) and open it in [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (Choose OS > Use custom image) without unzipping it. Avoid balenaEtcher: several people have found it writes the card incorrectly, and the handheld then fails to boot.
 
 | Handheld | Image | Update package |
 |---|---|---|
-| RG DS Plus | [banana-rgds-plus.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-plus.img.gz) | [banana-rgds-plus-0.5.0.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-plus-0.5.0.update.tar) |
-| RG DS | [banana-rgds.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds.img.gz) | [banana-rgds-0.5.0.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-0.5.0.update.tar) |
+| RG DS Plus | [banana-rgds-plus.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-plus.img.gz) | [banana-rgds-plus-0.8.3.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-plus-0.8.3.update.tar) |
+| RG DS | [banana-rgds.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds.img.gz) | [banana-rgds-0.8.3.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-0.8.3.update.tar) |
 
 Insert the card and power on. The first boot prepares your data partition, plays its arrival animation, then guides you through setup step by step: language, Wi-Fi with a connection test, time zone, your DS's name, a RetroAchievements account and box art. Skip any step with B, or the whole setup with START. To add games, open the `BANANA` drive on your computer and copy them into `roms/nds`, `roms/gba` and the other system folders, or copy them over Wi-Fi. `banana/README.txt` on the card lists the folders.
 
@@ -207,7 +218,7 @@ Insert the card and power on. The first boot prepares your data partition, plays
 
 - **From 0.4.x:** put `banana-rgds-plus-0.5.0.update.tar` (RG DS Plus) or `banana-rgds-0.5.0.update.tar` (RG DS) in `banana/updates` on the card, then Settings › System › Update, A on the package and A again. It installs to the card's other system slot and runs from the next restart; the version you had stays one restart away (Settings › System › Previous version). Games, saves and settings stay.
 - **From a 0.5.0 beta:** Settings › System › Update finds 0.5.0 over Wi-Fi. Beta testers: switch Beta channel off there to follow the releases from now on.
-- **From 0.5.0 on, updates come over Wi-Fi:** Settings › System › Update (Settings › System › Updates from 0.5.2.2 on) checks the releases, downloads the package for your handheld and checks it before installing. On 0.5.0 or later it finds 0.6.0. If a package ever says it is damaged, download it again and compare its SHA-256 with the release's `SHA256SUMS-<handheld>.txt` file.
+- **From 0.5.0 on, updates come over Wi-Fi:** Settings › System › Update (Settings › System › Updates from 0.5.2.2 on) checks the releases, downloads the package for your handheld and checks it before installing. If a package ever says it is damaged, download it again and compare its SHA-256 with the release's `SHA256SUMS-<handheld>.txt` file.
 
 The first start after the update runs the new first-time setup once, prefilled with what your card already has.
 
@@ -308,11 +319,11 @@ Press F for the in-game menu; the Anbernic button also opens it. In DS games, bo
 | ZX Spectrum | Fuse |
 | PlayStation | PCSX ReARMed, SwanStation or Beetle PSX |
 | N64 | Mupen64Plus-Next or ParaLLEl N64 |
-| PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus, downloaded at the first game; PPSSPP on the RG DS |
-| Dreamcast (RG DS Plus) | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7, downloaded at the first game |
+| PSP | [EasyPSP](https://github.com/artmanul7/easypsp) by artmanul7 on the RG DS Plus; PPSSPP on the RG DS |
+| Dreamcast | [EasyCast](https://github.com/artmanul7/easycast) by artmanul7 (not yet tried on the RG DS) |
 | Amstrad CPC | Caprice32 |
 | DOS | DOSBox Pure |
-| Nintendo 3DS (RG DS Plus) | [Pocket Native](https://github.com/whovian64/pocket-native): games rebuilt from your own dumps, in its app from the Store (dumps in roms/3ds) or on a PC with its kit, copied as its "Pocket Native" folder into roms/3ds |
+| Nintendo 3DS | Peel 3DS (Store) for ROM files, [Pocket Native](https://github.com/whovian64/pocket-native) for games rebuilt from your own dumps, with its app from the Store or on a PC with its kit. Keep its folder intact in `roms/3ds`. |
 | Master System, Game Gear, SG-1000 | PicoDrive, Genesis Plus GX or Gearsystem |
 | Mega CD, 32X | PicoDrive (Mega CD also Genesis Plus GX) |
 | Famicom Disk System | FCEUmm, Nestopia UE or Mesen |
@@ -501,7 +512,7 @@ Thanks to:
 - casualducko: the zero-copy panel patch for LÖVE apps on both panels (eReaderDS).
 - swouapiy: the shutdown animation (the boot animation backwards).
 - The Pokémon companion is inspired by [PokeDaisy](https://github.com/lidor30/pokedaisy) by Lidor Itzhari (lidor30), the companion app for Android handhelds with two screens. BananaOS's is its own code, written from the games' documented data.
-- 3DS games on the RG DS Plus run in [Pocket Native](https://github.com/whovian64/pocket-native) by whovian64, a fork of fearkov's [Zakuro](https://github.com/fearkov/zakuro) (MIT); BananaOS also comes with [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by the PokeDaisy team (pokedaisy.com, GPL-3.0).
+- 3DS games on the RG DS Plus run in [Pocket Native](https://github.com/whovian64/pocket-native) by whovian64, a fork of fearkov's [Zakuro](https://github.com/fearkov/zakuro) (MIT); the Store has [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by the PokeDaisy team (pokedaisy.com, GPL-3.0).
 - The menu is ROCKNIXDS Pixel, from [ROCKNIXDS](https://github.com/Bananalinux/ROCKNIXDS), where BananaOS started. Banana's mark is the bunch of BananaUI, redrawn as pixel art.
 - The RG DS's kernel support, device trees and drivers come from [ROCKNIX](https://rocknix.org). DS emulation is DraStic by Exophase (through [SuperDrastic](https://github.com/Bananalinux/SuperDrastic)) and [melonDS](https://melonds.kuribo64.net/)'s core (BananaDS).
 - [Retro Game Corps](https://www.youtube.com/@RetroGameCorps), [forthenext](https://www.youtube.com/@forthenext) and [Trenton Faykus](https://www.youtube.com/@trentonfaykus) for showing BananaOS to a lot of people, and GammaOS for all the inspiration.

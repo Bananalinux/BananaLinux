@@ -40,14 +40,14 @@ has() { [ -f "$OUT/$1" ] || bad "no $1"; }
 
 # ---------------------------------------------------------------- RomM
 L=$OUT/romm-lib
-mkdir -p "$L/nds" "$L/gba" "$L/psx/Disc Game (USA)" "$L/3ds" "$L/covers"
+mkdir -p "$L/nds" "$L/gba" "$L/psx/Disc Game (USA)" "$L/amiga" "$L/covers"
 head -c 300000 /dev/urandom > "$L/nds/Peel Quest (USA).nds"
 head -c 70000 /dev/urandom > "$L/gba/Banana Run (USA).gba"
 head -c 50000 /dev/urandom > "$L/gba/Old Game (USA).gba"
-head -c 5000 /dev/urandom > "$L/3ds/Not Ours (USA).3ds"
+head -c 5000 /dev/urandom > "$L/amiga/Not Ours (USA).adf"
 head -c 5000 /dev/urandom > "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).bin"
 printf 'FILE "Disc Game (USA) (Disc 1).bin" BINARY\n' > "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).cue"
-printf '\211PNG\r\n\032\nfake' > "$L/covers/102.png"          # Banana Run's cover (ids: 3ds 101, gba 102 103, nds 104, psx 105)
+printf '\211PNG\r\n\032\nfake' > "$L/covers/102.png"          # Banana Run's cover (ids: amiga 101, gba 102 103, nds 104, psx 105)
 P=$(port)
 python3 "$HERE/tests/fake-romm.py" "$P" "$L" & PIDS="$PIDS $!"
 waitport "$P" /api/heartbeat || bad "fake RomM didn't start"
@@ -75,7 +75,7 @@ has "ra/roms/nds/Peel Quest (USA).nds"; has "ra/roms/gba/Banana Run (USA).gba"; 
 has "ra/roms/psx/Disc Game (USA).m3u"; has "ra/roms/psx/.discs/Disc Game (USA)/Disc Game (USA) (Disc 1).bin"
 cmp -s "$L/nds/Peel Quest (USA).nds" "$OUT/ra/roms/nds/Peel Quest (USA).nds" || bad "the NDS ROM isn't the server's"
 [ "$(cat "$OUT/ra/roms/psx/Disc Game (USA).m3u")" = ".discs/Disc Game (USA)/Disc Game (USA) (Disc 1).cue" ] || bad "PS1 m3u: $(cat "$OUT/ra/roms/psx/Disc Game (USA).m3u")"
-[ -d "$OUT/ra/roms/3ds" ] && bad "a platform BananaOS has no system for was synced"
+[ -d "$OUT/ra/roms/amiga" ] && bad "a platform BananaOS has no system for was synced"
 [ "$(cat "$OUT/ra/roms/gba/Old Game (USA).gba")" = "the user's own" ] || bad "the user's own file was overwritten"
 grep -q "conflicts" "$OUT/romm-sync1.log" && grep -q "1 conflicts" "$OUT/romm-sync1.log" || bad "the user's file wasn't reported as a conflict"
 G=$OUT/ra/roms/gba/gamelist.xml
@@ -336,6 +336,19 @@ grep -q 'Banana Run' "$OUT/rc/banana/homesync-get-failed.txt" 2>/dev/null && bad
 grep -qF "$DK	" "$OUT/rc/banana/homesync-get-failed.txt" || bad "get: another game's failure went with it: $(cat "$OUT/rc/banana/homesync-get-failed.txt")"
 GETALL=0 bs rc sync > "$OUT/pick-fail4.log" 2>&1
 has "rc/roms/gba/Banana Run (USA).gba"
+# A deleted set stays available but isn't fetched unasked, even with old sync records.
+rm -rf "$OUT/rc/roms/psx/Disc Game (USA).m3u" "$OUT/rc/roms/psx/.discs/Disc Game (USA)"
+GETALL=0 bs rc sync > "$OUT/delete-forget.log" 2>&1 || bad "sync after deleting a disc game: $(tail -3 "$OUT/delete-forget.log")"
+[ -e "$OUT/rc/roms/psx/Disc Game (USA).m3u" ] && bad "get: a deleted disc game came back unasked"
+bs rc games | cut -f2 | grep -Fxq "$DK" || bad "get: a deleted disc set disappeared from the server list"
+bs rc get "$DK" >/dev/null
+GETALL=0 bs rc sync > "$OUT/delete-redownload.log" 2>&1 || bad "re-download of a disc game: $(tail -3 "$OUT/delete-redownload.log")"
+has "rc/roms/psx/Disc Game (USA).m3u"
+cmp -s "$OUT/rc/roms/psx/.discs/Disc Game (USA)/Disc Game (USA) (Disc 1).bin" "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).bin" || bad "get: a re-downloaded disc differs from the server's"
+cmp -s "$OUT/rc/roms/psx/.discs/Disc Game (USA)/Disc Game (USA) (Disc 1).cue" "$L/psx/Disc Game (USA)/Disc Game (USA) (Disc 1).cue" || bad "get: a re-downloaded cue differs from the server's"
+grep -q "$DK" "$OUT/rc/banana/homesync-get.txt" && bad "get: a re-downloaded disc game stayed on the list"
+GETALL=0 bs rc sync > "$OUT/delete-redownload2.log" 2>&1
+grep -q '^done: 0 files of games down, .* 0 errors$' "$OUT/delete-redownload2.log" || bad "get: sync after re-download: $(tail -3 "$OUT/delete-redownload2.log")"
 # (a game asked for during the saves comes after them, save.lock let go first: the sync after a game runs beside that
 # download at once, not after a 10 s wait for the lock)
 rm "$OUT/rc/roms/nds/Peel Quest (USA).nds"
@@ -415,6 +428,26 @@ for t in "Pocket Hack [Hack by Someone v1.0]" "Pocket Hack" "Twin (USA)" "Twin (
 done
 grep -qF '<name>Pocket Hack [Hack by Someone v1.0]</name>' "$OUT/rz/roms/gba/gamelist.xml" && grep -qF '<name>Twin (Japan)</name>' "$OUT/rz/roms/gba/gamelist.xml" ||
     bad "gamelist names: $(grep '<name>' "$OUT/rz/roms/gba/gamelist.xml" | tr -d '\t' | tr '\n' ' ')"
+# (#583) the systems 0.8.0 added, by RomM's slugs: a Dreamcast disc set as an .m3u of its discs, as a PS1 one; a
+# ColecoVision game in the folder systems.conf names (coleco), its cover with it; Saturn's and Neo Geo's slugs
+LN=$OUT/romm-lib-new; mkdir -p "$LN/dc/Sky Game (USA)" "$LN/colecovision" "$LN/saturn" "$LN/neogeoaes"
+head -c 4000 /dev/urandom > "$LN/dc/Sky Game (USA)/Sky Game (USA) (Disc 1).chd"; head -c 4000 /dev/urandom > "$LN/dc/Sky Game (USA)/Sky Game (USA) (Disc 2).chd"
+head -c 3000 /dev/urandom > "$LN/colecovision/Cave Run (USA).col"; head -c 3000 /dev/urandom > "$LN/saturn/Night Flight (USA).chd"
+head -c 3000 /dev/urandom > "$LN/neogeoaes/kof98.zip"
+PN=$(port)
+python3 "$HERE/tests/fake-romm.py" "$PN" "$LN" & PIDS="$PIDS $!"
+waitport "$PN" /api/heartbeat || bad "the new systems' stand-in didn't start"
+UN=http://127.0.0.1:$PN
+card rn
+bs rn pair "$UN" "$(curl -s -XPOST "$UN/test/token" -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')" >/dev/null 2>&1 || bad "rn: pairing failed: $(st rn)"
+bs rn sync > "$OUT/new-systems-sync.log" 2>&1 || bad "the new systems' sync: $(tail -3 "$OUT/new-systems-sync.log")"
+has "rn/roms/dreamcast/Sky Game (USA).m3u"; has "rn/roms/dreamcast/.discs/Sky Game (USA)/Sky Game (USA) (Disc 2).chd"
+[ "$(cat "$OUT/rn/roms/dreamcast/Sky Game (USA).m3u" | tr '\n' '|')" = ".discs/Sky Game (USA)/Sky Game (USA) (Disc 1).chd|.discs/Sky Game (USA)/Sky Game (USA) (Disc 2).chd|" ] ||
+    bad "Dreamcast m3u: $(cat "$OUT/rn/roms/dreamcast/Sky Game (USA).m3u")"
+has "rn/roms/coleco/Cave Run (USA).col"; [ -d "$OUT/rn/roms/colecovision" ] && bad "ColecoVision's games went to colecovision/, not systems.conf's coleco/"
+grep -q '<path>./Cave Run (USA).col</path>' "$OUT/rn/roms/coleco/gamelist.xml" || bad "ColecoVision's gamelist isn't in coleco/"
+has "rn/roms/saturn/Night Flight (USA).chd"; has "rn/roms/neogeo/kof98.zip"
+bs rn games 2>/dev/null | cut -f1 | sort -u | tr '\n' ' ' | grep -qx "coleco dreamcast neogeo saturn " || bad "the new systems' games list: $(bs rn games 2>&1 | cut -f1 | sort -u | tr '\n' ' ')"
 # games to the second SD card (homesync_roms_to = sd2; its roms folder is the one run/sd2/roms names, as the sd2
 # script writes it): new games go there with their covers and gamelist, a game already on this card stays here, a
 # card that's out holds its games back (never this card instead), and back in nothing downloads twice
@@ -979,6 +1012,20 @@ if [ -x "$HERE/banana-ui" ]; then
     printf 'wifi = on\n' >> "$FX/data/settings.conf"
     SL=$OUT/fake-sync.log; : > "$SL"
     export BANANA_RUN=$OUT/ui-run; rm -rf "$BANANA_RUN"; mkdir -p "$BANANA_RUN"
+    # hsend <log> <script>: the Home server page opened on its first row, then the script. Up from there goes round to
+    # the page's last rows, where rows of another kind of server once followed each page's own
+    hsend() {
+        BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
+            --splash "$HERE/assets/splash" --banana "$HERE/assets/banana" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+            --roms "$FX/roms" --data "$FX/data" \
+            --script "home nds; wait 2400; press start; press r; press r; press r; press a; press up; press up; press a; $2; press b; press b" \
+            2> "$OUT/ui-$1.log" || bad "banana-ui (Home server, $1) exited $?"
+    }
+    # (not paired: Server and Check certificate are all its rows, so Up from Server is Check certificate and RIGHT turns
+    # it off; with seven more rows after them it was a Forget this server with nothing to forget)
+    hsend hs-end0 "press up; press right"
+    grep -q '^homesync_tls = off' "$FX/data/settings.conf" || bad "Home server, not paired: Check certificate isn't its last row"
+    sed -i '/^homesync_tls/d' "$FX/data/settings.conf"
     # Settings > Network (the fifth tile) > its last row (Home server) > Server, not paired: A asks which kind, Romhost
     # (DOWN, A) looks on the LAN, finds the stand-in's server and asks for its code (typed: 1, START); then Sync now
     BANANA_SYNC="$HERE/tests/fake-sync.sh" FAKE_SYNC_LOG="$SL" "$HERE/banana-ui" --headless "$OUT/ui-" --size 640x480 --assets "$HERE/assets/rnds" \
@@ -997,6 +1044,11 @@ if [ -x "$HERE/banana-ui" ]; then
     done
     cmp -s "$OUT/ui-hs-row-top.png" "$OUT/ui-hs-page-top.png" && bad "A on Home server didn't open its page"
     cmp -s "$OUT/ui-hs-paired-top.png" "$OUT/ui-hs-sync-top.png" && bad "Romhost paired: the page's rows weren't made for it (no Sync now under Server)"
+    # (Romhost's page ends Auto sync, Manage saves, Check certificate, Forget this server, each once: four Ups from
+    # Server are on Auto sync, and RIGHT takes it from Leaving a game to And on Wi-Fi)
+    hsend hs-end1 "press up; press up; press up; press up; press right"
+    grep -q '^homesync_auto = both' "$FX/data/settings.conf" || bad "Romhost paired: Auto sync isn't the fourth row from the page's end: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    sed -i 's/^homesync_auto = both$/homesync_auto = quit/' "$FX/data/settings.conf"
     # (no Romhost on the LAN, and RomM's address typed where Romhost's was asked for: RomM's pairing screen, its code
     # shown, and paired once it is approved)
     FXR=$OUT/fixture-rh; "$HERE/tests/fixture.sh" "$FXR" >/dev/null; printf 'wifi = on\n' >> "$FXR/data/settings.conf"; : > "$SL"
@@ -1072,7 +1124,7 @@ if [ -x "$HERE/banana-ui" ]; then
     # port and a folder: they go to their rows. START connects: the stand-in's RomM, then its code and QR code, approved
     # 2 s later; A then goes to Sync now on the paired page, with RomM's rows
     sed -i '/^homesync_auto/d; /^homesync_launch/d' "$FX/data/settings.conf"; printf 'homesync_auto = off\nhomesync_launch = off\n' >> "$FX/data/settings.conf"
-    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after"
+    ur romm "shot hs-choose-romm; press a; shot hs-form0; press a; press l; press up; shot hs-urlkeys; press a; type romm.example.com:8443/romm; press start; shot hs-form; press start; sleep 400; wait 600; sleep 300; wait 600; shot hs-pair; sleep 2500; wait 600; wait 600; shot hs-paired-r; press a; shot hs-after; press up; press up; press up; press up; press up; press up; press up; press right"
     grep -q 'probe --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the form's address not asked as one URL: $(cat "$SL")"
     grep -q 'pair --romm https://romm.example.com:8443/romm$' "$SL" || bad "RomM: the device flow not started at the address checked: $(cat "$SL")"
     grep -q 'discover' "$SL" && bad "RomM: looked on the LAN for Romhost"
@@ -1110,6 +1162,10 @@ if [ -x "$HERE/banana-ui" ]; then
     rlog rename "home server: rename ok"
     for s in hs-namerow hs-renamed; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     grep -q '"backend": "romm"' "$FX/data/romsync.json" 2>/dev/null || bad "RomM: no pairing written"
+    # (RomM's page ends Save states, Manage saves, Systems, Device name, Save slot, Forget this server, each once and
+    # none of Romhost's after them: seven Ups from Sync now, by Server, are on Save states, and RIGHT turns it on)
+    grep -q '^homesync_states = on' "$FX/data/settings.conf" || bad "RomM paired: Save states isn't the sixth row from the page's end: $(grep '^homesync_' "$FX/data/settings.conf" | tr '\n' ' ')"
+    sed -i 's/^homesync_states = on$/homesync_states = off/' "$FX/data/settings.conf"
     for s in hs-choose-romm hs-form0 hs-urlkeys hs-form hs-pair hs-paired-r hs-after; do [ -s "$OUT/ui-$s-top.png" ] || bad "no screenshot $s"; done
     cmp -s "$OUT/ui-hs-form-bot.png" "$OUT/ui-hs-pair-bot.png" && bad "RomM: the pairing screen shows no QR code"
     cmp -s "$OUT/ui-hs-pair-top.png" "$OUT/ui-hs-paired-r-top.png" && bad "RomM: the approval not shown"
