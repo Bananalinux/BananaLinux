@@ -22,7 +22,7 @@ N = 192                         # an icon's size
 
 # a system's colour on its tile
 COLOURS = {
-    'nds': '#3d9e9a', 'gba': '#8b6ad8', 'gbc': '#2eae62', 'gb': '#8a9144', 'nes': '#e25a5a', 'fds': '#e0705a',
+    '3ds': '#B60012', 'nds': '#3d9e9a', 'gba': '#8b6ad8', 'gbc': '#2eae62', 'gb': '#8a9144', 'nes': '#e25a5a', 'fds': '#e0705a',
     'snes': '#a07ad4', 'n64': '#3fae5a', 'virtualboy': '#d84a4a', 'pokemini': '#d9a431', 'gameandwatch': '#c9a227',
     'megadrive': '#2eabc8', 'mastersystem': '#3b7fd0', 'gamegear': '#5a66c8', 'sg-1000': '#6b7a8f',
     'megacd': '#2a8fb0', 'sega32x': '#c8503c', 'psx': '#5c86e0', 'psp': '#4a5a78', 'c64': '#8a7a54',
