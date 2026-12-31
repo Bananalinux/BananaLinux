@@ -10,6 +10,7 @@
 # image came with (/usr/share/pocket-native), built for BananaOS. A game the kit built for a newer interface than that
 # program reads (its log says "built for version N of the interface") is started again with the program from the
 # kit's own folder. Both panels: the 3DS top screen on the top panel, its bottom screen on the bottom one (touch).
+# The Wii shelf's launchers are in roms/wii, all else of theirs is in the folder in roms/3ds.
 #   run-3ds <roms/3ds/Pocket Native/game.sh>
 L=$1
 [ -f "$L" ] || { echo "run-3ds: no $L" >&2; exit 1; }
@@ -24,6 +25,8 @@ if [ -z "$ID" ]; then
     # 0.7.0 into the new folders. A "Build games only" build has no engine/, and BananaOS's program plays it here
     ID=$(sed -n -e 's/.*engine\/run"* *\([0-9A-Fa-f]\{16\}\).*/\1/p' -e 's/.*engine\/run"* *\(download-play\).*/\1/p' "$L" | head -n 1)
     H=$F; [ -d "$H/games" ] || H="$F/Pocket Native"
+    # (a Wii game's, in roms/wii)
+    [ -d "$H/games" ] || [ ! -d "$F/../3ds/Pocket Native/games" ] || H=$(cd "$F/../3ds/Pocket Native" && pwd)
     K=$H/engine G=$H/games/$ID ROM=$H/roms/$ID.3ds D=$H/saves/$ID C=$H/config
     # Download Play has no game of its own: its folder holds the games it takes in
     [ "$ID" = download-play ] && ROM=$G

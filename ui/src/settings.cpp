@@ -7369,9 +7369,9 @@ namespace banana
 			}
 			for (auto& n : elsewhere) if (n != base && n.compare(0, base.size() + 1, base + ".") == 0) others.push_back(n);
 			std::vector<std::string> dirs = { root + "/saves/" + sys, root + "/states/" + sys, dir + "/artwork" };
-			// A playlist's neighbouring images and a 3DS script's neighbouring ROM
+			// A playlist's neighbouring images and a 3DS or Wii script's neighbouring ROM
 			// can be independent games, even when their stems are identical.
-			if (!discSet && sys != "3ds") dirs.push_back(dir);
+			if (!discSet && sys != "3ds" && sys != "wii") dirs.push_back(dir);
 			if (!elsewhere.count(base)) { dirs.push_back(root + "/saves"); dirs.push_back(root + "/states"); }
 			if (nds) { dirs.push_back(root + "/drastic/backup"); dirs.push_back(root + "/drastic/savestates"); }
 			// a folder of saves named after the game (MAME's NVRAM): its files, and the folder when they have gone
