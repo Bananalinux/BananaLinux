@@ -14,6 +14,8 @@
 /ui/tests/lang-test
 /ui/tests/input-test
 /ui/tests/boxart-pick-test
+/ui/tests/artsystems-test
+/ui/tests/threeds-test
 /ui/tests/gbarun-test
 /ui/tests/lang-raw-test
 /ui/tests/settings-test
@@ -58,7 +60,10 @@ ui/tests/nds-romfile-test
 /ui/tests/sd2-race-test
 /ui/tests/pico8-art-test
 /ui/tests/arcade-tile-test
+/ui/tests/collection-fav-test
+/ui/tests/offrow-test
 /ui/tests/portmaster-art-test
 /ui/tests/kit-icon-test
 /ui/tests/sound-reload-test
 /ui/rc-obj/
+/ui/obj/

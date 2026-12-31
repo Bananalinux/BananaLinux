@@ -1,0 +1,15 @@
+config BR2_PACKAGE_EASYPSP
+	bool "easypsp"
+	depends on BR2_PACKAGE_MALI_VULKAN
+	select BR2_PACKAGE_LIBCURL
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_PYTHON3
+	select BR2_PACKAGE_SDL3
+	select BR2_PACKAGE_SDL3_TTF
+	help
+	  EasyPSP by artmanul7: PPSSPP with Vulkan, made for the RG DS and RG DS Plus. In /usr/share/easypsp; its
+	  launcher is /usr/libexec/banana/run-easy, its settings and saves are in banana/easypsp/userdata on the card.
+	  https://github.com/artmanul7/easypsp
+
+comment "easypsp and easycast need mali-vulkan (Arm's Vulkan library)"
+	depends on !BR2_PACKAGE_MALI_VULKAN

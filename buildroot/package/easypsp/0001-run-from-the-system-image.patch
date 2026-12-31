@@ -1,0 +1,28 @@
+From: BananaOS
+Subject: [PATCH] run.py: a program in the system image, its data on the card
+
+EASYPSP_DATA names the folder with userdata/ (settings, saves, logs), which the Store's version used too. A restart
+from the settings never goes on in a version the Store left there: the two would take turns with one set of settings.
+---
+--- a/bananaos/runtime/run.py
++++ b/bananaos/runtime/run.py
+@@ -13,7 +13,8 @@
+ import time
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
++# BananaOS: the program is in the system image, read-only; settings, saves and logs stay on the card (EASYPSP_DATA)
++ROOT = Path(os.environ.get('EASYPSP_DATA') or HERE.parent.parent)
+ USER = ROOT / 'userdata'
+ INI = USER / 'config/ppsspp/PSP/SYSTEM/ppsspp.ini'
+ CONTROLS = USER / 'config/ppsspp/PSP/SYSTEM/controls.ini'
+@@ -525,7 +526,8 @@
+                 log('EASYPSP_KILL evidence=' + evidence + ' pid=' + str(p.pid))
+             panels.restore(status not in (0, RESTART)); panels = None
+             if status != RESTART: break
+-            try: switch_to = (ROOT / 'current').read_text().strip()
++            # BananaOS: without the updater there is no version to change to: a Store version left on the card stays off
++            try: switch_to = (ROOT / 'current').read_text().strip() if updater.exists() else HERE.name
+             except OSError: switch_to = HERE.name
+             if switch_to != HERE.name and (ROOT / 'runtime' / switch_to / 'run.py').exists():
+                 log('EASYPSP_UPDATE restart into ' + switch_to); new_run = ROOT / 'runtime' / switch_to / 'run.py'; break

@@ -86,6 +86,8 @@ make -s -C "$HERE" tests/ach-test >/dev/null && "$HERE/tests/ach-test" "$OUT" 2>
 # the left stick as a d-pad: its deadzone and hysteresis
 make -s -C "$HERE" banana-scrape >/dev/null && sh "$HERE/tests/scrape-test.sh" "$HERE/banana-scrape" "$OUT" 2> "$OUT/scrape-test.log" || { echo "FAIL banana-scrape: $(grep FAIL "$OUT/scrape-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/boxart-pick-test >/dev/null && "$HERE/tests/boxart-pick-test" "$OUT" 2> "$OUT/boxart-pick-test.log" || { echo "FAIL which box art each screen shows: $(grep FAIL "$OUT/boxart-pick-test.log" | head -3)"; fail=1; }
+# the systems artworks are fetched for: every one with games in the image's systems.conf (#589: not the Dreamcast)
+make -s -C "$HERE" tests/artsystems-test >/dev/null && "$HERE/tests/artsystems-test" "$HERE/../system/rootfs/etc/banana/systems.conf" 2> "$OUT/artsystems-test.log" || { echo "FAIL the systems artworks are fetched for: $(grep FAIL "$OUT/artsystems-test.log" | head -3)"; fail=1; }
 # a PBP's own name from its PARAM.SFO: EBOOT.PBP matched by its TITLE, malformed ones by their file's name
 make -s -C "$HERE" tests/pbp-test >/dev/null && "$HERE/tests/pbp-test" "$OUT" 2> "$OUT/pbp-test.log" || { echo "FAIL a PBP's own name: $(grep FAIL "$OUT/pbp-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/input-test >/dev/null && "$HERE/tests/input-test" 2> "$OUT/input-test.log" || { echo "FAIL the stick: $(grep FAIL "$OUT/input-test.log" | head -3)"; fail=1; }
@@ -94,6 +96,9 @@ make -s -C "$HERE" tests/textfile-test >/dev/null && "$HERE/tests/textfile-test"
 # the JSON reader's strings: a \u escape that isn't four hex digits refused, a surrogate alone read as U+FFFD
 make -s -C "$HERE" tests/json-test >/dev/null && "$HERE/tests/json-test" 2> "$OUT/json-test.log" || { echo "FAIL the JSON reader's strings: $(grep FAIL "$OUT/json-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/gbarun-test >/dev/null && "$HERE/tests/gbarun-test" 2> "$OUT/gbarun-test.log" || { echo "FAIL the Game Boy Advance line beside GBA DS: $(grep FAIL "$OUT/gbarun-test.log" | head -3)"; fail=1; }
+# the shipped translations: each file in assets/lang is listed in Settings > Language, so only real ones go there
+# (a test's own language file, written into that folder by hand and committed, showed as "Test" in 0.8.0's candidate)
+for t in "$HERE"/assets/lang/*.tsv; do head -n 1 "$t" | grep -q '^# BananaOS translation: ' || { echo "FAIL the translations: $(basename "$t") is not a translation (its first line isn't \"# BananaOS translation: ...\")"; fail=1; }; done
 # the translations: a line's %d takes a number only, not a game's or a file's name
 make -s -C "$HERE" tests/lang-raw-test >/dev/null && "$HERE/tests/lang-raw-test" "$OUT" 2> "$OUT/lang-raw-test.log" || { echo "FAIL the translations: $(grep FAIL "$OUT/lang-raw-test.log" | head -3)"; fail=1; }
 # the speaker EQ: profiles parsed as Equalizer APO's, the curves against reference values, headroom, no clipping, stability
@@ -112,9 +117,12 @@ make -s -C "$HERE" tests/away-test >/dev/null && "$HERE/tests/away-test" 2> "$OU
 make -s -C "$HERE" tests/lang-test >/dev/null && "$HERE/tests/lang-test" "$HERE/assets/lang" 2> "$OUT/lang-test.log" || { echo "FAIL the menu's languages: $(grep FAIL "$OUT/lang-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/sd2-race-test >/dev/null && "$HERE/tests/sd2-race-test" "$OUT" 2> "$OUT/sd2-race-test.log" || { echo "FAIL the second card boot race: $(grep FAIL "$OUT/sd2-race-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/pico8-art-test >/dev/null && "$HERE/tests/pico8-art-test" "$OUT" 2> "$OUT/pico8-art-test.log" || { echo "FAIL PICO-8 cart artwork: $(grep FAIL "$OUT/pico8-art-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/threeds-test >/dev/null && "$HERE/tests/threeds-test" "$OUT" 2> "$OUT/threeds-test.log" || { echo "FAIL 3DS shelf (Pocket launchers, Peel ROMs): $(grep FAIL "$OUT/threeds-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/portmaster-art-test >/dev/null && "$HERE/tests/portmaster-art-test" 2> "$OUT/portmaster-art-test.log" || { echo "FAIL PortMaster artwork: $(grep FAIL "$OUT/portmaster-art-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/kit-icon-test >/dev/null && "$HERE/tests/kit-icon-test" 2> "$OUT/kit-icon-test.log" || { echo "FAIL the 3DS games' icons: $(grep FAIL "$OUT/kit-icon-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/arcade-tile-test >/dev/null && "$HERE/tests/arcade-tile-test" "$OUT" 2> "$OUT/arcade-tile-test.log" || { echo "FAIL the Arcade tile: $(grep FAIL "$OUT/arcade-tile-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/collection-fav-test >/dev/null && "$HERE/tests/collection-fav-test" "$OUT" 2> "$OUT/collection-fav-test.log" || { echo "FAIL Y on the home row: $(grep FAIL "$OUT/collection-fav-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/offrow-test >/dev/null && "$HERE/tests/offrow-test" "$OUT" 2> "$OUT/offrow-test.log" || { echo "FAIL Open RetroArch with RetroArch hidden: $(grep FAIL "$OUT/offrow-test.log" | head -3)"; fail=1; }
 # the save sync's blank saves, vault and journal
 make -s -C "$HERE" tests/vault-test >/dev/null && rm -rf "$OUT/vault-card" && "$HERE/tests/vault-test" "$OUT/vault-card" 2> "$OUT/vault-test.log" || { echo "FAIL the save sync's vault: $(grep FAIL "$OUT/vault-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/gamesync-test >/dev/null && "$HERE/tests/gamesync-test" "$OUT/gamesync" 2> "$OUT/gamesync-test.log" || { echo "FAIL the sync around a game: $(grep FAIL "$OUT/gamesync-test.log" | head -3)"; fail=1; }
@@ -666,6 +674,14 @@ PY
     grep -q '^theme = dark' "$FX/data/settings.conf" || { echo "FAIL $size: emulator reset wiped a system key"; fail=1; }
     for s in reset-system reset-emulator; do
         [ -s "$OUT/$size-$s-top.png" ] && [ -s "$OUT/$size-$s-bot.png" ] || { echo "FAIL $size: no $s shot"; fail=1; }
+    done
+    # Reset options keeps its rows off the scroll edge through arming, cancelling and applying, and B puts back the
+    # parent list's row and scroll position
+    run_reset "home nds; press start; row System sys_reset; shot reset-parent; press a; press down; shot reset-before; press a; shot reset-armed; press left; shot reset-disarmed; press a; press a; wait 300; shot reset-applied; press b; shot reset-returned"
+    for pair in "reset-before reset-applied" "reset-parent reset-returned"; do
+        set -- $pair
+        d=$(compare -metric AE "$OUT/$size-$1-bot.png" "$OUT/$size-$2-bot.png" null: 2>&1) || true; d=${d%% *}
+        [ "$d" = 0 ] || { echo "FAIL $size: Reset options moved its rows or lost the parent scroll ($1 to $2: $d pixels)"; fail=1; }
     done
     # an action is A's alone: on Shut down (Power, Y on the groups: up from Sleep, its first row), RIGHT twice (as a held
     # RIGHT repeats) isn't the second press; A twice then is (result 6: POWEROFF)
@@ -1486,6 +1502,10 @@ for size in 640x480 1024x768; do
 done
 # systems.conf's pick (main.cpp pickRun) and its integration with gbaRunFor (#322)
 OUT="$OUT" FX="$FX" sh "$HERE/tests/pick-test.sh" || fail=1
+# ColecoVision & Game & Watch discovery, menu launch and systems.history upgrade
+OUT="$OUT" sh "$HERE/tests/coleco-gw-test.sh" || fail=1
+# the memory the menu gives back when a game starts, in each kind of theme
+OUT="$OUT" "$HERE/tests/menu-memory.sh" || fail=1
 # RomM's slotted saves, which the save sync is built on: the stand-in checked against what a real RomM 5.4.1 does
 OUT="$OUT" "$HERE/tests/sync-slots.sh" || fail=1
 OUT="$OUT" "$HERE/tests/romm-interop.sh" || fail=1
