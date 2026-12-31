@@ -441,10 +441,7 @@ settings		Tap a tile, or hold F with the button under it	点按某个磁贴，�
 settings		Hold F with the button under each tile	按住 F 并配合每个磁贴下方的按键
 settings		Achievements	成就
 settings		Waiting for the battle...	正在等待对战…
-settings		No Pokémon in the party yet.	队伍中还没有宝可梦。
 settings		EGG	蛋
-settings	Pokémon types	Normal	一般
-settings	Pokémon types	Dark	恶
 settings		Exp	经验
 settings		Next	下一级
 settings		Pwr	威力
@@ -1372,42 +1369,27 @@ settings		Seen	见过
 settings		Nothing seen yet.	尚未见过任何宝可梦。
 settings		Tap one for its entry	点按查看其条目
 settings		No entry in this game.	本游戏中无此条目。
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s 宝可梦 · %d.%d 米 · %d.%d 千克
 settings		Seen, not caught yet: the entry opens once one is caught.	已见，尚未捕获：捕获后才会打开条目。
 settings		Tap to go back	点按返回
-settings		Next: {who}, gym {next} of 8	下一个：{who}，第 {next} / 8 个道馆
-settings		All eight badges: on to the league.	八枚徽章集齐：向联盟进发。
 settings		Champion! The story is done; the post-game is yours.	冠军！主线剧情完成；后日谈由你开启。
 settings		Next: {goals}, {goals} ({lang})	下一个目标：{goals}、{goals}（{lang}）
-settings		Next: the Pokémon League. First, {who} ({lang})	下一个目标：宝可梦联盟。首先，{who}（{lang}）
 settings		Badges	徽章
 settings		No goal read from the save.	未能从存档中读取目标。
 settings		Their team	他们的队伍
 settings		Against {lang}	对抗 {lang}
 settings		hits {bestQ}	造成 {bestQ} 效果
 settings		Fishing	钓鱼
-settings		Wild Pokémon here	此处有野生宝可梦
-settings		No wild Pokémon on this map.	本地图上没有野生宝可梦。
 settings		Accent: not caught yet	强调色：尚未捕获
 settings		Status	状态
 settings		ROXANNE	杜娟
-settings		Rustboro City gym	卡那兹市道馆
 settings		BRAWLY	藤树
-settings		Dewford Town gym	武斗镇道馆
 settings		WATTSON	铁旋
-settings		Mauville City gym	紫堇市道馆
 settings		FLANNERY	亚莎
-settings		Lavaridge Town gym	釜炎镇道馆
 settings		NORMAN	千里
-settings		Petalburg City gym	橙华市道馆
 settings		WINONA	娜琪
-settings		Fortree City gym	茵郁市道馆
 settings		Tate & Liza	小枫与小南
-settings		Mossdeep City gym	绿岭市道馆
 settings		WALLACE	米可利
-settings		Sootopolis City gym	琉璃市道馆
 settings		SIDNEY	花月
-settings		the Pokémon League	宝可梦联盟
 settings		PHOEBE	芙蓉
 settings		GLACIA	波妮
 settings		DRAKE	源治
@@ -1416,51 +1398,20 @@ settings		Steven, the Champion	冠军大吾
 settings		JUAN	亚当
 settings		Wallace, the Champion	冠军米可利
 settings		BROCK	小刚
-settings		Pewter City gym	深灰市道馆
 settings		MISTY	小霞
-settings		Cerulean City gym	华蓝市道馆
 settings		LT. SURGE	马志士
 settings		Lt. Surge	马志士
-settings		Vermilion City gym	枯叶市道馆
 settings		ERIKA	莉佳
-settings		Celadon City gym	彩虹市道馆
 settings		KOGA	阿桔
-settings		Fuchsia City gym	浅红市道馆
 settings		SABRINA	娜姿
-settings		Saffron City gym	金黄市道馆
 settings		BLAINE	夏伯
-settings		Cinnabar Island gym	红莲岛道馆
 settings		GIOVANNI	坂木
-settings		Viridian City gym	常磐市道馆
 settings		LORELEI	科拿
 settings		BRUNO	希巴
 settings		AGATHA	菊子
 settings		LANCE	阿渡
 settings		UNKNOWN	未知
 settings		Unknown	未知
-settings	Pokémon types	Roxanne	杜娟
-settings	Pokémon types	Brawly	藤树
-settings	Pokémon types	Wattson	铁旋
-settings	Pokémon types	Flannery	亚莎
-settings	Pokémon types	Norman	千里
-settings	Pokémon types	Winona	娜琪
-settings	Pokémon types	Wallace	米可利
-settings	Pokémon types	Sidney	花月
-settings	Pokémon types	Phoebe	芙蓉
-settings	Pokémon types	Glacia	波妮
-settings	Pokémon types	Drake	源治
-settings	Pokémon types	Juan	亚当
-settings	Pokémon types	Brock	小刚
-settings	Pokémon types	Misty	小霞
-settings	Pokémon types	Erika	莉佳
-settings	Pokémon types	Koga	阿桔
-settings	Pokémon types	Sabrina	娜姿
-settings	Pokémon types	Blaine	夏伯
-settings	Pokémon types	Giovanni	坂木
-settings	Pokémon types	Lorelei	科拿
-settings	Pokémon types	Bruno	希巴
-settings	Pokémon types	Agatha	菊子
-settings	Pokémon types	Lance	阿渡
 bananads		or press F / L3	或按 F / L3
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	游戏会在声音或吹气超过红线时识别（灵敏度：%s）。
 bananads		%ldh %02ldm	%ld时 %02ld分
@@ -2026,7 +1977,6 @@ settings		How long the game panel waits before it dims or turns off.	游戏屏�
 settings		After 10 seconds without use.	无操作 10 秒后。
 settings		After 30 seconds without use.	无操作 30 秒后。
 settings		After a minute without use.	无操作 1 分钟后。
-settings		Your party, and in a battle the foe and how each move does against it. Needs Second screen on.	显示队伍，对战时显示对手及各招式效果。需开启「第二屏幕」。
 settings		The simpler party and battle views.	使用较简洁的队伍与对战视图。
 settings		A look for RetroArch's games.	RetroArch 游戏的画面风格。
 settings		The picture as it is.	原始画面。

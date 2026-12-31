@@ -58,6 +58,13 @@ static int stub(int argc, char** argv)
 			if (r >= 0 && q >= 0 && r < (int)o->height && q < (int)o->width) px[(size_t)r * o->width + q] = rgb;
 		dirty = bovl_union(dirty, bovl_rect{ x, y, w, 16 });
 	};
+	if (ends(rom, "helper.gba"))	// (a script that dies and leaves the program it started)
+	{
+		const pid_t k = fork();
+		if (k == 0) for (;;) pause();
+		std::ofstream(std::string(getenv("BANANA_DATA")) + "/helper") << k << "\n";
+		_exit(5);
+	}
 	const double from = now();
 	while (!quit)
 	{
@@ -187,6 +194,21 @@ int main(int argc, char** argv)
 	CHECK(until(shown), "and they open again");
 	p.showMenu();
 	CHECK(!p.pagesShown() && p.active(), "F shows the menu");
+	p.update(now());
+	CHECK(!p.update(now()), "nothing new: not drawn again");
+	bovl_set_icon(ov.raw(), nullptr, 0, 0, 1, 3, BOVL_CORNER_TR, 0, 0);
+	CHECK(p.update(now()) && p.badge() == 3, "a new count on the icon is drawn");
+	p.toggle(now());
+	CHECK(until(shown), "open");
+	{
+		uint32_t tail = 0;
+		bovl_touch e{};
+		auto last = [&] { while (bovl_touch_next(ov.raw(), &tail, &e, nullptr)) {} return e.type; };
+		p.touch(true, 100, 100, now());
+		CHECK(last() == BOVL_TOUCH_DOWN, "a finger down");
+		p.showMenu();
+		CHECK(last() == BOVL_TOUCH_UP && e.x == 100, "closed under it: lifted for the app");
+	}
 
 	// ---- RetroArch, read for it ----
 	{
@@ -229,6 +251,38 @@ int main(int argc, char** argv)
 		Relay r;
 		r.open(CS);
 		CHECK(r.requests(cs, 0).empty() && !r.attached(), "an attached emulator is never asked");
+	}
+
+	{
+		// a core that is up and has no such address (a Game Boy's, a SNES's) answers too; and one long range, which
+		// comes in many pieces
+		bcomp_shm* s = bcomp_create((T + "/other.shm").c_str());
+		Relay r;
+		r.open(T + "/other.shm");
+		CHECK(!r.requests(s, 0).empty(), "asked");
+		const char* const NO = "READ_CORE_MEMORY 2000000 -1 no descriptor for address\n";
+		r.feed(NO, strlen(NO));
+		CHECK(r.requests(s, 10).empty() && r.attached(), "another system's core is read too");
+		const bcomp_range x{ 0x7e0000, 40000 };
+		bcomp_request(s, &x, 1);
+		CHECK(r.requests(s, 20) == "READ_CORE_MEMORY 7e0000 40000\n", "a long range");
+		std::string l = "READ_CORE_MEMORY 7e0000";
+		for (int i = 0; i < 40000; i++) l += " 5a";
+		l += "\n";
+		for (size_t i = 0; i < l.size(); i += 16384) r.feed(l.data() + i, std::min<size_t>(16384, l.size() - i));
+		uint64_t f;
+		CHECK(bcomp_reply(s, &f) && s->status[0] == BCOMP_OK && bcomp_data(s)[39999] == 0x5a, "read whole");
+		r.close();
+		bcomp_unmap(s);
+	}
+
+	// ---- an app that ends and leaves a program running ----
+	start("helper.gba");
+	CHECK(until([&] { return !a.running(); }), "ended");
+	{
+		int k = 0;
+		std::ifstream(T + "/helper") >> k;
+		CHECK(k > 0 && until([&] { return kill(k, 0) != 0; }), "what it started ends with it");
 	}
 
 	// ---- an app that crashes in the middle ----

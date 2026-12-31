@@ -99,7 +99,6 @@ settings		Santiago	Santiago
 settings		Look & sound	Pantalla y sonido
 settings		Theme	Tema
 settings		How the menu looks. Your own themes go in banana/themes on the card.	Cómo se ve el menú. Tus propios temas van en banana/themes de la tarjeta.
-settings	Pokémon types	Dark	Siniestro
 settings		Light	Claro
 settings		Carts	Carts
 settings		Accent colour	Color de acento
@@ -471,7 +470,6 @@ settings		Tap a tile, or hold F with the button under it	Toca un mosaico, o mant
 settings		Hold F with the button under each tile	Mantén F con el botón de debajo de cada mosaico
 settings		Achievements	Logros
 settings		EGG	HUEVO
-settings	Pokémon types	Normal	Normal
 settings		Exp	Exp
 settings		Next	Sig.
 settings		You	Tú
@@ -1413,7 +1411,6 @@ settings		WINONA	WINONA
 settings		Tate & Liza	Tate y Liza
 settings		WALLACE	WALLACE
 settings		SIDNEY	SIDNEY
-settings		the Pokémon League	la Liga Pokémon
 settings		PHOEBE	PHOEBE
 settings		GLACIA	GLACIA
 settings		DRAKE	DRAKE
@@ -1434,29 +1431,6 @@ settings		AGATHA	AGATHA
 settings		LANCE	LANCE
 settings		UNKNOWN	UNKNOWN
 settings		Unknown	Desconocido
-settings	Pokémon types	Roxanne	Roxanne
-settings	Pokémon types	Brawly	Brawly
-settings	Pokémon types	Wattson	Wattson
-settings	Pokémon types	Flannery	Flannery
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Winona
-settings	Pokémon types	Wallace	Wallace
-settings	Pokémon types	Sidney	Sidney
-settings	Pokémon types	Phoebe	Phoebe
-settings	Pokémon types	Glacia	Glacia
-settings	Pokémon types	Drake	Drake
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Brock
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Blaine
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agatha
-settings	Pokémon types	Lance	Lance
 bananads		or press F / L3	o pulsa F / L3
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	El juego oye una palabra o un soplo por encima de la línea roja (sensibilidad: %s).
 bananads		%ldh %02ldm	%ldh %02ldm

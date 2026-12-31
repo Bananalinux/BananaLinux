@@ -401,8 +401,7 @@ same files as libretro-fceumm's: switching cores loses nothing.
   9-scene loop -38 %. Core options cost less too (CPU seconds for 3000 frames, RG DS at 1416 MHz): sound quality High 16.6 -> 8.2, Very High 20.0 -> 11.2, NTSC filter 15.7 -> 8.4. What does it: -O3 -flto and profile-guided optimisation, the CPU core's registers and cycle counters
   kept in locals with inline RAM/ROM fast paths and an APU hook that only runs at its events, the palette table rebuilt only when
   the palette changes, run-length APU mixing, NEON for the palette blit, the sprite scan and the background tiles.
-- **Companion**: the libretro memory map has RAM at 0x0000, PRG-RAM at 0x6000 (named ram / sram / exram), `companion/nes/` in
-  its repo holds the tier-1 definition of the stress ROM.
+- **Companion**: the libretro memory map has RAM at 0x0000, PRG-RAM at 0x6000 (named ram / sram / exram).
 - **Tests and tools** (in the BananaNES repo, `banana/tools`): `check-all.sh` (every exactness check), `devcheck.sh` (the same on a
   handheld), `nesrun` (a headless libretro host), the stress ROM and its drivers (`tools/stress-roms/nes`).
 

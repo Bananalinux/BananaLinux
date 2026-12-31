@@ -38,9 +38,8 @@ doesn't.
 ## Which games
 
 Before a game of those systems starts: `<run> --takes <system> <rom>`, in the app's folder. Exit status 0: the app takes
-it. Look at the ROM's header (and the app's
-own switch) and no more: the player is waiting. No answer in 1.5 s is a no. The ROM may be a `.zip` or a
-`.7z`. The first app (by folder name) that takes the game has it.
+it. Look at the ROM's header (and the app's own switch) and no more: the player is waiting. No answer in 1.5 s is a no.
+The ROM may be a `.zip` or a `.7z`. The first app (by folder name) that takes the game has it.
 
 ## Beside a game
 
@@ -58,11 +57,11 @@ Then `<run>` alone, before the emulator, with this in its environment:
 
 - **`bovl_painter_start` within 2 s**: it says the app is up, and the emulator starts after it. Read the ROM afterwards.
 - **Who shows the picture.** `panel`: banana-ui, on the game panel; the app's Menu button asks to close
-  (`bovl_request_open(s, 0)`), which shows the panel's own tiles, and their icon in the top-right corner (with the
+  (`bovl_request_open(s, 0)`, as the finger lifts), which shows the panel's own tiles, and their icon in the top-right corner (with the
   app's badge count) opens it again, as the Companion button does. `overlay`: BananaDS, which draws the app's icon too.
   DraStic doesn't: the presenter never comes, so do as little as can be until `presenter_state` is ready.
 - **The memory** is there once an emulator attached (`bcomp_attached`): BananaFront and BananaDS do; RetroArch doesn't,
-  so banana-ui asks it for the app and answers in its place. Only one request at a time, answered between two frames.
+  so banana-ui asks it for the app and answers in its place. PPSSPP and DraStic can't be read. Only one request at a time, answered between two frames.
   Not every address is there: look at each `status`.
 - **The game comes first**: it shares the processor. Read about four times a second, paint only what changed, sleep
   otherwise.

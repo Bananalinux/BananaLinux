@@ -939,8 +939,6 @@ settings		Pwr	Сила
 settings		Waiting for the battle...	Ожидание битвы…
 settings		You	Вы
 settings		Foe	Противник
-settings	Pokémon types	Normal	Нормальный
-settings	Pokémon types	Dark	Тёмный
 settings		Guide	Гид
 settings		Reading the save...	Чтение сохранения…
 settings		Somewhere unnamed	Безымянное место
@@ -964,42 +962,27 @@ settings		Seen	Встречено
 settings		Nothing seen yet.	Пока никого не встречено.
 settings		Tap one for its entry	Коснитесь для просмотра записи
 settings		No entry in this game.	В этой игре нет записи.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s Покемон · %d.%d м · %d.%d кг
 settings		Seen, not caught yet: the entry opens once one is caught.	Встречен, но ещё не пойман: запись откроется после поимки.
 settings		Tap to go back	Коснитесь, чтобы вернуться
-settings		Next: {who}, gym {next} of 8	Далее: {who}, гим {next} из 8
-settings		All eight badges: on to the league.	Все восемь значков: путь в Лигу открыт.
 settings		Champion! The story is done; the post-game is yours.	Чемпион! Сюжет завершён, впереди постгейм.
 settings		Next: {goals}, {goals} ({lang})	Далее: {goals}, {goals} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Далее: Лига Покемонов. Сначала {who} ({lang})
 settings		Badges	Значки
 settings		No goal read from the save.	В сохранении нет данных о цели.
 settings		Their team	Их команда
 settings		Against {lang}	Против {lang}
 settings		hits {bestQ}	урон: {bestQ}
 settings		Fishing	Рыбалка
-settings		Wild Pokémon here	Дикие Покемоны здесь
-settings		No wild Pokémon on this map.	На этой карте нет диких Покемонов.
 settings		Accent: not caught yet	Выделение: ещё не пойман
 settings		Status	Статус
 settings		ROXANNE	РОКСАННА
-settings		Rustboro City gym	Гим города Растборо
 settings		BRAWLY	БРОЛИ
-settings		Dewford Town gym	Гим города Дьюфорд
 settings		WATTSON	УОТТСОН
-settings		Mauville City gym	Гим города Мовилль
 settings		FLANNERY	ФЛАННЕРИ
-settings		Lavaridge Town gym	Гим города Лаваридж
 settings		NORMAN	НОРМАН
-settings		Petalburg City gym	Гим города Петалбург
 settings		WINONA	ВАЙНОНА
-settings		Fortree City gym	Гим города Фортри
 settings		Tate & Liza	Тейт и Лиза
-settings		Mossdeep City gym	Гим города Моссдип
 settings		WALLACE	УОЛЛЕС
-settings		Sootopolis City gym	Гим города Сутополис
 settings		SIDNEY	СИДНИ
-settings		the Pokémon League	Лига Покемонов
 settings		PHOEBE	ФИБИ
 settings		GLACIA	ГЛАСИЯ
 settings		DRAKE	ДРЕЙК
@@ -1008,53 +991,20 @@ settings		Steven, the Champion	Стивен, Чемпион
 settings		JUAN	ХУАН
 settings		Wallace, the Champion	Уоллес, Чемпион
 settings		BROCK	БРОК
-settings		Pewter City gym	Гим города Пьютер
 settings		MISTY	МИСТИ
-settings		Cerulean City gym	Гим города Церулин
 settings		LT. SURGE	ЛЕЙТЕНАНТ СЁРДЖ
 settings		Lt. Surge	Лейтенант Сёрдж
-settings		Vermilion City gym	Гим города Вермилион
 settings		ERIKA	ЭРИКА
-settings		Celadon City gym	Гим города Селадон
 settings		KOGA	КОГА
-settings		Fuchsia City gym	Гим города Фуксия
 settings		SABRINA	САБРИНА
-settings		Saffron City gym	Гим города Сафрон
 settings		BLAINE	БЛЕЙН
-settings		Cinnabar Island gym	Гим острова Циннабар
 settings		GIOVANNI	ДЖОВАННИ
-settings		Viridian City gym	Гим города Виридиан
 settings		LORELEI	ЛОРЕЛЕЙ
 settings		BRUNO	БРУНО
 settings		AGATHA	АГАТА
 settings		LANCE	ЛЭНС
 settings		UNKNOWN	НЕИЗВЕСТНО
 settings		Unknown	Неизвестно
-settings	Pokémon types	Normal	Нормальный
-settings	Pokémon types	Dark	Тёмный
-settings	Pokémon types	Roxanne	Роксанна
-settings	Pokémon types	Brawly	Броли
-settings	Pokémon types	Wattson	Уоттсон
-settings	Pokémon types	Flannery	Фланнери
-settings	Pokémon types	Norman	Норман
-settings	Pokémon types	Winona	Вайнона
-settings	Pokémon types	Wallace	Уоллес
-settings	Pokémon types	Sidney	Сидни
-settings	Pokémon types	Phoebe	Фиби
-settings	Pokémon types	Glacia	Гласия
-settings	Pokémon types	Drake	Дрейк
-settings	Pokémon types	Juan	Хуан
-settings	Pokémon types	Brock	Брок
-settings	Pokémon types	Misty	Мисти
-settings	Pokémon types	Erika	Эрика
-settings	Pokémon types	Koga	Кога
-settings	Pokémon types	Sabrina	Сабрина
-settings	Pokémon types	Blaine	Блейн
-settings	Pokémon types	Giovanni	Джованни
-settings	Pokémon types	Lorelei	Лорелей
-settings	Pokémon types	Bruno	Бруно
-settings	Pokémon types	Agatha	Агата
-settings	Pokémon types	Lance	Лэнс
 bananads		Today %s	Сегодня, %s
 bananads		Yesterday %s	Вчера, %s
 bananads		No picture in this save	В этом сохранении нет скриншота

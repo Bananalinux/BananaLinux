@@ -124,6 +124,9 @@ namespace banana::compapp
 		bool wantOpen = false, have = false, dead = false;
 		uint64_t frame = 0;				// the frame pic holds
 		double busyAt = -1e9;
+		bool pressed = false;			// a finger is down on its pages, last at pressX, pressY
+		int pressX = 0, pressY = 0;
+		int badgeSeen = 0;
 		std::vector<uint16_t> pic;		// the picture (RGB565, W x H)
 		// the picture as textures, a cell each: a new texture only for the cells that changed (a texture never changes, and
 		// the backend draws again only where another one is)

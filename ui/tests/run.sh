@@ -1321,7 +1321,8 @@ for size in 640x480 1024x768; do
     BANANA_COMPANION_APPS="$OUT/compapps" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$FX/data" \
         --script "home nds; apppanel 1 /no.gba; apppanel 1 $OUT/poke.gba; appfeed 1300 $OUT/app-reads.txt; gshot app-pages; gtouch 100 200; appfeed 100 /dev/null; \
-            gshot app-touched; gtouch 620 20; appfeed 100 /dev/null; gshot app-menu; gbutton back; appfeed 100 /dev/null; gbutton f; appstop; gshot app-gone" 2> "$AL" ||
+            gshot app-touched; gtouch 620 20; appfeed 100 /dev/null; gshot app-menu; gbutton f; gbutton l3; gtouch 620 20 up; appfeed 100 /dev/null; gtouch 620 20; appfeed 200 /dev/null; \
+            gshot app-again; gbutton f; gshot app-menu2; gtouch 560 100; gbutton back; appfeed 200 /dev/null; gshot app-list; gbutton f; appstop; gshot app-gone" 2> "$AL" ||
         { echo "FAIL $size: banana-ui (a companion app) exited $?"; fail=1; }
     acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: no '$1' (a companion app)"; fail=1; }; }
     acheck "apppanel /no.gba: no app takes it"
@@ -1331,7 +1332,13 @@ for size in 640x480 1024x768; do
     acheck "appfeed: asked 0, pictures [0-9]*, view game"
     acheck "gbutton f: switched view game"
     acheck "appstop: "
-    grep appfeed "$AL" | tail -1 | grep -q "view pages:app" || { echo "FAIL $size: the companion button didn't bring a companion app's pages back"; fail=1; }
+    acheck "gtouch 560 100: .* view achievements"
+    # the views after each look: the pages, touched, their Menu, a finger lifted on the icon that didn't press it (still the
+    # menu), a tap on it, and the Companion button with the achievements list open
+    v=$(sed -n 's/.*appfeed: .* view //p' "$AL" | tr '\n' ' ')
+    [ "$v" = "pages:app pages:app game game pages:app pages:app " ] || { echo "FAIL $size: a companion app's pages came and went as: $v"; fail=1; }
+    cmp -s "$OUT/$size-app-again-bot.png" "$OUT/$size-app-list-bot.png" || { echo "FAIL $size: the companion button with the list open didn't show the app's pages"; fail=1; }
+    cmp -s "$OUT/$size-app-again-bot.png" "$OUT/$size-app-menu2-bot.png" && { echo "FAIL $size: a companion app's Menu shows its pages still"; fail=1; }
 done
 # systems.conf's pick (main.cpp pickRun) and its integration with gbaRunFor (#322)
 OUT="$OUT" FX="$FX" sh "$HERE/tests/pick-test.sh" || fail=1

@@ -1819,11 +1819,12 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 		}
 		else if (op == "gtouch")
 		{
-			// gtouch <x> <y>: a tap on the game panel, in px of a 640x480 panel
+			// gtouch <x> <y> [up]: a tap on the game panel, in px of a 640x480 panel (up: only the finger lifting there)
 			float x = 0, y = 0;
-			cs >> x >> y;
+			std::string part;
+			cs >> x >> y >> part;
 			float k = o.h / 480.0f;
-			settings.gameTouch(x * k, y * k, true);
+			if (part != "up") settings.gameTouch(x * k, y * k, true);
 			const Settings::GameAction act = settings.gameTouch(x * k, y * k, false);
 			settings.gameUpdate(now);
 			logf("gtouch %.0f %.0f: action %d keys %d view %s", x, y, (int)act, settings.gameKeysOpen() ? 1 : 0, settings.gamePanelView().c_str());
@@ -3558,7 +3559,7 @@ int main(int argc, char** argv)
 						{ "BANANA_SYSTEM", sd.id }, { "BANANA_ROM", rom }, { "BANANA_DATA", o.data }, { "BANANA_THEME", theme },
 					}, compAppOverlay, o.data + "/logs/companion-app.log");
 				logf("companion app: %s (%s) %s", d.name.c_str(), d.id.c_str(), appOn ? "takes the game" : "didn't start");
-				if (appOn && panel) compAppRelay.open(BCOMP_DEFAULT_PATH);
+				if (appOn && panel && !pspGame) compAppRelay.open(BCOMP_DEFAULT_PATH);
 				if (!appOn)
 				{
 					compAppOverlay.close();
@@ -3566,7 +3567,7 @@ int main(int argc, char** argv)
 				}
 			}
 		}
-		if (appOn && panel)
+		if (appOn && panel && !pspGame)	// (PPSSPP reads no commands: the requests would fill its pipe, and each then wait on it)
 		{
 			// RetroArch's stdout through a pipe the panel reads (held open both ways here: no end seen when RetroArch quits,
 			// and RetroArch never meets a pipe with no reader)

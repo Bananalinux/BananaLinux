@@ -689,6 +689,8 @@ namespace banana
 			if (raw->awards != awardsSeen) { awardsSeen = raw->awards; wake = true; }
 		}
 		if (appPanel.update(t)) changed = true;		// (a companion app's newest picture)
+		// its pages have all of the panel: a list left open would be drawn over them while the touches went to the app
+		if (appPanel.pagesShown()) gAchOpen = gStates = false;
 		if (gFlash >= 0 && t >= gFlashUntil && gDown < 0) { gFlash = -1; changed = true; }
 		return changed;
 	}
@@ -744,13 +746,18 @@ namespace banana
 		if (appPanel.pagesShown())
 		{
 			// a companion app's pages: theirs, all of the panel; their Menu shows the tiles
+			gCornerDown = false;
 			appPanel.touch(down, (int)x, (int)y, now);
 			return G_NONE;
 		}
-		// the corner: the companion's icon - the switch (on the release)
+		// the corner: the companion's icon - the switch (on the release of a press that began there: an app that closes its
+		// pages as the finger lands on its own Menu, in the same corner, was opened again as it lifted)
+		const bool cornerDown = gCornerDown;
+		gCornerDown = false;
 		if (compOn() && compCorner(lx, ly) && !gStates && !gAchOpen)
 		{
-			if (!down) compToggle();
+			gCornerDown = down;
+			if (!down && cornerDown) compToggle();
 			gDown = gFlash = -1;
 			return G_NONE;
 		}

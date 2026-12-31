@@ -170,6 +170,7 @@ namespace banana::compapp
 			reap(pid, 1000);
 			return false;
 		}
+		::kill(-pid, SIGKILL);	// (a script's: whatever it started and left)
 		return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 	}
 
@@ -227,7 +228,11 @@ namespace banana::compapp
 		int st = 0;
 		const pid_t w = waitpid(child, &st, WNOHANG);
 		if (w == 0 || (w < 0 && errno == EINTR)) return true;
-		if (w == child) fprintf(stderr, "banana-ui: companion app: ended (status %d)\n", st);
+		if (w == child)
+		{
+			fprintf(stderr, "banana-ui: companion app: ended (status %d)\n", st);
+			::kill(-child, SIGKILL);	// (what it started, a script's program: nobody else would end it)
+		}
 		child = -1;
 		return false;
 	}
@@ -241,7 +246,7 @@ namespace banana::compapp
 	// ---- RetroArch, for the app ----
 
 	static const char READ[] = "READ_CORE_MEMORY ";
-	static constexpr uint32_t PROBE = 0x02000000;	// (EWRAM's start; any system's answer with data will do)
+	static constexpr uint32_t PROBE = 0x02000000;	// (a Game Boy Advance's EWRAM; another system's core says it has no such address, which is an answer too)
 
 	void Relay::close()
 	{
@@ -322,7 +327,7 @@ namespace banana::compapp
 		size_t from = 0;
 		for (size_t nl; (nl = part.find('\n', from)) != std::string::npos; from = nl + 1) line(part.substr(from, nl - from));
 		part.erase(0, from);
-		if (part.size() > 65536) part.clear();	// (not lines at all)
+		if (part.size() > BCOMP_DATA_SIZE * 3 + 64) part.clear();	// (not lines at all: a whole set's bytes in one take " xx" each)
 	}
 
 	void Relay::line(const std::string& l)
@@ -335,7 +340,8 @@ namespace banana::compapp
 		p = e;
 		while (*p == ' ') p++;
 		const bool none = *p == '-' || !*p;
-		if (!prod.shm) { if (addr == PROBE && !none) probed = true; return; }
+		// "no memory map defined": the core isn't up yet, asked again. "no descriptor for address": it is, and has its map
+		if (!prod.shm) { if (addr == PROBE && (!none || l.find("no descriptor") != std::string::npos)) probed = true; return; }
 		if (at >= want.size() || want[at].addr != addr) return;	// (an answer to a set given up)
 		const uint32_t len = want[at].len;
 		uint32_t got = 0;
@@ -377,6 +383,7 @@ namespace banana::compapp
 		pic.assign((size_t)W * H, 0);
 		dead = have = wantOpen = false;
 		frame = 0; frames = 0; iconSeq = 0;
+		pressed = false; badgeSeen = 0;
 		bovl_presenter_ready(shm, 1);
 		setOpen(true);
 		return true;
@@ -395,6 +402,7 @@ namespace banana::compapp
 	void Panel::setOpen(bool on)
 	{
 		if (!active() || on == wantOpen) return;
+		if (!on && pressed) push(BOVL_TOUCH_UP, pressX, pressY, 0);	// (closed under a finger: the app would hold it down for good)
 		wantOpen = on;
 		have = false;	// (a picture made for this opening is waited for: the last one's may be from another page or time)
 		bovl_set_open(shm, on ? 1 : 0);
@@ -428,6 +436,8 @@ namespace banana::compapp
 			busyAt = monoMs();
 			changed = have;
 		}
+		const int b = badge();
+		if (b != badgeSeen) { badgeSeen = b; if (!pagesShown()) changed = true; }	// (the icon on the menu)
 		return changed || was != pagesShown();
 	}
 
@@ -468,7 +478,10 @@ namespace banana::compapp
 	{
 		if (!pagesShown()) return;
 		const double t = monoMs();	// (the format's clock)
-		bovl_touch_push(shm, type, std::max(0, std::min(W - 1, x)), std::max(0, std::min(H - 1, y)), (uint32_t)(uint64_t)t);
+		pressed = type != BOVL_TOUCH_UP;
+		pressX = std::max(0, std::min(W - 1, x));
+		pressY = std::max(0, std::min(H - 1, y));
+		bovl_touch_push(shm, type, pressX, pressY, (uint32_t)(uint64_t)t);
 		busyAt = t;
 	}
 

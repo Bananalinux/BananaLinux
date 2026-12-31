@@ -410,11 +410,12 @@ Known issues from 0.5.3.4:
 - **Translations:** lines added in 0.5.3.4 (the new Settings texts, Speaker EQ, Activity) show in English in the other languages until the next round.
 - **Speaker EQ:** the tuned profile is for the RG DS Plus; the RG DS gets the sliders only.
 - **Activity's** history starts the first time you open it.
-- **Pokémon White 2** can freeze when switching Pokémon in battle in BananaDS ([#169](https://github.com/Bananalinux/BananaLinux/pull/169)); SuperDrastic is not affected.
+- **Pokémon White 2** can freeze when switching Pokémon in battle in BananaDS ([#169](https://github.com/Bananalinux/BananaLinux/pull/169)); SuperDrastic is not affected. The HeartGold: Origin companion's Battle page is empty.
 
 Known issues from 0.5.2.2:
 
-- **Translations:** lines added since the Chinese and Russian translations (the reorganised Settings) show in English or as machine drafts. In Russian, the home screen's START chip and Settings' power-button chip are a little too long.
+- **The DS Pokémon companion is an alpha:** BananaDS only (a game set to SuperDrastic in its own options shows no icon); Black 2 / White 2's season isn't read from the game yet (pick it on the Here page); games whose intro needs a touch were not all tested with it on.
+- **Translations:** lines added since the Chinese and Russian translations (the DS companion, the reorganised Settings) show in English or as machine drafts. In Russian, the home screen's START chip and Settings' power-button chip are a little too long.
 
 Known issues from 0.5.0:
 

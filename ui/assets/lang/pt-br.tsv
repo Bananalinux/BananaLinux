@@ -939,8 +939,6 @@ settings		Pwr	Pod
 settings		Waiting for the battle...	Aguardando a batalha...
 settings		You	Você
 settings		Foe	Oponente
-settings	Pokémon types	Normal	Normal
-settings	Pokémon types	Dark	Sombrio
 settings		Guide	Guia
 settings		Reading the save...	Lendo o save...
 settings		Somewhere unnamed	Lugar sem nome
@@ -964,42 +962,27 @@ settings		Seen	Vistos
 settings		Nothing seen yet.	Nada visto ainda.
 settings		Tap one for its entry	Toque em um para ver o registro
 settings		No entry in this game.	Sem registro neste jogo.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	Pokémon %s  ·  %d.%d m  ·  %d.%d kg
 settings		Seen, not caught yet: the entry opens once one is caught.	Visto, ainda não capturado: o registro abre quando um for capturado.
 settings		Tap to go back	Toque para voltar
-settings		Next: {who}, gym {next} of 8	Próximo: {who}, ginásio {next} de 8
-settings		All eight badges: on to the league.	Todas as oito insígnias: rumo à liga.
 settings		Champion! The story is done; the post-game is yours.	Campeão! A história acabou; o pós-jogo é seu.
 settings		Next: {goals}, {goals} ({lang})	Próximo: {goals}, {goals} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Próximo: a Liga Pokémon. Primeiro, {who} ({lang})
 settings		Badges	Insígnias
 settings		No goal read from the save.	Nenhum objetivo lido do save.
 settings		Their team	A equipe deles
 settings		Against {lang}	Contra {lang}
 settings		hits {bestQ}	acerta {bestQ}
 settings		Fishing	Pesca
-settings		Wild Pokémon here	Pokémon selvagens aqui
-settings		No wild Pokémon on this map.	Nenhum Pokémon selvagem neste mapa.
 settings		Accent: not caught yet	Destaque: ainda não capturado
 settings		Status	Status
 settings		ROXANNE	ROXANNE
-settings		Rustboro City gym	Ginásio de Rustboro City
 settings		BRAWLY	BRAWLY
-settings		Dewford Town gym	Ginásio de Dewford Town
 settings		WATTSON	WATTSON
-settings		Mauville City gym	Ginásio de Mauville City
 settings		FLANNERY	FLANNERY
-settings		Lavaridge Town gym	Ginásio de Lavaridge Town
 settings		NORMAN	NORMAN
-settings		Petalburg City gym	Ginásio de Petalburg City
 settings		WINONA	WINONA
-settings		Fortree City gym	Ginásio de Fortree City
 settings		Tate & Liza	Tate & Liza
-settings		Mossdeep City gym	Ginásio de Mossdeep City
 settings		WALLACE	WALLACE
-settings		Sootopolis City gym	Ginásio de Sootopolis City
 settings		SIDNEY	SIDNEY
-settings		the Pokémon League	a Liga Pokémon
 settings		PHOEBE	PHOEBE
 settings		GLACIA	GLACIA
 settings		DRAKE	DRAKE
@@ -1008,53 +991,20 @@ settings		Steven, the Champion	Steven, o Campeão
 settings		JUAN	JUAN
 settings		Wallace, the Champion	Wallace, o Campeão
 settings		BROCK	BROCK
-settings		Pewter City gym	Ginásio de Pewter City
 settings		MISTY	MISTY
-settings		Cerulean City gym	Ginásio de Cerulean City
 settings		LT. SURGE	LT. SURGE
 settings		Lt. Surge	Lt. Surge
-settings		Vermilion City gym	Ginásio de Vermilion City
 settings		ERIKA	ERIKA
-settings		Celadon City gym	Ginásio de Celadon City
 settings		KOGA	KOGA
-settings		Fuchsia City gym	Ginásio de Fuchsia City
 settings		SABRINA	SABRINA
-settings		Saffron City gym	Ginásio de Saffron City
 settings		BLAINE	BLAINE
-settings		Cinnabar Island gym	Ginásio de Cinnabar Island
 settings		GIOVANNI	GIOVANNI
-settings		Viridian City gym	Ginásio de Viridian City
 settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHA
 settings		LANCE	LANCE
 settings		UNKNOWN	DESCONHECIDO
 settings		Unknown	Desconhecido
-settings	Pokémon types	Normal	Normal
-settings	Pokémon types	Dark	Sombrio
-settings	Pokémon types	Roxanne	Roxanne
-settings	Pokémon types	Brawly	Brawly
-settings	Pokémon types	Wattson	Wattson
-settings	Pokémon types	Flannery	Flannery
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Winona
-settings	Pokémon types	Wallace	Wallace
-settings	Pokémon types	Sidney	Sidney
-settings	Pokémon types	Phoebe	Phoebe
-settings	Pokémon types	Glacia	Glacia
-settings	Pokémon types	Drake	Drake
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Brock
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Blaine
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agatha
-settings	Pokémon types	Lance	Lance
 bananads		Today %s	Hoje %s
 bananads		Yesterday %s	Ontem %s
 bananads		No picture in this save	Sem imagem neste save

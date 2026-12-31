@@ -103,7 +103,6 @@ settings		Sao Paulo, Buenos Aires	São Paulo, Buenos Aires
 settings		Display & sound	Bild & Ton
 settings		Theme	Design
 settings		ROCKNIXDS Pixel's two palettes, dark or light for daylight; or Carts (experimental): your games as cartridges on a shelf, in a clean typeface.	Die zwei Paletten von ROCKNIXDS Pixel, dunkel oder hell für Tageslicht; oder Carts (experimentell): deine Spiele als Module in einem Regal, in klarer Schrift.
-settings	Pokémon types	Dark	Unlicht
 settings		Light	Hell
 settings		Carts	Carts
 settings		Accent colour	Akzentfarbe
@@ -427,9 +426,7 @@ settings		Tap a tile, or hold F with the button under it	Tippe auf eine Kachel o
 settings		Hold F with the button under each tile	Halte F mit der Taste unter der jeweiligen Kachel
 settings		Achievements	Erfolge
 settings		Waiting for the battle...	Warte auf den Kampf...
-settings		No Pokémon in the party yet.	Noch keine Pokémon im Team.
 settings		EGG	EI
-settings	Pokémon types	Normal	Normal
 settings		Exp	EP
 settings		Next	Nächstes
 settings		Pwr	Stärke
@@ -1336,42 +1333,27 @@ settings		Seen	Gesehen
 settings		Nothing seen yet.	Noch keins gesehen.
 settings		Tap one for its entry	Tippe eins an für seinen Eintrag
 settings		No entry in this game.	Kein Eintrag in diesem Spiel.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s-Pokémon  ·  %d.%d m  ·  %d.%d kg
 settings		Seen, not caught yet: the entry opens once one is caught.	Gesehen, noch nicht gefangen: Der Eintrag öffnet sich, sobald eins gefangen ist.
 settings		Tap to go back	Tippen zum Zurückgehen
-settings		Next: {who}, gym {next} of 8	Nächste: {who}, Arena {next} von 8
-settings		All eight badges: on to the league.	Alle acht Orden: auf zur Liga.
 settings		Champion! The story is done; the post-game is yours.	Champ! Die Geschichte ist durch; das Post-Game gehört dir.
 settings		Next: {goals}, {goals2} ({lang})	Nächste: {goals}, {goals2} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Nächste: die Pokémon-Liga. Zuerst {who} ({lang})
 settings		Badges	Orden
 settings		No goal read from the save.	Kein Ziel aus dem Spielstand gelesen.
 settings		Their team	Gegnerteam
 settings		Against {lang}	Gegen {lang}
 settings		hits {bestQ}	trifft {bestQ}
 settings		Fishing	Angeln
-settings		Wild Pokémon here	Wilde Pokémon hier
-settings		No wild Pokémon on this map.	Keine wilden Pokémon auf dieser Karte.
 settings		Accent: not caught yet	In Akzentfarbe: noch nicht gefangen
 settings		Status	Status
 settings		ROXANNE	FELIZIA
-settings		Rustboro City gym	Arena von Metarost City
 settings		BRAWLY	KAMILLO
-settings		Dewford Town gym	Arena von Faustauhaven
 settings		WATTSON	WALTER
-settings		Mauville City gym	Arena von Malvenfroh City
 settings		FLANNERY	FLAVIA
-settings		Lavaridge Town gym	Arena von Bad Lavastadt
 settings		NORMAN	NORMAN
-settings		Petalburg City gym	Arena von Blütenburg City
 settings		WINONA	WIBKE
-settings		Fortree City gym	Arena von Baumhausen City
 settings		Tate & Liza	Ben & Svenja
-settings		Mossdeep City gym	Arena von Moosbach City
 settings		WALLACE	WASSILI
-settings		Sootopolis City gym	Arena von Xeneroville
 settings		SIDNEY	ULRICH
-settings		the Pokémon League	die Pokémon-Liga
 settings		PHOEBE	ANTONIA
 settings		GLACIA	FROSINA
 settings		DRAKE	DRAGAN
@@ -1380,51 +1362,20 @@ settings		Steven, the Champion	Troy, der Champ
 settings		JUAN	JUAN
 settings		Wallace, the Champion	Wassili, der Champ
 settings		BROCK	ROCKO
-settings		Pewter City gym	Arena von Marmoria City
 settings		MISTY	MISTY
-settings		Cerulean City gym	Arena von Azuria City
 settings		LT. SURGE	MAJOR BOB
 settings		Lt. Surge	Major Bob
-settings		Vermilion City gym	Arena von Orania City
 settings		ERIKA	ERIKA
-settings		Celadon City gym	Arena von Prismania City
 settings		KOGA	KOGA
-settings		Fuchsia City gym	Arena von Fuchsania City
 settings		SABRINA	SABRINA
-settings		Saffron City gym	Arena von Saffronia City
 settings		BLAINE	PYRO
-settings		Cinnabar Island gym	Arena auf der Zinnoberinsel
 settings		GIOVANNI	GIOVANNI
-settings		Viridian City gym	Arena von Vertania City
 settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHE
 settings		LANCE	SIEGFRIED
 settings		UNKNOWN	UNBEKANNT
 settings		Unknown	Unbekannt
-settings	Pokémon types	Roxanne	Felizia
-settings	Pokémon types	Brawly	Kamillo
-settings	Pokémon types	Wattson	Walter
-settings	Pokémon types	Flannery	Flavia
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Wibke
-settings	Pokémon types	Wallace	Wassili
-settings	Pokémon types	Sidney	Ulrich
-settings	Pokémon types	Phoebe	Antonia
-settings	Pokémon types	Glacia	Frosina
-settings	Pokémon types	Drake	Dragan
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Rocko
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Pyro
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agathe
-settings	Pokémon types	Lance	Siegfried
 bananads		or press F / L3	oder F / L3 drücken
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	Das Spiel hört ein Wort oder ein Pusten über der roten Linie (Empfindlichkeit: %s).
 bananads		%ldh %02ldm	%ld Std. %02ld Min.
@@ -1993,7 +1944,6 @@ settings		Game	Spiel
 settings		RetroArch can't read the game's memory with this emulator: {error}	RetroArch kann den Speicher des Spiels mit diesem Emulator nicht lesen: {error}
 settings		Lv {nlv}	Lv {nlv}
 settings		Nothing to see until it hatches.	Nichts zu sehen, bis es schlüpft.
-settings		EVs {evTotal}/510	EVs {evTotal}/510
 settings		Switch to	Wechseln zu
 settings		rock smash	Zertrümmerer
 settings		old rod	Angel

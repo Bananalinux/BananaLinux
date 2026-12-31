@@ -156,7 +156,6 @@ namespace banana
 		void appEnded() { appPanel.ended(); }
 		int appWait(double nowMs) const { return appPanel.wait(nowMs); }	// (the loop's next look, ms: compapp::Panel::wait)
 		uint64_t appFrames() const { return appPanel.frames; }
-		bool gamePanelDark() const { return gPanelDark; }
 		bool gameProgress(int& unlocked, int& total);			// the game's achievements, once the server said
 		// the emulator's memory export (complink.h), when it attached to it: its RetroAchievements block (rich presence,
 		// unlocks, the achievements closest to done) replaces RetroArch's log (set before gameOpen, null after gameClose)
@@ -969,6 +968,7 @@ namespace banana
 		std::vector<int> gCompKeys;	// (the buttons whose job is Companion: evdev codes, read at gameOpen)
 		rnds::TexPtr gIconTex;
 		int gIconBadge = -1;
+		bool gCornerDown = false;	// the press going on began on the icon
 		bool compOn() const;
 		bool compCorner(float lx, float ly) const;	// (CSS px: the top-right corner, the icon's and Menu's place)
 		void compIcon();
