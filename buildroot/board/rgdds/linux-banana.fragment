@@ -63,6 +63,8 @@ CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
 CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y
 # hostname before init sets it
 CONFIG_DEFAULT_HOSTNAME="banana"
+# File sharing uses the kernel SMB server, loaded on demand.
+CONFIG_SMB_SERVER=m
 # USB-C dual-role: keep ROCKNIX's DWC3 controllers; enable the gadget stack for the UDC role
 CONFIG_USB_GADGET=y
 CONFIG_USB_DWC3_DUAL_ROLE=y
