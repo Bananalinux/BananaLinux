@@ -1561,6 +1561,63 @@
           "image": "images/balatrobanana-icon.png"
         }
       }
+    },
+    {
+      "id": "bananaos-companion",
+      "name": "BananaOS Companion",
+      "tile": "BananaOS Companion",
+      "kind": "app",
+      "developer": "BananaOS contributors",
+      "genre": "Tool",
+      "players": "1",
+      "releasedate": "20261230T000000",
+      "accent": "#f5b82e",
+      "summary": "[Community] Pages about the game you play on the second screen: party, battle, map, items and guides, for Pokémon games and 500 other Game Boy Advance games.",
+      "description": "[Community] Start a game and it is there. Pokémon games: your party, the battle, the map, a guide and the Pokédex, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold, and in Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. 504 other Game Boy Advance games: status, battle, map, items and progress, read live in most of them, notes in the rest. Beside a Game Boy Advance game its pages have the second screen (Settings > Other systems > Second screen on); in a DS game played in BananaDS they open from an icon over the bottom screen. Its own tile has the switches, for Pokémon games, other games and challenge mode (notes for a Nuzlocke-style run), and lists which of your games it knows. No emulator and no games come with it. The Store follows its releases.",
+      "icon": "apps/bananaos-companion/icon.png",
+      "screenshots": [
+        "apps/bananaos-companion/screen-battle.png",
+        "apps/bananaos-companion/screen-party.png",
+        "apps/bananaos-companion/screen-game.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.2"
+      },
+      "release": {
+        "github": "tjsmith00/bananaos-companion",
+        "tag_prefix": "v",
+        "asset": "bananaos-companion-{version}.zip"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/.config/rocknixds/bananaos-companion",
+        "check": "companion",
+        "executable": [
+          "companion",
+          "launch.sh",
+          "remove.sh"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)",
+        "keep": [
+          "switch.conf"
+        ],
+        "pre_remove": "remove.sh"
+      },
+      "menu": {
+        "system": "bananaoscompanion",
+        "folder": "/storage/.config/rocknixds/apps/bananaoscompanion",
+        "entry": "BananaOS Companion.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "images/icon.png"
+        }
+      }
     }
   ]
 }
