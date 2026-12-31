@@ -10,9 +10,9 @@ A pixel-art menu, two DS emulators and a system built around your handheld's two
 
 <p align="center">
   <a href="https://bananaos-cfw.dev">Website</a> ·
-  <a href="https://github.com/Bananalinux/BananaLinux/releases/tag/v0.5.0">Download</a> ·
+  <a href="https://github.com/Bananalinux/BananaLinux/releases/tag/v0.8.3">Download</a> ·
   <a href="#get-it">Install</a> ·
-  <a href="#new-in-0-5-3-6">What's new</a> ·
+  <a href="#new-in-0-8-3">What's new</a> ·
   <a href="#seen-on-youtube">Videos</a> ·
   <a href="#status">Known issues</a> ·
   <a href="https://bananalinux.github.io/BananaLinux/save-mover/">Move your saves</a> ·
@@ -67,6 +67,7 @@ It starts directly in the menu, releases display, input and audio resources when
 </table>
 <p align="center"><sub>Thank you all! Made a video about BananaOS? Tell us on <a href="https://discord.gg/3wf73cK2Qq">Discord</a>.</sub></p>
 
+<a id="new-in-0-8-3"></a>
 ## New in 0.8.3
 
 The full list, and how to install, update and go back: [the 0.8.3 notes](docs/0.8.3.md).
@@ -203,12 +204,12 @@ The easiest route is the [BananaLinux Flasher](https://github.com/jesussaves-ai/
 - Windows: download `BananaLinuxFlasher.exe` from [its releases](https://github.com/jesussaves-ai/banana-linux-flasher/releases/latest) and run it as administrator. It is an unsigned community build, so SmartScreen may ask: More info > Run anyway.
 - Linux and macOS: run it from source with Python 3 and Tkinter (`python3 flash_banana.py`).
 
-Or flash by hand: download the image for your handheld from the [0.5.0 release](https://github.com/Bananalinux/BananaLinux/releases/tag/v0.5.0) and open it in [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (Choose OS > Use custom image) without unzipping it. Avoid balenaEtcher: several people have found it writes the card incorrectly, and the handheld then fails to boot.
+Or flash by hand: download the image for your handheld from the [0.8.3 release](https://github.com/Bananalinux/BananaLinux/releases/tag/v0.8.3) and open it in [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (Choose OS > Use custom image) without unzipping it. Avoid balenaEtcher: several people have found it writes the card incorrectly, and the handheld then fails to boot.
 
 | Handheld | Image | Update package |
 |---|---|---|
-| RG DS Plus | [banana-rgds-plus.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-plus.img.gz) | [banana-rgds-plus-0.5.0.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-plus-0.5.0.update.tar) |
-| RG DS | [banana-rgds.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds.img.gz) | [banana-rgds-0.5.0.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.5.0/banana-rgds-0.5.0.update.tar) |
+| RG DS Plus | [banana-rgds-plus.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-plus.img.gz) | [banana-rgds-plus-0.8.3.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-plus-0.8.3.update.tar) |
+| RG DS | [banana-rgds.img.gz](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds.img.gz) | [banana-rgds-0.8.3.update.tar](https://github.com/Bananalinux/BananaLinux/releases/download/v0.8.3/banana-rgds-0.8.3.update.tar) |
 
 Insert the card and power on. The first boot prepares your data partition, plays its arrival animation, then guides you through setup step by step: language, Wi-Fi with a connection test, time zone, your DS's name, a RetroAchievements account and box art. Skip any step with B, or the whole setup with START. To add games, open the `BANANA` drive on your computer and copy them into `roms/nds`, `roms/gba` and the other system folders, or copy them over Wi-Fi. `banana/README.txt` on the card lists the folders.
 
@@ -217,7 +218,7 @@ Insert the card and power on. The first boot prepares your data partition, plays
 
 - **From 0.4.x:** put `banana-rgds-plus-0.5.0.update.tar` (RG DS Plus) or `banana-rgds-0.5.0.update.tar` (RG DS) in `banana/updates` on the card, then Settings › System › Update, A on the package and A again. It installs to the card's other system slot and runs from the next restart; the version you had stays one restart away (Settings › System › Previous version). Games, saves and settings stay.
 - **From a 0.5.0 beta:** Settings › System › Update finds 0.5.0 over Wi-Fi. Beta testers: switch Beta channel off there to follow the releases from now on.
-- **From 0.5.0 on, updates come over Wi-Fi:** Settings › System › Update (Settings › System › Updates from 0.5.2.2 on) checks the releases, downloads the package for your handheld and checks it before installing. On 0.5.0 or later it finds 0.6.0. If a package ever says it is damaged, download it again and compare its SHA-256 with the release's `SHA256SUMS-<handheld>.txt` file.
+- **From 0.5.0 on, updates come over Wi-Fi:** Settings › System › Update (Settings › System › Updates from 0.5.2.2 on) checks the releases, downloads the package for your handheld and checks it before installing. If a package ever says it is damaged, download it again and compare its SHA-256 with the release's `SHA256SUMS-<handheld>.txt` file.
 
 The first start after the update runs the new first-time setup once, prefilled with what your card already has.
 
