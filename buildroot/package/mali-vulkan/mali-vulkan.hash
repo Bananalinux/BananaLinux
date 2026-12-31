@@ -1,0 +1,3 @@
+# checked locally: the same file as in EasyPSP 0.0.5 and EasyCast 0.3.3 (lib/libmali.so.1)
+sha256  605e3a5caf1be62bb48d97b1168434257355d56db5e3be9b515cfa742c173118  libmali-bifrost-g52-g29p1.so
+sha256  a78acc73de9909efb879800d4daa4640c4aaa55cd751238a133954aba15e4285  END_USER_LICENCE_AGREEMENT.txt

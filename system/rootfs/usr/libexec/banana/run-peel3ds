@@ -1,0 +1,49 @@
+#!/bin/sh
+# A Nintendo 3DS ROM file from the shelf (systems.conf [3ds]'s pick: run-3ds-pick names this for a ROM file):
+# Peel 3DS from the Store, started with its own run-peel so the game ends back at the menu, not in Peel's
+# library (its play.sh goes back to that library, which is right from Peel's own shelf entry and wrong from ours).
+# Saving and settings stay Peel's (/data/peel, as its tile leaves them); nothing of Pocket Native's is touched.
+#   run-peel3ds <roms/3ds/game.3ds>
+R=${1:-}
+[ -n "$R" ] && [ -f "$R" ] || { echo "run-peel3ds: no $R" >&2; exit 1; }
+case "$R" in
+    *.[cC][iI][aA])
+        echo "run-peel3ds: $R is an install package: open Peel 3DS (Apps) to install it" >&2
+        exit 1
+        ;;
+esac
+case $R in /*) ;; *) R=$PWD/$R ;; esac
+D=$(cd "$(dirname "$0")" && pwd) || exit 1
+DATA=${BANANA_DATA:-/data}
+APP=$DATA/store/apps/peel3ds
+[ -x "$APP/run-peel" ] || {
+    echo "run-peel3ds: Peel 3DS isn't installed (get it in the Store, on the Apps shelf): $R can't start" >&2
+    exit 1
+}
+export HOME=$DATA/home XDG_DATA_HOME=$DATA/home/.local/share XDG_CONFIG_HOME=$DATA/home/.config XDG_RUNTIME_DIR=/run TERM=linux
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+cd "$APP" || exit 1
+# Peel brings a GPU module of its own, as on its Apps tile (run-store-app): the system's module over it while it
+# runs (mali-module), in Peel's own session so a quit from outside reaches everything it started
+# (unquoted below on purpose: a word each, and none of the folders is there when Peel has no Vulkan folder)
+# shellcheck disable=SC2086
+setsid "$D/mali-module" "$APP"/runtime/vulkan/* -- ./run-peel "$R" &
+C=$!
+trap 'kill -TERM -$C 2>/dev/null' TERM INT HUP
+wait $C; S=$?
+while kill -0 $C 2>/dev/null; do wait $C; W=$?; [ $W = 127 ] && break; S=$W; done
+if kill -0 -$C 2>/dev/null; then
+    kill -TERM -$C 2>/dev/null
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 -$C 2>/dev/null || break; sleep 0.2; done
+    kill -KILL -$C 2>/dev/null
+fi
+trap - TERM INT HUP
+# a game gone with Mali's driver loaded (Peel loads it when its renderer is Vulkan) would leave the menu without
+# a GPU until the next boot: Panfrost back in that case, as run-store-app puts it back after the tile
+MOD=${BANANA_SYS_MODULE:-/sys/module}
+if [ ! -d "$MOD/panfrost" ] && [ -d "$MOD/mali_kbase" ]; then
+    echo "run-peel3ds: $R left Mali's driver loaded: Panfrost back for the menu" >&2
+    rmmod mali_kbase 2>/dev/null
+    modprobe panfrost || echo "run-peel3ds: Panfrost couldn't be loaded: the menu has no GPU until a restart" >&2
+fi
+exit $S

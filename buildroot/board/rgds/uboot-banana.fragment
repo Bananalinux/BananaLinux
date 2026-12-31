@@ -7,3 +7,6 @@ CONFIG_DISPLAY_CPUINFO=n
 # only the SD card is a boot target (the RG DS's eMMC holds Android)
 CONFIG_ENV_IS_NOWHERE=y
 CONFIG_ENV_IS_IN_MMC=n
+# mkeficapsule (a tool for the computer that makes signed UEFI update capsules, which Banana has none of) is all that
+# needs GnuTLS here, and GnuTLS is minutes of building with nettle, GMP and libunistring; nothing on the card changes
+CONFIG_TOOLS_MKEFICAPSULE=n

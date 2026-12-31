@@ -22,7 +22,7 @@ itself builds and is tested on a PC. People's side of this page: [CONTRIBUTING.m
 
 | Command | Time | Notes |
 |---|---|---|
-| `make ui` | 3.5 min | one compiler command for all of banana-ui: any change in `ui/src` rebuilds all of it, `-j` doesn't help |
+| `make ui` | 1 min | one object per source file in `ui/obj/<compiler>`: a change rebuilds what includes it. Other `CXXFLAGS` need a `make -C ui clean` first |
 | `make test` | 8 min after the build | runs `ui/tests/run.sh`, then `bshare-test.sh`, `fetch-test.sh`, Activity's test |
 | `make -C ui tests/<name>-test && ui/tests/<name>-test` | seconds | one unit test alone (see `run.sh` for each one's arguments) |
 | `make -C system/bananad CFLAGS="-O2 -Werror"` | seconds | CI's build; warnings are errors there, and for `CC=aarch64-linux-gnu-gcc` too |

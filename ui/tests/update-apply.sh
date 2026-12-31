@@ -100,6 +100,55 @@ run switch switch a || bad "switch: back to slot a refused (it holds a system)"
 [ "$(dflt switch)" = a ] || bad "switch: back to a didn't happen"
 [ "$(trial switch)" = "a b 0" ] || bad "switch: back to a left the trial '$(trial switch)', not 'a b 0'"
 
+# 4b. cut off after the root, as the device tree is written: the slot has no kernel yet, so Previous version is refused
+card dtbcut; P=$(pkg dtbcut 0.5.3 x)
+printf '#!/bin/sh\nfor a; do case "$a" in */b/*.dtb) exit 1;; esac; done\nexec /bin/mv "$@"\n' > "$OUT/dtbcut/bin/mv"
+chmod +x "$OUT/dtbcut/bin/mv"
+mv() { for a; do case "$a" in */b/*.dtb) return 1;; esac; done; command mv "$@"; }
+export -f mv
+if run dtbcut apply "$P"; then bad "dtbcut: an apply without its device tree reported success"; fi
+unset -f mv
+[ -e "$OUT/dtbcut/boot/b/Image" ] && bad "dtbcut: slot b has a kernel before its device tree"
+run dtbcut switch && bad "dtbcut: Previous version switched to a slot without its device tree"
+[ "$(dflt dtbcut)" = a ] || bad "dtbcut: the default is $(dflt dtbcut), not a"
+# 4c. a kernel the card doesn't keep whole: it never gets its name, so Previous version is refused
+card badkernel; P=$(pkg badkernel 0.5.3 x)
+printf '#!/bin/sh\n/bin/cp "$@" || exit 1\nfor a; do :; done\ncase "$a" in */b/Image*.new) echo rot >> "$a";; esac\n' > "$OUT/badkernel/bin/cp"
+chmod +x "$OUT/badkernel/bin/cp"
+cp() { command cp "$@" || return 1; case "${!#}" in */b/Image*.new) echo rot >> "${!#}";; esac; }
+export -f cp
+if run badkernel apply "$P"; then bad "badkernel: an apply whose kernel reads back wrong reported success"; fi
+unset -f cp
+[ -e "$OUT/badkernel/boot/b/Image" ] && bad "badkernel: slot b has a kernel that reads back wrong"
+run badkernel switch && bad "badkernel: Previous version switched to a slot whose kernel reads back wrong"
+[ "$(dflt badkernel)" = a ] || bad "badkernel: the default is $(dflt badkernel), not a"
+
+# A UUID card can't install a system that would misidentify slot b as a.
+card uuid
+A=11111111-1111-4111-8111-111111111111 B=22222222-2222-4222-8222-222222222222
+echo "PARTUUID=$A" > "$F/sys/class/block/mmcblk0p2/uevent"
+echo "PARTUUID=$B" > "$F/sys/class/block/mmcblk0p3/uevent"
+E=$F/boot/extlinux/extlinux.conf
+sed -i "s/PARTLABEL=banana-root-a/PARTUUID=$A/;s/PARTLABEL=banana-root-b/PARTUUID=$B/" "$E"
+P=$(pkg uuid 0.5.3 x)
+D=$F/pkgsrc/banana-rgds-plus-0.5.3.update
+mkdir -p "$F/pkgsrc"
+tar -xf "$P" -C "$F/pkgsrc"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run uuid apply "$D" && bad "uuid: accepted a label-only package"
+echo 1 > "$D/root-partuuid"
+run uuid apply "$D" && bad "uuid: accepted an unhashed marker"
+(cd "$D" && sha256sum root-partuuid >> sha256sums)
+sed -i "s/$B/$A/" "$E"
+run uuid apply "$D" && bad "uuid: accepted slot a's UUID for b"
+sed -i "/^LABEL b/,\$ s/$A/$B root=PARTLABEL=banana-root-b/" "$E"
+run uuid apply "$D" && bad "uuid: accepted two roots"
+[ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] && [ "$(dflt uuid)" = a ] || bad "uuid: refused apply wrote the slot"
+sed -i 's/ root=PARTLABEL=banana-root-b//' "$E"
+run uuid apply "$D" && [ "$(dflt uuid)" = b ] || bad "uuid: apply to b"
+echo b > "$F/run/slot"
+run uuid switch a && [ "$(dflt uuid)" = a ] || bad "uuid: switch back to a"
+
 # 5. a package whose sha256sums lists no kernel (a sums file cut short): refused before anything on the card changes,
 # so Previous version (slot b's kernel) and slot b's root are as they were; and one without the root's line the same
 for miss in Image rootfs.squashfs; do
@@ -114,6 +163,22 @@ for miss in Image rootfs.squashfs; do
     [ "$(sha256sum < "$OUT/$c/dev/mmcblk0p3")" = "$before" ] || bad "$c: slot b's root was written though the package was refused"
     [ -e "$OUT/$c/data/banana/updates/.unpack" ] && bad "$c: the unpacked package was left on the card"
 done
+
+# 5a. a sums file whose last line has no newline: that file is checked too, before anything on the card is written
+card eof; P=$(pkg eof 0.5.3 x)
+D=$F/pkgsrc; mkdir -p "$D"; tar -xf "$P" -C "$D"
+U=banana-rgds-plus-0.5.3.update
+(cd "$D/$U" && sha256sum boot-confirm ./*.dtb rootfs.squashfs Image | sed 's# \./# #' > sha256sums &&
+    truncate -s -1 sha256sums) || exit 1
+echo damaged > "$D/$U/Image"
+tar -cf "$P" -C "$D" "$U"
+before=$(sha256sum < "$F/dev/mmcblk0p3")
+run eof apply "$P" && bad "eof: installed a kernel that doesn't match the last line of sha256sums"
+grep -q '^failed: Image is damaged' "$F/run/update-status" || bad "eof: status is $(cat "$F/run/update-status")"
+[ "$(dflt eof)" = a ] && [ ! -e "$F/boot/trial" ] && [ "$(cat "$F/boot/b/Image")" = kernel-b-old ] &&
+    [ "$(sha256sum < "$F/dev/mmcblk0p3")" = "$before" ] || bad "eof: the card was changed before the check"
+echo kernel-0.5.3 > "$D/$U/Image"
+run eof apply "$D/$U" && [ "$(dflt eof)" = b ] || bad "eof: refused a good package whose sums end without a newline"
 
 # 5b. a package with no device tree at all: refused before anything on the card is written
 card nodtb; P=$(pkg nodtb 0.5.3 x)

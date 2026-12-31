@@ -1,0 +1,23 @@
+From Peel 3DS (github.com/ievy3/Peel, vulkan-driver/kbase-patches), by ievy3. EasyCast (artmanul7) carries the same
+fix in its own source.
+
+Subject: [PATCH] platform/devicetree: drop the runtime PM reference panfrost leaves behind
+
+panfrost_remove() calls pm_runtime_get_sync() and never puts the reference, and the driver core does not reset
+the count between drivers. When kbase is loaded after panfrost it finds a usage count of 1, refuses to start and
+could never suspend the GPU. No driver is bound at this point, so the only valid reference is the one user space
+holds with power/control = on.
+
+--- a/product/kernel/drivers/gpu/arm/midgard/platform/devicetree/mali_kbase_runtime_pm.c
++++ b/product/kernel/drivers/gpu/arm/midgard/platform/devicetree/mali_kbase_runtime_pm.c
+@@ -208,6 +208,10 @@
+ 
+ 	dev_dbg(kbdev->dev, "%s\n", __func__);
+ 
++	/* Left by panfrost, which was bound before. See the patch description. */
++	while (atomic_read(&kbdev->dev->power.usage_count) > !kbdev->dev->power.runtime_auto)
++		pm_runtime_put_noidle(kbdev->dev);
++
+ 	pm_runtime_set_autosuspend_delay(kbdev->dev, AUTO_SUSPEND_DELAY);
+ 	pm_runtime_use_autosuspend(kbdev->dev);
+ 
