@@ -5,11 +5,11 @@ LDFLAGS ?= -static -s
 
 all: banana-activity
 
-banana-activity: banana-activity.cpp activity-font.h activity-logo.h stb_truetype.h
+banana-activity: banana-activity.cpp activity-font.h activity-logo.h stb_truetype.h ../../../ui/src/kms_transform.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ banana-activity.cpp
 
 # A build for the machine you are on, for --smoke renders (it draws, but has no DRM/evdev).
-host: banana-activity.cpp activity-font.h activity-logo.h stb_truetype.h
+host: banana-activity.cpp activity-font.h activity-logo.h stb_truetype.h ../../../ui/src/kms_transform.h
 	g++ -O2 -std=c++17 -o activity-host banana-activity.cpp
 
 clean:
