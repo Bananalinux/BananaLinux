@@ -1795,6 +1795,8 @@ static int runHeadless(const Options& o, Host& lib, const std::string& variant, 
 			if (settings.isOpen()) { settings.update(now); settings.update(now); settings.render(); }
 			else { settle(); ui.render(); }
 		}
+		// due: whether the main loop would draw another frame now
+		else if (op == "due") logf("due %d", ui.animating() ? 1 : 0);
 		// trim: what the menu does with its memory when a game starts
 		else if (op == "trim")
 		{

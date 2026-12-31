@@ -1154,7 +1154,11 @@ namespace banana
 		}
 	}
 
-	bool HomeGrid::animating() const
+	// update() ends a movement before the main loop asks: without mMidway the panels kept the frame before the last
+	// one (the old header, the selection cropped, the closing panel's border round the tile)
+	bool HomeGrid::animating() const { return mMidway || moving(); }
+
+	bool HomeGrid::moving() const
 	{
 		if (launchAt >= 0) return true;
 		const int c = cursor(), p = c / per();
@@ -1335,6 +1339,30 @@ namespace banana
 		}
 		const rnds::Sprite& sp = it->second;
 		if (sp.tex) be->draw(sp.tex, X(x) - sp.ox, X(y) - sp.oy, (float)sp.tex->w, (float)sp.tex->h, rnds::Color(1, 1, 1, 1));
+	}
+
+	// the open folder's panel. It changes size every frame as it opens and closes, and box() paints (and keeps) a
+	// texture for each size, too slow at this size: four corners of one small box, and fills between them. In the
+	// panel's own pixels: rounded piece by piece from the menu's units, the edges left seams on 640x480 and 1024x768
+	void HomeGrid::panel(const Rect& q)
+	{
+		const float S = 36, R = X(S / 2), B = X(5), s = X(S);
+		const float x0 = X(q.x), y0 = X(q.y), w = X(q.w), h = X(q.h), x1 = x0 + w, y1 = y0 + h;
+		for (int i = 0; i < 4; i++)
+		{
+			const bool right = i & 1, low = i & 2;
+			be->pushClip(right ? x1 - R : x0, low ? y1 - R : y0, R, R);
+			box((right ? x1 - s : x0) / u, (low ? y1 - s : y0) / u, S, S, S / 2, 5, INK, PANEL, false, 0);
+			be->popClip();
+		}
+		const rnds::Color ink = rnds::Color::hex(INK), bg = rnds::Color::hex(PANEL);
+		be->fill(x0 + R, y0, w - R * 2, B, ink);
+		be->fill(x0 + R, y1 - B, w - R * 2, B, ink);
+		be->fill(x0, y0 + R, B, h - R * 2, ink);
+		be->fill(x1 - B, y0 + R, B, h - R * 2, ink);
+		be->fill(x0 + R, y0 + B, w - R * 2, R - B, bg);
+		be->fill(x0 + R, y1 - R, w - R * 2, R - B, bg);
+		be->fill(x0 + B, y0 + R, w - B * 2, h - R * 2, bg);
 	}
 
 	// the art in the middle of a box
@@ -1608,15 +1636,6 @@ namespace banana
 			}
 			grid(ON_HOME);
 		}
-		if (p > 0 && !shown)
-		{
-			// the folder opening out of its tile, or closing into it
-			Rect r = tileAt(folderSlot);
-			auto at = [&](float a, float b) { return std::round(a + (b - a) * p); };
-			Rect q = { at(r.x, 12), at(r.y, GY - 8), at(r.w, W - 24), at(r.h, GH + 16) };
-			fill(q.x, q.y, q.w, q.h, INK);
-			fill(q.x + 5, q.y + 5, q.w - 10, q.h - 10, PANEL);
-		}
 		const bool taking = shown && mBoard == ON_DIR && mHeld >= 0;	// a tile of the open folder is held
 		if (taking)
 		{
@@ -1644,22 +1663,40 @@ namespace banana
 			if (own) text(dirs[mDir].name, true, 40, 478, 22, INK, 500, 1, 1, true);
 			else if (nSys) text(tiles[mSys].title, true, 40, 478, 22, INK, 500, 1);
 		}
-		if (shown)
+		if (p > 0 || mBoard != ON_HOME)
 		{
+			Rect q = { 12, GY - 8, W - 24, GH + 16 };
+			if (!shown)
+			{
+				Rect r = tileAt(folderSlot);
+				auto at = [&](float a, float b) { return std::round(a + (b - a) * p); };
+				q = { at(r.x, q.x), at(r.y, q.y), at(r.w, q.w), at(r.h, q.h) };
+			}
+			panel(q);
+			// closing: the folder's tile rides back in the panel, or the panel would cover its icon until the end
+			const int closing = !shown && mBoard == ON_HOME ? itemAt(folderSlot) : -1;
+			if (closing >= 0)
+			{
+				const float s = size().tile;
+				tile(tileItem(closing), { q.x + std::round((q.w - s) / 2), q.y + std::round((q.h - s) / 2), s, s }, false, false);
+			}
+			// Reveal the contents inside the growing panel, clear of its corners. Drawing them from the first
+			// frame also queues their pictures instead of waiting until the opening animation ends.
+			if (!shown) be->pushClip(X(q.x + 18), X(q.y + 18), X(q.w - 36), X(q.h - 36));
 			const bool own = mBoard == ON_DIR;
-			box(12, GY - 8, W - 24, GH + 16, 18, 5, INK, PANEL, false, 0);
 			if (own && mHeld < 0 && std::all_of(dirs[mDir].at.begin(), dirs[mDir].at.end(), [](int i) { return i < 0; }))
 			{
 				text("Nothing in here yet", true, 44, W / 2, 280, INK, 800, 1);
 				text("Hold a game or an app on the home menu, then drop it on this folder.", false, 28, W / 2, 344, MUTED, 700, 1, 2);
 			}
 			else if (own) grid(ON_DIR);
-			else if (games.empty())
+			else if (mBoard == ON_GAMES && games.empty())
 			{
 				text(src->emptyTitle(), true, 44, W / 2, 280, INK, 800, 1);
 				text(src->emptyHint(), false, 28, W / 2, 344, MUTED, 800, 1, 2);
 			}
-			else grid(ON_GAMES);
+			else if (mBoard == ON_GAMES) grid(ON_GAMES);
+			if (!shown) be->popClip();
 		}
 
 		if (mHeld >= 0) tile(tileItem(mHeld), heldAt(), false, true);	// (over the folder it was lifted out of, too)
@@ -1728,5 +1765,6 @@ namespace banana
 	{
 		be->beginScreen(0); drawTop(); be->endScreen();
 		be->beginScreen(1); drawBottom(); be->endScreen();
+		mMidway = moving();
 	}
 }
