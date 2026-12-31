@@ -1,0 +1,10 @@
+#!/bin/sh
+# The Nintendo 3DS shelf's pick (systems.conf [3ds]): two kinds of game share roms/3ds, told apart by their file.
+# A ROM file (the extensions Peel 3DS's own library scans in that folder) is Peel 3DS's: print its run line.
+# Anything else prints nothing, and the menu falls back to the system's run line (run-3ds: a Pocket Native kit
+# launcher, <game>.sh). A .cia is an installer, not a game Peel can start, so it is never routed here either.
+#   run-3ds-pick <roms/3ds entry>
+ext=$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z')
+case "$ext" in
+    3ds|cci|cxi|3dsx|zcci) echo '/usr/libexec/banana/run-peel3ds %ROM%' ;;
+esac

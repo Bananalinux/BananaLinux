@@ -35,6 +35,14 @@ mv $CFG.new $CFG
 [ -d $R/remaps ] && mv $R/remaps "$B/"
 [ -f $R/.banana-hotkeys.keep ] && mv $R/.banana-hotkeys.keep "$B/"	# (a hotkeys-Off run's lines: not over the new file)
 [ -f $R/.banana-buttons.keep ] && mv $R/.banana-buttons.keep "$B/"	# (a run's moved L2/R2/L3/R3 binds: the same)
+[ -f $R/.banana-border.keep ] && mv $R/.banana-border.keep "$B/"	# (a run cut short: its border's lines, the same)
+[ -f $R/.banana-savefile-dir.keep ] && mv $R/.banana-savefile-dir.keep "$B/"
+# what the launchers wrote once into the files that go here is written again at the next game: with their markers left,
+# the N64's and the PlayStation's third swapchain image never came back (an N64 game at 42 frames a second, not 60), and
+# the shader Settings still showed stayed off. (.banana-psx-1 stays: it would write the core's options over, which are
+# kept; "reset" is no Picture size, so run-ps1 writes the size into the core's new file)
+rm -f $R/.banana-defaults-n64-2 $R/.banana-psx-swapchain-1 /data/banana/.ra-shader
+[ -f $R/.banana-psx-1 ] && echo reset > /data/banana/.ra-ps1-scale
 # overrides: config/<core>/<core|folder|game>.cfg (core options are .opt, shader presets .glslp: they stay)
 if [ -d $R/config ]; then
     find $R/config -type f -name '*.cfg' | while read -r f; do

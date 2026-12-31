@@ -59,17 +59,20 @@ namespace bsync
 		{ "neogeoaes", "neogeo" }, { "neogeomvs", "neogeo" }, { "neogeo", "neogeo" }, { "neo-geo", "neogeo" },
 		{ "cps1", "cps1" }, { "cps2", "cps2" }, { "cps3", "cps3" },
 		{ "g-and-w", "gameandwatch" },
+		{ "saturn", "saturn" }, { "3ds", "3ds" },
 		{ "tic-80", "tic-80" }, { "tic80", "tic-80" },
 		{ "pico", "pico-8" }, { "pico8", "pico-8" }, { "pico-8", "pico-8" },
 		{ "arduboy", "arduboy" },
 	};
-	const std::set<std::string> BANANA_FOLDERS = {
-		"nds", "gba", "gbc", "gb", "nes", "snes", "fds", "megadrive", "c64", "mastersystem", "gamegear", "sg-1000",
-		"megacd", "sega32x", "zxspectrum", "amstradcpc", "psx", "psp", "dreamcast", "n64", "atari800", "atari5200",
-		"dos", "ngp", "ngpc", "wonderswan", "wonderswancolor", "atarilynx", "virtualboy", "pokemini", "pcengine",
-		"pcenginecd", "atari2600", "atari7800", "colecovision", "intellivision", "vectrex", "odyssey2", "arcade",
-		"neogeo", "cps1", "cps2", "cps3", "gameandwatch", "tic-80", "pico-8", "arduboy",
-	};
+	// the systems a platform's own folder (fs_slug) may name, when RomM's slug isn't one above
+	const std::set<std::string> BANANA_FOLDERS = { "nds", "gba", "gbc", "gb", "nes", "snes", "megadrive", "c64", "zxspectrum", "psx", "n64", "gameandwatch",
+		"fds", "mastersystem", "gamegear", "sg-1000", "megacd", "sega32x", "saturn", "amstradcpc", "psp", "dreamcast", "atari800", "atari5200", "3ds", "dos",
+		"ngp", "ngpc", "wonderswan", "wonderswancolor", "atarilynx", "virtualboy", "pokemini", "pcengine", "pcenginecd", "atari2600", "atari7800",
+		"colecovision", "intellivision", "vectrex", "odyssey2", "arcade", "neogeo", "cps1", "cps2", "cps3", "tic-80", "pico-8", "arduboy" };
+	// the disc systems: a game of several files is a disc set, its discs listed in an .m3u (the cores' way to change discs)
+	const std::set<std::string> DISC_SYSTEMS = { "psx", "megacd", "pcenginecd", "dreamcast", "saturn" };
+	// the folder on the card a system's games go to (systems.conf's folder: ColecoVision's is coleco, Odyssey 2's odyssey)
+	std::string systemDir(const std::string& system) { std::string f = romFolder(system); return f.empty() ? system : f; }
 	// one more thing for the sync's note (its last line, and the menu's status when nothing failed)
 	void addNote(std::string& note, const std::string& s) { note += (note.empty() ? "" : "; ") + s; }
 	// a server ROM: its system (our folder), its stem and file name as RomM has them, the file the ROM sync writes for
@@ -184,7 +187,7 @@ namespace bsync
 						const JVal* files = it->get("files");
 						bool multi = it->flag("has_multiple_files") || (files && files->isArr() && files->arr.size() > 1);
 						// (as manifest() below writes it: a disc set is its .m3u, another game of several files none)
-						std::string entry = !multi ? fsName : pf.second == "psx" ? fsName + ".m3u" : "";
+						std::string entry = !multi ? fsName : DISC_SYSTEMS.count(pf.second) ? fsName + ".m3u" : "";
 						roms.push_back({ (long long)it->num("id"), pf.second, it->str("fs_name_no_ext", stemOf(fsName)), fsName, entry, romFiles(*it) });
 					}
 					long long total = page->isArr() ? (long long)items->arr.size() : (long long)page->num("total", -1);
@@ -202,7 +205,7 @@ namespace bsync
 			if (!list(skip, err)) return false;
 			std::map<std::string, MSystem> by;
 			std::map<std::string, std::vector<std::pair<std::string, std::string>>> alt;	// per game as by has them: its regions, its file's stem
-			for (auto& f : platforms) { std::string rf = romFolder(f.second); by[f.second].folder = rf.empty() ? f.second : rf; }
+			for (auto& f : platforms) by[f.second].folder = systemDir(f.second);
 			// Game & Watch: the games' MAME artwork zips, in the platform's artwork folder, which RomM lists as one ROM of
 			// several files (its files only on its own page): each zip goes with its game (gameandwatch/artwork/<game>.zip,
 			// run-gw's place for it), so a chosen game brings its artwork and the folder is no game of its own
@@ -229,12 +232,10 @@ namespace bsync
 			}
 			for (auto& it : romJson)
 			{
-				std::string folder = platforms[(long long)it->num("platform_id")], fsName = it->str("fs_name");
-				std::string rf = romFolder(folder);
-				if (rf.empty()) rf = folder;
+				std::string folder = platforms[(long long)it->num("platform_id")], fsName = it->str("fs_name"), dir = systemDir(folder);
 				long long id = (long long)it->num("id");
 				if (folder == "gameandwatch" && fsName == "artwork") continue;	// (its zips go with their games: above)
-				if (!safeRel(rf + "/" + fsName) || it->flag("missing_from_fs")) { m.skipped++; continue; }
+				if (!safeRel(dir + "/" + fsName) || it->flag("missing_from_fs")) { m.skipped++; continue; }
 				MGame g;
 				g.title = romTitle(*it, it->str("fs_name_no_ext", stemOf(fsName)));
 				const JVal* files = it->get("files");
@@ -243,7 +244,7 @@ namespace bsync
 				if (!multi)
 				{
 					MFile f;
-					f.path = rf + "/" + fsName;
+					f.path = dir + "/" + fsName;
 					f.size = (long long)it->num("fs_size_bytes", -1);
 					if (files && files->isArr() && files->arr.size() == 1)
 					{
@@ -255,9 +256,9 @@ namespace bsync
 					f.url = c.server + "/api/roms/" + std::to_string(id) + "/content/" + urlEsc(fsName);
 					g.files.push_back(f);
 				}
-				else if (folder == "psx" && files && files->isArr())
+				else if (DISC_SYSTEMS.count(folder) && files && files->isArr())
 				{
-					// a disc set: its files in psx/.discs/<name>/, an .m3u of its discs as the game (Romhost's layout)
+					// a disc set: its files in <folder>/.discs/<name>/, an .m3u of its discs as the game (Romhost's layout)
 					std::string m3u;
 					std::vector<std::string> discs;
 					for (auto& fj : files->arr)
@@ -265,19 +266,19 @@ namespace bsync
 						std::string fn = fj->str("file_name");
 						if (fn.empty() || !safeRel(fn)) continue;
 						std::string ext = extOf(fn);
-						if (ext == "m3u" || ext == "txt" || ext == "pdf" || ext == "jpg" || ext == "png") continue;
+						if (ext == "m3u" || ext == "m3u8" || ext == "m3p" || ext == "txt" || ext == "pdf" || ext == "jpg" || ext == "png") continue;
 						MFile f;
-						f.path = "psx/.discs/" + fsName + "/" + fn;
+						f.path = dir + "/.discs/" + fsName + "/" + fn;
 						f.size = (long long)fj->num("file_size_bytes", -1);
 						f.sha1 = lower(fj->str("sha1_hash")); f.md5 = lower(fj->str("md5_hash"));
 						f.url = c.server + "/api/roms/" + std::to_string((long long)fj->num("id")) + "/files/content/" + urlEsc(fn);
 						g.files.push_back(f);
-						if (ext == "cue" || ext == "chd" || ext == "pbp" || ext == "iso") discs.push_back(".discs/" + fsName + "/" + fn);
+						if (ext == "cue" || ext == "chd" || ext == "pbp" || ext == "iso" || ext == "gdi" || ext == "cdi") discs.push_back(".discs/" + fsName + "/" + fn);
 					}
 					if (discs.empty()) { m.skipped++; continue; }
 					std::sort(discs.begin(), discs.end());
 					for (auto& d : discs) m3u += d + "\n";
-					MFile mf; mf.path = "psx/" + fsName + ".m3u"; mf.generated = true; mf.content = m3u; mf.size = (long long)m3u.size();
+					MFile mf; mf.path = dir + "/" + fsName + ".m3u"; mf.generated = true; mf.content = m3u; mf.size = (long long)m3u.size();
 					g.files.push_back(mf);
 					entry = fsName + ".m3u";
 				}
@@ -290,14 +291,14 @@ namespace bsync
 				}
 				// the cover, as the menu's library reads it (media/box/<rom name>.png or .jpg), unless the system makes its
 				// own (systems.conf: covers = own; Game & Watch's gw-meta, from the artwork); one already on the card is kept
-				std::string cover = ownCovers.count(folder) ? std::string() : it->str("path_cover_large");
+				std::string cover = ownCovers.count(dir) ? std::string() : it->str("path_cover_large");
 				std::string cext = extOf(cover.substr(0, cover.find('?')));
 				std::string image;
 				if (!cover.empty() && (cext == "png" || cext == "jpg" || cext == "jpeg"))
 				{
 					MFile f;
 					f.media = true;
-					f.path = rf + "/media/box/" + stem + "." + (cext == "png" ? "png" : "jpg");
+					f.path = dir + "/media/box/" + stem + "." + (cext == "png" ? "png" : "jpg");
 					f.url = urlFix(cover.compare(0, 4, "http") == 0 ? cover : c.server + cover);
 					if (safeRel(f.path)) { g.files.push_back(f); image = "./media/box/" + stem + "." + (cext == "png" ? "png" : "jpg"); }
 				}
@@ -546,7 +547,7 @@ namespace bsync
 				std::string sd2 = sd2Roms();
 				for (auto* r : c1)
 				{
-					std::string rel = r->folder + "/" + r->fsName;
+					std::string rel = systemDir(r->folder) + "/" + r->fsName;
 					if (exists(ROMS + "/" + rel) || (!sd2.empty() && exists(sd2 + "/" + rel)))
 					{
 						c2.push_back(r);

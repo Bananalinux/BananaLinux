@@ -66,7 +66,7 @@ c64_vice_defaults() {
 # RetroArch: never. N64 and PlayStation always stay on RetroArch (their cores draw with the GPU).
 BF_SYSTEMS="gb gbc gba megadrive pico-8 nes snes"    # (checked 2026-11-01 on both handhelds: front in overnight-findings)
 case $BANANA_SYSTEM in
-n64|psx|"") ;;
+n64|psx|gameandwatch|"") ;;
 *)
     case $(setting ra_frontend) in
     bananafront) bf=1 ;;
@@ -116,6 +116,14 @@ set_cfg() {
     printf '%s = "%s"\n' "$1" "$2" >> $CFG
     sync    # (a power cut must not leave the card's config half written)
 }
+# The panel and menu keys a retroarch.cfg made before this run can lack, from Banana's file (#593). A 22-line
+# retroarch.cfg that some other program wrote had no video_monitor_index. The launcher went on with the top panel
+# (2), one_panel_dark turned off the bottom panel's backlight, and RetroArch's own default doesn't name the top panel.
+# Both screens stayed black until Reset RetroArch. A key the card already has keeps the user's value.
+for k in video_context_driver video_monitor_index video_fullscreen menu_driver; do
+    # RetroArch needs whitespace before '=', but not after it.
+    grep -Eq "^[[:space:]]*${k}[[:space:]]+=" $CFG || set_cfg $k "$(sed -n "s/^$k = \"\(.*\)\"$/\1/p" /etc/banana/retroarch.cfg | tail -n 1)"
+done
 # joypad_dir <board> <system>: the udev autoconfig folder for this run. The original RG DS's pad has a real right
 # stick (the profile binds ABS_RX/RY); the Plus's empty right axes are left unbound by the copy without input_r_*
 # lines. N64 gets that copy on both boards: its C buttons are R2 + A/B/X/Y, and mupen64plus-next would read a right
@@ -502,7 +510,7 @@ ra() {
     if [ $MENU = 1 ]; then exec ${PRE:+env LD_PRELOAD=$PRE} retroarch "$@" --menu
     else exec ${PRE:+env LD_PRELOAD=$PRE} retroarch "$@" -L "$CORE" "$ROM"; fi
 }
-MON=$(sed -n '/^video_monitor_index = "\([0-9]\)"/{s//\1/;h};${x;p}' $CFG)
+MON=$(sed -nE 's/^[[:space:]]*video_monitor_index[[:space:]]+=[[:space:]]*"?([0-9])"?([[:space:]#].*)?$/\1/p' $CFG | tail -n 1)
 # the screen this system's games play on (Settings > Other systems > the system > Screen, ra_screen.<system>), else the
 # general one (Other systems > Screen, retroarch.cfg's). With the game panel banana-ui lent the right one already
 SMON=${MON:-2}
@@ -533,23 +541,43 @@ else
     # game panel uses; held open here (fd 3) so RetroArch never reads an end
     FIFO=/run/banana/retroarch.cmd
     rm -f $FIFO; mkfifo -m 600 $FIFO && exec 3<>$FIFO
+    rm -f /run/banana/retroarch.log
     L=/run/banana/retroarch-stdin.cfg
     printf 'stdin_cmd_enable = "true"\n' > $L
     [ "$SMON" != "${MON:-2}" ] && echo "video_monitor_index = \"$SMON\"" >> $L
     [ $ONCE = 1 ] && echo 'savestate_auto_load = "true"' >> $L
     [ -n "$GBASAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $GBASAVE >> $L
-    ra --config $CFG --appendconfig "$L|$RA$BA$SA$RBA" < $FIFO &
+    ra --config $CFG --appendconfig "$L|$RA$BA$SA$RBA" --verbose \
+        --log-file /run/banana/retroarch.log < $FIFO &
     P=$!
 fi
 trap 'kill -TERM $P 2>/dev/null' TERM INT HUP
 wait $P; S=$?
 while kill -0 $P 2>/dev/null; do wait $P; W=$?; [ $W = 127 ] && break; S=$W; done	# a trap interrupted the wait: until RetroArch has quit
+if [ "$S" -ne 0 ] && [ -s /run/banana/retroarch.log ]; then
+    # surface the core's or RetroArch's actual failure reason (e.g. missing BIOS) into game.log so banana-ui shows it
+    # instead of the informational "run-retroarch: core <name>" banner above
+    err=$(awk '
+        /^\[libretro ERROR\] / { sub(/^\[libretro ERROR\] /, ""); if ($0 != "") { found = 1; print; exit } }
+        /^\[INFO\] \[Environ\] SET_MESSAGE: / { sub(/^\[INFO\] \[Environ\] SET_MESSAGE: /, ""); if (msg == "") msg = $0 }
+        /^\[ERROR\] \[Core\] / { sub(/^\[ERROR\] \[Core\] /, ""); if (cor == "") cor = $0 }
+        /^\[ERROR\] \[Content\] / { sub(/^\[ERROR\] \[Content\] /, ""); if (cnt == "") cnt = $0 }
+        END { if (!found) { if (msg != "") print msg; else if (cor != "") print cor; else if (cnt != "") print cnt } }
+    ' /run/banana/retroarch.log)
+    [ -n "$err" ] && echo "run-retroarch: error: $err" >&2
+fi
 /usr/libexec/banana/ra-secrets scrub; rm -f $RA
 # the lines put back after the game, all in one rewrite of retroarch.cfg (RetroArch has just rewritten it on its exit
 # anyway): each set_cfg was a read and a rewrite of the ~110 KB file, ~10 ms each, while the menu waited
 fix_d=; fix_l=
-fix() { fix_d="$fix_d/^$1 = /d;"; fix_l="$fix_l$1 = \"$2\"
-"; }
+fix() {
+    case $1 in
+        video_monitor_index) fix_d="$fix_d/^[[:space:]]*$1[[:space:]][[:space:]]*=/d;" ;;
+        *) fix_d="$fix_d/^$1 = /d;" ;;
+    esac
+    fix_l="$fix_l$1 = \"$2\"
+"
+}
 [ -n "$SLOT" ] && [ "$SLOT" != -1 ] && grep -qx 'state_slot = "-1"' $CFG && fix state_slot "$SLOT"
 [ $ONCE = 1 ] && fix savestate_auto_load ${q:-false}
 if [ -n "$GBASAVE" ]; then

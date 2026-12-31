@@ -1,6 +1,6 @@
 #!/bin/sh
 # A Banana card image booted in QEMU: the whole system from the kernel to the menu, with no handheld. The VM is
-# QEMU's "virt" machine with the card on a PCI SDHCI (so it is mmcblk0, as on the RG DS: the first boot makes the
+# QEMU's "virt" machine with the card on a PCI SDHCI (so it is mmcblk0, unlike the handhelds: the first boot makes the
 # data partition on it), two 640x480 panels on a virtio GPU, a virtio keyboard and tablet for the buttons and the
 # touchscreen, and the serial console carrying the boot's progress and the menu's log (banana.console=1).
 #
@@ -32,7 +32,12 @@ make_update() {    # make_update <dir>
     dd if="$CARD" of="$U/rootfs.squashfs" bs=1M iflag=skip_bytes,count_bytes skip=$off count=$size status=none
     printf '1\n' > "$U/boot-confirm"    # the system in slot a has one: the update is a trial
     echo qemu-test > "$U/VERSION"; echo "$BOARD" > "$U/board"
-    (cd "$U" && sha256sum Image $DTBS rootfs.squashfs boot-confirm > sha256sums)
+    # Only claim UUID support when the source card itself boots that way.
+    marker=
+    case $ROOT in
+        root=PARTUUID=*) marker=root-partuuid; printf '1\n' > "$U/$marker" ;;
+    esac
+    (cd "$U" && sha256sum Image $DTBS rootfs.squashfs boot-confirm $marker > sha256sums)
     tar -C "$1" -cf "$U.tar" "$(basename "$U")"; rm -rf "$U"
     ls -la "$U.tar" | awk '{print $5, $9}'
 }
