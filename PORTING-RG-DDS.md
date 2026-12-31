@@ -142,6 +142,8 @@ installation, boot partition, service or runtime. Observe the separate firmware 
 This image runs BananaOS init, bananad, banana-ui and BananaFront. The included cores are Gambatte
 (GB/GBC) and mGBA (GBA). Shared catalog entries do not imply that every emulator, GPU shader or
 desktop service is installed. The menu and unshaded games use direct DRM/KMS and CPU rendering.
+Settings > Network > File sharing serves the card over SMB, and over SFTP with a name and password, as on the
+RG DS and RG DS Plus.
 
 Run `sh system/tests/rgdds-image-test.sh` with host util-linux, coreutils, dtc and the Buildroot host
 tools. It reads the actual ESP and root, checks the update against them and rehearses GPT growth
