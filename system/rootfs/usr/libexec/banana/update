@@ -82,10 +82,11 @@ fail() {
 # what was just written, read back from the card and not from memory (the page cache holds what was written, so a
 # card that dropped the writes would still hash right)
 uncache() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; }
-put() {   # put <package file> <name>: a file of the package into the slot being written, read back from the card
-    cp "$DIR/$1" "$BOOT/$TO/$2.new" && sync && mv -f "$BOOT/$TO/$2.new" "$BOOT/$TO/$2" || fail "can't write $BOOT/$TO/$2"
+put() {   # put <package file> <name>: a file of the package into the slot being written, named once the card reads it back
+    cp "$DIR/$1" "$BOOT/$TO/$2.new" || fail "can't write $BOOT/$TO/$2"
     uncache
-    [ "$(hash_of "$BOOT/$TO/$2")" = "$(hash_of "$DIR/$1")" ] || fail "$BOOT/$TO/$2 reads back wrong"
+    [ "$(hash_of "$BOOT/$TO/$2.new")" = "$(hash_of "$DIR/$1")" ] || { rm -f "$BOOT/$TO/$2.new"; fail "$BOOT/$TO/$2 reads back wrong"; }
+    mv -f "$BOOT/$TO/$2.new" "$BOOT/$TO/$2" && sync || fail "can't write $BOOT/$TO/$2"
 }
 boot_rw() { [ -n "$TEST_BOOT" ] || mount -o remount,rw "$BOOT" || fail "the boot partition can't be written"; }
 boot_ro() { sync; [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null; }
@@ -503,7 +504,7 @@ apply)
     # a slot with one: after a cut-off write it went to the half-written root). A default that names no slot is
     # pointed at the running one too: which slot it starts would change with the entry written below
     [ "$(default_slot)" = "$SLOT" ] || set_default $SLOT
-    boot_rw; rm -f "$BOOT/$TO/$(kernel_of "$TO")"; boot_ro
+    boot_rw; rm -f "$BOOT/$TO/Image" "$BOOT/$TO/Image.gz" || fail "can't remove slot $TO's kernel"; boot_ro
     # the root, in 16 MB pieces so the progress can be told
     CHUNK=16
     pieces=$(( (SIZE + CHUNK * 1048576 - 1) / (CHUNK * 1048576) ))
@@ -522,9 +523,8 @@ apply)
     # a package from before boot confirmation (no boot-confirm) mustn't inherit the mark: the guard would wait on a
     # system that can't create boot-ok
     [ -f "$DIR/boot-confirm" ] || rm -f "$BOOT/$TO/boot-confirm"
-    # device trees the package doesn't have would be old ones: they go, and so does a kernel of the other name
+    # device trees the package doesn't have would be old ones: they go
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
-    if [ $SCHEME = bls ]; then rm -f "$BOOT/$TO/Image"; else rm -f "$BOOT/$TO/Image.gz"; fi
     for f in $BOOT_FILES; do put "$f" "$f"; done
     # the slot's BLS entry, naming what is written here (OpenABL reads it before the switch)
     if [ $SCHEME = bls ]; then bls_write_entry $TO "$(basename "$DTB")" || fail "can't write slot $TO's boot entry"; fi

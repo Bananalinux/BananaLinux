@@ -111,6 +111,17 @@ unset -f mv
 [ -e "$OUT/dtbcut/boot/b/Image" ] && bad "dtbcut: slot b has a kernel before its device tree"
 run dtbcut switch && bad "dtbcut: Previous version switched to a slot without its device tree"
 [ "$(dflt dtbcut)" = a ] || bad "dtbcut: the default is $(dflt dtbcut), not a"
+# 4c. a kernel the card doesn't keep whole: it never gets its name, so Previous version is refused
+card badkernel; P=$(pkg badkernel 0.5.3 x)
+printf '#!/bin/sh\n/bin/cp "$@" || exit 1\nfor a; do :; done\ncase "$a" in */b/Image*.new) echo rot >> "$a";; esac\n' > "$OUT/badkernel/bin/cp"
+chmod +x "$OUT/badkernel/bin/cp"
+cp() { command cp "$@" || return 1; case "${!#}" in */b/Image*.new) echo rot >> "${!#}";; esac; }
+export -f cp
+if run badkernel apply "$P"; then bad "badkernel: an apply whose kernel reads back wrong reported success"; fi
+unset -f cp
+[ -e "$OUT/badkernel/boot/b/Image" ] && bad "badkernel: slot b has a kernel that reads back wrong"
+run badkernel switch && bad "badkernel: Previous version switched to a slot whose kernel reads back wrong"
+[ "$(dflt badkernel)" = a ] || bad "badkernel: the default is $(dflt badkernel), not a"
 
 # A UUID card can't install a system that would misidentify slot b as a.
 card uuid
@@ -407,6 +418,15 @@ unset -f mv
 [ -e "$OUT/blscut/boot/b/Image.gz" ] && bad "blscut: slot b has a kernel before its device tree"
 runbls blscut switch && bad "blscut: Previous version switched to a slot without its device tree"
 [ "$(dfltbls blscut)" = banana-a ] || bad "blscut: the default is $(dfltbls blscut), not banana-a"
+# a kernel the card doesn't keep whole never gets its name
+blscard blsbad; P=$(pkgbls blsbad 0.5.3 x)
+cp "$OUT/badkernel/bin/cp" "$OUT/blsbad/bin/cp"
+cp() { command cp "$@" || return 1; case "${!#}" in */b/Image*.new) echo rot >> "${!#}";; esac; }
+export -f cp
+if runbls blsbad apply "$P"; then bad "blsbad: an apply whose kernel reads back wrong reported success"; fi
+unset -f cp
+[ -e "$OUT/blsbad/boot/b/Image.gz" ] && bad "blsbad: slot b has a kernel that reads back wrong"
+[ "$(dfltbls blsbad)" = banana-a ] || bad "blsbad: the default is $(dfltbls blsbad), not banana-a"
 echo b > "$OUT/bls/run/slot"    # the restart after the apply
 runbls bls switch a || bad "bls: Previous version back to a refused"
 [ "$(dfltbls bls)" = banana-a ] || bad "bls: back to a didn't happen: $(dfltbls bls)"
