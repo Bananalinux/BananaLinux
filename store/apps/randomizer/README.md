@@ -70,8 +70,10 @@ write anything.
 ## Build
 
 One C++17 file, `randomizer-font.h` (Pixelify Sans baked to 1-bit glyphs), `randomizer-logo.h`
-(the menu's banana) and `stb_image.h` (PNG/JPEG). No FreeType, no libdrm, no SDL, no runtime
-libraries beyond libc/libstdc++.
+(the menu's banana), `stb_image.h` (PNG/JPEG) and the menu's `ui/src/kms_transform.h` for
+panel orientation and touch. No FreeType, no libdrm, no SDL, no runtime libraries beyond libc/libstdc++.
+On the RG DDS it finds the display card, uses `BANANA_TOP` and `BANANA_TOUCH`, and centers
+the 4:3 layout on the wider top panel.
 
 With the cross toolchain:
 
@@ -103,9 +105,9 @@ python tools/make-testdata.py /tmp/randomizer-card
 python tools/ppm2png.py /tmp/rand-top.ppm /tmp/rand-top.png
 ```
 
-`tests/run.sh` builds the host and checks the scan (including what must be left out), both panel
-sizes, the launch hand-off, touch, reroll, the DS icon setting and the empty states. It needs only
-a C++ compiler and Python 3:
+`tests/run.sh` builds the host and checks the scan (including what must be left out), display and
+touch transforms, the handheld panel sizes, the launch hand-off, reroll, the DS icon setting and
+empty states. It needs only a C++ compiler and Python 3:
 
 ```sh
 sh tests/run.sh

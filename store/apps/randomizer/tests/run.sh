@@ -54,6 +54,12 @@ if ! "$CXX" -O1 -std=c++17 -Wall -Wno-unused-function -o "$TMP/randomizer" "$APP
 	printf 'FAIL: the host build\n'
 	exit 1
 fi
+if ! "$CXX" -O1 -std=c++17 -Wall -Wno-unused-function -o "$TMP/display-test" "$HERE/display-test.cpp" 2>"$TMP/display-build.log"; then
+	sed 's/^/  /' "$TMP/display-build.log" | head -n 30
+	printf 'FAIL: the display test build\n'
+	exit 1
+fi
+"$TMP/display-test" || bad "display and touch on both handhelds"
 python3 "$HERE/make-card.py" "$TMP/card" >/dev/null || { printf 'FAIL: the card\n'; exit 1; }
 mkdir -p "$TMP/empty"
 
@@ -71,8 +77,8 @@ check "a shelf.hide system is not a game" sh -c "! grep -q Delta '$TMP/list.txt'
 check "an .app entry is not a game" sh -c "! grep -q Widget '$TMP/list.txt'"
 [ "$(wc -l < "$TMP/list.txt")" -eq 2 ] || bad "exactly two games in the test library"
 
-# 2. the two screens at both panel sizes; PPM header and a non-blank picture
-for size in 640x480 1024x768; do
+# 2. the two screens at the handhelds' panel sizes; PPM header and a non-blank picture
+for size in 640x480 960x720 1024x768; do
 	"$R" $COMMON --smoke "$TMP/s" --size "$size" --seed 1 >/dev/null 2>&1 || bad "smoke at $size"
 	check "the top screen is a $size PPM" sh -c "head -c 2 '$TMP/s-top.ppm' | grep -q P6"
 	check "the top screen is $size wide" sh -c "sed -n 2p '$TMP/s-top.ppm' | grep -q '^${size%x*} '"

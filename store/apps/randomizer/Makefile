@@ -7,11 +7,11 @@ LDFLAGS ?= -static -s
 
 all: banana-randomizer
 
-banana-randomizer: banana-randomizer.cpp randomizer-font.h randomizer-logo.h stb_image.h
+banana-randomizer: banana-randomizer.cpp randomizer-font.h randomizer-logo.h stb_image.h ../../../ui/src/kms_transform.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ banana-randomizer.cpp
 
 # A build for the machine you are on, for --smoke renders (it draws, but has no DRM/evdev).
-host: banana-randomizer.cpp randomizer-font.h randomizer-logo.h stb_image.h
+host: banana-randomizer.cpp randomizer-font.h randomizer-logo.h stb_image.h ../../../ui/src/kms_transform.h
 	$(CXX) -O2 -std=c++17 -Wall -Wno-unused-function -o randomizer-host banana-randomizer.cpp
 
 # With zig: zig c++ -target aarch64-linux-musl -std=c++17 -O2 -static -s -o banana-randomizer banana-randomizer.cpp
