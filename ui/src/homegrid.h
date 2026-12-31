@@ -115,6 +115,8 @@ namespace banana
 		double bannerAt = -1e9, folderAt = -1e9, launchAt = -1;
 		bool folderOpening = false, cued = false;
 		int launchGame = -1;
+		bool moving() const;
+		bool mMidway = false;	// the last frame drawn was mid-movement: one more shows where it ended
 
 		bool mDown = false, mDrag = false, mFinger = false;	// (mFinger: the held tile follows the finger)
 		Hit mPress;
@@ -200,6 +202,7 @@ namespace banana
 		int text(const std::string& t, bool medium, float size, float x, float y, uint32_t rgb, float maxW = 0, int align = 0,
 			int maxLines = 1, bool raw = false, float* width = nullptr);
 		void box(float x, float y, float w, float h, float radius, float border, uint32_t line, uint32_t bg, bool hollow, float shadow);
+		void panel(const Rect& q);
 		void picture(const Item& it, const Rect& r, int zoom, bool whole);
 		void button(const Rect& r, bool pressed, bool lit, bool focused);
 		void tile(const Item& it, Rect r, bool pressed, bool lifted);

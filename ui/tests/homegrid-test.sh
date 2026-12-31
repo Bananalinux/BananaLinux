@@ -62,6 +62,43 @@ has "a game dragged out of a folder" "10 game:$G"; has "a game dragged out of a 
 places "$F"; run "homeid gb; touchdown 1 563 232; touchup 1 563 232; $W; press a; wait 400; touchdown 1 77 117; wait 500; touchmove 1 100 80; touchmove 1 300 30; touchup 1 300 30; wait 300"
 has "a game let go on Take out" "8 game:$G"; hasnt "a game let go on Take out" "in:dir:1 $G"
 
+# a folder's opening and closing: a frame drawn mid-way is followed by one of the end, then none
+places; run "homeid nds; press a; wait 170; frame; wait 20; due; frame; wait 20; due; wait 500; press b; wait 170; frame; wait 20; due; frame; wait 20; due"
+due=$(sed -n 's/.*due \([01]\)$/\1/p' "$HG/log" | tr -d '\n')
+[ "$due" = 1010 ] || bad "the folder's last frame: due '$due', not 1010"
+
+# near the end of the movement the picture is already what it ends as: the contents there while opening, the panel's
+# corners round, the folder's icon not covered by the panel while closing
+places; run "homeid nds; press a; wait 170; shot opening; wait 500; shot opened; press b; wait 170; shot closing; wait 500; shot closed"
+python3 -I - "$HG" <<'PY' || bad "the folder mid-movement (above)"
+import struct, sys, zlib
+def crop(name, x0, y0, w, h):
+    d = open('%s/shot-%s-bot.png' % (sys.argv[1], name), 'rb').read()
+    i, idat, width = 8, b'', 0
+    while i < len(d):
+        n, kind = struct.unpack('>I4s', d[i:i + 8])
+        if kind == b'IHDR': width = struct.unpack('>I', d[i + 8:i + 12])[0]
+        if kind == b'IDAT': idat += d[i + 8:i + 8 + n]
+        i += n + 12
+    raw, stride = zlib.decompress(idat), width * 3
+    prev, rows = bytearray(stride), []
+    for y in range(y0 + h):
+        f, row = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a, b, c = row[x - 3] if x >= 3 else 0, prev[x], prev[x - 3] if x >= 3 else 0
+            p = a + b - c
+            paeth = a if abs(p - a) <= abs(p - b) and abs(p - a) <= abs(p - c) else b if abs(p - b) <= abs(p - c) else c
+            row[x] = (row[x] + (0, a, b, (a + b) // 2, paeth)[f]) & 255
+        prev = row
+        rows.append(bytes(row[x0 * 3:(x0 + w) * 3]))
+    return rows[y0:]
+TILE, CORNER = (60, 140, 80, 80), (12, 586, 28, 28)
+bad = [what for what, a, b, at in (("contents while opening", 'opening', 'opened', TILE),
+    ("round corners while opening", 'opening', 'opened', CORNER),
+    ("the icon while closing", 'closing', 'closed', TILE)) if crop(a, *at) != crop(b, *at)]
+if bad: print("FAIL home menu: not as at the end: " + ", ".join(bad)); sys.exit(1)
+PY
+
 # Settings: A opens a setting's choices, A there takes one; the music has rows on the RG DDS only
 set_is() { grep -qxF "$2" "$HG/data/settings.conf" || bad "$1: no '$2' in the settings"; }
 places; export BANANA_BOARD=rgdds
