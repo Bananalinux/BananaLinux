@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = 'https://raw.githubusercontent.com/libretro/retroarch-assets/master/src/xmb/monochrome/'
 # Banana's system id -> RetroArch's file name
 RA = {
-    'nds': 'Nintendo - Nintendo DS', 'gba': 'Nintendo - Game Boy Advance', 'gbc': 'Nintendo - Game Boy Color',
+    '3ds': 'Nintendo - Nintendo 3DS', 'nds': 'Nintendo - Nintendo DS', 'gba': 'Nintendo - Game Boy Advance', 'gbc': 'Nintendo - Game Boy Color',
     'gb': 'Nintendo - Game Boy', 'nes': 'Nintendo - Nintendo Entertainment System',
     'fds': 'Nintendo - Family Computer Disk System', 'snes': 'Nintendo - Super Nintendo Entertainment System',
     'n64': 'Nintendo - Nintendo 64', 'virtualboy': 'Nintendo - Virtual Boy', 'pokemini': 'Nintendo - Pokemon Mini',
