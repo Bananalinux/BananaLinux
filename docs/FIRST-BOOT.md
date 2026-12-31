@@ -1,11 +1,10 @@
-# The first boot on an RG DS
+# The first boot on an RG DS or RG DS Plus
 
-Banana hasn't booted on the hardware before yours. This page is what to flash, what should happen, what to try,
-and which files tell what went wrong.
+This page is what to flash, what should happen, what to try, and which files tell what went wrong.
 
 ## Flash
 
-| Handheld | Image (from the CI run's Artifacts, or `make rgds` / `make rgds-plus`) |
+| Handheld | Image (from the [latest release](https://github.com/Bananalinux/BananaLinux/releases/latest), or `make rgds` / `make rgds-plus`) |
 |---|---|
 | RG DS | `banana-rgds.img.gz` |
 | RG DS Plus | `banana-rgds-plus.img.gz` |
@@ -19,9 +18,9 @@ found to write the card incorrectly, and the handheld then fails to boot.
 1. A second or two after power-on, the boot animation on both panels: the bananas drop onto the top screen, the
    cartridge goes into the console on the bottom one. The very first boot spends a few more seconds before it,
    making the data partition from the rest of the card.
-2. The first-time setup, on both panels: Wi-Fi (the networks around, the password on the keyboard), the time
-   zone, a RetroAchievements account, a ScreenScraper account; B skips it (Settings > System > First-time setup
-   brings it back), A on Finish ends it.
+2. The first-time setup, on both panels: the language, Wi-Fi (the networks around, the password on the keyboard), the
+   time zone, the DS's name, a RetroAchievements account and box art. START skips a step, B goes back one. Settings >
+   System > First-time setup runs it again.
 3. The menu, on the Nintendo DS with no games: "Copy .nds files to roms/nds".
 4. Power off (Start, then Y: Power > Shut down, or hold power 2 s), put the card in a computer: a `BANANA` drive with
    `roms/`, `bios/`, `banana/` and so on. Games go in `roms/nds`, `roms/gba`... (`banana/README.txt`).
@@ -39,10 +38,10 @@ found to write the card incorrectly, and the handheld then fails to boot.
 ## Updating later
 
 A build's `banana-<handheld>-<version>.update.tar` goes in `banana/updates/` on the card (from a computer, or over
-Wi-Fi with Settings > File sharing on); Settings > System > Updates > Update lists it, A twice writes it to the card's other
-system slot, checks it and restarts automatically. The version before stays on the card: if the new one doesn't reach
-the menu in two minutes, Banana restarts into the version before by itself, and Settings > System >
-Previous version switches back by hand. Nothing on the data partition (games, saves, settings) is touched by
+Wi-Fi with Settings > Network > File sharing on); Settings > System > Updates > Update lists it, A twice writes it to
+the card's other system slot, checks it and restarts automatically. The version before stays on the card: if the new
+one doesn't reach the menu in two minutes, Banana restarts into the version before by itself, and Settings > System >
+Updates > Previous version switches back by hand. Nothing on the data partition (games, saves, settings) is touched by
 either. [BOOT-GUARD.md](BOOT-GUARD.md) has what the guard can and cannot save.
 
 ## When something is wrong
@@ -67,7 +66,7 @@ Send those files back and say what you saw. Some cases:
 
 - **Black screens, and no `BANANA` drive on the computer afterwards**: the kernel or init never got far enough to
   make the data partition. Only a serial console tells more (the RG DS's UART at 1500000 baud, `ttyS2`).
-  Before that, try another microSD card, written again: in several reports (#183, #267, #311) the same image
+  Before that, try another microSD card, written again: in several reports (#267, #311) the same image
   started from one card and not from another on the same handheld (the card that came with the handheld among the
   ones that didn't), or only after the card was taken out and put back. Why isn't known yet.
 - **Black screens, but the `BANANA` drive is there**: `banana/logs/banana-ui.log` and `dmesg.txt` say why the menu
@@ -82,5 +81,5 @@ added to `extlinux/extlinux.conf`'s `APPEND` on the boot partition, rcS's milest
 too, as they do in QEMU (`tools/qemu-boot.sh`).
 
 With Wi-Fi working, SSH saves taking the card out: put your public key in `banana/ssh/authorized_keys`, switch on
-Settings > Network > File sharing > SSH, then `ssh root@<address>` (the address is in Settings > Wi-Fi's description). `dmesg`,
+Settings > Network > File sharing > SSH, then `ssh root@<address>` (the address is under Settings > Network). `dmesg`,
 `cat /run/banana/boot-times` and `tail -f /data/banana/logs/banana-ui.log` all work there.

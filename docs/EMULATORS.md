@@ -455,8 +455,9 @@ too; the credit for the emulation is the Snes9x authors' (`LICENSE` in the repo)
 
 One shelf (`[3ds]`, `roms/3ds`), two kinds of entry, told apart by their file (the system's `pick`, `run-3ds-pick`):
 
-- **Pocket Native launchers:** the `<game>.sh` beside its `Pocket Native` folder, copied as it is into `roms/3ds`,
-  run through `run-3ds` as before. The ROMs the kit keeps inside its folder are the kit's own, not shelf entries.
+- **Pocket Native launchers:** the `<game>.sh` beside its `Pocket Native` folder, run through `run-3ds`. The folder is
+  made by Pocket Native's app from the Store, on the handheld, or by its kit on a PC and copied as it is into
+  `roms/3ds`. The ROMs inside the folder are Pocket Native's own, not shelf entries.
 - **Peel 3DS ROM files:** `.3ds .cci .cxi .3dsx .zcci`, the extensions Peel's own library scans in this folder,
   run through `run-peel3ds` into Peel 3DS's `run-peel`; quitting comes back to this shelf. A `.cia` is an install
   package for Peel's library, not a game it can start, so it is not listed. Peel 3DS not installed: the launcher
@@ -471,7 +472,7 @@ A `<game>.sh` and a `<game>.3dsx` of the same stem are two entries, each with it
 
 PSP games (`roms/psp`: `.iso .cso .chd .pbp`) start in EasyPSP (PPSSPP) on the RG DS Plus, and Dreamcast games
 (`roms/dreamcast`: `.chd .cdi .gdi .cue .m3u`; an original BIOS, optional, in `bios/dc`) in EasyCast (Flycast) on both
-handhelds. Both are by artmanul7, draw with Vulkan, and are in the 0.8.3 development image (`buildroot/package/easypsp`,
+handhelds. Both are by artmanul7, draw with Vulkan, and are in the image since 0.8.3 (`buildroot/package/easypsp`,
 `easycast`): the programs in `/usr/share/easypsp` and `/usr/share/easycast`, Arm's Vulkan library and GPU module in
 `/usr/lib/banana/mali` (`mali-vulkan`, `mali-kbase`; [licences](../THIRD_PARTY.md)). They have no updater of their own.
 Settings, saves, states and logs are on the card, in `banana/easypsp/userdata` and `banana/easycast/userdata`.

@@ -1,8 +1,8 @@
 # The boot guard: a new system on trial
 
 An update writes the other system slot, checks it, and makes it the next boot. If that system never reaches the
-menu, Banana goes back to the one that was running before it. The same happens when Settings > Previous version
-switches slots. This page is what happens, what it cannot do, and how to get a card back by hand.
+menu, Banana goes back to the one that was running before it. The same happens when Settings > System > Updates >
+Previous version switches slots. This page is what happens, what it cannot do, and how to get a card back by hand.
 
 ## What happens
 

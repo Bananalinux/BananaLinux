@@ -36,7 +36,7 @@ the other slot, reading `extlinux.conf` as U-Boot does.
 Over the air (#69): the Update page's first row asks GitHub. `update check` reads the release list
 (`api.github.com/repos/Bananalinux/BananaLinux/releases`, with `curl` and the image's CA certificates), keeps the newest
 release that has this board's `banana-<board>-<version>.update.tar` and `SHA256SUMS-<board>.txt` (drafts never;
-pre-releases only with Settings > System > Updates > Test versions, on by default since every release so far is one) and
+pre-releases only with Settings > System > Updates > Test versions, on by default) and
 writes the answer to `banana/updates/.check`. GitHub allows 60 unauthenticated requests an hour per address, so the
 list is fetched at most once in 5 minutes (`.feed.json`, asked for again with its ETag). `update download` runs on
 its own (the page polls `/run/banana/update-download`, B leaves it running, A cancels): it checks the card has room

@@ -58,10 +58,29 @@
 - [x] 0.4.2: Simplified Chinese (translated by Majirefy), a faster boot and DS game start, the App Store, the
       microphone in games, the lid as the DS's lid, file sharing with a login
 
+## 0.5 to 0.8 (released)
+
+- [x] 0.5.0: updates over Wi-Fi, Bluetooth headphones and controllers, layout themes, 3x and 4x in BananaDS, the
+      Pokémon companion
+- [x] 0.5.2.2 to 0.6.0: BananaFront, the DS Pokémon companion (alpha), Activity, Speaker EQ, the Nintendo 3DS shelf
+- [x] 0.7.0: PSP, FinalBurn Neo, settings per system and per game, parental controls, RomM's save slots, going back by
+      itself when a new version doesn't reach the menu
+- [x] 0.8.0: 31 more systems, Arcade in one tile, the PSP and Dreamcast shelves
+- [x] 0.8.1: card images that Windows can't leave unable to start (#582)
+- [x] 0.8.3: EasyPSP and EasyCast in the image, more memory for games, sleep, charging and shutdown fixes
+
+## 0.9.0
+
+- [ ] The battery reading far too high until a long sleep and a restart
+- [ ] The first sleep after a start refused once: find what wakes the handheld
+- [ ] Signed updates (today: checksums published with them, over HTTPS)
+- [ ] Pocket Native games' own icons on the 3DS shelf (#628)
+
 ## Next
 
 - [x] A string extractor for new languages (`tools/lang-extract.py`)
-- [ ] Home server saves on RomM 5.4's slots, shared with Grout and other devices
+- [x] Home server saves on RomM 5.4's slots, shared with Grout and other devices (0.7.0; Grout on a real device not
+      checked yet)
 - [ ] The rest of the Chinese translation (lines added since it was made)
 - [ ] EmulationStation as an alternative frontend
 - [x] Charging while switched off on the RG DS Plus (#34): it did charge; the gauge missed it until 0.5.0
@@ -69,13 +88,13 @@
 - [x] PokeDaisy out of the image, the Store's the only one. `run-pokedaisy` stays, the Store's entry runs it, with its
       one-panel branch for a Store copy from before 1.7.2. Saves stay in `/data/apps/pokedaisy`; who only had the
       image's copy has to install the Store's
-- [ ] Files' servers (banana-fetch): games from a NAS or a computer over SMB 2/3, SFTP and FTP/FTPS, into a folder
-      guessed or chosen on either card, archives unpacked (zip, 7z, RAR); built and tested on the host
+- [x] Files' servers (banana-fetch, released in 0.5.2.2): games from a NAS or a computer over SMB 2/3, SFTP and
+      FTP/FTPS, into a folder guessed or chosen on either card, archives unpacked (zip, 7z, RAR); built and tested on the host
       (`ui/tests/fetch-test.sh`, the pages headless, real servers in Docker). Open: the units (Windows 11, Samba and
       Synology shares, a guest on Windows and on a Synology, their share lists; Wi-Fi off mid-download; the lid and the
       power button during one; the second SD card taken out during one; 4 GB files on exFAT and on a FAT32 second
       card), the SoC's serial number in `/proc/device-tree/serial-number` under the mainline U-Boot (the passwords' key:
-      without it `nas.key` alone opens them), the throughput and CPU over the RK3566's Wi-Fi, a big 7z's memory on the
+      without it `nas.key` alone opens them), the throughput and CPU over the handhelds' Wi-Fi, a big 7z's memory on the
       RG DS, `.local` names (no mDNS in glibc: IP addresses for now)
 
 ## Later
@@ -91,8 +110,8 @@
 - [ ] RetroAchievements progress on the shelf
 - [x] File sharing over Wi-Fi, off by default: the card's data partition over SMB3 (the kernel's ksmbd, loaded only
       when switched on), games copied in show up in the menu by themselves
-- [ ] Bluetooth, off by default: controllers and headphones (bluetoothd, bluez-alsa; the RTL8821CS's UART half,
-      its modules loaded only while it is on), Settings > Network > Bluetooth and Bluetooth devices. Built, not yet
-      tested on the handhelds; pairing with a PIN or passkey (keyboards, Wii remotes) not yet
+- [x] Bluetooth, off by default: controllers and headphones (bluetoothd, bluez-alsa; the RTL8821CS's UART half,
+      its modules loaded only while it is on), Settings > Network > Bluetooth and Bluetooth devices. Released in 0.5.0;
+      pairing with a PIN or passkey (keyboards, Wii remotes) not yet
 - [x] SSH for working on Banana, off by default (dropbear, keys only, from banana/ssh/authorized_keys)
 - [x] SFTP with File sharing's name and password (#299): FileZilla or a phone's file manager on the cards, nothing else
