@@ -29,7 +29,7 @@
   // the systems RetroArch has a shape for, and our own tiles; the apps with a logo of their own (PortMaster, Bshare,
   // Poketool, RetroArch...) keep it
   "icons": {
-    "nds": "plaza/icons/nds.png", "gba": "plaza/icons/gba.png", "gbc": "plaza/icons/gbc.png", "gb": "plaza/icons/gb.png",
+    "3ds": "plaza/icons/3ds.png", "nds": "plaza/icons/nds.png", "gba": "plaza/icons/gba.png", "gbc": "plaza/icons/gbc.png", "gb": "plaza/icons/gb.png",
     "nes": "plaza/icons/nes.png", "fds": "plaza/icons/fds.png", "snes": "plaza/icons/snes.png", "n64": "plaza/icons/n64.png",
     "virtualboy": "plaza/icons/virtualboy.png", "pokemini": "plaza/icons/pokemini.png", "gameandwatch": "plaza/icons/gameandwatch.png",
     "megadrive": "plaza/icons/megadrive.png", "mastersystem": "plaza/icons/mastersystem.png", "gamegear": "plaza/icons/gamegear.png",
