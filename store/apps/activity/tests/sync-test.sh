@@ -6,8 +6,10 @@
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ${CXX:-g++} -O2 -std=c++17 -Wno-format-truncation -o "$T/activity" "$HERE/banana-activity.cpp" || { echo "FAIL activity: doesn't build"; exit 1; }
+${CXX:-g++} -O2 -std=c++17 -Wno-format-truncation -o "$T/display-test" "$HERE/tests/display-test.cpp" || { echo "FAIL activity: display test doesn't build"; exit 1; }
 fail=0
 bad() { echo "FAIL activity: $*"; fail=1; }
+"$T/display-test" || bad "display test"
 run() { "$T/activity" --root "$1" --smoke "$T/shot" >/dev/null 2>&1 || bad "exited $? on $1"; }
 sessions() { _n=$(grep -c "$2" "$1/banana/activity/sessions.tsv" 2>/dev/null); echo "${_n:-0}"; }    # (0 with no file yet)
 now=$(date +%s)

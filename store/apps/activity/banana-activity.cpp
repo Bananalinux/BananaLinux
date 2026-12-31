@@ -58,6 +58,7 @@
 #include "stb_truetype.h"
 #include "activity-font.h"
 #include "activity-logo.h"
+#include "../../../ui/src/kms_transform.h"
 
 #ifdef _WIN32
 #define MAKE_DIR(p) _mkdir(p)
@@ -113,6 +114,12 @@ struct drm_mode_create_dumb { uint32_t height, width, bpp, flags, handle, pitch;
 struct drm_mode_map_dumb { uint32_t handle, pad; uint64_t offset; };
 struct drm_mode_destroy_dumb { uint32_t handle; };
 struct drm_mode_fb_cmd { uint32_t fb_id, width, height, pitch, bpp, depth, handle; };
+struct drm_mode_get_property {
+	uint64_t values_ptr, enum_blob_ptr;
+	uint32_t prop_id, flags;
+	char name[32];
+	uint32_t count_values, count_enum_blobs;
+};
 
 #define DRM_IOCTL_SET_MASTER DRM_IO(0x1e)
 #define DRM_IOCTL_DROP_MASTER DRM_IO(0x1f)
@@ -121,6 +128,7 @@ struct drm_mode_fb_cmd { uint32_t fb_id, width, height, pitch, bpp, depth, handl
 #define DRM_IOCTL_MODE_SETCRTC DRM_IOWR(0xA2, struct drm_mode_crtc)
 #define DRM_IOCTL_MODE_GETENCODER DRM_IOWR(0xA6, struct drm_mode_get_encoder)
 #define DRM_IOCTL_MODE_GETCONNECTOR DRM_IOWR(0xA7, struct drm_mode_get_connector)
+#define DRM_IOCTL_MODE_GETPROPERTY DRM_IOWR(0xAA, struct drm_mode_get_property)
 #define DRM_IOCTL_MODE_ADDFB DRM_IOWR(0xAE, struct drm_mode_fb_cmd)
 #define DRM_IOCTL_MODE_RMFB DRM_IOWR(0xAF, unsigned int)
 #define DRM_IOCTL_MODE_CREATE_DUMB DRM_IOWR(0xB2, struct drm_mode_create_dumb)
@@ -161,7 +169,7 @@ class Display {
 		struct drm_mode_modeinfo mode = {};
 		struct drm_mode_crtc saved_crtc = {};
 		bool has_saved = false, connected = false;
-		int w = 640, h = 480, front = 0;
+		int w = 0, h = 0, rot = 0, front = 0;
 		struct {
 			uint32_t fb_id = 0, handle = 0, pitch = 0;
 			uint64_t size = 0;
@@ -169,6 +177,8 @@ class Display {
 		} bufs[2];
 	} panels[2];
 	int drm_fd = -1;
+	int logical_w = 0, logical_h = 0;
+	bool master = false, selected = false;
 
 	bool alloc_fb(Panel &p, int idx)
 	{
@@ -196,7 +206,6 @@ public:
 	{
 		if (drm_fd < 0) return;
 		for (int p = 0; p < 2; ++p) {
-			if (!panels[p].connected) continue;
 			if (panels[p].has_saved) {
 				panels[p].saved_crtc.set_connectors_ptr = (uintptr_t)&panels[p].connector_id;
 				panels[p].saved_crtc.count_connectors = 1;
@@ -211,19 +220,52 @@ public:
 				}
 			}
 		}
-		drm_ioctl(drm_fd, DRM_IOCTL_DROP_MASTER, nullptr);
+		if (master) drm_ioctl(drm_fd, DRM_IOCTL_DROP_MASTER, nullptr);
 		close(drm_fd);
 	}
 
-	bool open(const std::string &want_top, std::string &error)
+	bool open(const std::string &want_top, std::string &error, const std::string &device_dir = "/dev/dri")
 	{
-		drm_fd = ::open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-		if (drm_fd < 0) {
-			error = "Cannot open /dev/dri/card0";
+		std::vector<std::string> cards;
+		if (DIR *dir = opendir(device_dir.c_str())) {
+			while (dirent *entry = readdir(dir)) {
+				const char *n = entry->d_name;
+				if (strncmp(n, "card", 4) || !isdigit((unsigned char)n[4])) continue;
+				const char *p = n + 4;
+				while (isdigit((unsigned char)*p)) ++p;
+				if (!*p) cards.push_back(device_dir + "/" + n);
+			}
+			closedir(dir);
+		} else {
+			error = "Cannot open " + device_dir + ": " + strerror(errno);
 			return false;
 		}
-		drm_ioctl(drm_fd, DRM_IOCTL_SET_MASTER, nullptr);
+		std::sort(cards.begin(), cards.end());
+		error = "No DRM device with a connected panel";
+		for (int minimum = 2; minimum >= 1; --minimum)
+			for (const std::string &card : cards) {
+				int fd = ::open(card.c_str(), O_RDWR | O_CLOEXEC);
+				if (fd < 0) {
+					error = "Cannot open " + card + ": " + strerror(errno);
+					continue;
+				}
+				drm_fd = fd;
+				if (openCard(want_top, minimum, error)) {
+					fprintf(stderr, "activity: display %s, top %s, frame %dx%d\n",
+						card.c_str(), want_top.c_str(), logical_w, logical_h);
+					return true;
+				}
+				if (selected) return false;
+				panels[0] = Panel();
+				panels[1] = Panel();
+				close(drm_fd);
+				drm_fd = -1;
+			}
+		return false;
+	}
 
+	bool openCard(const std::string &want_top, int minimum, std::string &error)
+	{
 		struct drm_mode_card_res res = {};
 		if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) {
 			error = "DRM GETRESOURCES failed";
@@ -239,8 +281,14 @@ public:
 			error = "DRM GETRESOURCES 2 failed";
 			return false;
 		}
+		if (res.count_connectors > conn_ids.size() || res.count_crtcs > crtc_ids.size() ||
+		    res.count_fbs > fb_ids.size() || res.count_encoders > enc_ids.size()) {
+			error = "DRM resources changed while opening display";
+			return false;
+		}
 
 		uint32_t used_crtcs = 0;
+		const std::string type = want_top.substr(0, want_top.find('-'));
 		for (uint32_t i = 0; i < res.count_connectors; ++i) {
 			struct drm_mode_get_connector conn = {};
 			conn.connector_id = conn_ids[i];
@@ -255,9 +303,12 @@ public:
 			conn.props_ptr = (uintptr_t)props.data();
 			conn.prop_values_ptr = (uintptr_t)pvals.data();
 			if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn) < 0) continue;
+			if (conn.count_modes > modes.size() || conn.count_encoders > c_encs.size() ||
+			    conn.count_props > props.size() || conn.count_modes == 0) continue;
 
 			char cname[32];
 			snprintf(cname, sizeof(cname), "%s-%u", conn_str(conn.connector_type), conn.connector_type_id);
+			if (type != conn_str(conn.connector_type)) continue;
 			Panel *target = nullptr;
 			if (want_top == cname && !panels[0].connected) target = &panels[0];
 			else if (!panels[1].connected) target = &panels[1];
@@ -266,20 +317,37 @@ public:
 
 			target->connector_id = conn.connector_id;
 			target->mode = modes[0];
-			target->w = modes[0].hdisplay;
-			target->h = modes[0].vdisplay;
+			for (const auto &mode : modes)
+				if (mode.type & (1u << 3)) { target->mode = mode; break; }
+			for (const auto &mode : modes)
+				if (mode.type & (1u << 5)) { target->mode = mode; break; }
+			target->w = target->mode.hdisplay;
+			target->h = target->mode.vdisplay;
+			for (size_t j = 0; j < props.size(); ++j) {
+				struct drm_mode_get_property prop = {};
+				prop.prop_id = props[j];
+				if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETPROPERTY, &prop) == 0 &&
+				    !strcmp(prop.name, "panel orientation"))
+					target->rot = panelRotation((int)pvals[j]);
+			}
 
 			uint32_t crtc_id = 0;
 			if (conn.encoder_id) {
 				struct drm_mode_get_encoder enc = {};
 				enc.encoder_id = conn.encoder_id;
-				if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETENCODER, &enc) == 0) crtc_id = enc.crtc_id;
+				if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETENCODER, &enc) == 0)
+					for (uint32_t c = 0; c < res.count_crtcs && c < 32; ++c)
+						if (enc.crtc_id == crtc_ids[c] && !(used_crtcs & (1u << c))) {
+							crtc_id = enc.crtc_id;
+							used_crtcs |= 1u << c;
+							break;
+						}
 			}
 			for (uint32_t e = 0; e < conn.count_encoders && !crtc_id; ++e) {
 				struct drm_mode_get_encoder enc = {};
 				enc.encoder_id = c_encs[e];
 				if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETENCODER, &enc) < 0) continue;
-				for (uint32_t c = 0; c < res.count_crtcs; ++c) {
+				for (uint32_t c = 0; c < res.count_crtcs && c < 32; ++c) {
 					if ((enc.possible_crtcs & (1u << c)) && !(used_crtcs & (1u << c))) {
 						crtc_id = crtc_ids[c];
 						used_crtcs |= (1u << c);
@@ -289,29 +357,66 @@ public:
 			}
 			if (crtc_id) {
 				target->crtc_id = crtc_id;
-				target->saved_crtc.crtc_id = crtc_id;
-				if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETCRTC, &target->saved_crtc) == 0) target->has_saved = true;
-				if (alloc_fb(*target, 0) && alloc_fb(*target, 1)) target->connected = true;
+				target->connected = true;
 			}
 		}
 		if (!panels[0].connected && panels[1].connected) std::swap(panels[0], panels[1]);
-		if (!panels[0].connected) {
-			error = "No connected DRM panel";
+		if ((int)panels[0].connected + (int)panels[1].connected < minimum) {
+			error = "Not enough connected " + type + " DRM panels";
 			return false;
+		}
+		selected = true;
+		for (int attempt = 0; attempt < 100; ++attempt) {
+			if (drm_ioctl(drm_fd, DRM_IOCTL_SET_MASTER, nullptr) == 0) { master = true; break; }
+			usleep(10000);
+		}
+		if (!master) {
+			error = std::string("Cannot become DRM master: ") + strerror(errno);
+			return false;
+		}
+		for (Panel &p : panels) {
+			if (!p.connected) continue;
+			const bool turned = p.rot == 90 || p.rot == 270;
+			int w = turned ? p.h : p.w, h = turned ? p.w : p.h;
+			logical_w = logical_w ? std::min(logical_w, w) : w;
+			logical_h = logical_h ? std::min(logical_h, h) : h;
+			p.saved_crtc.crtc_id = p.crtc_id;
+			if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_GETCRTC, &p.saved_crtc) == 0) p.has_saved = true;
+			if (!alloc_fb(p, 0) || !alloc_fb(p, 1)) {
+				error = std::string("Cannot allocate DRM framebuffer: ") + strerror(errno);
+				return false;
+			}
 		}
 		return true;
 	}
 
-	int width() const { return panels[0].w; }
-	int height() const { return panels[0].h; }
-
-	void present(const uint32_t *screens[2])
+	int width() const { return logical_w; }
+	int height() const { return logical_h; }
+	PanelTouchTransform touchTransform(int screen) const
 	{
+		const Panel &p = panels[screen].connected ? panels[screen] : panels[0];
+		const bool turned = p.rot == 90 || p.rot == 270;
+		return { p.w, p.h, logical_w, logical_h, p.rot,
+			(p.w - (turned ? logical_h : logical_w)) / 2,
+			(p.h - (turned ? logical_w : logical_h)) / 2 };
+	}
+
+	bool present(const uint32_t *screens[2])
+	{
+		std::vector<uint32_t> rows((size_t)TURN_ROWS * std::max(logical_w, logical_h));
 		for (int i = 0; i < 2; ++i) {
 			Panel &p = panels[i];
 			if (!p.connected || !screens[i]) continue;
 			uint32_t *dst = p.bufs[p.front].map;
-			memcpy(dst, screens[i], (size_t)p.w * p.h * 4);
+			const PanelTouchTransform t = touchTransform(i);
+			if (p.rot)
+				copyTurned(p.rot, (uint8_t *)dst, p.bufs[p.front].pitch, t.offsetX, t.offsetY,
+					screens[i], logical_w, logical_h, 0, 0, logical_w, logical_h, rows.data(),
+					[](uint32_t *, int) {});
+			else
+				for (int y = 0; y < logical_h; ++y)
+					memcpy((uint8_t *)dst + (size_t)(y + t.offsetY) * p.bufs[p.front].pitch + (size_t)t.offsetX * 4,
+						screens[i] + (size_t)y * logical_w, (size_t)logical_w * 4);
 			struct drm_mode_crtc setc = {};
 			setc.crtc_id = p.crtc_id;
 			setc.fb_id = p.bufs[p.front].fb_id;
@@ -319,9 +424,13 @@ public:
 			setc.count_connectors = 1;
 			setc.mode = p.mode;
 			setc.mode_valid = 1;
-			drm_ioctl(drm_fd, DRM_IOCTL_MODE_SETCRTC, &setc);
+			if (drm_ioctl(drm_fd, DRM_IOCTL_MODE_SETCRTC, &setc) < 0) {
+				fprintf(stderr, "banana-activity: DRM modeset failed: %s\n", strerror(errno));
+				return false;
+			}
 			p.front ^= 1;
 		}
+		return true;
 	}
 };
 
@@ -329,12 +438,13 @@ class Input {
 	struct Dev {
 		int fd = -1;
 		bool touch = false;
-		int slot = 0;
-		int tx[10] = {}, ty[10] = {}, tid[10] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+		bool down = false, was_down = false;
+		int x = 0, y = 0;
 		int min_x = 0, max_x = 0, min_y = 0, max_y = 0;
 	};
 	std::vector<Dev> devs;
-	int scr_w = 640, scr_h = 480;
+	PanelTouchTransform touch_transform = {};
+	bool invert_touch = false;
 
 	static bool testBit(const unsigned long *bits, int n)
 	{
@@ -370,19 +480,20 @@ public:
 			if (d.fd >= 0) close(d.fd);
 	}
 
-	void open(int w, int h)
+	void open(const PanelTouchTransform &transform, bool invert, const std::string &bottom_touch,
+		const std::string &input_dir = "/dev/input", const std::string &sys_dir = "/sys/class/input")
 	{
 		for (auto &d : devs)
 			if (d.fd >= 0) close(d.fd);
 		devs.clear();
-		scr_w = w;
-		scr_h = h;
-		DIR *dir = opendir("/dev/input");
+		touch_transform = transform;
+		invert_touch = invert;
+		DIR *dir = opendir(input_dir.c_str());
 		if (!dir) return;
 		struct dirent *ent;
 		while ((ent = readdir(dir)) != nullptr) {
 			if (strncmp(ent->d_name, "event", 5) != 0) continue;
-			std::string path = std::string("/dev/input/") + ent->d_name;
+			std::string path = input_dir + "/" + ent->d_name;
 			int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 			if (fd < 0) continue;
 
@@ -403,6 +514,14 @@ public:
 			if (testBit(absbits, ABS_HAT0X)) pad = true;
 
 			if (mt || st) {
+				if (!bottom_touch.empty()) {
+					char resolved[4096];
+					std::string link = sys_dir + "/" + ent->d_name + "/device";
+					if (!realpath(link.c_str(), resolved) || !strstr(resolved, bottom_touch.c_str())) {
+						close(fd);
+						continue;
+					}
+				}
 				d.touch = true;
 				struct input_absinfo ax = {}, ay = {};
 				ioctl(fd, EVIOCGABS(mt ? ABS_MT_POSITION_X : ABS_X), &ax);
@@ -411,6 +530,14 @@ public:
 				d.max_x = ax.maximum;
 				d.min_y = ay.minimum;
 				d.max_y = ay.maximum;
+				d.x = ax.value;
+				d.y = ay.value;
+				struct input_absinfo px = {}, py = {};
+				if (testBit(absbits, ABS_X) && testBit(absbits, ABS_Y) &&
+				    ioctl(fd, EVIOCGABS(ABS_X), &px) == 0 && ioctl(fd, EVIOCGABS(ABS_Y), &py) == 0) {
+					d.x = px.value;
+					d.y = py.value;
+				}
 			} else if (!pad) {
 				close(fd);
 				continue;
@@ -446,31 +573,19 @@ public:
 		while (::read(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
 			if (debug && ev.type == EV_KEY) fprintf(stderr, "activity: key %d = %d\n", ev.code, ev.value);
 			if (dev->touch) {
-				if (ev.type == EV_ABS) {
-					if (ev.code == ABS_MT_SLOT && ev.value >= 0 && ev.value < 10) dev->slot = ev.value;
-					else if (ev.code == ABS_MT_TRACKING_ID) {
-						int s = dev->slot;
-						if (ev.value >= 0) dev->tid[s] = ev.value;
-						else if (dev->tid[s] != -1) {
-							int x = dev->tx[s], y = dev->ty[s];
-							int sp = dev->max_x > dev->min_x ? dev->max_x - dev->min_x + 1 : 0;
-							int sn = dev->max_y > dev->min_y ? dev->max_y - dev->min_y + 1 : 0;
-							if (sp > 0) x = (x - dev->min_x) * scr_w / sp;
-							if (sn > 0) y = (y - dev->min_y) * scr_h / sn;
-							cb({ InputEvent::TOUCH_UP, Key::UNKNOWN, 1, x, y });
-							dev->tid[s] = -1;
-						}
-					} else if (ev.code == ABS_MT_POSITION_X) dev->tx[dev->slot] = ev.value;
-					else if (ev.code == ABS_MT_POSITION_Y) dev->ty[dev->slot] = ev.value;
-					else if (ev.code == ABS_X) dev->tx[dev->slot] = ev.value;
-					else if (ev.code == ABS_Y) dev->ty[dev->slot] = ev.value;
-				} else if (ev.type == EV_KEY && ev.code == BTN_TOUCH && ev.value == 0) {
-					int x = dev->tx[0], y = dev->ty[0];
-					int sp = dev->max_x > dev->min_x ? dev->max_x - dev->min_x + 1 : 0;
-					int sn = dev->max_y > dev->min_y ? dev->max_y - dev->min_y + 1 : 0;
-					if (sp > 0) x = (x - dev->min_x) * scr_w / sp;
-					if (sn > 0) y = (y - dev->min_y) * scr_h / sn;
-					cb({ InputEvent::TOUCH_UP, Key::UNKNOWN, 1, x, y });
+				if (ev.type == EV_ABS && (ev.code == ABS_MT_POSITION_X || ev.code == ABS_X)) dev->x = ev.value;
+				else if (ev.type == EV_ABS && (ev.code == ABS_MT_POSITION_Y || ev.code == ABS_Y)) dev->y = ev.value;
+				else if (ev.type == EV_ABS && ev.code == ABS_MT_TRACKING_ID) dev->down = ev.value >= 0;
+				else if (ev.type == EV_KEY && ev.code == BTN_TOUCH) dev->down = ev.value != 0;
+				else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
+					if (!dev->down && dev->was_down) {
+						float x, y;
+						mapTouch((float)dev->x, (float)dev->y, dev->min_x, dev->max_x, dev->min_y, dev->max_y,
+							touch_transform, invert_touch, x, y);
+						if (debug) fprintf(stderr, "activity: touch %.0f,%.0f\n", x, y);
+						cb({ InputEvent::TOUCH_UP, Key::UNKNOWN, 1, (int)std::lround(x), (int)std::lround(y) });
+					}
+					dev->was_down = dev->down;
 				}
 			} else if (ev.type == EV_KEY && ev.value != 2) {
 				Key k = mapKey(ev.code);
@@ -3017,7 +3132,7 @@ struct Args {
 	std::string smoke;
 	std::string view = "library";
 	std::string period = "week";
-	std::string connector = "DSI-2";
+	std::string connector = getenv("BANANA_TOP") && *getenv("BANANA_TOP") ? getenv("BANANA_TOP") : "DSI-2";
 	std::string accent = "";
 	std::string size = "640x480";
 	std::string press;
@@ -3225,7 +3340,13 @@ int main(int argc, char **argv)
 
 	banana::Input in;
 	in.debug = a.inputDebug;
-	in.open(W, H);
+	std::string board, model;
+	std::ifstream("/etc/banana/board") >> board;
+	std::getline(std::ifstream("/proc/device-tree/model"), model);
+	const bool dds = board == "rgdds" || model.find("RG DDS") != std::string::npos;
+	const char *bottomTouch = getenv("BANANA_TOUCH");
+	in.open(disp.touchTransform(1), dds,
+		bottomTouch && *bottomTouch ? bottomTouch : dds ? "a8c000.i2c" : "fe5e0000.i2c");
 
 	app.rebuild();
 	bool dirty = true;
@@ -3245,7 +3366,7 @@ int main(int argc, char **argv)
 		if (dirty) {
 			app.render(top, bot);
 			const uint32_t *screens[2] = { top.px, bot.px };
-			disp.present(screens);
+			if (!disp.present(screens)) return 1;
 			dirty = false;
 		}
 		std::vector<int> fds = in.fds();

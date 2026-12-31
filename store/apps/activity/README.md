@@ -97,8 +97,11 @@ build; if you want that history imported, send me a few of its lines.
 
 ## Build
 
-The app is one C++17 file plus a baked font atlas, with **no runtime dependencies** (no
-FreeType, no libdrm, no SDL): the aarch64 binary is static.
+The app is one C++17 file plus a baked font atlas and the menu's `ui/src/kms_transform.h`,
+with **no runtime dependencies** (no FreeType, no libdrm, no SDL): the standalone aarch64 binary is static.
+Its display uses the menu's panel orientation and touch transforms. On the RG DDS it finds the
+display card, uses `BANANA_TOP` and `BANANA_TOUCH`, and centers the shared 4:3 layout on the
+wider top panel.
 
 With the cross toolchain:
 
@@ -124,11 +127,11 @@ renders the RG DS Plus layout; `--view`, `--period`, `--day`, `--accent` and `--
 it. `tools/ppm2png.py` converts the PPMs, and `tools/make-testdata.py ROOT` writes a fake card
 with three weeks of sessions so the screens have something to show.
 
-`--input-debug` prints every input device it keeps and every key code it receives to stderr —
+`--input-debug` prints every input device it keeps, every key code and mapped touch to stderr —
 useful from a terminal if the pads ever stop answering:
 
 ```
-/data/store/apps/activity/banana-activity --input-debug --root /data
+/usr/bin/banana-activity --input-debug --root /data
 ```
 
 The font atlas (`activity-font.h`) is generated from the system's Pixelify Sans by
@@ -136,16 +139,8 @@ The font atlas (`activity-font.h`) is generated from the system's Pixelify Sans 
 
 ## Install on the handheld
 
-The tile script is unchanged and expects the binary in the store folder:
-
-```
-/data/store/apps/activity/banana-activity     ← copy this (the ARM binary)
-/data/store/tiles/Activity.sh                 ← already there
-```
-
-Copy the whole folder to `/data/store/apps/activity/` (or only the binary), then start
-**Activity** from the shelf. `Activity.sh` copies the binary to `/tmp`, runs it and logs to
-`/data/banana/logs/activity.log`.
+Activity is built into the image from this source. The menu starts `/usr/bin/banana-activity`
+through `/usr/libexec/banana/run-activity`, which logs to `/data/banana/logs/activity.log`.
 
 ## First run, and what to expect
 
@@ -163,7 +158,7 @@ Copy the whole folder to `/data/store/apps/activity/` (or only the binary), then
 ## Layout of this folder
 
 ```
-banana-activity        the aarch64 static binary (built from the source here)
+banana-activity        a legacy standalone binary (the image builds from source instead)
 banana-activity.cpp    the app
 activity-font.h        Pixelify Sans, baked to 1-bit glyphs (generated)
 activity-logo.h        the menu's banana, baked at 1x and 1.6x (generated)
