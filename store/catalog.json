@@ -473,6 +473,61 @@
       }
     },
     {
+      "id": "peelbrew",
+      "name": "Peel Brew",
+      "tile": "Peel Brew",
+      "kind": "app",
+      "developer": "Noctil Patchworks (ievy3)",
+      "genre": "Tool",
+      "players": "1",
+      "releasedate": "20261222T000000",
+      "accent": "#ff9f2e",
+      "summary": "[Community] [Chinese option] Finds open-source 3DS homebrew and downloads it for Peel 3DS.",
+      "description": "[Community] [Chinese option] A small homebrew store for Peel 3DS, on both screens: read about a game on the top screen, pick and download it on the bottom one with the buttons or a touch. It lists 20 open-source homebrew games and 23 ports, each with its licence, its size and how it ran in Peel 3DS; ports nobody could play yet are marked Untested. It comes with no games and no emulator: Peel 3DS, from this Store, plays what it downloads. Every file comes from its developer's own GitHub release and must match a recorded SHA-256. Most ports need files from your own copy of the original game; Peel Brew says which ones before the download and doesn't provide them. Games go to roms/3ds/Homebrew on either card and appear in Peel 3DS's library, not on the BananaOS menu. Your own files are never replaced or deleted, nothing runs in the background and nothing starts by itself. The game list updates over the internet. In English, Korean, Simplified and Traditional Chinese. Tested on the RG DS Plus, not yet on the RG DS. Downloaded games and its settings stay when it is removed. By Noctil Patchworks (ievy3), MIT; its game list is GPL-3.0-or-later and builds on Universal-DB's data.",
+      "icon": "apps/peelbrew/icon.png",
+      "screenshots": [
+        "apps/peelbrew/discover-top.png",
+        "apps/peelbrew/discover-bottom.png",
+        "apps/peelbrew/library-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus",
+        "rgds"
+      ],
+      "requires": {
+        "bananaos": "0.8.0"
+      },
+      "release": {
+        "github": "ievy3/Peel-Brew",
+        "tag_prefix": "v",
+        "asset": "Peel-Brew-v{version}-BananaOS-aarch64.zip"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/.config/rocknixds/peelbrew",
+        "check": "peel-brew",
+        "version_file": "database/catalog.json",
+        "version_match": "\"app\": \"([0-9]+[.][0-9]+[.][0-9]+)\"",
+        "setup": [
+          "/bin/sh",
+          "-c",
+          "set -e; p=\"$1/store\"; d=\"$2\"; t=\"${d%/apps/*}/tiles\"; test -f \"$p/apps/peelbrew/peel-brew\"; test -f \"$p/apps/peelbrew/database/catalog.json\"; test -f \"$p/tiles/Peel Brew.sh\"; test -f \"$p/tiles/media/box/Peel Brew.png\"; rm -rf \"$d.new\" \"$d.old\"; mv \"$p/apps/peelbrew\" \"$d.new\"; chmod 755 \"$d.new/peel-brew\"; cp \"$p/tiles/media/box/Peel Brew.png\" \"$d.new/box.png\"; mkdir -p \"$t\"; cp \"$p/tiles/Peel Brew.sh\" \"$t/Peel Brew.sh.new\"; chmod 755 \"$t/Peel Brew.sh.new\"; if [ -e \"$d\" ]; then mv \"$d\" \"$d.old\"; fi; mv \"$d.new\" \"$d\"; mv \"$t/Peel Brew.sh.new\" \"$t/Peel Brew.sh\"; rm -rf \"$d.old\"; sync",
+          "peelbrew",
+          "{package}",
+          "{dest}"
+        ]
+      },
+      "menu": {
+        "system": "peelbrew",
+        "folder": "/storage/.config/rocknixds/apps/peelbrew",
+        "entry": "Peel Brew.sh",
+        "media": {
+          "image": "box.png"
+        },
+        "ports": false
+      }
+    },
+    {
       "id": "dodakvarter",
       "name": "Döda Kvarter",
       "tile": "Döda Kvarter",
