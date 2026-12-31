@@ -103,7 +103,6 @@ settings		Sao Paulo, Buenos Aires	São Paulo, Buenos Aires
 settings		Display & sound	Bild & Ton
 settings		Theme	Design
 settings		ROCKNIXDS Pixel's two palettes, dark or light for daylight; or Carts (experimental): your games as cartridges on a shelf, in a clean typeface.	Die zwei Paletten von ROCKNIXDS Pixel, dunkel oder hell für Tageslicht; oder Carts (experimentell): deine Spiele als Module in einem Regal, in klarer Schrift.
-settings	Pokémon types	Dark	Unlicht
 settings		Light	Hell
 settings		Carts	Carts
 settings		Accent colour	Akzentfarbe
@@ -242,10 +241,6 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	Nach 10 s
 settings		After 30 s	Nach 30 s
 settings		After 1 minute	Nach 1 Minute
-settings		Pokémon companion	Pokémon-Begleiter
-settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Pokémon Rubin, Saphir, Smaragd, Feuerrot und Blattgrün (die englischen Versionen) auf dem zweiten Bildschirm: das Team mit Level, KP und Attacken, im Kampf der Gegner, seine Typen und wie gut jede Attacke gegen ihn wirkt. Wird während des Spiels aus dem Spiel gelesen; andere Spiele lassen das Panel, wie es ist. Benötigt Zweiter Bildschirm. Inspiriert von PokeDaisy von Lidor Itzhari.
-settings		Game companion	Spiel-Begleiter
-settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Andere Game-Boy-Advance-Spiele auf dem zweiten Bildschirm: sieben Seiten zum laufenden Spiel (Status, Details, Kampf, Karte, Beutel, Sammelobjekte, Fortschritt), aus dem Spiel gelesen, wo möglich, sonst Hinweise. Pokémon-Spiele behalten den Pokémon-Begleiter. Benötigt Zweiter Bildschirm. Inspiriert von PokeDaisy von Lidor Itzhari.
 settings		Network	Netzwerk
 settings		Wi-Fi	WLAN
 settings		The networks around: A on one joins it, with a password typed on the keyboard here (or by touch).	Die Netzwerke in der Nähe: A verbindet sich mit einem, das Passwort wird hier auf der Tastatur eingegeben (oder per Touch).
@@ -429,41 +424,9 @@ settings		RetroAchievements is off, or its login failed: check the account in Se
 settings		No connection to RetroAchievements: check Wi-Fi.	Keine Verbindung zu RetroAchievements: WLAN prüfen.
 settings		Tap a tile, or hold F with the button under it	Tippe auf eine Kachel oder halte F mit der Taste darunter
 settings		Hold F with the button under each tile	Halte F mit der Taste unter der jeweiligen Kachel
-settings		Party	Team
-settings		Battle	Kampf
 settings		Achievements	Erfolge
-settings		Waiting for the game...	Warte auf das Spiel...
 settings		Waiting for the battle...	Warte auf den Kampf...
-settings		No Pokémon in the party yet.	Noch keine Pokémon im Team.
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch kann den Speicher des Spiels mit diesem Emulator nicht lesen: %s
-settings		Weak to	Schwach gegen
 settings		EGG	EI
-settings		SLP	SLF
-settings		PSN	GIF
-settings		BRN	BRT
-settings		FRZ	GFR
-settings		PAR	PAR
-settings		FNT	K.O.
-settings		Lv	Lv
-settings		PP	AP
-settings	Pokémon types	Normal	Normal
-settings	Pokémon types	Fighting	Kampf
-settings	Pokémon types	Flying	Flug
-settings	Pokémon types	Poison	Gift
-settings	Pokémon types	Ground	Boden
-settings	Pokémon types	Rock	Gestein
-settings	Pokémon types	Bug	Käfer
-settings	Pokémon types	Ghost	Geist
-settings	Pokémon types	Steel	Stahl
-settings	Pokémon types	Fire	Feuer
-settings	Pokémon types	Water	Wasser
-settings	Pokémon types	Grass	Pflanze
-settings	Pokémon types	Electric	Elektro
-settings	Pokémon types	Psychic	Psycho
-settings	Pokémon types	Ice	Eis
-settings	Pokémon types	Dragon	Drache
-settings		Resists	Resistent
-settings		Immune to	Immun gegen
 settings		Exp	EP
 settings		Next	Nächstes
 settings		Pwr	Stärke
@@ -1274,10 +1237,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and approve this handheld (code {code}). Waiting...	Öffne auf {hsName} {url} (angemeldet) und bestätige dieses Handheld (Code {code}). Warte...
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	Gekoppelt mit {ln}. Sync starten (unten) holt die Spiele und Spielstände.
 settings		Pairing didn't work: {ln}.	Kopplung hat nicht geklappt: {ln}.
-settings		None right now.	Gerade keine.
-settings		Tap: back	Tippen: zurück
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s: Der Titel "%s" ist zu lang für seinen Tab (gib "tab" an)
-settings		%s %s: a reference page with %zu characters	%s %s: eine Referenzseite mit %zu Zeichen
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	Auf dem Plus heizt ein Shader den Chip zusätzlich auf: Ein aufwendiges 3D-Spiel kann nach ein paar Minuten Frames verlieren. Gib so einem Spiel auf seiner eigenen Seite Keiner (X in der Bibliothek).
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -1351,10 +1310,6 @@ settings		No picture	Kein Bild
 settings		Themes	Designs
 settings		BananaDS only. The size the DS's 3D is drawn at for this game: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). The others follow Settings > Nintendo DS > 3D resolution.	Nur BananaDS. Die Größe, in der das 3D des DS für dieses Spiel berechnet wird: 1x die Originalgröße des DS, 2x doppelt, 3x und 4x (experimentell) drei- und vierfach, am schärfsten und aufwendigsten (eine volle 3D-Szene kann unter volle Geschwindigkeit fallen). Die anderen folgen Einstellungen > Nintendo DS > 3D-Auflösung.
 settings		HP	KP
-settings		no data	keine Daten
-settings		Map	Karte
-settings		Bag	Beutel
-settings		Dex	Dex
 settings		Guide	Guide
 settings		Reading the save...	Lese den Spielstand...
 settings		Somewhere unnamed	Ein Ort ohne Namen
@@ -1375,54 +1330,30 @@ settings		Nothing here. (A CFRU hack may keep its bag elsewhere: what this shows
 settings		Nothing in this pocket.	Nichts in dieser Tasche.
 settings		Money {money}	Geld {money}
 settings		Seen	Gesehen
-settings		Caught	Gefangen
-settings		All species (this game keeps its own Pokédex)	Alle Arten (dieses Spiel hat einen eigenen Pokédex)
-settings		Pokédex	Pokédex
 settings		Nothing seen yet.	Noch keins gesehen.
 settings		Tap one for its entry	Tippe eins an für seinen Eintrag
 settings		No entry in this game.	Kein Eintrag in diesem Spiel.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s-Pokémon  ·  %d.%d m  ·  %d.%d kg
 settings		Seen, not caught yet: the entry opens once one is caught.	Gesehen, noch nicht gefangen: Der Eintrag öffnet sich, sobald eins gefangen ist.
 settings		Tap to go back	Tippen zum Zurückgehen
-settings		Next: {who}, gym {next} of 8	Nächste: {who}, Arena {next} von 8
-settings		All eight badges: on to the league.	Alle acht Orden: auf zur Liga.
 settings		Champion! The story is done; the post-game is yours.	Champ! Die Geschichte ist durch; das Post-Game gehört dir.
 settings		Next: {goals}, {goals2} ({lang})	Nächste: {goals}, {goals2} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Nächste: die Pokémon-Liga. Zuerst {who} ({lang})
 settings		Badges	Orden
 settings		No goal read from the save.	Kein Ziel aus dem Spielstand gelesen.
 settings		Their team	Gegnerteam
 settings		Against {lang}	Gegen {lang}
 settings		hits {bestQ}	trifft {bestQ}
-settings		Rock Smash	Zertrümmerer
 settings		Fishing	Angeln
-settings		Wild Pokémon here	Wilde Pokémon hier
-settings		No wild Pokémon on this map.	Keine wilden Pokémon auf dieser Karte.
 settings		Accent: not caught yet	In Akzentfarbe: noch nicht gefangen
-settings		Reference	Referenz
-settings		Nothing here right now: this page fills in when the game gets to it.	Hier gerade nichts: Diese Seite füllt sich, sobald das Spiel so weit ist.
 settings		Status	Status
-settings		Detail	Details
-settings		Collect	Sammeln
-settings		Progress	Fortschritt
 settings		ROXANNE	FELIZIA
-settings		Rustboro City gym	Arena von Metarost City
 settings		BRAWLY	KAMILLO
-settings		Dewford Town gym	Arena von Faustauhaven
 settings		WATTSON	WALTER
-settings		Mauville City gym	Arena von Malvenfroh City
 settings		FLANNERY	FLAVIA
-settings		Lavaridge Town gym	Arena von Bad Lavastadt
 settings		NORMAN	NORMAN
-settings		Petalburg City gym	Arena von Blütenburg City
 settings		WINONA	WIBKE
-settings		Fortree City gym	Arena von Baumhausen City
 settings		Tate & Liza	Ben & Svenja
-settings		Mossdeep City gym	Arena von Moosbach City
 settings		WALLACE	WASSILI
-settings		Sootopolis City gym	Arena von Xeneroville
 settings		SIDNEY	ULRICH
-settings		the Pokémon League	die Pokémon-Liga
 settings		PHOEBE	ANTONIA
 settings		GLACIA	FROSINA
 settings		DRAKE	DRAGAN
@@ -1431,54 +1362,20 @@ settings		Steven, the Champion	Troy, der Champ
 settings		JUAN	JUAN
 settings		Wallace, the Champion	Wassili, der Champ
 settings		BROCK	ROCKO
-settings		Pewter City gym	Arena von Marmoria City
 settings		MISTY	MISTY
-settings		Cerulean City gym	Arena von Azuria City
 settings		LT. SURGE	MAJOR BOB
 settings		Lt. Surge	Major Bob
-settings		Vermilion City gym	Arena von Orania City
 settings		ERIKA	ERIKA
-settings		Celadon City gym	Arena von Prismania City
 settings		KOGA	KOGA
-settings		Fuchsia City gym	Arena von Fuchsania City
 settings		SABRINA	SABRINA
-settings		Saffron City gym	Arena von Saffronia City
 settings		BLAINE	PYRO
-settings		Cinnabar Island gym	Arena auf der Zinnoberinsel
 settings		GIOVANNI	GIOVANNI
-settings		Viridian City gym	Arena von Vertania City
 settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHE
 settings		LANCE	SIEGFRIED
-settings		SEED	SAMEN
-settings		Seed	Samen
 settings		UNKNOWN	UNBEKANNT
 settings		Unknown	Unbekannt
-settings	Pokémon types	Fairy	Fee
-settings	Pokémon types	Roxanne	Felizia
-settings	Pokémon types	Brawly	Kamillo
-settings	Pokémon types	Wattson	Walter
-settings	Pokémon types	Flannery	Flavia
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Wibke
-settings	Pokémon types	Wallace	Wassili
-settings	Pokémon types	Sidney	Ulrich
-settings	Pokémon types	Phoebe	Antonia
-settings	Pokémon types	Glacia	Frosina
-settings	Pokémon types	Drake	Dragan
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Rocko
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Pyro
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agathe
-settings	Pokémon types	Lance	Siegfried
 bananads		or press F / L3	oder F / L3 drücken
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	Das Spiel hört ein Wort oder ein Pusten über der roten Linie (Empfindlichkeit: %s).
 bananads		%ldh %02ldm	%ld Std. %02ld Min.
@@ -1855,10 +1752,6 @@ settings		What L2, R2, L3 and R3 do in a DS game, the same in both emulators: sw
 settings		SuperDrastic's own settings: its shader, 3D, CPU clock, frame pacing, microphone and low latency, its hotkeys, and its resets.	Die eigenen Einstellungen von SuperDrastic: Shader, 3D, CPU-Takt, Frame-Pacing, Mikrofon und niedrige Latenz, Hotkeys und Zurücksetzen.
 settings		BananaDS's own settings: its shader, 3D, edge marking and fog, frame pacing, CPU clock, timing, microphone and low latency, its hotkeys, and its reset.	Die eigenen Einstellungen von BananaDS: Shader, 3D, Kantenmarkierung und Nebel, Frame-Pacing, CPU-Takt, Timing, Mikrofon und niedrige Latenz, Hotkeys und Zurücksetzen.
 settings		Experimental. On: no frame queue, each frame started as late as the panels allow: a press shows about two refreshes (35-40 ms) sooner, with the same sound.	Experimentell. Ein: keine Frame-Warteschlange, jeder Frame beginnt so spät, wie die Bildschirme es erlauben: Ein Tastendruck erscheint etwa zwei Refreshes (35–40 ms) früher, mit demselben Ton.
-settings		NDS Pokémon companion (alpha)	NDS-Pokémon-Begleiter (Alpha)
-settings		An early version. In Pokémon Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, a small icon in the touch screen's corner opens a companion: your battle, party, team score, what to catch here, a guide and the Pokédex. The game keeps running and keeps its buttons. BananaDS only.	Eine frühe Version. In Pokémon Diamant, Perl, Platin, HeartGold, SoulSilver, Schwarz, Weiß, Schwarz 2 und Weiß 2 öffnet ein kleines Symbol in der Ecke des Touchscreens einen Begleiter: dein Kampf, Team, Team-Wertung, was es hier zu fangen gibt, ein Guide und der Pokédex. Das Spiel läuft weiter und behält seine Tasten. Nur BananaDS.
-settings		Challenge mode	Challenge-Modus
-settings		For a Nuzlocke-style run: the companion keeps your first encounter on each route and the Pokémon you lost. Needs the NDS Pokémon companion on.	Für einen Nuzlocke-Durchlauf: Der Begleiter merkt sich deine erste Begegnung auf jeder Route und die Pokémon, die du verloren hast. Benötigt den NDS-Pokémon-Begleiter.
 settings		The buttons that do something in a DS game in BananaDS: its menu, quitting, swapping the screens, save states, and L2, R2, L3 and R3 as Buttons has them.	Die Tasten, die in einem DS-Spiel in BananaDS etwas tun: sein Menü, Beenden, Bildschirme tauschen, Savestates sowie L2, R2, L3 und R3 laut Tasten.
 settings		Experimental. On: no frame queue: each frame goes to the panels at the next refresh it can make, so a press shows about a refresh and a half (20-25 ms) sooner, the sound a little sooner too. Uneven frames (2x, heavy scenes) can show as small stutters the queue would hide, more on the RG DS Plus.	Experimentell. Ein: keine Frame-Warteschlange: Jeder Frame geht beim nächstmöglichen Refresh an die Bildschirme, sodass ein Tastendruck etwa anderthalb Refreshes (20–25 ms) früher erscheint, der Ton auch etwas früher. Ungleichmäßige Frames (2x, aufwendige Szenen) können als kleine Ruckler auftreten, die die Warteschlange verbergen würde, besonders auf dem RG DS Plus.
 settings		The buttons that do something in a DS game in SuperDrastic: its menu, quitting, swapping the screens, save states, and L2, R2, L3 and R3 as Buttons has them.	Die Tasten, die in einem DS-Spiel in SuperDrastic etwas tun: sein Menü, Beenden, Bildschirme tauschen, Savestates sowie L2, R2, L3 und R3 laut Tasten.
@@ -1867,13 +1760,9 @@ settings		Frontend	Frontend
 settings		What runs the systems other than the DS, N64 and PlayStation. BananaFront: BananaOS's own, lighter on the battery and quicker to start, with the same saves, states and settings as RetroArch. Auto: BananaFront for the systems tested on it, RetroArch for the rest. RetroArch: always RetroArch (its own menu, its Core Downloader).	Was die Systeme außer DS, N64 und PlayStation ausführt. BananaFront: das eigene von BananaOS, sparsamer mit dem Akku und schneller beim Start, mit denselben Spielständen, Savestates und Einstellungen wie RetroArch. Auto: BananaFront für die damit getesteten Systeme, RetroArch für den Rest. RetroArch: immer RetroArch (eigenes Menü, eigener Core Downloader).
 settings		BananaFront	BananaFront
 settings		RetroArch	RetroArch
-settings		The other screen while a game plays: the game panel (achievements and tiles to save, load, open RetroArch's menu, fast forward and quit), when it dims or turns off, and the Pokémon and game companions.	Der andere Bildschirm während des Spielens: das Spielpanel (Erfolge und Kacheln zum Speichern, Laden, Öffnen des RetroArch-Menüs, Vorspulen und Beenden), wann es dimmt oder ausgeht, und die Pokémon- und Spiel-Begleiter.
 settings		Picture & sound	Bild & Ton
 settings		How RetroArch's games look and sound: a shader, a screen border, VSync and the audio latency.	Wie die RetroArch-Spiele aussehen und klingen: Shader, Bildschirmrahmen, VSync und Audio-Latenz.
 settings		While a game plays on one screen, the other shows its RetroAchievements and tiles to save, load, open RetroArch's menu, fast forward and quit (by touch when they are on the bottom screen). Off: the other screen stays dark. A Commodore 64 or ZX Spectrum game's tiles also have Keys: the panel becomes a touch keyboard (a virtual USB keyboard the emulator reads), which needs the panel on the bottom screen — put the game on the top.	Während ein Spiel auf einem Bildschirm läuft, zeigt der andere dessen RetroAchievements und Kacheln zum Speichern, Laden, Öffnen des RetroArch-Menüs, Vorspulen und Beenden (per Touch, wenn sie unten sind). Aus: Der andere Bildschirm bleibt dunkel. Bei Commodore-64- und ZX-Spectrum-Spielen gibt es zusätzlich die Kachel Tastatur: Das Panel wird zur Touch-Tastatur (eine virtuelle USB-Tastatur, die der Emulator liest); dafür muss das Panel unten sein – leg das Spiel nach oben.
-settings		Detailed Pokémon pages	Detaillierte Pokémon-Seiten
-settings		On: the Pokémon companion shows the same pages as the DS one: battle, party, team score, what to catch here, a guide, the map, the Pokédex and a journey log. In Ruby, Sapphire, Emerald, FireRed and LeafGreen and the ROM hacks Glazed, Gaia, Heart & Soul, Lazarus, Seaglass and SoulGold. Off: the simpler party and battle views. Needs the Pokémon companion on.	Ein: Der Pokémon-Begleiter zeigt dieselben Seiten wie der DS-Begleiter: Kampf, Team, Team-Wertung, was es hier zu fangen gibt, ein Guide, die Karte, der Pokédex und ein Reisetagebuch. In Rubin, Saphir, Smaragd, Feuerrot und Blattgrün sowie den ROM-Hacks Glazed, Gaia, Heart & Soul, Lazarus, Seaglass und SoulGold. Aus: die einfacheren Team- und Kampfansichten. Benötigt den Pokémon-Begleiter.
-settings		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs Detailed Pokémon pages on.	Für einen Nuzlocke-Durchlauf: Der Begleiter merkt sich deine erste Begegnung in jedem Gebiet und die Pokémon, die du verloren hast, wie der DS-Begleiter (Seiten Hier und Log). Benötigt Detaillierte Pokémon-Seiten.
 settings		Emulators	Emulatoren
 settings		Each system's emulator (RetroArch core), for the systems that have more than one: the first is BananaOS's own. Cores downloaded with RetroArch's Core Downloader (its Online Updater) are listed too.	Der Emulator jedes Systems (RetroArch-Core), für Systeme mit mehr als einem: Der erste ist der von BananaOS. Cores, die mit dem Core Downloader von RetroArch (dessen Online Updater) geladen wurden, stehen auch hier.
 settings		Each system's own buttons: what L2, R2, L3 and R3 do alone in its games (the game's own button, or fast-forward, save or load a state, RetroArch's menu, pause, a screenshot, nothing), and A/B and X/Y swapped or not. F + R saves and F + L loads a state, as on the DS.	Die eigenen Tasten jedes Systems: was L2, R2, L3 und R3 allein in seinen Spielen tun (die Spieltaste, vorspulen, Savestate speichern oder laden, das RetroArch-Menü, Pause, Screenshot, nichts) und ob A/B und X/Y getauscht sind. F + R speichert und F + L lädt einen Savestate, wie beim DS.
@@ -2052,25 +1941,9 @@ settings		The game keeps running on the other screen. Done brings the tiles back
 settings		Tap: save states	Tippen: Savestates
 settings		Waiting for the emulator...	Warte auf den Emulator...
 settings		Game	Spiel
-settings		This release of the game isn't one the companion knows.	Diese Version des Spiels kennt der Begleiter nicht.
 settings		RetroArch can't read the game's memory with this emulator: {error}	RetroArch kann den Speicher des Spiels mit diesem Emulator nicht lesen: {error}
-settings		Learns	Lernt
 settings		Lv {nlv}	Lv {nlv}
-settings		Moves	Attacken
-settings		Stats	Werte
 settings		Nothing to see until it hatches.	Nichts zu sehen, bis es schlüpft.
-settings		Nature	Wesen
-settings		Ability	Fähigkeit
-settings		Item	Item
-settings		Friendship	Freundschaft
-settings		Attack	Angr.
-settings		Defense	Vert.
-settings		Sp. Atk	Sp.-Angr.
-settings		Sp. Def	Sp.-Vert.
-settings		Speed	Init.
-settings		EVs {evTotal}/510	EVs {evTotal}/510
-settings		EV	EV
-settings		IV	IV
 settings		Switch to	Wechseln zu
 settings		rock smash	Zertrümmerer
 settings		old rod	Angel
@@ -2080,9 +1953,6 @@ settings		Where	Wo
 settings		%s  ·  Lv %d  ·  %d%%	%s  ·  Lv %d  ·  %d%%
 settings		%s  ·  Lv %d-%d  ·  %d%%	%s  ·  Lv %d-%d  ·  %d%%
 settings		takes {takes}	braucht {takes}
-settings		Old Rod	Angel
-settings		Good Rod	Profiangel
-settings		Super Rod	Superangel
 settings		The second SD card was taken out.	Die zweite SD-Karte wurde entfernt.
 settings		{d} can't be read: {reason}.	{d} kann nicht gelesen werden: {reason}.
 settings		{files} free	{files} frei
@@ -2474,43 +2344,7 @@ settings		Pick	Wählen
 settings		{marked} chosen	{marked} ausgewählt
 settings		Commodore - 64	Commodore - 64
 settings		Sinclair - ZX Spectrum	Sinclair - ZX Spectrum
-settings		AXVS	AXVS
-settings		Pokémon Rubí	Pokémon Rubí
-settings		AXPS	AXPS
-settings		Pokémon Zafiro	Pokémon Zafiro
-settings		BPES	BPES
-settings		Pokémon Esmeralda	Pokémon Esmeralda
-settings		BPRS	BPRS
-settings		Pokémon Rojo Fuego	Pokémon Rojo Fuego
-settings		BPGS	BPGS
-settings		Pokémon Verde Hoja	Pokémon Verde Hoja
-settings		Hardy	Robust
-settings		Lonely	Solo
-settings		Brave	Mutig
-settings		Adamant	Hart
-settings		Naughty	Frech
-settings		Bold	Kühn
-settings		Docile	Sanft
-settings		Relaxed	Locker
-settings		Impish	Pfiffig
-settings		Lax	Lasch
-settings		Timid	Scheu
-settings		Hasty	Hastig
-settings		Serious	Ernst
-settings		Jolly	Froh
-settings		Naive	Naiv
-settings		Modest	Mäßig
-settings		Mild	Mild
 settings		Quiet	Ruhig
-settings		Bashful	Zaghaft
-settings		Rash	Hitzig
-settings		Calm	Still
-settings		Gentle	Zart
-settings		Sassy	Forsch
-settings		Quirky	Kauzig
-settings		NORMAL	NORMAL
-settings		FIGHT	KAMPF
-settings		FAIRY	FEE
 settings		writing {n}%	schreibe {n}%
 settings		Not {what}: the card's own folders stay where they are.	Nicht {what}: Die eigenen Ordner der Karte bleiben, wo sie sind.
 settings		1 file of {total} is there already: skip them, replace them or keep both, then Download.	1 von {total} Dateien ist schon vorhanden: überspringen, ersetzen oder beide behalten, dann Herunterladen.
@@ -2626,12 +2460,6 @@ settings		Words and blows get through, the room's noise doesn't.	Wörter und Pus
 settings		Even quiet sounds get through.	Auch leise Geräusche kommen durch.
 settings		Only loud sounds get through.	Nur laute Geräusche kommen durch.
 settings		Everything the microphone hears, the speaker's sound too.	Alles, was das Mikrofon hört, auch der Ton aus dem Lautsprecher.
-settings		A companion for the DS Pokémon games, on the touch screen. An early version. BananaDS only.	Ein Begleiter für die Pokémon-Spiele auf dem DS, auf dem Touchscreen. Eine frühe Version. Nur BananaDS.
-settings		No companion.	Kein Begleiter.
-settings		A small icon in the touch screen's corner opens your battle, party, what to catch here, a guide and the Pokédex. The game keeps running.	Ein kleines Symbol in der Ecke des Touchscreens öffnet deinen Kampf, dein Team, was es hier zu fangen gibt, einen Guide und den Pokédex. Das Spiel läuft weiter.
-settings		For a Nuzlocke-style run. Needs the NDS Pokémon companion on.	Für einen Nuzlocke-Durchlauf. Benötigt den NDS-Pokémon-Begleiter.
-settings		The companion shows everything as usual.	Der Begleiter zeigt alles wie gewohnt.
-settings		The companion keeps your first encounter on each route and the Pokémon you lost.	Der Begleiter merkt sich deine erste Begegnung auf jeder Route und die Pokémon, die du verloren hast.
 settings		The buttons that do something in BananaDS's games.	Die Tasten, die in Spielen in BananaDS etwas tun.
 settings		Twice the DS's size: sharper 3D, at full speed.	Doppelte DS-Größe: schärferes 3D, mit voller Geschwindigkeit.
 settings		How the DS's 3D is drawn alongside the game.	Wie das 3D des DS neben dem Spiel berechnet wird.
@@ -2662,12 +2490,6 @@ settings		It dims. A touch or a button lights it again.	Es dimmt. Eine Berührun
 settings		It turns off. A touch or a button lights it again.	Es geht aus. Eine Berührung oder eine Taste schaltet es wieder ein.
 settings		It stays on.	Es bleibt an.
 settings		How long the game panel waits before it dims or turns off.	Wie lange das Spielpanel wartet, bevor es dimmt oder ausgeht.
-settings		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	Die Seiten für die GBA-Pokémon-Spiele auf dem zweiten Bildschirm, wie beim DS. Inspiriert von PokeDaisy von Lidor Itzhari.
-settings		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	Kampf, Team, ein Guide, die Karte und mehr, in Rubin, Saphir, Smaragd, Feuerrot, Blattgrün und den ROM-Hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass und SoulGold. Benötigt Zweiter Bildschirm.
-settings		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	Für einen Nuzlocke-Durchlauf: Der Begleiter merkt sich deine erste Begegnung in jedem Gebiet und die Pokémon, die du verloren hast, wie der DS-Begleiter (Seiten Hier und Log). Benötigt den Pokémon-Begleiter.
-settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	Er merkt sich deine erste Begegnung in jedem Gebiet und die Pokémon, die du verloren hast (Seiten Hier und Log). Benötigt den Pokémon-Begleiter.
-settings		Pages about other GBA games on the second screen, as they play. Inspired by PokeDaisy.	Seiten zu anderen GBA-Spielen auf dem zweiten Bildschirm, während sie laufen. Inspiriert von PokeDaisy.
-settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	Status, Kampf, Karte, Beutel und dein Fortschritt. Benötigt Zweiter Bildschirm.
 settings		A look for RetroArch's games.	Ein Look für die RetroArch-Spiele.
 settings		The picture as it is.	Das Bild, wie es ist.
 settings		A handheld's LCD grid.	Das LCD-Raster eines Handhelds.
@@ -2739,8 +2561,6 @@ settings		The buttons as printed.	Die Tasten wie aufgedruckt.
 settings		A presses B, B presses A, X presses Y, Y presses X.	A drückt B, B drückt A, X drückt Y, Y drückt X.
 settings		Puts L2, R2, L3 and R3 back to Banana's, A, B, X and Y as printed. Press A twice.	Setzt L2, R2, L3 und R3 auf Bananas Standard zurück, A, B, X und Y wie aufgedruckt. Zweimal A drücken.
 settings		Companion	Begleiter
-settings		{help} Companion: the second screen switches between its menu and the Pokémon or Game companion (F always shows the menu).	{help} Begleiter: Der zweite Bildschirm wechselt zwischen seinem Menü und dem Pokémon- oder Spiel-Begleiter (F zeigt immer das Menü).
-settings		The button beside F, in this system's games. Companion: the second screen switches between its menu and the Pokémon or Game companion, as the button in its top-right corner does (F always shows the menu).	Die Taste neben F, in den Spielen dieses Systems. Begleiter: Der zweite Bildschirm wechselt zwischen seinem Menü und dem Pokémon- oder Spiel-Begleiter, wie die Schaltfläche oben rechts (F zeigt immer das Menü).
 settings		Puts the handheld to sleep, as a press of the power button does. Your game pauses. Press A twice.	Schickt das Handheld in den Ruhemodus, wie ein Druck auf die Ein/Aus-Taste. Dein Spiel pausiert. Zweimal A drücken.
 settings		Copies the server's games to the card and syncs saves both ways. Your own files stay.	Kopiert die Spiele des Servers auf die Karte und synchronisiert Spielstände in beide Richtungen. Deine eigenen Dateien bleiben.
 settings		What comes from the server.	Was vom Server kommt.
@@ -2903,7 +2723,6 @@ settings		On: X and Y swap places in this system's games and in RetroArch's own 
 settings		Game page > Emulator (Game Boy Advance, GBA DS on the card)	Spielseite > Emulator (Game Boy Advance, GBA DS auf der Karte)
 settings		BananaOS's (game panel)	BananaOS (Spielpanel)
 settings		GBA DS	GBA DS
-settings		GBA DS: kyannon's emulator, its map or HUD on the bottom screen for the games it supports. BananaOS's: RetroArch on one screen and the game panel on the other, with the Pokémon and game companions. As the list: the Game Boy Advance list's own way; with GBA DS switched on there, a game a companion is for still gets BananaOS's.	GBA DS: der Emulator von kyannon, mit Karte oder HUD auf dem unteren Bildschirm für die Spiele, die er unterstützt. BananaOS: RetroArch auf einem Bildschirm und das Spielpanel auf dem anderen, mit den Pokémon- und Spiel-Begleitern. Wie die Liste: so, wie es für die Game-Boy-Advance-Liste eingestellt ist; ist dort GBA DS eingeschaltet, bekommt ein Spiel mit Begleiter trotzdem BananaOS.
 settings		As the list	Wie die Liste
 menu		1 minute of play left	Noch 1 Minute Spielzeit
 menu		{minutes} minutes of play left	Noch {minutes} Minuten Spielzeit
@@ -2995,11 +2814,9 @@ settings		Each DS emulator's own settings: picture, speed, sound and hotkeys.	Di
 settings		DraStic's settings: picture, speed, sound and hotkeys.	Die Einstellungen von DraStic: Bild, Geschwindigkeit, Ton und Hotkeys.
 settings		BananaDS's settings: picture, speed, sound and hotkeys.	Die Einstellungen von BananaDS: Bild, Geschwindigkeit, Ton und Hotkeys.
 settings		Outlines around 3D models, as in Zelda, Kirby and Pokémon battles.	Umrisse um 3D-Modelle, wie in Zelda, Kirby und Pokémon-Kämpfen.
-settings		A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.	Ein Begleiter für DS-Pokémon-Spiele auf dem Touchscreen. Frühe Version, nur BananaDS.
 settings		Restores BananaDS's settings. Saves, states and game clocks stay. Press A twice.	Setzt die Einstellungen von BananaDS zurück. Spielstände, Savestates und Spieluhren bleiben. Zweimal A drücken.
 settings		Restores DraStic's settings. Saves, states and cheats stay. Press A twice.	Setzt die Einstellungen von DraStic zurück. Spielstände, Savestates und Cheats bleiben. Zweimal A drücken.
 settings		Shader, screen border, VSync and audio latency for RetroArch games.	Shader, Bildschirmrahmen, VSync und Audio-Latenz für RetroArch-Spiele.
-settings		Info about other GBA games on the second screen. Inspired by PokeDaisy.	Infos zu anderen GBA-Spielen auf dem zweiten Bildschirm. Inspiriert von PokeDaisy.
 settings		Display appropriate	Passend zum System
 settings		Each system as its own screen: an LCD's grid for the handhelds (Game Boy, GBA), a CRT's scanlines for the consoles (NES, Super Nintendo, Mega Drive, PlayStation...).	Jedes System wie sein eigener Bildschirm: das LCD-Raster für Handhelds (Game Boy, GBA), die Scanlines eines CRT für Konsolen (NES, Super Nintendo, Mega Drive, PlayStation...).
 settings		How big other systems' games are drawn.	Wie groß die Spiele anderer Systeme dargestellt werden.

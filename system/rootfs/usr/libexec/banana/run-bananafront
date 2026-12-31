@@ -135,7 +135,7 @@ m=$(match_rate "$BANANA_SYSTEM" /proc/device-tree/model)
 [ -n "$m" ] && export BANANAFRONT_MATCH_RATE=${BANANAFRONT_MATCH_RATE:-$m}
 [ -n "$BANANAFRONT_STATS" ] && set -- --stats "$BANANAFRONT_STATS" "$@"
 if [ -n "$BANANA_DRM_LEASE_FD" ]; then
-    # the game panel (banana-ui keeps the other): its tiles' commands on stdin, the companions' replies on stdout
+    # the game panel (banana-ui keeps the other): its tiles' commands on stdin, a companion app's replies on stdout
     if [ -n "$BANANA_RA_OUT" ] && [ -p "$BANANA_RA_OUT" ]; then exec 4>"$BANANA_RA_OUT"; else exec 4>/dev/null; fi
     exec $BF "$@" < "${BANANA_RA_CMD:-/dev/null}" >&4 2>>$L/bananafront.log
 fi

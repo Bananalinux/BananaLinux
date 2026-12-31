@@ -1206,6 +1206,47 @@ print("RESULT installed " + ver)
         run("refresh")
         run("remove", "shelf")
         check("storeapps" not in open(hidden).read().lower(), "a builtin entry for the Apps shelf can't hide it")
+        # BananaOS Companion (tjsmith00/bananaos-companion): a zip with no folder of its own (root "."), and the first app
+        # that is a companion (docs/COMPANION-APPS.md): banana-ui looks for its companion.conf in the app's folder. Its
+        # switches (switch.conf) are kept over an update; a remove takes them (remove.sh), so an install starts on
+        def companion_zip(v):
+            z = os.path.join(t, "dl", "v" + v, "bananaos-companion-%s.zip" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("VERSION", v + "\n")
+                zf.writestr("companion", "elf %s\n" % v)
+                zf.writestr("companion.conf", "api = 1\nsystems = gba nds\nrun = companion\n")
+                zf.writestr("launch.sh", "#!/bin/sh\nexec \"$(dirname \"$0\")/companion\" --home\n")
+                zf.writestr("remove.sh", "#!/bin/sh\nrm -f \"$(dirname \"$0\")/switch.conf\"\n")
+                zf.write(os.path.join(HERE, "apps/bananaos-companion/icon.png"), "images/icon.png")
+            return asset(z)
+
+        release("tjsmith00/bananaos-companion", "v0.2.1", [companion_zip("0.2.1")])
+        run("refresh")
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.8.1\n")
+        o = run("install", "bananaos-companion")
+        check("Needs BananaOS 0.8.2" in o, "a BananaOS without companion apps refuses BananaOS Companion: " + o.strip().splitlines()[-1])
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.8.2\n")
+        o = run("install", "bananaos-companion")
+        check(o.strip().splitlines()[-1] == "DONE 0.2.1", "install BananaOS Companion: " + o.strip().splitlines()[-1])
+        co = root + "/data/store/apps/bananaos-companion"
+        check(os.path.isfile(co + "/companion.conf") and os.access(co + "/companion", os.X_OK) and os.access(co + "/launch.sh", os.X_OK),
+              "its companion.conf where banana-ui looks, its program runnable")
+        entry = root + "/data/store/tiles/BananaOS Companion.sh"
+        check(os.path.exists(entry) and "bananaos-companion/launch.sh" in open(entry).read(), "its tile opens its own screen")
+        with open(co + "/switch.conf", "w") as f:
+            f.write("games = off\n")
+        release("tjsmith00/bananaos-companion", "v0.2.2", [companion_zip("0.2.2")])
+        run("refresh")
+        o = run("update", "bananaos-companion")
+        check(o.strip().splitlines()[-1] == "DONE 0.2.2" and open(co + "/companion").read() == "elf 0.2.2\n"
+              and os.path.isfile(co + "/switch.conf"), "update BananaOS Companion, its switches kept: " + o.strip().splitlines()[-1])
+        o = run("remove", "bananaos-companion")
+        check(o.strip().endswith("DONE") and not os.path.exists(entry) and not os.path.exists(co + "/companion.conf")
+              and not os.path.exists(co + "/switch.conf"), "remove BananaOS Companion: its tile, program and switches gone")
+
         # no network at all: OFFLINE, and what it knew is kept
         env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
         o = run("refresh")

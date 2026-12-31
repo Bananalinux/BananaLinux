@@ -1,7 +1,7 @@
 #include "settings_draw.h"
 
-// the settings screen's palette (settings_draw.h), on its own so what else draws in the menu's look (the DS companion's
-// pages, nds/pages.cpp) and its tests can have it without the settings
+// the settings screen's palette (settings_draw.h), on its own so what else draws in the menu's look can have it without
+// the settings
 namespace banana
 {
 	using rnds::Color;

@@ -484,8 +484,6 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	Через 10 с
 settings		After 30 s	Через 30 с
 settings		After 1 minute	Через 1 мин
-settings		Pokémon companion	Pokémon companion
-settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Pokémon Ruby, Sapphire, Emerald, FireRed и LeafGreen (английские версии) на втором экране: состав команды с уровнями, HP и атаками, а в бою — противник, его стихии и эффективность каждого удара против него. Считывается прямо из игры во время прохождения; для остальных игр панель остаётся стандартной. Требует включения функции «Второй экран». Создано по мотивам PokeDaisy от Лидора Ицхари (Lidor Itzhari).
 settings		Softcore: achievements unlock with save states, rewind and cheats still there. Hardcore: those are locked for the game, and the unlocks count as hardcore on retroachievements.org. RetroArch's own menu changes the same setting.	Softcore: достижения открываются даже при использовании сохранений, перемотки и читов. Hardcore: эти функции блокируются в игре, а достижения засчитываются как хардкорные на retroachievements.org. В собственном меню RetroArch меняется та же опция.
 settings		Softcore	Softcore
 settings		Hardcore	Hardcore
@@ -787,8 +785,6 @@ settings		Correct the bottom	Настроить нижний
 settings		Keep	Сохранить
 settings		3x (experimental)	3x (эксперим.)
 settings		4x (experimental)	4x (эксперим.)
-settings		Game companion	Game companion
-settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Другие игры Game Boy Advance на втором экране: семь страниц с информацией по ходу игры (статус, подробности, бой, карта, сумка, коллекционирование, прогресс), считываемой из памяти игры (или заметок, где это невозможно). В играх Pokémon остаётся Pokémon companion. Требуется включенный «Второй экран». Создано по мотивам PokeDaisy от Лидора Ицхари (Lidor Itzhari).
 settings		Screen border	Рамка экрана
 settings		On: the black around a game's picture filled with a quiet border in the menu's colours (the theme's), the picture at a sharp whole-number size where that fits. The DS, the N64 and a picture that already fills the screen have none.	«Вкл»: чёрные поля вокруг изображения игры заполняются ненавязчивой рамкой в цветах меню (темы), само изображение масштабируется в чёткий целочисленный размер (если помещается). Для DS, N64 и игр, уже заполняющих экран, рамка не используется.
 settings		The emulator (RetroArch core) for this system's games: the first is BananaOS's own. Cores downloaded with RetroArch's Core Downloader (its Online Updater) are listed here too.	Эмулятор (ядро RetroArch) для игр этой системы: первым идёт встроенное ядро BananaOS. Ядра, загруженные через загрузчик ядер RetroArch (Online Updater), также отображаются здесь.
@@ -850,10 +846,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and enter {code}, then approve this handheld. Waiting...	В {hsName} откройте {url} (войдите в аккаунт), введите {code} и подтвердите сопряжение с консолью. Ожидание…
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	Сопряжено с {ln}. «Синхронизировать сейчас» ниже загрузит игры и сохранения.
 settings		Pairing didn't work: {ln}.	Не удалось выполнить сопряжение: {ln}.
-settings		None right now.	Сейчас нет.
-settings		Tap: back	Касание: назад
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s: заголовок «%s» слишком длинный для вкладки (задайте «tab»)
-settings		%s %s: a reference page with %zu characters	%s %s: справочная страница из %zu символов
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	На версии Plus шейдер также дополнительно нагревает чип: тяжёлая 3D-игра может начать пропускать кадры через несколько минут. Для таких игр выберите шейдер «Нет» на индивидуальной странице игры (кнопка X в библиотеке).
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -938,51 +930,15 @@ settings		Drawing...	Отрисовка…
 settings		No picture	Нет изображения
 settings		Themes	Темы
 settings		BananaDS only. The size the DS's 3D is drawn at for this game: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). The others follow Settings > Nintendo DS > 3D resolution.	Только для BananaDS. Разрешение рендеринга 3D для этой игры: 1x — оригинальное DS, 2x — двойное, 3x и 4x (эксперим.) — в три и четыре раза больше: максимально чёткое, но самое требовательное (в сложных 3D-сценах возможны просадки скорости). Для остальных игр действует «Настройки > Nintendo DS > Разрешение 3D».
-settings		SLP	СОН
-settings		PSN	ЯД
-settings		BRN	ОЖОГ
-settings		FRZ	ЗАМ
-settings		PAR	ПАР
-settings		Weak to	Уязвим к
-settings		Resists	Устойчив к
-settings		Immune to	Иммунитет к
-settings		Party	Команда
-settings		Battle	Битва
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch не может прочитать память игры с этим эмулятором: %s
-settings		Waiting for the game...	Ожидание игры…
 settings		EGG	ЯЙЦО
-settings		Lv	Ур
-settings		FNT	НОК
 settings		HP	HP
 settings		It's still an egg.	Это всё ещё яйцо.
 settings		Exp	Опыт
 settings		Next	До след.
-settings		PP	PP
 settings		Pwr	Сила
 settings		Waiting for the battle...	Ожидание битвы…
 settings		You	Вы
 settings		Foe	Противник
-settings		no data	нет данных
-settings	Pokémon types	Normal	Нормальный
-settings	Pokémon types	Fighting	Боевой
-settings	Pokémon types	Flying	Летающий
-settings	Pokémon types	Poison	Ядовитый
-settings	Pokémon types	Ground	Земляной
-settings	Pokémon types	Rock	Каменный
-settings	Pokémon types	Bug	Насекомый
-settings	Pokémon types	Ghost	Призрачный
-settings	Pokémon types	Steel	Стальной
-settings	Pokémon types	Fire	Огненный
-settings	Pokémon types	Water	Водный
-settings	Pokémon types	Grass	Травяной
-settings	Pokémon types	Electric	Электрический
-settings	Pokémon types	Psychic	Психический
-settings	Pokémon types	Ice	Ледяной
-settings	Pokémon types	Dragon	Драконий
-settings	Pokémon types	Dark	Тёмный
-settings		Map	Карта
-settings		Bag	Сумка
-settings		Dex	Покедекс
 settings		Guide	Гид
 settings		Reading the save...	Чтение сохранения…
 settings		Somewhere unnamed	Безымянное место
@@ -1003,54 +959,30 @@ settings		Nothing here. (A CFRU hack may keep its bag elsewhere: what this shows
 settings		Nothing in this pocket.	В этом кармане пусто.
 settings		Money {money}	Деньги: {money}
 settings		Seen	Встречено
-settings		Caught	Поймано
-settings		All species (this game keeps its own Pokédex)	Все виды (в этой игре свой Покедекс)
-settings		Pokédex	Покедекс
 settings		Nothing seen yet.	Пока никого не встречено.
 settings		Tap one for its entry	Коснитесь для просмотра записи
 settings		No entry in this game.	В этой игре нет записи.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s Покемон · %d.%d м · %d.%d кг
 settings		Seen, not caught yet: the entry opens once one is caught.	Встречен, но ещё не пойман: запись откроется после поимки.
 settings		Tap to go back	Коснитесь, чтобы вернуться
-settings		Next: {who}, gym {next} of 8	Далее: {who}, гим {next} из 8
-settings		All eight badges: on to the league.	Все восемь значков: путь в Лигу открыт.
 settings		Champion! The story is done; the post-game is yours.	Чемпион! Сюжет завершён, впереди постгейм.
 settings		Next: {goals}, {goals} ({lang})	Далее: {goals}, {goals} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Далее: Лига Покемонов. Сначала {who} ({lang})
 settings		Badges	Значки
 settings		No goal read from the save.	В сохранении нет данных о цели.
 settings		Their team	Их команда
 settings		Against {lang}	Против {lang}
 settings		hits {bestQ}	урон: {bestQ}
-settings		Rock Smash	Rock Smash
 settings		Fishing	Рыбалка
-settings		Wild Pokémon here	Дикие Покемоны здесь
-settings		No wild Pokémon on this map.	На этой карте нет диких Покемонов.
 settings		Accent: not caught yet	Выделение: ещё не пойман
-settings		Reference	Справка
-settings		Nothing here right now: this page fills in when the game gets to it.	Пока здесь пусто: страница заполнится по ходу игры.
 settings		Status	Статус
-settings		Detail	Подробно
-settings		Collect	Коллекция
-settings		Progress	Прогресс
 settings		ROXANNE	РОКСАННА
-settings		Rustboro City gym	Гим города Растборо
 settings		BRAWLY	БРОЛИ
-settings		Dewford Town gym	Гим города Дьюфорд
 settings		WATTSON	УОТТСОН
-settings		Mauville City gym	Гим города Мовилль
 settings		FLANNERY	ФЛАННЕРИ
-settings		Lavaridge Town gym	Гим города Лаваридж
 settings		NORMAN	НОРМАН
-settings		Petalburg City gym	Гим города Петалбург
 settings		WINONA	ВАЙНОНА
-settings		Fortree City gym	Гим города Фортри
 settings		Tate & Liza	Тейт и Лиза
-settings		Mossdeep City gym	Гим города Моссдип
 settings		WALLACE	УОЛЛЕС
-settings		Sootopolis City gym	Гим города Сутополис
 settings		SIDNEY	СИДНИ
-settings		the Pokémon League	Лига Покемонов
 settings		PHOEBE	ФИБИ
 settings		GLACIA	ГЛАСИЯ
 settings		DRAKE	ДРЕЙК
@@ -1059,71 +991,20 @@ settings		Steven, the Champion	Стивен, Чемпион
 settings		JUAN	ХУАН
 settings		Wallace, the Champion	Уоллес, Чемпион
 settings		BROCK	БРОК
-settings		Pewter City gym	Гим города Пьютер
 settings		MISTY	МИСТИ
-settings		Cerulean City gym	Гим города Церулин
 settings		LT. SURGE	ЛЕЙТЕНАНТ СЁРДЖ
 settings		Lt. Surge	Лейтенант Сёрдж
-settings		Vermilion City gym	Гим города Вермилион
 settings		ERIKA	ЭРИКА
-settings		Celadon City gym	Гим города Селадон
 settings		KOGA	КОГА
-settings		Fuchsia City gym	Гим города Фуксия
 settings		SABRINA	САБРИНА
-settings		Saffron City gym	Гим города Сафрон
 settings		BLAINE	БЛЕЙН
-settings		Cinnabar Island gym	Гим острова Циннабар
 settings		GIOVANNI	ДЖОВАННИ
-settings		Viridian City gym	Гим города Виридиан
 settings		LORELEI	ЛОРЕЛЕЙ
 settings		BRUNO	БРУНО
 settings		AGATHA	АГАТА
 settings		LANCE	ЛЭНС
-settings		SEED	СЕМЯ
-settings		Seed	Семя
 settings		UNKNOWN	НЕИЗВЕСТНО
 settings		Unknown	Неизвестно
-settings	Pokémon types	Normal	Нормальный
-settings	Pokémon types	Fighting	Боевой
-settings	Pokémon types	Flying	Летающий
-settings	Pokémon types	Poison	Ядовитый
-settings	Pokémon types	Ground	Земляной
-settings	Pokémon types	Rock	Каменный
-settings	Pokémon types	Bug	Насекомый
-settings	Pokémon types	Ghost	Призрачный
-settings	Pokémon types	Steel	Стальной
-settings	Pokémon types	Fire	Огненный
-settings	Pokémon types	Water	Водный
-settings	Pokémon types	Grass	Травяной
-settings	Pokémon types	Electric	Электрический
-settings	Pokémon types	Psychic	Психический
-settings	Pokémon types	Ice	Ледяной
-settings	Pokémon types	Dragon	Драконий
-settings	Pokémon types	Dark	Тёмный
-settings	Pokémon types	Fairy	Волшебный
-settings	Pokémon types	Roxanne	Роксанна
-settings	Pokémon types	Brawly	Броли
-settings	Pokémon types	Wattson	Уоттсон
-settings	Pokémon types	Flannery	Фланнери
-settings	Pokémon types	Norman	Норман
-settings	Pokémon types	Winona	Вайнона
-settings	Pokémon types	Wallace	Уоллес
-settings	Pokémon types	Sidney	Сидни
-settings	Pokémon types	Phoebe	Фиби
-settings	Pokémon types	Glacia	Гласия
-settings	Pokémon types	Drake	Дрейк
-settings	Pokémon types	Juan	Хуан
-settings	Pokémon types	Brock	Брок
-settings	Pokémon types	Misty	Мисти
-settings	Pokémon types	Erika	Эрика
-settings	Pokémon types	Koga	Кога
-settings	Pokémon types	Sabrina	Сабрина
-settings	Pokémon types	Blaine	Блейн
-settings	Pokémon types	Giovanni	Джованни
-settings	Pokémon types	Lorelei	Лорелей
-settings	Pokémon types	Bruno	Бруно
-settings	Pokémon types	Agatha	Агата
-settings	Pokémon types	Lance	Лэнс
 bananads		Today %s	Сегодня, %s
 bananads		Yesterday %s	Вчера, %s
 bananads		No picture in this save	В этом сохранении нет скриншота

@@ -488,8 +488,6 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	Dopo 10 s
 settings		After 30 s	Dopo 30 s
 settings		After 1 minute	Dopo 1 minuto
-settings		Pokémon companion	Compagno Pokémon
-settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Pokémon Rubino, Zaffiro, Smeraldo, Rosso Fuoco e Verde Foglia (le versioni inglesi) sul secondo schermo: la squadra con livelli, PS e mosse, e in combattimento l'avversario, i suoi tipi e come va ciascuna mossa contro di esso. Letto dal gioco mentre si gioca; gli altri giochi lasciano il pannello com'è. Richiede Secondo schermo attivo. Ispirato a PokeDaisy di Lidor Itzhari.
 settings		Softcore: achievements unlock with save states, rewind and cheats still there. Hardcore: those are locked for the game, and the unlocks count as hardcore on retroachievements.org. RetroArch's own menu changes the same setting.	Softcore: gli obiettivi si sbloccano con stati salvati, riavvolgimento e trucchi ancora disponibili. Hardcore: quelli sono bloccati per il gioco, e gli sblocchi contano come hardcore su retroachievements.org. Anche il menu di RetroArch cambia la stessa impostazione.
 settings		Softcore	Softcore
 settings		Hardcore	Hardcore
@@ -791,8 +789,6 @@ settings		Correct the bottom	Correggi l'inferiore
 settings		Keep	Conserva
 settings		3x (experimental)	3x (sperimentale)
 settings		4x (experimental)	4x (sperimentale)
-settings		Game companion	Compagno di gioco
-settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Altri giochi Game Boy Advance sul secondo schermo: sette pagine sul gioco mentre si gioca (stato, uno sguardo da vicino, il combattimento, la mappa, la borsa, oggetti da collezione, progressi), lette dal gioco dove possibile e appunti dove no. I giochi Pokémon mantengono il Compagno Pokémon. Richiede Secondo schermo attivo. Ispirato a PokeDaisy di Lidor Itzhari.
 settings		Screen border	Bordo dello schermo
 settings		On: the black around a game's picture filled with a quiet border in the menu's colours (the theme's), the picture at a sharp whole-number size where that fits. The DS, the N64 and a picture that already fills the screen have none.	Attivo: il nero attorno all'immagine di un gioco viene riempito con un bordo discreto nei colori del menu (quelli del tema), con l'immagine a una dimensione intera nitida dove possibile. Il DS, il N64 e un'immagine che riempie già lo schermo non lo hanno.
 settings		The emulator (RetroArch core) for this system's games: the first is BananaOS's own. Cores downloaded with RetroArch's Core Downloader (its Online Updater) are listed here too.	L'emulatore (core RetroArch) per i giochi di questo sistema: il primo è quello di BananaOS. Qui sono elencati anche i core scaricati con il Core Downloader di RetroArch (il suo Online Updater).
@@ -854,10 +850,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and enter {code}, then approve this handheld. Waiting...	Su {hsName}, apri {url} (con accesso eseguito) e inserisci {code}, poi approva questa console. In attesa...
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	Associato a {ln}. Sincronizza ora, qui sotto, scarica giochi e salvataggi.
 settings		Pairing didn't work: {ln}.	Associazione non riuscita: {ln}.
-settings		None right now.	Nessuno al momento.
-settings		Tap: back	Tocca: indietro
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s: il titolo "%s" è troppo lungo per la sua scheda (indica "tab")
-settings		%s %s: a reference page with %zu characters	%s %s: una pagina di riferimento con %zu caratteri
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	Sulla Plus uno shader fa scaldare anche il chip: un gioco 3D pesante può perdere frame dopo qualche minuto. Dai a un gioco simile Nessuno nella sua pagina (X nella libreria).
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -942,51 +934,15 @@ settings		Drawing...	Disegno...
 settings		No picture	Nessuna immagine
 settings		Themes	Temi
 settings		BananaDS only. The size the DS's 3D is drawn at for this game: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). The others follow Settings > Nintendo DS > 3D resolution.	Solo BananaDS. La dimensione a cui viene disegnato il 3D del DS per questo gioco: 1x quella del DS, 2x il doppio, 3x e 4x (sperimentale) tre e quattro volte, la più nitida e la più pesante (una scena 3D affollata può scendere sotto la velocità piena). Gli altri seguono Impostazioni > Nintendo DS > Risoluzione 3D.
-settings		SLP	SON
-settings		PSN	VEL
-settings		BRN	SCO
-settings		FRZ	GEL
-settings		PAR	PAR
-settings		Weak to	Debole a
-settings		Resists	Resiste a
-settings		Immune to	Immune a
-settings		Party	Squadra
-settings		Battle	Battaglia
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch non riesce a leggere la memoria del gioco con questo emulatore: %s
-settings		Waiting for the game...	In attesa del gioco...
 settings		EGG	UOVO
-settings		Lv	Lv
-settings		FNT	KO
 settings		HP	PS
 settings		It's still an egg.	È ancora un uovo.
 settings		Exp	Esp
 settings		Next	Prossimo
-settings		PP	PP
 settings		Pwr	Pot
 settings		Waiting for the battle...	In attesa della battaglia...
 settings		You	Tu
 settings		Foe	Avversario
-settings		no data	nessun dato
-settings	Pokémon types	Normal	Normale
-settings	Pokémon types	Fighting	Lotta
-settings	Pokémon types	Flying	Volante
-settings	Pokémon types	Poison	Veleno
-settings	Pokémon types	Ground	Terra
-settings	Pokémon types	Rock	Roccia
-settings	Pokémon types	Bug	Coleottero
-settings	Pokémon types	Ghost	Spettro
-settings	Pokémon types	Steel	Acciaio
-settings	Pokémon types	Fire	Fuoco
-settings	Pokémon types	Water	Acqua
-settings	Pokémon types	Grass	Erba
-settings	Pokémon types	Electric	Elettro
-settings	Pokémon types	Psychic	Psico
-settings	Pokémon types	Ice	Ghiaccio
-settings	Pokémon types	Dragon	Drago
-settings	Pokémon types	Dark	Buio
-settings		Map	Mappa
-settings		Bag	Borsa
-settings		Dex	Dex
 settings		Guide	Guida
 settings		Reading the save...	Lettura del salvataggio...
 settings		Somewhere unnamed	Un luogo senza nome
@@ -1007,54 +963,30 @@ settings		Nothing here. (A CFRU hack may keep its bag elsewhere: what this shows
 settings		Nothing in this pocket.	Niente in questa tasca.
 settings		Money {money}	Denaro {money}
 settings		Seen	Visti
-settings		Caught	Catturati
-settings		All species (this game keeps its own Pokédex)	Tutte le specie (questo gioco ha un proprio Pokédex)
-settings		Pokédex	Pokédex
 settings		Nothing seen yet.	Ancora nulla di visto.
 settings		Tap one for its entry	Tocca un Pokémon per la sua scheda
 settings		No entry in this game.	Nessuna scheda in questo gioco.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	Pokémon %s  ·  %d.%d m  ·  %d.%d kg
 settings		Seen, not caught yet: the entry opens once one is caught.	Visto, non ancora catturato: la scheda si apre dopo la cattura.
 settings		Tap to go back	Tocca per tornare indietro
-settings		Next: {who}, gym {next} of 8	Prossimo: {who}, palestra {next} di 8
-settings		All eight badges: on to the league.	Tutte e otto le medaglie: avanti con la Lega.
 settings		Champion! The story is done; the post-game is yours.	Campione! La storia è finita; il post-game è tuo.
 settings		Next: {goals}, {goals} ({lang})	Prossimo: {goals}, {goals} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Prossimo: la Lega Pokémon. Prima, {who} ({lang})
 settings		Badges	Medaglie
 settings		No goal read from the save.	Nessun obiettivo letto dal salvataggio.
 settings		Their team	La loro squadra
 settings		Against {lang}	Contro {lang}
 settings		hits {bestQ}	colpisce {bestQ}
-settings		Rock Smash	Spaccaroccia
 settings		Fishing	Pesca
-settings		Wild Pokémon here	Pokémon selvatici qui
-settings		No wild Pokémon on this map.	Nessun Pokémon selvatico su questa mappa.
 settings		Accent: not caught yet	Evidenziato: non ancora catturato
-settings		Reference	Riferimento
-settings		Nothing here right now: this page fills in when the game gets to it.	Niente per ora: questa pagina si riempie quando il gioco ci arriva.
 settings		Status	Stato
-settings		Detail	Dettaglio
-settings		Collect	Raccolta
-settings		Progress	Progressi
 settings		ROXANNE	ROXANNE
-settings		Rustboro City gym	Palestra di Rustboro City
 settings		BRAWLY	BRAWLY
-settings		Dewford Town gym	Palestra di Dewford Town
 settings		WATTSON	WATTSON
-settings		Mauville City gym	Palestra di Mauville City
 settings		FLANNERY	FLANNERY
-settings		Lavaridge Town gym	Palestra di Lavaridge Town
 settings		NORMAN	NORMAN
-settings		Petalburg City gym	Palestra di Petalburg City
 settings		WINONA	WINONA
-settings		Fortree City gym	Palestra di Fortree City
 settings		Tate & Liza	Tate & Liza
-settings		Mossdeep City gym	Palestra di Mossdeep City
 settings		WALLACE	WALLACE
-settings		Sootopolis City gym	Palestra di Sootopolis City
 settings		SIDNEY	SIDNEY
-settings		the Pokémon League	la Lega Pokémon
 settings		PHOEBE	PHOEBE
 settings		GLACIA	GLACIA
 settings		DRAKE	DRAKE
@@ -1063,71 +995,20 @@ settings		Steven, the Champion	Steven, il Campione
 settings		JUAN	JUAN
 settings		Wallace, the Champion	Wallace, il Campione
 settings		BROCK	BROCK
-settings		Pewter City gym	Palestra di Pewter City
 settings		MISTY	MISTY
-settings		Cerulean City gym	Palestra di Cerulean City
 settings		LT. SURGE	LT. SURGE
 settings		Lt. Surge	Lt. Surge
-settings		Vermilion City gym	Palestra di Vermilion City
 settings		ERIKA	ERIKA
-settings		Celadon City gym	Palestra di Celadon City
 settings		KOGA	KOGA
-settings		Fuchsia City gym	Palestra di Fuchsia City
 settings		SABRINA	SABRINA
-settings		Saffron City gym	Palestra di Saffron City
 settings		BLAINE	BLAINE
-settings		Cinnabar Island gym	Palestra di Cinnabar Island
 settings		GIOVANNI	GIOVANNI
-settings		Viridian City gym	Palestra di Viridian City
 settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHA
 settings		LANCE	LANCE
-settings		SEED	SEED
-settings		Seed	Seed
 settings		UNKNOWN	SCONOSCIUTO
 settings		Unknown	Sconosciuto
-settings	Pokémon types	Normal	Normale
-settings	Pokémon types	Fighting	Lotta
-settings	Pokémon types	Flying	Volante
-settings	Pokémon types	Poison	Veleno
-settings	Pokémon types	Ground	Terra
-settings	Pokémon types	Rock	Roccia
-settings	Pokémon types	Bug	Coleottero
-settings	Pokémon types	Ghost	Spettro
-settings	Pokémon types	Steel	Acciaio
-settings	Pokémon types	Fire	Fuoco
-settings	Pokémon types	Water	Acqua
-settings	Pokémon types	Grass	Erba
-settings	Pokémon types	Electric	Elettro
-settings	Pokémon types	Psychic	Psico
-settings	Pokémon types	Ice	Ghiaccio
-settings	Pokémon types	Dragon	Drago
-settings	Pokémon types	Dark	Buio
-settings	Pokémon types	Fairy	Folletto
-settings	Pokémon types	Roxanne	Roxanne
-settings	Pokémon types	Brawly	Brawly
-settings	Pokémon types	Wattson	Wattson
-settings	Pokémon types	Flannery	Flannery
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Winona
-settings	Pokémon types	Wallace	Wallace
-settings	Pokémon types	Sidney	Sidney
-settings	Pokémon types	Phoebe	Phoebe
-settings	Pokémon types	Glacia	Glacia
-settings	Pokémon types	Drake	Drake
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Brock
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Blaine
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agatha
-settings	Pokémon types	Lance	Lance
 bananads		Today %s	Oggi %s
 bananads		Yesterday %s	Ieri %s
 bananads		No picture in this save	Nessuna immagine in questo salvataggio

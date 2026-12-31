@@ -48,38 +48,8 @@ sh "$HERE/../tools/systems-history.sh" --check || fail=1
 # the Save Mover puts each save where the card's sync and emulators look (node, when there is one)
 if command -v node >/dev/null; then node "$HERE/tests/save-mover-test.js" > "$OUT/save-mover-test.log" 2>&1 || { echo "FAIL the Save Mover: $(grep FAIL "$OUT/save-mover-test.log" | head -3)"; fail=1; }
 else echo "SKIP the Save Mover's test (no node here)"; fi
-# the Pokémon companion's decoder (on data made from the documented layouts), and the made-up game and replies it
-# leaves in $OUT for the game panel's run below
-make -s -C "$HERE" tests/pokemon-test >/dev/null && "$HERE/tests/pokemon-test" "$OUT" 2> "$OUT/pokemon-test.log" || { echo "FAIL the Pokémon companion's decoder: $(grep FAIL "$OUT/pokemon-test.log" | head -3)"; fail=1; }
-# the game companion's engine (matching, reads, values), and the made-up ROMs and replies for the game panel's run below
-make -s -C "$HERE" tests/gamecomp-test >/dev/null && "$HERE/tests/gamecomp-test" "$OUT" "$HERE/tests/companions" "$HERE/../system/rootfs/usr/share/banana/companions" 2> "$OUT/gamecomp-test.log" || { echo "FAIL the game companion's engine: $(grep FAIL "$OUT/gamecomp-test.log" | head -3)"; fail=1; }
-make -s -C "$HERE" tests/complink-test >/dev/null && TMPDIR="$OUT" "$HERE/tests/complink-test" 2> "$OUT/complink-test.log" || { echo "FAIL the companion's shared-memory link: $(grep FAIL "$OUT/complink-test.log" | head -3)"; fail=1; }
-# the DS Pokémon companion's ROM reader: containers and text on data made from the documented layouts (the player's
-# own ROMs: tests/nds-rom-test <roms dir> [cache dir], on a PC that has them)
-make -s -C "$HERE" tests/nds-rom-test >/dev/null && "$HERE/tests/nds-rom-test" 2> "$OUT/nds-rom-test.log" || { echo "FAIL the DS companion's ROM reader: $(grep FAIL "$OUT/nds-rom-test.log" | head -3)"; fail=1; }
-# the DS Pokémon companion's region maps: the marker and the cache on made-up data (with NDS_ROMS=<the player's own ROMs>
-# set, every game's town map too; tests/nds-townmap-test <roms dir> <out dir> writes them with the spots outlined)
-make -s -C "$HERE" tests/nds-townmap-test >/dev/null && "$HERE/tests/nds-townmap-test" 2> "$OUT/nds-townmap-test.log" || { echo "FAIL the DS companion's region maps: $(grep FAIL "$OUT/nds-townmap-test.log" | head -3)"; fail=1; }
-# the DS Pokémon companion's guide: the validator on the shipped data, then the loader on a made-up file and on the data
-GD="$HERE/../system/rootfs/usr/share/banana/companions/nds-pokemon"
-python3 -I "$HERE/../tools/companions/nds-validate.py" -q > "$OUT/nds-validate.log" 2>&1 || { echo "FAIL the DS Pokémon guide data: $(grep -m3 error "$OUT/nds-validate.log")"; fail=1; }
-make -s -C "$HERE" tests/guide-test >/dev/null && "$HERE/tests/guide-test" "$HERE/tests/nds-guide" "$GD" > "$OUT/guide-test.log" 2>&1 || { echo "FAIL the DS Pokémon guide's loader: $(grep -m3 FAIL "$OUT/guide-test.log")"; fail=1; }
-# the DS Pokémon companion's pages on made-up games: every page at both sizes and in a few themes as PNGs
-# ($OUT/nds-pages/, for a look), and their touches (tabs, rows, dragging, Normal/Shiny, Back to game)
-make -s -C "$HERE" tests/nds-pages-test >/dev/null && "$HERE/tests/nds-pages-test" "$OUT" "$HERE/assets/rnds" "$HERE/../system/rootfs/usr/share/banana/themes" 2> "$OUT/nds-pages-test.log" || { echo "FAIL the DS companion's pages: $(grep FAIL "$OUT/nds-pages-test.log" | head -3)"; fail=1; }
-# the DS Pokémon companion's RAM reader (synthetic RAM in every game's layout)
-make -s -C "$HERE" tests/nds-ram-test >/dev/null && "$HERE/tests/nds-ram-test" 2> "$OUT/nds-ram-test.log" || { echo "FAIL the DS companion's RAM reader: $(grep FAIL "$OUT/nds-ram-test.log" | head -3)"; fail=1; }
-# the GBA Pokémon games' ROM data for the DS companion's pages (src/gba/gen3rom.*): header checks, and on the player's own
-# ROMs when GBA_ROMS names a folder of them (tests/gba-rom-test <roms dir> [png dir] on a PC that has them)
-# (and each ROM's guide: every place a zone of it, every milestone's foe one of its trainers)
-make -s -C "$HERE" tests/gba-rom-test >/dev/null && BANANA_GBA_GUIDE="$HERE/../system/rootfs/usr/share/banana/companions/gba-pokemon" "$HERE/tests/gba-rom-test" 2> "$OUT/gba-rom-test.log" || { echo "FAIL the GBA companion's ROM reader: $(grep FAIL "$OUT/gba-rom-test.log" | head -3)"; fail=1; }
-# the pokeemerald-expansion ROM hacks (src/gba/expansion.*): the smol decoder, and the owner's four hacks when GBA_HACKS
-# (default ~/gba-companion/hacks) has them
-make -s -C "$HERE" tests/gba-exp-test >/dev/null && "$HERE/tests/gba-exp-test" 2> "$OUT/gba-exp-test.log" || { echo "FAIL the GBA companion's expansion hacks: $(grep FAIL "$OUT/gba-exp-test.log" | head -3)"; fail=1; }
-make -s -C "$HERE" tests/nds-romfile-test >/dev/null && "$HERE/tests/nds-romfile-test" 2> "$OUT/nds-romfile-test.log" || { echo "FAIL the DS companion's zipped games: $(grep FAIL "$OUT/nds-romfile-test.log" | head -3)"; fail=1; }
-make -s -C "$HERE" tests/nds-logic-test >/dev/null && "$HERE/tests/nds-logic-test" 2> "$OUT/nds-logic-test.log" || { echo "FAIL the DS companion's advice: $(grep FAIL "$OUT/nds-logic-test.log" | head -3)"; fail=1; }
+make -s -C "$HERE" tests/complink-test >/dev/null && TMPDIR="$OUT" "$HERE/tests/complink-test" 2> "$OUT/complink-test.log" || { echo "FAIL the companion export's file: $(grep FAIL "$OUT/complink-test.log" | head -3)"; fail=1; }
 make -s -C "$HERE" tests/soft-base-test >/dev/null && "$HERE/tests/soft-base-test" 2> "$OUT/soft-base-test.log" || { echo "FAIL the software backend's background copy: $(grep FAIL "$OUT/soft-base-test.log" | head -3)"; fail=1; }
-make -s -C "$HERE" tests/gba-live-test >/dev/null && "$HERE/tests/gba-live-test" 2> "$OUT/gba-live-test.log" || { echo "FAIL the GBA companion's state: $(grep FAIL "$OUT/gba-live-test.log" | head -3)"; fail=1; }
 # the Achievements page's data: the systems' consoles, the server's replies, the card's cache, the ROM's hash (a .zip's
 # too), the loader's states against made-up replies (never a session started)
 make -s -C "$HERE" tests/ach-test >/dev/null && "$HERE/tests/ach-test" "$OUT" 2> "$OUT/ach-test.log" || { echo "FAIL the achievements list's data: $(grep FAIL "$OUT/ach-test.log" | head -3)"; fail=1; }
@@ -163,30 +133,34 @@ if ${CXX:-g++} -std=c++17 -O1 -g $TSAN -o "$FT" "$HERE/tests/fileops-test.cpp" "
     grep -q "WARNING: ThreadSanitizer" "$FTLOG" && { echo "FAIL: fileops-test: a data race (see $FTLOG)"; fail=1; }
 else echo "FAIL: fileops-test doesn't build"; fail=1; fi
 cards_down; trap - EXIT INT TERM
-# the line a Game Boy Advance game starts with when GBA DS has taken over the list (#322, gbarun.h): a Pokémon game
-# (the decoder test's made-up Emerald) gets Banana's own line while the Pokémon companion is on, any other game GBA DS's,
-# the game page's choice (banana/gba-per-game.conf) wins; Banana's own list is left as it is
+# the stand-in companion app (the unit test's, compapp-test.cpp's stub()), which takes poke.gba: for the start lines here
+# and in pick-test.sh, and for its own run on the game panel below
+make -s -C "$HERE" tests/compapp-test >/dev/null && "$HERE/tests/compapp-test" 2> "$OUT/compapp-test.log" || { echo "FAIL companion apps: $(grep FAIL "$OUT/compapp-test.log" | head -3)"; fail=1; }
+"$HERE/tests/compapp-test" "$OUT/compapps"
+# the line a Game Boy Advance game starts with when GBA DS has taken over the list (#322, gbarun.h): a game a companion
+# app takes gets Banana's own line while the app is installed, any other game GBA DS's, the game page's choice
+# (banana/gba-per-game.conf) wins; Banana's own list is left as it is
 GR=$OUT/gbarun; rm -rf "$GR"; mkdir -p "$GR/data" "$GR/roms/gba" "$GR/gbads"
 : > "$GR/gbads/launch.sh"
 GBL="if [ -f '$GR/gbads/banana-play.sh' ]; then bash '$GR/gbads/banana-play.sh' %ROM%; else /usr/libexec/banana/run''-retroarch gpsp %ROM%; fi"
 sed "/^\[gba\]/,/^\[/s#^run = .*#run = $GBL#" "$HERE/../system/rootfs/etc/banana/systems.conf" > "$GR/systems-gbads.conf"
 printf '[gba]\n# gba-ds: run = /usr/libexec/banana/run-retroarch mgba %%ROM%%\nrun = %s\n' "$GBL" > "$GR/data/systems.conf"
-cp "$OUT/poke.gba" "$GR/roms/gba/Emerald.gba"
+head -c 512 /dev/zero > "$GR/roms/gba/poke.gba"
 head -c 512 /dev/zero > "$GR/roms/gba/Other.gba"
-gbarun() { "$HERE/banana-ui" --headless "$GR/" --size 640x480 --assets "$HERE/assets/rnds" --systems "$1" --roms "$GR/roms" --data "$GR/data" \
+GA=$OUT/compapps	# (the installed apps; none: a folder that isn't there)
+gbarun() { BANANA_COMPANION_APPS="$GA" "$HERE/banana-ui" --headless "$GR/" --size 640x480 --assets "$HERE/assets/rnds" --systems "$1" --roms "$GR/roms" --data "$GR/data" \
     --script "gbarun $GR/roms/gba/$2" 2>&1 | sed -n "s#^.*gbarun $GR/roms/gba/$2: ##p"; }
 gcheck() { [ "$1" = "$2" ] || { echo "FAIL GBA DS's list ($3): got '$1', want '$2'"; fail=1; }; }
-echo "pokemon_companion = on" > "$GR/data/settings.conf"
-gcheck "$(gbarun "$GR/systems-gbads.conf" Emerald.gba)" "/usr/libexec/banana/run-retroarch mgba %ROM%" "a Pokémon game, companion on: Banana's own line, the one GBA DS kept"
+gcheck "$(gbarun "$GR/systems-gbads.conf" poke.gba)" "/usr/libexec/banana/run-retroarch mgba %ROM%" "a companion app's game: Banana's own line, the one GBA DS kept"
 gcheck "$(gbarun "$GR/systems-gbads.conf" Other.gba)" "$GBL" "another game: GBA DS's line"
-echo "pokemon_companion = off" > "$GR/data/settings.conf"
-gcheck "$(gbarun "$GR/systems-gbads.conf" Emerald.gba)" "$GBL" "a Pokémon game, companion off: GBA DS's line"
+GA=$OUT/none
+gcheck "$(gbarun "$GR/systems-gbads.conf" poke.gba)" "$GBL" "the same game, the app gone: GBA DS's line"
 echo "Other.gba = banana" > "$GR/data/gba-per-game.conf"
 gcheck "$(gbarun "$GR/systems-gbads.conf" Other.gba)" "/usr/libexec/banana/run-retroarch mgba %ROM%" "another game, BananaOS's chosen on its page"
-echo "Emerald.gba = gbads" > "$GR/data/gba-per-game.conf"; echo "pokemon_companion = on" > "$GR/data/settings.conf"
-gcheck "$(gbarun "$GR/systems-gbads.conf" Emerald.gba)" "banana-perf performance >/dev/null 2>&1; exec bash '$GR/gbads/launch.sh' %ROM%" "GBA DS chosen on its page: GBA DS, companion or not"
+echo "poke.gba = gbads" > "$GR/data/gba-per-game.conf"; GA=$OUT/compapps
+gcheck "$(gbarun "$GR/systems-gbads.conf" poke.gba)" "banana-perf performance >/dev/null 2>&1; exec bash '$GR/gbads/launch.sh' %ROM%" "GBA DS chosen on its page: GBA DS, companion or not"
 rm -f "$GR/data/gba-per-game.conf" "$GR/data/systems.conf"
-gcheck "$(gbarun "$HERE/../system/rootfs/etc/banana/systems.conf" Emerald.gba)" "/usr/libexec/banana/run-retroarch gpsp %ROM%" "Banana's own list: as it is"
+gcheck "$(gbarun "$HERE/../system/rootfs/etc/banana/systems.conf" poke.gba)" "/usr/libexec/banana/run-retroarch gpsp %ROM%" "Banana's own list: as it is"
 for size in 640x480 1024x768; do
     log=$OUT/$size.log
     "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
@@ -734,92 +708,6 @@ EOF
     drag_run col-none "home 0; touchdown 1 320 260; touchmove 1 320 20; touchup 1 320 20"
     grep -q "touchmove 320 20: unused" "$OUT/$size-drag-col-none.log" && grep -q "touchup 320 20: unused, view 0 sys 0" "$OUT/$size-drag-col-none.log" ||
         { echo "FAIL $size: column with scrollMode none dragged: $(cat "$OUT/$size-drag-col-none.log")"; fail=1; }
-    # the game panel with the Pokémon companion (a made-up Emerald with made-up icons, RetroArch's replies from the
-    # decoder's test): its pages from the start - the made-up ROM is none of the games the pages read, so "Not
-    # supported" alone, as for a ROM hack not in the list -, Back to game (the tiles, no tabs of the pages), a battle
-    # (the tiles stay);
-    # then the same in the light theme and in Chinese
-    klog=$OUT/$size-pokemon.log
-    pkscript="home nds; gamepanel 1 $OUT/poke.gba; gshot pk-wait; gbahost; pokefeed $OUT/poke-party.txt; gshot pk-party; gtouch 600 28; gshot pk-game; \
-        gtouch 185 447; gshot pk-team; wait 300; pokefeed $OUT/poke-battle.txt; wait 300; pokefeed $OUT/poke-battle.txt; gshot pk-battle; \
-        gbutton back; gbutton back; gbutton back; gbutton f; gbutton f; gbutton l3"
-    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$FX/data" --script "$pkscript; gamepanel 1 $FX/roms/nds/Peel Quest.nds; gshot pk-none" 2> "$klog" ||
-        { echo "FAIL $size: banana-ui (Pokémon companion) exited $?"; fail=1; }
-    kcheck() { grep -q "$1" "$klog" || { echo "FAIL $size: no '$1' (Pokémon companion)"; fail=1; }; }
-    kcheck "gamepanel .*poke.gba: companion Pokémon Emerald"
-    kcheck "413 icons (413 palette numbers, 3 palettes), 6 growth rates"
-    kcheck "gbahost: unsupported .*view pages:Party"
-    kcheck "pokefeed .*poke-party.txt: asked [0-9]*, party 4, battle 0, foes 0, view pages:Party"
-    kcheck "gtouch 600 28: action 0 keys 0 view game"
-    kcheck "gtouch 185 447: action 0 keys 0 view game"
-    kcheck "pokefeed .*poke-battle.txt: asked [0-9]*, party 4, battle 1, foes 1, view game"
-    # the switch: Back (its job Companion, the template's) the companion and the menu again; F the menu, and nothing on
-    # it; L3 (the game's own) nothing
-    kcheck "gbutton back: switched view pages:"
-    kcheck "gbutton back: switched view game"
-    kcheck "gbutton f: switched view game"
-    kcheck "gbutton f: nothing view game"
-    kcheck "gbutton l3: nothing view game"
-    kcheck "gamepanel .*Peel Quest.nds: companion none"
-    # the GBA companion's pages (gba/panel.h) on the player's own Emerald (GBA_ROMS, default ~/gba-companion/roms): its
-    # data read, Back to game shows the tiles with the pages' own tabs, and each of those opens its page
-    EM=$(ls "${GBA_ROMS:-$HOME/gba-companion/roms}"/*Emerald*.gba 2>/dev/null | head -n 1)
-    if [ -n "$EM" ]; then
-        GL=$OUT/$size-gba-pages.log
-        gs="home nds; gamepanel 1 $EM; pokefeed $OUT/poke-party.txt; gbahost; gshot gba-pages"
-        # Menu (the pages' corner) shows the menu, the icon in the same corner the pages again; then each page by the
-        # pages' own tabs (eight across the dock, x 12..628)
-        gs="$gs; gtouch 600 28; gshot gba-game; gtouch 600 28; gshot gba-again"
-        i=0
-        for page in Battle Party Team Here Map Guide Dex Log; do
-            gs="$gs; gtouch $((12 + i * 604 / 8 + 604 / 16)) 447; gshot gba-tab-$page"
-            i=$((i + 1))
-        done
-        # a battle starting shows the Battle page (the made-up battle's replies on the player's Emerald)
-        gs="$gs; wait 300; pokefeed $OUT/poke-battle.txt; wait 300; pokefeed $OUT/poke-battle.txt; gshot gba-battle"
-        "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-            --roms "$FX/roms" --data "$FX/data" --script "$gs" 2> "$GL" || { echo "FAIL $size: banana-ui (GBA pages) exited $?"; fail=1; }
-        grep -q "gbahost: ready Emerald view pages:" "$GL" || { echo "FAIL $size: the GBA pages didn't take the panel: $(grep gbahost "$GL")"; fail=1; }
-        grep -q "pokefeed .*poke-battle.txt: asked [0-9]*, party 4, battle 1, foes 1, view pages:Battle" "$GL" || { echo "FAIL $size: a battle didn't show the Battle page: $(grep poke-battle "$GL" | tail -1)"; fail=1; }
-        # a Spanish release (#181: Esmeralda, BPES, the English one's tables) is read as its game, not "unsupported"
-        # (#209's new pages knew the English codes only): the player's Emerald with the Spanish code
-        ES=$OUT/esmeralda.gba; cp "$EM" "$ES"; printf 'BPES' | dd of="$ES" bs=1 seek=172 conv=notrunc 2>/dev/null
-        EL=$OUT/$size-gba-es.log
-        "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-            --roms "$FX/roms" --data "$FX/data" --script "home nds; gamepanel 1 $ES; pokefeed $OUT/poke-party.txt; gbahost; gshot gba-es" 2> "$EL" ||
-            { echo "FAIL $size: banana-ui (Esmeralda) exited $?"; fail=1; }
-        grep -q "gbahost: ready Esmeralda view pages:" "$EL" || { echo "FAIL $size: the Spanish Emerald: $(grep gbahost "$EL")"; fail=1; }
-        rm -f "$ES"
-        grep -q "gtouch 600 28: action 0 keys 0 view game" "$GL" || { echo "FAIL $size: Menu didn't show the menu: $(grep -m1 'gtouch 600' "$GL")"; fail=1; }
-        grep -q "gtouch 600 28: action 0 keys 0 view pages:" "$GL" || { echo "FAIL $size: the menu's icon didn't show the pages: $(grep 'gtouch 600' "$GL" | tail -1)"; fail=1; }
-        cmp -s "$OUT/$size-gba-pages-bot.png" "$OUT/$size-gba-game-bot.png" && { echo "FAIL $size: the menu is the pages' picture"; fail=1; }
-        i=0
-        for page in Battle Party Team Here Map Guide Dex Log; do
-            # (Battle: dimmed outside a battle, the tap stays on the page before)
-            x=$((12 + i * 604 / 8 + 604 / 16))
-            if [ $page = Battle ]; then want="pages:"; else want="pages:$page\$"; fi
-            grep -q "gtouch $x 447: action 0 keys 0 view $want" "$GL" || { echo "FAIL $size: the pages' $page tab: $(grep "gtouch $x 447" "$GL")"; fail=1; }
-            i=$((i + 1))
-        done
-    else
-        echo "the GBA pages' panel test skipped (no Emerald ROM in GBA_ROMS)"
-    fi
-    # Pokémon Unbound (CFRU; GBA_HACKS, default ~/gba-companion/hacks): its pages take the panel too (2026-11-04: it
-    # had only the old views), and switch with the menu
-    UB=$(find "${GBA_HACKS:-$HOME/gba-companion/hacks}" -maxdepth 2 -name '*Unbound*.gba' 2>/dev/null | head -n 1)
-    if [ -n "$UB" ]; then
-        UL=$OUT/$size-gba-unbound.log
-        "$HERE/banana-ui" --headless "$OUT/$size-ub-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-            --roms "$FX/roms" --data "$FX/data" --script "home nds; gamepanel 1 $UB; gbahost; gshot ub-pages; gtouch 600 28; gshot ub-game; gtouch 600 28; gshot ub-again" 2> "$UL" ||
-            { echo "FAIL $size: banana-ui (Unbound's pages) exited $?"; fail=1; }
-        grep -q "gbahost: ready Unbound view pages:" "$UL" || { echo "FAIL $size: Unbound's pages: $(grep -E 'gbahost|gba companion' "$UL" | head -n 3 | tr '\n' ' ')"; fail=1; }
-        # (no save fed: the pages wait for it, their tabs not yet usable - the switch both ways)
-        grep -q "gtouch 600 28: action 0 keys 0 view game" "$UL" || { echo "FAIL $size: Unbound's Menu: $(grep 'gtouch 600' "$UL" | head -1)"; fail=1; }
-        grep -q "gtouch 600 28: action 0 keys 0 view pages:" "$UL" || { echo "FAIL $size: Unbound's icon: $(grep 'gtouch 600' "$UL" | tail -1)"; fail=1; }
-    else
-        echo "the Unbound panel test skipped (no Unbound ROM in GBA_HACKS)"
-    fi
     # the game panel's on-screen keyboard (a computer's game: C64, ZX Spectrum): the Keys tile opens it, a key types,
     # Done brings the tiles back (BANANA_TEST_VKBD: the tile without a /dev/uinput device)
     KK=$OUT/$size-keys.log
@@ -863,63 +751,12 @@ EOF
     cmp -s "$OUT/$size-pt-light-bot.png" "$OUT/$size-pt-ref-bot.png" && { echo "FAIL $size: the light theme's game panel is the dark one without being asked"; fail=1; }
     cmp -s "$OUT/$size-pt-dark-settings-bot.png" "$OUT/$size-pt-light-settings-bot.png" || { echo "FAIL $size: Game panel theme > Dark: Settings after the game isn't in the light theme again"; fail=1; }
     grep -q '^retroarch_panel_theme = dark$' "$PT/settings.conf" || { echo "FAIL $size: retroarch_panel_theme = dark didn't stay in settings.conf"; fail=1; }
-    LX=$OUT/fixture-light; rm -rf "$LX"; cp -r "$FX/data" "$LX"; printf 'theme = light\nlanguage = zh-cn\n' >> "$LX/settings.conf"
-    "$HERE/banana-ui" --headless "$OUT/$size-zh-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$LX" --script "$pkscript" 2> "$OUT/$size-pokemon-zh.log" || { echo "FAIL $size: banana-ui (Pokémon companion, light, zh-cn) exited $?"; fail=1; }
-    for s in pk-wait pk-party pk-game pk-team pk-battle pk-none zh-pk-party zh-pk-game zh-pk-team zh-pk-battle; do
-        f=$OUT/$size-$s-bot.png
-        [ -s "$f" ] || { echo "FAIL $size: no $f"; fail=1; continue; }
-        [ "$(convert "$f" -format '%[fx:standard_deviation>0.01]' info: 2>/dev/null)" = 1 ] || { echo "FAIL $size: $f is blank"; fail=1; }
-    done
-    # the game panel with the game companion (gamecomp.h; definitions from the companion data in tests/companions):
-    # Castlevania's seven pages by their tabs with RetroArch's replies for each, a list row opened and closed, Menu (the
-    # corner) to the menu, its icon and Back back to the companion, F to the menu; Golden Sun's party list; Tetris
-    # Worlds (reference pages: nothing read); Emerald (the Pokémon companion's)
-    glog=$OUT/$size-gamecomp.log
-    tab() { echo "gtouch $((18 + 604 * $1 / $2 + 302 / $2)) 447"; }
-    gcs="home nds; gcpanel 1 $HERE/tests/companions $OUT/gc-castlevania.gba; gshot gc-wait; gcfeed $OUT/gc-cv-status.txt; gshot gc-status"
-    i=1; for pg in detail battle map bag collection progress; do
-        gcs="$gcs; $(tab $i 7); gcfeed $OUT/gc-cv-$pg.txt; gshot gc-$pg"; i=$((i + 1))
-    done
-    gcs="$gcs; $(tab 4 7); gcfeed $OUT/gc-cv-bag.txt; gshot gc-bag2; gtouch 200 175; gshot gc-row; gtouch 200 175; gshot gc-row-back; gtouch 600 28; gshot gc-game"
-    gcs="$gcs; gtouch 600 28; gbutton back; gbutton back; gbutton f; gbutton f"
-    gcs="$gcs; gcpanel 1 $HERE/tests/companions $OUT/gc-goldensun.gba; gcfeed $OUT/gc-gs-status.txt; gshot gc-gs-status; $(tab 1 7); gcfeed $OUT/gc-gs-detail.txt; gshot gc-gs-detail"
-    gcs="$gcs; gcpanel 1 $HERE/tests/companions $OUT/gc-tetris.gba; gcfeed -; gshot gc-tetris; gcpanel 1 $HERE/tests/companions $OUT/gc-emerald.gba"
-    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
-        --roms "$FX/roms" --data "$FX/data" --script "$gcs" 2> "$glog" || { echo "FAIL $size: banana-ui (game companion) exited $?"; fail=1; }
-    gcheck() { grep -q "$1" "$glog" || { echo "FAIL $size: no '$1' (game companion)"; fail=1; }; }
-    gcheck "gcpanel .*gc-castlevania.gba: companion Castlevania"
-    gcheck "gcfeed .*gc-cv-status.txt: asked [1-6] .* seen 1"
-    gcheck "gcpanel .*gc-goldensun.gba: companion Golden Sun"
-    gcheck "gcfeed -: asked 0 () seen 1"
-    gcheck "gcpanel .*gc-emerald.gba: companion none"
-    gcheck "gtouch 600 28: action 0 keys 0 view game"
-    gcheck "gtouch 600 28: action 0 keys 0 view gc:bag"
-    gcheck "gbutton back: switched view game"
-    gcheck "gbutton back: switched view gc:bag"
-    gcheck "gbutton f: switched view game"
-    gcheck "gbutton f: nothing view game"
-    for s in gc-wait gc-status gc-detail gc-battle gc-map gc-bag gc-collection gc-progress gc-row gc-row-back gc-game gc-gs-status gc-gs-detail gc-tetris; do
-        f=$OUT/$size-$s-bot.png
-        [ -s "$f" ] || { echo "FAIL $size: no $f"; fail=1; continue; }
-        [ "$(convert "$f" -format '%[fx:standard_deviation>0.01]' info: 2>/dev/null)" = 1 ] || { echo "FAIL $size: $f is blank"; fail=1; }
-    done
-    for pair in "gc-wait gc-status" "gc-status gc-detail" "gc-detail gc-map" "gc-map gc-bag" "gc-bag gc-row" "gc-row gc-row-back" "gc-collection gc-progress" "gc-progress gc-game" "gc-gs-status gc-gs-detail"; do
-        a=${pair% *}; b=${pair#* }
-        cmp -s "$OUT/$size-$a-bot.png" "$OUT/$size-$b-bot.png" && { echo "FAIL $size: $a and $b are the same picture (game companion)"; fail=1; }
-    done
     # the menu's UX checks (the row's ends, the box art's frame, text on the accent, ...)
     . "$HERE/tests/ux.sh"
     # the first-time setup's slides and the first boot's arrival
     . "$HERE/tests/setup.sh"
     # the reader: text files from Files, a game's guide from its page (#173, #203)
     . "$HERE/tests/reader.sh"
-    # each view drew something of its own (not the same frame again)
-    # (a ROM not supported: the tiles have no tabs and a battle leaves them be, so pk-game, pk-team and pk-battle match)
-    for pair in "pk-party pk-game" "pk-party zh-pk-party"; do
-        a=${pair% *}; b=${pair#* }
-        cmp -s "$OUT/$size-$a-bot.png" "$OUT/$size-$b-bot.png" && { echo "FAIL $size: $a and $b are the same picture"; fail=1; }
-    done
     # Files (the shelf's tile): a card of its own (the fixture again) and a second card in /dev/shm when that is a
     # file system of its own (a move between the two then copies and deletes, as between the RG DS Plus's cards).
     # Copy to the second card, move back into gba, folders made and renamed by touch (a name refused), a paste over
@@ -1474,14 +1311,34 @@ for s in lib lib2 page llib folder wifi bt; do
         [ "$d" = 0 ] || { echo "FAIL: verbatim: $s-$p differs from English ($d px): a name went through the translator"; fail=1; }
     done
 done
-# the DS companion's overlay (nds/overlay.h, COMPANION-SPEC section 10) end to end: banana-ui paints the test page
-# while a child plays BananaDS's part (the icon, a tap open, a drag, the page's Back to game), at both panel sizes;
-# the pictures it took are left as <size>-ndsoverlay-{icon,open,drag}.png
+# companion apps (compapp.h, docs/COMPANION-APPS.md): a program of its own beside the game, a stand-in for one here (the
+# unit test's), run by banana-ui on the game panel: its picture, a touch, its Menu, the switch, RetroArch read for it
+head -c 512 /dev/zero > "$OUT/poke.gba"
+# (RetroArch's answers to the app's reads)
+printf 'READ_CORE_MEMORY 2000010 30 33\nREAD_CORE_MEMORY 3000000 07\n' > "$OUT/app-reads.txt"
 for size in 640x480 1024x768; do
-    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
+    AL=$OUT/$size-compapp.log
+    BANANA_COMPANION_APPS="$OUT/compapps" "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" \
         --systems "$HERE/../system/rootfs/etc/banana/systems.conf" --roms "$FX/roms" --data "$FX/data" \
-        --script "ndsoverlay" 2> "$OUT/$size-ndsoverlay.log" ||
-        { echo "FAIL $size: the DS companion's overlay: $(grep -h 'FAIL\|ndsoverlay:' "$OUT/$size-ndsoverlay.log" | head -2)"; fail=1; }
+        --script "home nds; apppanel 1 /no.gba; apppanel 1 $OUT/poke.gba; appfeed 1300 $OUT/app-reads.txt; gshot app-pages; gtouch 100 200; appfeed 100 /dev/null; \
+            gshot app-touched; gtouch 620 20; appfeed 100 /dev/null; gshot app-menu; gbutton f; gbutton l3; gtouch 620 20 up; appfeed 100 /dev/null; gtouch 620 20; appfeed 200 /dev/null; \
+            gshot app-again; gbutton f; gshot app-menu2; gtouch 560 100; gbutton back; appfeed 200 /dev/null; gshot app-list; gbutton f; appstop; gshot app-gone" 2> "$AL" ||
+        { echo "FAIL $size: banana-ui (a companion app) exited $?"; fail=1; }
+    acheck() { grep -q "$1" "$AL" || { echo "FAIL $size: no '$1' (a companion app)"; fail=1; }; }
+    acheck "apppanel /no.gba: no app takes it"
+    acheck "apppanel .*poke.gba: standin up"
+    acheck "RetroArch's memory read for it"
+    acheck "appfeed: asked 3, pictures [1-9][0-9]*, view pages:app"	# (the probe, the app's two)
+    acheck "appfeed: asked 0, pictures [0-9]*, view game"
+    acheck "gbutton f: switched view game"
+    acheck "appstop: "
+    acheck "gtouch 560 100: .* view achievements"
+    # the views after each look: the pages, touched, their Menu, a finger lifted on the icon that didn't press it (still the
+    # menu), a tap on it, and the Companion button with the achievements list open
+    v=$(sed -n 's/.*appfeed: .* view //p' "$AL" | tr '\n' ' ')
+    [ "$v" = "pages:app pages:app game game pages:app pages:app " ] || { echo "FAIL $size: a companion app's pages came and went as: $v"; fail=1; }
+    cmp -s "$OUT/$size-app-again-bot.png" "$OUT/$size-app-list-bot.png" || { echo "FAIL $size: the companion button with the list open didn't show the app's pages"; fail=1; }
+    cmp -s "$OUT/$size-app-again-bot.png" "$OUT/$size-app-menu2-bot.png" && { echo "FAIL $size: a companion app's Menu shows its pages still"; fail=1; }
 done
 # systems.conf's pick (main.cpp pickRun) and its integration with gbaRunFor (#322)
 OUT="$OUT" FX="$FX" sh "$HERE/tests/pick-test.sh" || fail=1

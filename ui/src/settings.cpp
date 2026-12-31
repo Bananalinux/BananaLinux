@@ -15,8 +15,6 @@
 #include "json.h"
 #include "get_list.h"
 #include "sync_core.h"
-#include "gba/host.h"
-#include "nds/pages.h"
 #include <fcntl.h>
 #include <sys/file.h>
 #include <algorithm>
@@ -733,14 +731,6 @@ namespace banana
 			add(BD, "nds", "Mic sensitivity", "How loud a sound must be to reach the game.",
 				bds, "mic.threshold", { "Medium", "High", "Low", "Gate off" }, { "0.05", "0.02", "0.15", "0" });
 			items.back().hints = { "Words and blows get through, the room's noise doesn't.", "Even quiet sounds get through.", "Only loud sounds get through.", "Everything the microphone hears, the speaker's sound too." };
-			// the DS Pokémon companion (ui/src/nds, docs/superpowers/specs/2026-11-02-nds-pokemon-companion-design.md): the
-			// owner's name for it, "(alpha)" until the owner drops it. BananaDS only: SuperDrastic has no memory export
-			add(BD, "nds", "NDS Pokémon companion (alpha)", "A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.",
-				menu, "nds_companion", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "No companion.", "A small icon in the touch screen's corner opens your battle, party, what to catch here, a guide and the Pokédex. The game keeps running." };
-			add(BD, "nds", "Challenge mode", "For a Nuzlocke-style run. Needs the NDS Pokémon companion on.",
-				menu, "nds_challenge", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "The companion shows everything as usual.", "The companion keeps your first encounter on each route and the Pokémon you lost." };
 			add(BD, "nds", "Hotkeys", "The buttons that do something in BananaDS's games.", "", "hotkeys_bds", {}, {}, Item::PAGE);
 			add(BD, "nds", "Reset BananaDS", "Restores BananaDS's settings. Saves, states and game clocks stay. Press A twice.",
 				"", "nds-reset-bananads", { "" }, { "" }, Item::ACTION);
@@ -806,16 +796,6 @@ namespace banana
 			items.back().hints = { "It dims. A touch or a button lights it again.", "It turns off. A touch or a button lights it again.", "It stays on." };
 			add(SS, "picture", "Game panel idle time", "How long the game panel waits before it dims or turns off.",
 				menu, "bottom_idle_seconds", { "After 10 s", "After 30 s", "After 1 minute" }, { "10", "30", "60" });
-			add(SS, "gamepad", "Pokémon companion", "The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.",
-				menu, "pokemon_companion", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "No companion.", "Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on." };
-			// (the DS companion's challenge mode for the GBA games: gba/host.h's Session, read at each game's start)
-			add(SS, "gamepad", "Challenge mode", "For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.",
-				menu, "gba_challenge", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "The companion shows everything as usual.", "It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on." };
-			add(SS, "gamepad", "Game companion", "Info about other GBA games on the second screen. Inspired by PokeDaisy.",
-				menu, "game_companion", { "Off", "On" }, { "off", "on" });
-			items.back().hints = { "No companion.", "Status, the fight, the map, the bag and your progress. Needs Second screen on." };
 		}
 		{
 			const char* PS = "Picture & sound";
@@ -921,15 +901,15 @@ namespace banana
 				// games), else the game's own
 				if (id == "gba")
 				{
-					// (the Pokémon and game companions' switch: the second screen's menu or the companion, as the corner
+					// (a companion app's switch: the second screen's menu or the app's pages, as the corner
 					// button does; Back, beside F, by default)
 					std::vector<std::string> n = btnNames, v = btnValues;
 					n.insert(n.end() - 1, "Companion");
 					v.insert(v.end() - 1, "companion");
-					buttonRows(S, "gamepad", std::string(btnHelp) + " Companion: the second screen switches between its menu and the Pokémon or Game companion (F always shows the menu).",
+					buttonRows(S, "gamepad", std::string(btnHelp) + " Companion: the second screen switches between its menu and a companion app's pages (F always shows the menu).",
 						menu, "ra_btn_", "." + id, n, v);
 					// the back button beside F: no RetroPad button of the game's, so Companion or nothing (banana-ui's)
-					add(S, "gamepad", "Back", "The button beside F, in this system's games. Companion: the second screen switches between its menu and the Pokémon or Game companion, as the button in its top-right corner does (F always shows the menu).",
+					add(S, "gamepad", "Back", "The button beside F, in this system's games. Companion: the second screen switches between its menu and a companion app's pages, as the button in its top-right corner does (F always shows the menu).",
 						menu, "ra_btn_back.gba", { "Companion", "Nothing" }, { "companion", "none" });
 				}
 				else
@@ -6995,7 +6975,7 @@ namespace banana
 	static const char* GAME_EMUS[] = { "", "superdrastic", "bananads" };
 	static const char* GAME_EMU_NAMES[] = { "", "SuperDrastic", "BananaDS" };
 	// a Game Boy Advance game's own emulator (banana/gba-per-game.conf, read by banana-ui as it starts the game: gbarun.h,
-	// #322): the list's line, Banana's own (RetroArch, the game panel and its companions), or GBA DS (kyannon/gba-ds)
+	// #322): the list's line, Banana's own (RetroArch, the game panel and a companion app), or GBA DS (kyannon/gba-ds)
 	static const char* GBA_EMUS[] = { "", "banana", "gbads" };
 	static const char* GBA_EMU_NAMES[] = { "", "BananaOS's (game panel)", "GBA DS" };
 	// GBA DS on the card (the Store's, or unzipped into roms/ports by hand): the row is there only then
@@ -7545,8 +7525,8 @@ namespace banana
 		if (row >= PG_RA && row - PG_RA < (int)pgRa.size()) return pgRa[row - PG_RA].help;
 		return row == PG_GBA
 				? "GBA DS: kyannon's emulator, its map or HUD on the bottom screen for the games it supports. BananaOS's: RetroArch "
-				  "on one screen and the game panel on the other, with the Pokémon and game companions. As the list: the Game Boy "
-				  "Advance list's own way; with GBA DS switched on there, a game a companion is for still gets BananaOS's."
+				  "on one screen and the game panel on the other, with a companion app's pages. As the list: the Game Boy "
+				  "Advance list's own way; with GBA DS switched on there, a game a companion app takes still gets BananaOS's."
 				: row == PG_EMU
 				? "SuperDrastic: DraStic onto both panels, the fastest. BananaDS: Banana's own emulator (melonDS's core), the most "
 				  "accurate. The choice is for this game only; the others follow Settings > Nintendo DS > Emulator."

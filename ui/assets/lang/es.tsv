@@ -99,7 +99,6 @@ settings		Santiago	Santiago
 settings		Look & sound	Pantalla y sonido
 settings		Theme	Tema
 settings		How the menu looks. Your own themes go in banana/themes on the card.	Cómo se ve el menú. Tus propios temas van en banana/themes de la tarjeta.
-settings	Pokémon types	Dark	Siniestro
 settings		Light	Claro
 settings		Carts	Carts
 settings		Accent colour	Color de acento
@@ -288,14 +287,6 @@ settings		How long the game panel waits before it dims or turns off.	Cuánto esp
 settings		After 10 s	Tras 10 s
 settings		After 30 s	Tras 30 s
 settings		After 1 minute	Tras 1 minuto
-settings		Pokémon companion	Pokémon Companion
-settings		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	Las páginas de los juegos Pokémon de GBA en la segunda pantalla, como en el DS. Inspirado en PokeDaisy de Lidor Itzhari.
-settings		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	Combate, equipo, una guía, el mapa y más, en Rubí, Zafiro, Esmeralda, Rojo Fuego, Verde Hoja y los ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass y SoulGold. Necesita la Segunda pantalla encendida.
-settings		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	Para una partida estilo Nuzlocke: el compañero guarda tu primer encuentro en cada zona y los Pokémon que perdiste, como el del DS (páginas Aquí y Diario). Necesita el Pokémon Companion encendido.
-settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	Guarda tu primer encuentro en cada zona y los Pokémon que perdiste (páginas Aquí y Diario). Necesita el Pokémon Companion encendido.
-settings		Game companion	Game companion
-settings		Info about other GBA games on the second screen. Inspired by PokeDaisy.	Páginas sobre otros juegos de GBA en la segunda pantalla, mientras se juegan. Inspirado en PokeDaisy.
-settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	Estado, el combate, el mapa, la mochila y tu progreso. Necesita la Segunda pantalla encendida.
 settings		A look for RetroArch's games.	Un estilo visual para los juegos de RetroArch.
 settings		Network	Red
 settings		Wi-Fi	Wi-Fi
@@ -347,7 +338,6 @@ settings		Fetching covers and title screens. The menu shows them as they come, a
 settings		Press A again	Pulsa A otra vez
 settings		Choose	Elegir
 settings		Back	Atrás
-settings		The button beside F, in this system's games. Companion: the second screen switches between its menu and the Pokémon or Game companion, as the button in its top-right corner does (F always shows the menu).	El botón junto a F, en los juegos de este sistema. Compañero: la segunda pantalla cambia entre su menú y el compañero de Pokémon o de juego, como el botón de su esquina superior derecha (F siempre muestra el menú).
 settings		Confirm	Confirmar
 settings		Start	Iniciar
 settings		Change	Cambiar
@@ -478,39 +468,8 @@ settings		RetroAchievements is off, or its login failed: check the account in Se
 settings		No connection to RetroAchievements: check Wi-Fi.	Sin conexión a RetroAchievements: revisa el Wi-Fi.
 settings		Tap a tile, or hold F with the button under it	Toca un mosaico, o mantén F con el botón de debajo
 settings		Hold F with the button under each tile	Mantén F con el botón de debajo de cada mosaico
-settings		Party	Equipo
-settings		Battle	Combate
 settings		Achievements	Logros
-settings		Waiting for the game...	Esperando el juego...
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch no puede leer la memoria del juego con este emulador: %s
-settings		Weak to	Débil contra
 settings		EGG	HUEVO
-settings		SLP	SLP
-settings		PSN	PSN
-settings		BRN	BRN
-settings		FRZ	FRZ
-settings		PAR	PAR
-settings		FNT	DEB
-settings		Lv	Nv
-settings		PP	PP
-settings	Pokémon types	Normal	Normal
-settings	Pokémon types	Fighting	Lucha
-settings	Pokémon types	Flying	Volador
-settings	Pokémon types	Poison	Veneno
-settings	Pokémon types	Ground	Tierra
-settings	Pokémon types	Rock	Roca
-settings	Pokémon types	Bug	Bicho
-settings	Pokémon types	Ghost	Fantasma
-settings	Pokémon types	Steel	Acero
-settings	Pokémon types	Fire	Fuego
-settings	Pokémon types	Water	Agua
-settings	Pokémon types	Grass	Planta
-settings	Pokémon types	Electric	Eléctrico
-settings	Pokémon types	Psychic	Psíquico
-settings	Pokémon types	Ice	Hielo
-settings	Pokémon types	Dragon	Dragón
-settings		Resists	Resiste
-settings		Immune to	Inmune a
 settings		Exp	Exp
 settings		Next	Sig.
 settings		You	Tú
@@ -1338,10 +1297,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and approve this handheld (code {code}). Waiting...	En {hsName}, abre {url} (con sesión iniciada) y aprueba esta consola (código {code}). Esperando...
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	Emparejado con {ln}. Sincronizar ahora, abajo, trae los juegos y partidas.
 settings		Pairing didn't work: {ln}.	El emparejamiento no funcionó: {ln}.
-settings		None right now.	Ninguno ahora.
-settings		Tap: back	Tocar: atrás
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s: el título "%s" es demasiado largo para su pestaña (da "tab")
-settings		%s %s: a reference page with %zu characters	%s %s: una página de referencia con %zu caracteres
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	En el Plus un shader también calienta el chip: un juego 3D pesado puede perder fotogramas tras unos minutos. Dale Ninguno a ese juego en su propia página (X en la biblioteca).
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -1412,10 +1367,6 @@ settings		Drawing...	Dibujando...
 settings		No picture	Sin imagen
 settings		Themes	Temas
 settings		HP	PS
-settings		no data	sin datos
-settings		Map	Mapa
-settings		Bag	Mochila
-settings		Dex	Dex
 settings		Guide	Guía
 settings		Items	Objetos
 settings		Key items	Objetos clave
@@ -1424,21 +1375,13 @@ settings		TMs & HMs	MTs y MOs
 settings		Berries	Bayas
 settings		Money {money}	Dinero {money}
 settings		Seen	Vistos
-settings		Caught	Atrapados
-settings		Pokédex	Pokédex
 settings		Next: {goals}, {goals} ({lang})	Siguiente: {goals}, {goals} ({lang})
 settings		Badges	Medallas
 settings		Their team	Su equipo
 settings		Against {lang}	Contra {lang}
 settings		hits {bestQ}	pega a {bestQ}
-settings		Rock Smash	Golpe Roca
 settings		Fishing	Pesca
-settings		Reference	Referencia
-settings		Nothing here right now: this page fills in when the game gets to it.	Nada aquí por ahora: esta página se llena cuando el juego llega a ello.
 settings		Status	Estado
-settings		Detail	Detalle
-settings		Collect	Colección
-settings		Progress	Progreso
 settings		1 point	1 punto
 settings		{n} points	{n} puntos
 settings		{n} of {m} unlocked	{n} de {m} desbloqueados
@@ -1468,7 +1411,6 @@ settings		WINONA	WINONA
 settings		Tate & Liza	Tate y Liza
 settings		WALLACE	WALLACE
 settings		SIDNEY	SIDNEY
-settings		the Pokémon League	la Liga Pokémon
 settings		PHOEBE	PHOEBE
 settings		GLACIA	GLACIA
 settings		DRAKE	DRAKE
@@ -1487,34 +1429,8 @@ settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHA
 settings		LANCE	LANCE
-settings		SEED	SEED
-settings		Seed	Seed
 settings		UNKNOWN	UNKNOWN
 settings		Unknown	Desconocido
-settings	Pokémon types	Fairy	Hada
-settings	Pokémon types	Roxanne	Roxanne
-settings	Pokémon types	Brawly	Brawly
-settings	Pokémon types	Wattson	Wattson
-settings	Pokémon types	Flannery	Flannery
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Winona
-settings	Pokémon types	Wallace	Wallace
-settings	Pokémon types	Sidney	Sidney
-settings	Pokémon types	Phoebe	Phoebe
-settings	Pokémon types	Glacia	Glacia
-settings	Pokémon types	Drake	Drake
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Brock
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Blaine
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agatha
-settings	Pokémon types	Lance	Lance
 bananads		or press F / L3	o pulsa F / L3
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	El juego oye una palabra o un soplo por encima de la línea roja (sensibilidad: %s).
 bananads		%ldh %02ldm	%ldh %02ldm
@@ -1886,14 +1802,6 @@ settings		The covers Box art fetched. A game without one shows its own icon.	Las
 settings		Each game's own icon, as the DSi menu shows it.	El ícono propio de cada juego, como lo muestra el menú de DSi.
 settings		Buttons	Botones
 settings		What L2, R2, L3 and R3 do in DS games, the same in both emulators.	Qué hacen L2, R2, L3 y R3 en los juegos de DS, igual en ambos emuladores.
-settings		NDS Pokémon companion (alpha)	NDS Pokémon Companion (alpha)
-settings		A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.	Un compañero para los juegos Pokémon de DS, en la pantalla táctil. Una versión temprana. Solo BananaDS.
-settings		No companion.	Sin compañero.
-settings		A small icon in the touch screen's corner opens your battle, party, what to catch here, a guide and the Pokédex. The game keeps running.	Un pequeño ícono en la esquina de la pantalla táctil abre tu combate, tu equipo, qué atrapar aquí, una guía y la Pokédex. El juego sigue corriendo.
-settings		Challenge mode	Modo desafío
-settings		For a Nuzlocke-style run. Needs the NDS Pokémon companion on.	Para una partida estilo Nuzlocke. Necesita el NDS Pokémon Companion encendido.
-settings		The companion shows everything as usual.	El compañero muestra todo como siempre.
-settings		The companion keeps your first encounter on each route and the Pokémon you lost.	El compañero guarda tu primer encuentro en cada ruta y los Pokémon que perdiste.
 settings		Frontend	Frontend
 settings		What runs the systems other than the DS, N64 and PlayStation.	Qué corre los sistemas que no son DS, N64 ni PlayStation.
 settings		BananaFront	BananaFront
@@ -1959,7 +1867,6 @@ settings		Pause	Pausa
 settings		Screenshot	Captura de pantalla
 settings		Alone, in this system's games. Game's own: the game's button. Fast-forward: on, and off again (as F + R2). Save and load state: the current slot (as F + R and F + L). Menu: RetroArch's (as F + X). With F held, the button is RetroArch's hotkey.	Solos, en los juegos de este sistema. Propio del juego: el botón del juego. Avance rápido: se activa, y se desactiva otra vez (como F + R2). Guardar y cargar estado: la ranura actual (como F + R y F + L). Menú: el de RetroArch (como F + X). Con F mantenido, el botón es el atajo de RetroArch.
 settings		Companion	Compañero
-settings		{help} Companion: the second screen switches between its menu and the Pokémon or Game companion (F always shows the menu).	{help} Compañero: la segunda pantalla cambia entre su menú y el compañero de Pokémon o de juego (F siempre muestra el menú).
 settings		On: A and B swap places, and X and Y, in this system's games and in RetroArch's own menu while one runs: for hands used to the other layout. F + a button stays as printed.	Encendido: A y B cambian de lugar, y X e Y, en los juegos de este sistema y en el propio menú de RetroArch mientras corre uno: para manos acostumbradas a la otra disposición. F + un botón queda como está impreso.
 settings		Sleeps like the power button does. Your game pauses. Press A twice.	Suspende la consola, como al pulsar el botón de encendido. Tu juego se pausa. Pulsa A dos veces.
 settings		Games	Juegos
@@ -2092,30 +1999,12 @@ settings		The game keeps running on the other screen. Done brings the tiles back
 settings		Tap: save states	Tocar: estados guardados
 settings		Waiting for the emulator...	Esperando al emulador...
 settings		Game	Juego
-settings		This release of the game isn't one the companion knows.	El compañero no conoce esta edición del juego.
 settings		RetroArch can't read the game's memory with this emulator: {error}	RetroArch no puede leer la memoria del juego con este emulador: {error}
-settings		Learns	Aprende
 settings		Lv {nlv}	Nv {nlv}
-settings		Moves	Movimientos
-settings		Stats	Estadísticas
-settings		Nature	Naturaleza
-settings		Ability	Habilidad
-settings		Item	Objeto
-settings		Friendship	Amistad
-settings		Attack	Ataque
-settings		Defense	Defensa
-settings		Sp. Atk	At. Esp.
-settings		Sp. Def	Def. Esp.
-settings		Speed	Velocidad
-settings		EV	EV
-settings		IV	IV
 settings		Switch to	Cambiar a
 settings		old rod	caña vieja
 settings		Where	Dónde
 settings		takes {takes}	tarda {takes}
-settings		Old Rod	Caña Vieja
-settings		Good Rod	Caña Buena
-settings		Super Rod	Supercaña
 settings		The second SD card was taken out.	Se quitó la segunda tarjeta SD.
 settings		{d} can't be read: {reason}.	{d} no se puede leer: {reason}.
 settings		{files} free	{files} libres
@@ -2507,43 +2396,7 @@ settings		Pick	Elegir
 settings		{marked} chosen	{marked} elegidos
 settings		Commodore - 64	Commodore - 64
 settings		Sinclair - ZX Spectrum	Sinclair - ZX Spectrum
-settings		AXVS	AXVS
-settings		Pokémon Rubí	Pokémon Rubí
-settings		AXPS	AXPS
-settings		Pokémon Zafiro	Pokémon Zafiro
-settings		BPES	BPES
-settings		Pokémon Esmeralda	Pokémon Esmeralda
-settings		BPRS	BPRS
-settings		Pokémon Rojo Fuego	Pokémon Rojo Fuego
-settings		BPGS	BPGS
-settings		Pokémon Verde Hoja	Pokémon Verde Hoja
-settings		Hardy	Fuerte
-settings		Lonely	Huraña
-settings		Brave	Audaz
-settings		Adamant	Firme
-settings		Naughty	Pícara
-settings		Bold	Osada
-settings		Docile	Dócil
-settings		Relaxed	Plácida
-settings		Impish	Agitada
-settings		Lax	Floja
-settings		Timid	Miedosa
-settings		Hasty	Activa
-settings		Serious	Seria
-settings		Jolly	Alegre
-settings		Naive	Ingenua
-settings		Modest	Modesta
-settings		Mild	Afable
 settings		Quiet	Mansa
-settings		Bashful	Tímida
-settings		Rash	Alocada
-settings		Calm	Serena
-settings		Gentle	Amable
-settings		Sassy	Grosera
-settings		Quirky	Rara
-settings		NORMAL	NORMAL
-settings		FIGHT	LUCHA
-settings		FAIRY	HADA
 settings		writing {n}%	escribiendo {n}%
 settings		Not {what}: the card's own folders stay where they are.	No {what}: las carpetas propias de la tarjeta se quedan donde están.
 settings		1 file of {total} is there already: skip them, replace them or keep both, then Download.	1 de {total} archivos ya está ahí: omítelo, reemplázalo o conserva ambos, y luego Descargar.

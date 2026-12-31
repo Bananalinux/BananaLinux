@@ -35,7 +35,7 @@ minutes after that. While working on one thing, run the one suite that covers it
 
 | Command | What it checks | Needs |
 |---|---|---|
-| `ui/tests/run.sh` (make test) | the menu rendered headless at both panel sizes (640x480 and 1024x768) from a made-up card, Settings, the first-time setup, updates against a stand-in for GitHub, the home server's sync, the companions' readers; the pictures stay in `ui/tests/out` for a look | `make ui`, ImageMagick, python3, bash |
+| `ui/tests/run.sh` (make test) | the menu rendered headless at both panel sizes (640x480 and 1024x768) from a made-up card, Settings, the first-time setup, updates against a stand-in for GitHub, the home server's sync, a companion app beside a game; the pictures stay in `ui/tests/out` for a look | `make ui`, ImageMagick, python3, bash |
 | `sh ui/tests/bshare-test.sh` (make test) | Bshare against a made-up LocalSend app | libcurl, OpenSSL |
 | `sh ui/tests/fetch-test.sh` (make test) | Files' servers and archives, with folders standing in for a NAS | libcurl, libssh2, OpenSSL; `7zz` for 7z and RAR |
 | `sh store/apps/activity/tests/sync-test.sh` (make test) | Activity's history on a made-up card | g++ |
@@ -43,7 +43,6 @@ minutes after that. While working on one thing, run the one suite that covers it
 | `make -C system/bananad CFLAGS="-O2 -Werror"` | bananad and banana-panel-tune build with no warning (CI also cross-builds them: `CC=aarch64-linux-gnu-gcc`) | gcc |
 | `sudo system/bananad/tests/sleep-test.sh` | bananad's sleep, lid and power button against a made-up `/sys`, in namespaces of its own | root |
 | `sh system/tests/launchers-test.sh` | the DS launchers' file work on a made-up card | sh |
-| `python3 tools/companions/validate.py` | every game companion the image ships, against the schema in [docs/COMPANIONS.md](docs/COMPANIONS.md) | python3 |
 | `make theme-studio` | the Banana Theme Studio: its expression port against `ui/src/expr.cpp`, the browser's engine against banana-ui, the preview server, the schema | node, g++, `make ui`, ImageMagick; Firefox, Chromium (`CHROME=<path>` when it isn't on PATH) and Python's `jsonschema` for the last parts (skipped without) |
 | `make fuzz` | the readers of the card's files under libFuzzer, ASan and UBSan (`FUZZ_SECONDS` each, 60 by default) | clang |
 
@@ -132,8 +131,8 @@ the translator's at the top. The menu, the settings, BananaDS and SuperDrastic a
 
 - A theme: [docs/MAKE-A-THEME.md](docs/MAKE-A-THEME.md) and [docs/THEMES.md](docs/THEMES.md); the
   [Banana Theme Studio](https://bananalinux.github.io/BananaLinux/theme-studio/) edits one in the browser.
-- A game companion (a second-screen page for a game): [docs/COMPANIONS.md](docs/COMPANIONS.md), checked with
-  `python3 tools/companions/validate.py <file>`.
+- A companion app (pages about a game on the second screen, in an app of its own):
+  [docs/COMPANION-APPS.md](docs/COMPANION-APPS.md).
 - An emulator or a port in the image: [docs/EMULATORS.md](docs/EMULATORS.md) has the contract a launcher keeps to.
 - An app for the Store: `store/catalog.json` is the catalogue the handhelds read.
 

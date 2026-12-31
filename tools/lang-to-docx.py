@@ -12,7 +12,7 @@
 #   changed  its English was reworded: same number, the new English, a note with the old one
 #   unused   no longer shown: kept in its place with the note "no longer used" (not deleted)
 # and the lines found that the last document doesn't have are new: numbers after the last one, in a "new since"
-# table at the end of their part (and a part of their own for the Pokémon companion).
+# table at the end of their part.
 # --fixes: corrections of that matching, one a line: "<num> TAB changed TAB <new English>", "<num> TAB unused",
 #   "<num> TAB kept", "<num> TAB notshown" (a line the last document had by mistake: a command or a log line).
 # --new-only: a second document with only the new and changed lines, for the translator of the last one; with --tsv
@@ -190,20 +190,10 @@ def main():
     sec_of_part = {}
     for si, sec in enumerate(sections):
         sec_of_part.setdefault(sec["part"], si)
-    # the Pokémon companion's own part: the last document's, when it has one (0.4.3 on), else a new part after settings
-    poke_si = next((si for si, sec in enumerate(sections) if sec["heading"].startswith("Pokémon companion")), None)
-    order = []
-    for si, sec in enumerate(sections):
-        order.append(("old", si))
-        if sec["part"] == "settings" and poke_si is None:
-            order.append(("poke", si))
+    order = list(range(len(sections)))
     new_by = collections.defaultdict(list)
     for n in new:
-        if n["where"].startswith("Pokémon"):
-            key = ("old", poke_si) if poke_si is not None else ("poke", sec_of_part["settings"])
-        else:
-            key = ("old", sec_of_part.get(n["part"], 0))
-        new_by[key].append(n)
+        new_by[sec_of_part.get(n["part"], 0)].append(n)
     # order new rows by Where (the last document's order first), then as found
     where_rank = {}
     for r in rows:
@@ -244,11 +234,11 @@ def main():
 
     intro_lines = []
     total_old = sum(len(s["rows"]) for s in sections)
-    for kind, si in order:
+    for si in order:
         sec = sections[si]
-        name = "Pokémon companion" if kind == "poke" else sec["heading"]
-        olds = [r for r in rows if r["sec"] == si] if kind == "old" else []
-        news = sorted(new_by.get((kind, si), []), key=lambda n: (where_rank.get(n["where"], 999), n["where"] if n["where"] not in where_rank else ""))
+        name = sec["heading"]
+        olds = [r for r in rows if r["sec"] == si]
+        news = sorted(new_by.get(si, []), key=lambda n: (where_rank.get(n["where"], 999), n["where"] if n["where"] not in where_rank else ""))
         if not olds and not news:
             continue
         table_ix = min(si, len(T.tables) - 1)
@@ -294,12 +284,10 @@ def main():
                 pre = ("Your translation, already in BananaOS. " + note).strip()
             new_rows_newdoc.append((num, n["where"], n["en"], t, pre))
         # the full document
-        heading = sec["heading"] if kind == "old" else "Pokémon companion (the second screen in Pokémon games)"
+        heading = sec["heading"]
         full_body.append(T.para("h2", heading))
-        if kind == "old" and sec["part"] == "systems":
+        if sec["part"] == "systems":
             full_body.append(T.para("body", "The names of the systems and makers in the menu. These are product names and normally stay as they are; translate one only if your language has its own name for it."))
-        if kind == "poke":
-            full_body.append(T.para("body", "The second screen while a Pokémon game (Ruby, Sapphire, Emerald, FireRed, LeafGreen) runs in RetroArch: the party, the battle and the type matchups. Inspired by PokeDaisy by Lidor Itzhari. Use your language's official Pokémon terms where it has them."))
         if full_rows:
             full_body.append(T.table(table_ix, full_rows))
         if new_rows_full:
@@ -317,12 +305,12 @@ def main():
     tot = collections.Counter()
     for st in counts.values():
         tot.update(st)
-    n_parts = len([1 for k, si in order if k == "old" and sections[si]["part"] != "systems"]) + (1 if poke_si is None and new_by.get(("poke", sec_of_part["settings"])) else 0)
+    n_parts = len([1 for si in order if sections[si]["part"] != "systems"])
     sys_st = counts.get(next((s["heading"] for s in sections if s["part"] == "systems"), ""), collections.Counter())
     shown = tot["kept"] + tot["changed"] + tot["new"] - sys_st["kept"] - sys_st["changed"] - sys_st["new"]
     title = "BananaOS %s: text to translate" % a.version
     intro_text = ("Every piece of English text BananaOS shows on screen: its menu, settings and setup, the bottom screen "
-                  "for RetroArch games (with the Pokémon companion), and the in-game menus and pop-ups of its two DS "
+                  "for RetroArch games, and the in-game menus and pop-ups of its two DS "
                   "emulators (BananaDS and SuperDrastic). %d lines in %d parts, plus the system names at the end. "
                   "Since %s: %d new lines, %d changed, %d no longer used (left in place, marked in the Notes)."
                   % (shown, n_parts, old_version, tot["new"], tot["changed"], tot["unused"] + tot["notshown"]))

@@ -489,8 +489,6 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	10 s kuluttua
 settings		After 30 s	30 s kuluttua
 settings		After 1 minute	1 minuutin kuluttua
-settings		Pokémon companion	Pokémon Companion
-settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Pokémon Ruby, Sapphire, Emerald, FireRed ja LeafGreen (englanninkieliset versiot) toisella näytöllä: joukkue tasoineen, HP:ineen ja liikkeineen, ja taistelussa vastustaja, sen tyypit ja miten kukin liike tehoaa siihen. Luetaan pelistä sen pyöriessä; muut pelit jättävät paneelin ennalleen. Vaatii Toinen näyttö -asetuksen. Innoittajana PokeDaisy (Lidor Itzhari).
 settings		Softcore: achievements unlock with save states, rewind and cheats still there. Hardcore: those are locked for the game, and the unlocks count as hardcore on retroachievements.org. RetroArch's own menu changes the same setting.	Softcore: saavutuksia voi avata, vaikka pikatallennukset, kelaus taaksepäin ja huijaukset ovat käytössä. Hardcore: edellämainitut on lukittu pelille, ja avaukset lasketaan hardcoreksi retroachievements.orgissa. RetroArchin oma valikko muuttaa samaa asetusta.
 settings		Softcore	Softcore
 settings		Hardcore	Hardcore
@@ -792,8 +790,6 @@ settings		Correct the bottom	Säädä ala
 settings		Keep	Säilytä
 settings		3x (experimental)	3x (kokeellinen)
 settings		4x (experimental)	4x (kokeellinen)
-settings		Game companion	Game Companion
-settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	Muut Game Boy Advance -pelit toisella näytöllä: seitsemän sivua pelin tietoja (tila, yksityiskohta, taistelu, kartta, reppu, keräily ja edistyminen). Tiedot luetaan pelistä, jos se onnistuu; muuten näytetään muistiinpanot. Pokémon-peleissä on oma Pokémon Companion -näkymä. Vaatii Toinen näyttö -asetuksen. Innoittajana PokeDaisy (Lidor Itzhari).
 settings		Screen border	Näytön kehys
 settings		On: the black around a game's picture filled with a quiet border in the menu's colours (the theme's), the picture at a sharp whole-number size where that fits. The DS, the N64 and a picture that already fills the screen have none.	Päällä: pelikuvaa ympäröivä musta alue täytetään hillityllä, teeman väreihin sopivalla kehyksellä. Kuva skaalataan terävänä kokonaislukukertoimena, kun se mahtuu. DS:llä, N64:llä ja ruudun jo täyttävällä kuvalla kehystä ei ole.
 settings		The emulator (RetroArch core) for this system's games: the first is BananaOS's own. Cores downloaded with RetroArch's Core Downloader (its Online Updater) are listed here too.	Tämän järjestelmän pelien emulaattori (RetroArch-ydin): ensimmäinen on BananaOS:n oma. Myös RetroArchin Core Downloaderilla (Online Updater) ladatut ytimet luetellaan tässä.
@@ -855,10 +851,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and enter {code}, then approve this handheld. Waiting...	Avaa kohteessa {hsName} osoite {url} (kirjautuneena) ja syötä {code}, hyväksy sitten tämä käsikonsoli. Odotetaan...
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	Paritettu kohteen {ln} kanssa. Alla oleva Synkronoi nyt hakee pelit ja tallennukset.
 settings		Pairing didn't work: {ln}.	Paritus ei onnistunut: {ln}.
-settings		None right now.	Ei mitään juuri nyt.
-settings		Tap: back	Napauta: takaisin
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s: otsikko "%s" on liian pitkä välilehdelleen (anna "tab")
-settings		%s %s: a reference page with %zu characters	%s %s: viitesivu, jossa on %zu merkkiä
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	Plussalla varjostin lämmittää myös piiriä: raskaan 3D-pelin ruudunpäivitys voi hidastua muutaman minuutin jälkeen. Anna sellaiselle pelille Ei mitään sen omalla sivulla (X kirjastossa).
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -943,51 +935,15 @@ settings		Drawing...	Piirretään...
 settings		No picture	Ei kuvaa
 settings		Themes	Teemat
 settings		BananaDS only. The size the DS's 3D is drawn at for this game: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). The others follow Settings > Nintendo DS > 3D resolution.	Vain BananaDS:ssä. Pelikohtainen 3D-tarkkuus: 1x = DS:n alkuperäinen tarkkuus, 2x = kaksinkertainen, 3x ja 4x (kokeelliset) = kolminkertainen ja nelinkertainen. Suuremmat tarkkuudet ovat terävämpiä mutta raskaampia; vilkkaat 3D-kohtaukset voivat hidastua. Muut pelit käyttävät asetusta Asetukset > Nintendo DS > 3D-tarkkuus.
-settings		SLP	SLP
-settings		PSN	PSN
-settings		BRN	BRN
-settings		FRZ	FRZ
-settings		PAR	PAR
-settings		Weak to	Heikko
-settings		Resists	Kestää
-settings		Immune to	Ei tehoa
-settings		Party	Joukkue
-settings		Battle	Taistelu
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch ei saa luettua pelin muistia tällä emulaattorilla: %s
-settings		Waiting for the game...	Odotetaan peliä...
 settings		EGG	EGG
-settings		Lv	Lv
-settings		FNT	FNT
 settings		HP	HP
 settings		It's still an egg.	Se on vasta muna.
 settings		Exp	Exp
 settings		Next	Seuraava
-settings		PP	PP
 settings		Pwr	Pwr
 settings		Waiting for the battle...	Odotetaan taistelua...
 settings		You	Sinä
 settings		Foe	Vastustaja
-settings		no data	ei tietoja
-settings	Pokémon types	Normal	Normaali
-settings	Pokémon types	Fighting	Taistelu
-settings	Pokémon types	Flying	Lento
-settings	Pokémon types	Poison	Myrkky
-settings	Pokémon types	Ground	Maa
-settings	Pokémon types	Rock	Kivi
-settings	Pokémon types	Bug	Ötökkä
-settings	Pokémon types	Ghost	Aave
-settings	Pokémon types	Steel	Teräs
-settings	Pokémon types	Fire	Tuli
-settings	Pokémon types	Water	Vesi
-settings	Pokémon types	Grass	Ruoho
-settings	Pokémon types	Electric	Sähkö
-settings	Pokémon types	Psychic	Psyykkinen
-settings	Pokémon types	Ice	Jää
-settings	Pokémon types	Dragon	Lohikäärme
-settings	Pokémon types	Dark	Pimeä
-settings		Map	Kartta
-settings		Bag	Reppu
-settings		Dex	Dex
 settings		Guide	Opas
 settings		Reading the save...	Luetaan tallennusta...
 settings		Somewhere unnamed	Nimeämätön paikka
@@ -1008,54 +964,30 @@ settings		Nothing here. (A CFRU hack may keep its bag elsewhere: what this shows
 settings		Nothing in this pocket.	Tässä taskussa ei ole mitään.
 settings		Money {money}	Rahat: {money}
 settings		Seen	Nähty
-settings		Caught	Napattu
-settings		All species (this game keeps its own Pokédex)	Kaikki lajit (pelillä on oma Pokédex)
-settings		Pokédex	Pokédex
 settings		Nothing seen yet.	Ei vielä nähtyjä.
 settings		Tap one for its entry	Napauta yhtä nähdäksesi merkinnän
 settings		No entry in this game.	Ei merkintää tässä pelissä.
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s Pokémon  ·  %d.%d m  ·  %d.%d kg
 settings		Seen, not caught yet: the entry opens once one is caught.	Nähty, ei vielä napattu: merkintä avautuu, kun sellainen saadaan.
 settings		Tap to go back	Napauta palataksesi
-settings		Next: {who}, gym {next} of 8	Seuraavaksi: {who}, sali {next}/8
-settings		All eight badges: on to the league.	Kaikki kahdeksan salimerkkiä kerätty – seuraavaksi Pokémon-liiga.
 settings		Champion! The story is done; the post-game is yours.	Mestari! Päätarina on ohi – nyt voit jatkaa loppupeliin.
 settings		Next: {goals}, {goals} ({lang})	Seuraavaksi: {goals}, {goals} ({lang})
-settings		Next: the Pokémon League. First, {who} ({lang})	Seuraavaksi: Pokémon-liiga. Ensin {who} ({lang})
 settings		Badges	Merkit
 settings		No goal read from the save.	Tallennuksesta ei löytynyt tavoitetta.
 settings		Their team	Vastustajan joukkue
 settings		Against {lang}	Vastaan {lang}
 settings		hits {bestQ}	Teho: {bestQ}
-settings		Rock Smash	Rock Smash
 settings		Fishing	Kalastus
-settings		Wild Pokémon here	Villit Pokémonit täällä
-settings		No wild Pokémon on this map.	Ei villejä Pokémoneja tällä kartalla.
 settings		Accent: not caught yet	Korostus: ei vielä saatu
-settings		Reference	Viite
-settings		Nothing here right now: this page fills in when the game gets to it.	Ei vielä tietoja. Ne ilmestyvät tälle sivulle, kun peli etenee.
 settings		Status	Tila
-settings		Detail	Yksityiskohta
-settings		Collect	Keräily
-settings		Progress	Edistyminen
 settings		ROXANNE	ROXANNE
-settings		Rustboro City gym	Rustboron kaupungin sali
 settings		BRAWLY	BRAWLY
-settings		Dewford Town gym	Dewfordin kaupungin sali
 settings		WATTSON	WATTSON
-settings		Mauville City gym	Mauvillen kaupungin sali
 settings		FLANNERY	FLANNERY
-settings		Lavaridge Town gym	Lavaridgen kaupungin sali
 settings		NORMAN	NORMAN
-settings		Petalburg City gym	Petalburgin kaupungin sali
 settings		WINONA	WINONA
-settings		Fortree City gym	Fortreen kaupungin sali
 settings		Tate & Liza	Tate & Liza
-settings		Mossdeep City gym	Mossdeepin kaupungin sali
 settings		WALLACE	WALLACE
-settings		Sootopolis City gym	Sootopoliksen kaupungin sali
 settings		SIDNEY	SIDNEY
-settings		the Pokémon League	Pokémon-liiga
 settings		PHOEBE	PHOEBE
 settings		GLACIA	GLACIA
 settings		DRAKE	DRAKE
@@ -1064,71 +996,20 @@ settings		Steven, the Champion	Steven, mestari
 settings		JUAN	JUAN
 settings		Wallace, the Champion	Wallace, mestari
 settings		BROCK	BROCK
-settings		Pewter City gym	Pewterin kaupungin sali
 settings		MISTY	MISTY
-settings		Cerulean City gym	Ceruleanin kaupungin sali
 settings		LT. SURGE	LT. SURGE
 settings		Lt. Surge	Lt. Surge
-settings		Vermilion City gym	Vermilionin kaupungin sali
 settings		ERIKA	ERIKA
-settings		Celadon City gym	Celadonin kaupungin sali
 settings		KOGA	KOGA
-settings		Fuchsia City gym	Fuchsian kaupungin sali
 settings		SABRINA	SABRINA
-settings		Saffron City gym	Saffronin kaupungin sali
 settings		BLAINE	BLAINE
-settings		Cinnabar Island gym	Cinnabarin saaren sali
 settings		GIOVANNI	GIOVANNI
-settings		Viridian City gym	Viridianin kaupungin sali
 settings		LORELEI	LORELEI
 settings		BRUNO	BRUNO
 settings		AGATHA	AGATHA
 settings		LANCE	LANCE
-settings		SEED	SEED
-settings		Seed	Seed
 settings		UNKNOWN	TUNTEMATON
 settings		Unknown	Tuntematon
-settings	Pokémon types	Normal	Normaali
-settings	Pokémon types	Fighting	Taistelu
-settings	Pokémon types	Flying	Lento
-settings	Pokémon types	Poison	Myrkky
-settings	Pokémon types	Ground	Maa
-settings	Pokémon types	Rock	Kivi
-settings	Pokémon types	Bug	Ötökkä
-settings	Pokémon types	Ghost	Aave
-settings	Pokémon types	Steel	Teräs
-settings	Pokémon types	Fire	Tuli
-settings	Pokémon types	Water	Vesi
-settings	Pokémon types	Grass	Ruoho
-settings	Pokémon types	Electric	Sähkö
-settings	Pokémon types	Psychic	Psyykkinen
-settings	Pokémon types	Ice	Jää
-settings	Pokémon types	Dragon	Lohikäärme
-settings	Pokémon types	Dark	Pimeä
-settings	Pokémon types	Fairy	Keiju
-settings	Pokémon types	Roxanne	Roxanne
-settings	Pokémon types	Brawly	Brawly
-settings	Pokémon types	Wattson	Wattson
-settings	Pokémon types	Flannery	Flannery
-settings	Pokémon types	Norman	Norman
-settings	Pokémon types	Winona	Winona
-settings	Pokémon types	Wallace	Wallace
-settings	Pokémon types	Sidney	Sidney
-settings	Pokémon types	Phoebe	Phoebe
-settings	Pokémon types	Glacia	Glacia
-settings	Pokémon types	Drake	Drake
-settings	Pokémon types	Juan	Juan
-settings	Pokémon types	Brock	Brock
-settings	Pokémon types	Misty	Misty
-settings	Pokémon types	Erika	Erika
-settings	Pokémon types	Koga	Koga
-settings	Pokémon types	Sabrina	Sabrina
-settings	Pokémon types	Blaine	Blaine
-settings	Pokémon types	Giovanni	Giovanni
-settings	Pokémon types	Lorelei	Lorelei
-settings	Pokémon types	Bruno	Bruno
-settings	Pokémon types	Agatha	Agatha
-settings	Pokémon types	Lance	Lance
 bananads		Today %s	Tänään %s
 bananads		Yesterday %s	Eilen %s
 bananads		No picture in this save	Tässä tallennuksessa ei ole kuvaa

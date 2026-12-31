@@ -247,10 +247,6 @@ settings		How long the game panel waits, with no touch and no button, before it 
 settings		After 10 s	10 秒后
 settings		After 30 s	30 秒后
 settings		After 1 minute	1 分钟后
-settings		Pokémon companion	Pokémon companion
-settings		Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen (the English releases) on the second screen: the party with levels, HP and moves, and in a battle the foe, its types and how each move does against it. Read from the game as it plays; other games keep the panel as it is. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	宝可梦 红宝石、蓝宝石、绿宝石、火红与叶绿（英文版）在第二屏幕上的显示：队伍及其等级、HP 与招式；对战中显示对手、其属性，以及各招式对其的效果。随游戏运行实时读取；其他游戏保持面板不变。需要开启「第二屏幕」。灵感来自 Lidor Itzhari 的 PokeDaisy。
-settings		Game companion	游戏伴侣
-settings		Other Game Boy Advance games on the second screen: seven pages about the game as it plays (status, a closer look, the fight, the map, the bag, collectibles, progress), read from the game where it can be and notes where not. Pokémon games keep the Pokémon companion. Needs Second screen on. Inspired by PokeDaisy by Lidor Itzhari.	其他 Game Boy Advance 游戏在第二屏幕上的显示：随游戏运行展示七个页面（状态、细看、战斗、地图、背包、收集品、进度），能读取时从游戏获取，不能时则显示备注。宝可梦游戏仍使用宝可梦伴侣。需要开启「第二屏幕」。灵感来自 Lidor Itzhari 的 PokeDaisy。
 settings		Network	网络
 settings		Wi-Fi	Wi-Fi
 settings		Networks nearby. A on one joins it.	附近的网络：在某网络上按 A 即可加入，密码在此处用键盘输入（或通过触摸）。
@@ -443,43 +439,9 @@ settings		RetroAchievements is off, or its login failed: check the account in Se
 settings		No connection to RetroAchievements: check Wi-Fi.	无法连接到 RetroAchievements：请检查 Wi-Fi。
 settings		Tap a tile, or hold F with the button under it	点按某个磁贴，或按住 F 并配合其下方的按键
 settings		Hold F with the button under each tile	按住 F 并配合每个磁贴下方的按键
-settings		Party	队伍
-settings		Battle	对战
 settings		Achievements	成就
-settings		Waiting for the game...	正在等待游戏…
 settings		Waiting for the battle...	正在等待对战…
-settings		No Pokémon in the party yet.	队伍中还没有宝可梦。
-settings		RetroArch can't read the game's memory with this emulator: %s	RetroArch 无法用此模拟器读取游戏内存：%s
-settings		Weak to	弱点
 settings		EGG	蛋
-settings		SLP	SLP
-settings		PSN	PSN
-settings		BRN	BRN
-settings		FRZ	FRZ
-settings		PAR	PAR
-settings		FNT	FNT
-settings		Lv	Lv
-settings		PP	PP
-settings	Pokémon types	Normal	一般
-settings	Pokémon types	Fighting	格斗
-settings	Pokémon types	Flying	飞行
-settings	Pokémon types	Poison	毒
-settings	Pokémon types	Ground	地面
-settings	Pokémon types	Rock	岩石
-settings	Pokémon types	Bug	虫
-settings	Pokémon types	Ghost	幽灵
-settings	Pokémon types	Steel	钢
-settings	Pokémon types	Fire	火
-settings	Pokémon types	Water	水
-settings	Pokémon types	Grass	草
-settings	Pokémon types	Electric	电
-settings	Pokémon types	Psychic	超能力
-settings	Pokémon types	Ice	冰
-settings	Pokémon types	Dragon	龙
-settings	Pokémon types	Dark	恶
-# (the Pokémon companion's rows below, from 0.4.3's full-panel companion, are a draft, not Majirefy's: for them to check)
-settings		Resists	抗性
-settings		Immune to	免疫
 settings		Exp	经验
 settings		Next	下一级
 settings		Pwr	威力
@@ -1311,10 +1273,6 @@ settings		Nothing answers there as a Romhost or RomM server. Check the address (
 settings		On {hsName}, open {url} (signed in) and approve this handheld (code {code}). Waiting...	在 {hsName} 上，打开 {url}（已登录）并批准此掌机（配对码 {code}）。等待中…
 settings		Paired with {ln}. Sync now, below, gets the games and saves.	已与 {ln} 配对。下方的「立即同步」会获取游戏与存档。
 settings		Pairing didn't work: {ln}.	配对失败：{ln}。
-settings		None right now.	当前无。
-settings		Tap: back	点按：返回
-settings		%s %s: the title "%s" is too long for its tab (give "tab")	%s %s：标题 "%s" 对其标签页而言过长（请提供 "tab"）
-settings		%s %s: a reference page with %zu characters	%s %s：一个包含 %zu 个字符的参考页
 settings		On the Plus a shader also heats the chip: a heavy 3D game can drop frames after a few minutes. Give such a game None on its own page (X in the library).	在 Plus 机型上，着色器也会使芯片发热：繁重的 3D 游戏几分钟后可能掉帧。请为此类游戏在其单独页面选择 None（在游戏库中按 X）。
 settings		VBA Next	VBA Next
 settings		VBA-M	VBA-M
@@ -1388,10 +1346,6 @@ settings		No picture	无画面
 settings		Themes	主题
 settings		BananaDS only. The size the DS's 3D is drawn at for this game: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). The others follow Settings > Nintendo DS > 3D resolution.	仅 BananaDS。本游戏 DS 的 3D 绘制尺寸：1x 为 DS 原生，2x 两倍，3x 与 4x（实验性）为三、四倍，最清晰也最耗费性能（繁忙的 3D 场景可能低于全速）。其余游戏遵循 设置 > Nintendo DS > 3D 分辨率。
 settings		HP	HP
-settings		no data	无数据
-settings		Map	地图
-settings		Bag	背包
-settings		Dex	图鉴
 settings		Guide	指引
 settings		Reading the save...	正在读取存档…
 settings		Somewhere unnamed	某处（未命名）
@@ -1412,54 +1366,30 @@ settings		Nothing here. (A CFRU hack may keep its bag elsewhere: what this shows
 settings		Nothing in this pocket.	此口袋为空。
 settings		Money {money}	金钱 {money}
 settings		Seen	见过
-settings		Caught	已捕获
-settings		All species (this game keeps its own Pokédex)	全部物种（本游戏保留自己的图鉴）
-settings		Pokédex	图鉴
 settings		Nothing seen yet.	尚未见过任何宝可梦。
 settings		Tap one for its entry	点按查看其条目
 settings		No entry in this game.	本游戏中无此条目。
-settings		%s Pokémon  ·  %d.%d m  ·  %d.%d kg	%s 宝可梦 · %d.%d 米 · %d.%d 千克
 settings		Seen, not caught yet: the entry opens once one is caught.	已见，尚未捕获：捕获后才会打开条目。
 settings		Tap to go back	点按返回
-settings		Next: {who}, gym {next} of 8	下一个：{who}，第 {next} / 8 个道馆
-settings		All eight badges: on to the league.	八枚徽章集齐：向联盟进发。
 settings		Champion! The story is done; the post-game is yours.	冠军！主线剧情完成；后日谈由你开启。
 settings		Next: {goals}, {goals} ({lang})	下一个目标：{goals}、{goals}（{lang}）
-settings		Next: the Pokémon League. First, {who} ({lang})	下一个目标：宝可梦联盟。首先，{who}（{lang}）
 settings		Badges	徽章
 settings		No goal read from the save.	未能从存档中读取目标。
 settings		Their team	他们的队伍
 settings		Against {lang}	对抗 {lang}
 settings		hits {bestQ}	造成 {bestQ} 效果
-settings		Rock Smash	碎岩
 settings		Fishing	钓鱼
-settings		Wild Pokémon here	此处有野生宝可梦
-settings		No wild Pokémon on this map.	本地图上没有野生宝可梦。
 settings		Accent: not caught yet	强调色：尚未捕获
-settings		Reference	参考
-settings		Nothing here right now: this page fills in when the game gets to it.	此处目前为空：当游戏进行到相应内容时，此页会填充。
 settings		Status	状态
-settings		Detail	详情
-settings		Collect	收集
-settings		Progress	进度
 settings		ROXANNE	杜娟
-settings		Rustboro City gym	卡那兹市道馆
 settings		BRAWLY	藤树
-settings		Dewford Town gym	武斗镇道馆
 settings		WATTSON	铁旋
-settings		Mauville City gym	紫堇市道馆
 settings		FLANNERY	亚莎
-settings		Lavaridge Town gym	釜炎镇道馆
 settings		NORMAN	千里
-settings		Petalburg City gym	橙华市道馆
 settings		WINONA	娜琪
-settings		Fortree City gym	茵郁市道馆
 settings		Tate & Liza	小枫与小南
-settings		Mossdeep City gym	绿岭市道馆
 settings		WALLACE	米可利
-settings		Sootopolis City gym	琉璃市道馆
 settings		SIDNEY	花月
-settings		the Pokémon League	宝可梦联盟
 settings		PHOEBE	芙蓉
 settings		GLACIA	波妮
 settings		DRAKE	源治
@@ -1468,54 +1398,20 @@ settings		Steven, the Champion	冠军大吾
 settings		JUAN	亚当
 settings		Wallace, the Champion	冠军米可利
 settings		BROCK	小刚
-settings		Pewter City gym	深灰市道馆
 settings		MISTY	小霞
-settings		Cerulean City gym	华蓝市道馆
 settings		LT. SURGE	马志士
 settings		Lt. Surge	马志士
-settings		Vermilion City gym	枯叶市道馆
 settings		ERIKA	莉佳
-settings		Celadon City gym	彩虹市道馆
 settings		KOGA	阿桔
-settings		Fuchsia City gym	浅红市道馆
 settings		SABRINA	娜姿
-settings		Saffron City gym	金黄市道馆
 settings		BLAINE	夏伯
-settings		Cinnabar Island gym	红莲岛道馆
 settings		GIOVANNI	坂木
-settings		Viridian City gym	常磐市道馆
 settings		LORELEI	科拿
 settings		BRUNO	希巴
 settings		AGATHA	菊子
 settings		LANCE	阿渡
-settings		SEED	种子
-settings		Seed	种子
 settings		UNKNOWN	未知
 settings		Unknown	未知
-settings	Pokémon types	Fairy	妖精
-settings	Pokémon types	Roxanne	杜娟
-settings	Pokémon types	Brawly	藤树
-settings	Pokémon types	Wattson	铁旋
-settings	Pokémon types	Flannery	亚莎
-settings	Pokémon types	Norman	千里
-settings	Pokémon types	Winona	娜琪
-settings	Pokémon types	Wallace	米可利
-settings	Pokémon types	Sidney	花月
-settings	Pokémon types	Phoebe	芙蓉
-settings	Pokémon types	Glacia	波妮
-settings	Pokémon types	Drake	源治
-settings	Pokémon types	Juan	亚当
-settings	Pokémon types	Brock	小刚
-settings	Pokémon types	Misty	小霞
-settings	Pokémon types	Erika	莉佳
-settings	Pokémon types	Koga	阿桔
-settings	Pokémon types	Sabrina	娜姿
-settings	Pokémon types	Blaine	夏伯
-settings	Pokémon types	Giovanni	坂木
-settings	Pokémon types	Lorelei	科拿
-settings	Pokémon types	Bruno	希巴
-settings	Pokémon types	Agatha	菊子
-settings	Pokémon types	Lance	阿渡
 bananads		or press F / L3	或按 F / L3
 bananads		The game hears a word or a blow past the red line (sensitivity: %s).	游戏会在声音或吹气超过红线时识别（灵敏度：%s）。
 bananads		%ldh %02ldm	%ld时 %02ld分
@@ -2048,12 +1944,6 @@ settings		Words and blows get through, the room's noise doesn't.	人声与吹气
 settings		Even quiet sounds get through.	较轻的声音也能被识别。
 settings		Only loud sounds get through.	只有很响的声音才会被识别。
 settings		Everything the microphone hears, the speaker's sound too.	麦克风拾取到的一切声音都会传入，包括扬声器声音。
-settings		No companion.	关闭伴侣。
-settings		A small icon in the touch screen's corner opens your battle, party, what to catch here, a guide and the Pokédex. The game keeps running.	触摸屏角落的小图标可打开对战、队伍、本地可捕获、指引与图鉴，游戏不会暂停。
-settings		Challenge mode	挑战模式
-settings		For a Nuzlocke-style run. Needs the NDS Pokémon companion on.	适用于 Nuzlocke 规则玩法。需开启 NDS 宝可梦伴侣。
-settings		The companion shows everything as usual.	伴侣按常规方式显示所有信息。
-settings		The companion keeps your first encounter on each route and the Pokémon you lost.	伴侣会记录每条路线的首次遭遇以及失去的宝可梦。
 settings		The buttons that do something in BananaDS's games.	在 BananaDS 游戏中可用的快捷键。
 settings		Twice the DS's size: sharper 3D, at full speed.	DS 原生尺寸的 2 倍：3D 更清晰且可全速运行。
 settings		How the DS's 3D is drawn alongside the game.	DS 3D 画面与游戏主逻辑的并行绘制方式。
@@ -2087,15 +1977,7 @@ settings		How long the game panel waits before it dims or turns off.	游戏屏�
 settings		After 10 seconds without use.	无操作 10 秒后。
 settings		After 30 seconds without use.	无操作 30 秒后。
 settings		After a minute without use.	无操作 1 分钟后。
-settings		Your party and battles on the second screen, in the English GBA Pokémon games. Inspired by PokeDaisy.	在英文版 GBA 宝可梦游戏中，于第二屏幕显示队伍与对战信息。灵感来自 PokeDaisy。
-settings		Your party, and in a battle the foe and how each move does against it. Needs Second screen on.	显示队伍，对战时显示对手及各招式效果。需开启「第二屏幕」。
-settings		Detailed Pokémon pages	详细宝可梦页面
-settings		The DS companion's pages for the GBA Pokémon games: Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Glazed, Gaia, Heart & Soul, Lazarus, Seaglass and SoulGold.	为 GBA 宝可梦游戏（红/蓝/绿宝石、火红/叶绿及 Glazed、Gaia、Heart & Soul、Lazarus、Seaglass、SoulGold 等改版）提供 DS 伴侣同款页面。
-settings		Battle, party, team score, what to catch here, a guide, the map, the Pokédex and a journey log. Needs the Pokémon companion on.	包含对战、队伍、队伍评分、本地可捕获、指引、地图、图鉴与冒险日志。需开启宝可梦伴侣。
 settings		The simpler party and battle views.	使用较简洁的队伍与对战视图。
-settings		For a Nuzlocke-style run, as on the DS companion.	适用于 Nuzlocke 规则玩法，与 DS 伴侣相同。
-settings		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs Detailed Pokémon pages on.	记录每个区域的首次遭遇及失去的宝可梦（「本地」与「日志」页）。需开启「详细宝可梦页面」。
-settings		Status, the fight, the map, the bag and your progress. Needs Second screen on.	显示状态、战斗、地图、背包与进度。需开启「第二屏幕」。
 settings		A look for RetroArch's games.	RetroArch 游戏的画面风格。
 settings		The picture as it is.	原始画面。
 settings		A handheld's LCD grid.	掌机 LCD 网格。
@@ -2191,13 +2073,10 @@ settings		Which emulator plays DS games. X on a game picks one for that game onl
 settings		The DS's language. Games with several languages start in it.	DS 本机语言。支持多语言的游戏会以此语言启动。
 settings		What DS games call you. Up to 10 characters.	DS 游戏中对你的称呼。最多 10 个字符。
 settings		Outlines around 3D models, as in Zelda, Kirby and Pokémon battles.	3D 模型周围的轮廓线（如塞尔达、星之卡比与宝可梦对战）。
-settings		NDS Pokémon companion (alpha)	NDS 宝可梦伴侣（Alpha）
-settings		A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.	在触摸屏上为 DS 宝可梦游戏提供辅助。早期版本，仅支持 BananaDS。
 settings		Restores BananaDS's settings. Saves, states and game clocks stay. Press A twice.	恢复 BananaDS 的默认设置。存档、即时存档与游戏时钟保留。按 A 两次。
 settings		Restores DraStic's settings. Saves, states and cheats stay. Press A twice.	恢复 DraStic 的默认设置。存档、即时存档与金手指保留。按 A 两次。
 settings		Picture & sound	画面与声音
 settings		Shader, screen border, VSync and audio latency for RetroArch games.	RetroArch 游戏的着色器、屏幕边框、垂直同步与音频延迟。
-settings		Info about other GBA games on the second screen. Inspired by PokeDaisy.	在第二屏幕显示其他 GBA 游戏的信息。灵感来自 PokeDaisy。
 settings		Restores RetroArch's settings. Saves, states and your account stay. Press A twice.	恢复 RetroArch 的默认设置。存档、即时存档与账号保留。按 A 两次。
 settings		Networks nearby. A on one joins it.	附近的网络。在某网络上按 A 即可加入。
 settings		Share the card on your network: on or off, login, password and SSH.	在局域网共享存储卡：开关、登录方式、密码与 SSH。
@@ -2244,7 +2123,6 @@ menu		A DSi's speed.	DSi 原生频率。
 menu		Faster than a DS: a game may behave differently.	高于 DS 原生频率：部分游戏表现可能异常。
 menu		Stops a game's own slowdown in busy places (Origin HeartGold's towns). A game may behave differently.	消除游戏自身在繁忙场景的拖慢（如心金改版城镇）。部分游戏表现可能异常。
 menu		The fastest. A game may behave differently.	最高频率。部分游戏表现可能异常。
-menu		A companion for the DS Pokémon games, on the touch screen. An early version. BananaDS only.	在触摸屏上为 DS 宝可梦游戏提供辅助。早期版本，仅支持 BananaDS。
 menu		Puts all of DraStic's settings back to Banana's. Saves, states and cheats stay. Press A twice.	将 DraStic 的全部设置恢复为 Banana 默认值。存档、即时存档与金手指保留。按 A 两次。
 menu		BananaFront	BananaFront
 menu		RetroArch	RetroArch
@@ -2254,11 +2132,6 @@ menu		The game panel's colours.	游戏屏的配色方案。
 menu		As the menu	跟随菜单
 menu		The menu's theme.	跟随当前菜单主题。
 menu		Dark whatever the menu's theme is: less light beside the game.	无论菜单主题如何均保持深色：减少游戏旁的杂光干扰。
-menu		The GBA Pokémon games' pages on the second screen, as on the DS. Inspired by PokeDaisy by Lidor Itzhari.	在第二屏幕显示 GBA 宝可梦游戏页面，与 DS 伴侣一致。灵感来自 Lidor Itzhari 的 PokeDaisy。
-menu		Battle, party, a guide, the map and more, in Ruby, Sapphire, Emerald, FireRed, LeafGreen and the ROM hacks Unbound, Gaia, Glazed, Heart & Soul, Lazarus, Seaglass and SoulGold. Needs Second screen on.	提供对战、队伍、指引、地图等功能，支持红/蓝/绿宝石、火红/叶绿及 Unbound、Gaia、Glazed、Heart & Soul、Lazarus、Seaglass、SoulGold 等改版。需开启「第二屏幕」。
-menu		For a Nuzlocke-style run: the companion keeps your first encounter in each area and the Pokémon you lost, as the DS one does (Here and Log pages). Needs the Pokémon companion on.	适用于 Nuzlocke 规则玩法：伴侣会像 DS 版一样记录每个区域的首次遭遇和失去的宝可梦（「本地」与「日志」页）。需开启宝可梦伴侣。
-menu		It keeps your first encounter in each area and the Pokémon you lost (Here and Log pages). Needs the Pokémon companion on.	记录每个区域的首次遭遇及失去的宝可梦（「本地」与「日志」页）。需开启宝可梦伴侣。
-menu		Pages about other GBA games on the second screen, as they play. Inspired by PokeDaisy.	在第二屏幕显示其他 GBA 游戏的实时信息页面。灵感来自 PokeDaisy。
 menu		Integer scaling	整数倍缩放
 menu		Whether the picture is a whole multiple of the game's size.	画面是否按游戏原生分辨率的整数倍缩放。
 menu		The picture as large as the screen takes.	画面尽可能铺满屏幕。
@@ -2343,8 +2216,6 @@ menu		Game's own	游戏原生按键
 menu		Pause	暂停
 menu		Alone, in this system's games. Game's own: the game's button. Fast-forward: on, and off again (as F + R2). Save and load state: the current slot (as F + R and F + L). Menu: RetroArch's (as F + X). With F held, the button is RetroArch's hotkey.	在本系统游戏中单独按下时生效。游戏原生按键：触发游戏自身按键。快进：开/关（同 F + R2）。保存/读取即时存档：当前槽位（同 F + R / F + L）。菜单：RetroArch 菜单（同 F + X）。按住 F 时仍为 RetroArch 热键。
 menu		Companion	游戏伴侣
-menu		{help} Companion: the second screen switches between its menu and the Pokémon or Game companion (F always shows the menu).	{help} 游戏伴侣：第二屏幕在其菜单与宝可梦/游戏伴侣之间切换（按 F 始终显示菜单）。
-menu		The button beside F, in this system's games. Companion: the second screen switches between its menu and the Pokémon or Game companion, as the button in its top-right corner does (F always shows the menu).	在本系统游戏中 F 旁边的按键。游戏伴侣：第二屏幕在其菜单与宝可梦/游戏伴侣之间切换，与右上角按钮效果相同（按 F 始终显示菜单）。
 menu		Puts the handheld to sleep, as a press of the power button does. Your game pauses. Press A twice.	让掌机休眠，如同按电源键一样，游戏会暂停。按 A 两次。
 menu		Copies the server's games to the card and syncs saves both ways. Your own files stay.	将服务器上的游戏复制到卡上并双向同步存档。你自己的文件不受影响。
 menu		All	全部
@@ -2379,9 +2250,6 @@ menu		Nothing new	没有新内容
 menu		{what}. In Files.	{what}。位于“文件”中。
 menu		library: %s	游戏库：%s
 menu		starting: %s (%s)	正在启动：%s (%s)
-menu		no file	无文件
-menu		no icon	无图标
-menu		no picture after opening	打开后无画面
 menu		start: %s (%s)	启动：%s (%s)
 menu		, back on {setupAt}	，返回 {setupAt}
 menu		restart (Settings)	重启（设置）
@@ -2490,7 +2358,6 @@ menu		Show the list	显示列表
 menu		None for this system	此平台无可用项
 menu		The card couldn't be written.	无法写入存储卡。
 settings		The picture's shader for this game only, in either emulator; the others follow the Shader on the emulator's page in Settings > Nintendo DS. None scales smoothly and costs no GPU work.	仅用于此游戏的画面着色器，适用于两款模拟器；其余游戏遵循“设置 > Nintendo DS”中对应模拟器页面的着色器设置。“无”为平滑缩放且不消耗 GPU 性能。
-settings		GBA DS: kyannon's emulator, its map or HUD on the bottom screen for the games it supports. BananaOS's: RetroArch on one screen and the game panel on the other, with the Pokémon and game companions. As the list: the Game Boy Advance list's own way; with GBA DS switched on there, a game a companion is for still gets BananaOS's.	GBA DS：kyannon 的模拟器，支持的游戏可在下屏显示地图或 HUD。BananaOS：一屏运行 RetroArch，另一屏显示游戏面板，支持宝可梦及游戏助手。跟随列表：沿用 GBA 列表设置；即使列表开启了 GBA DS，有专属助手的游戏仍会使用 BananaOS。
 settings		SuperDrastic (DraStic) only. On draws the DS's 3D beside the game, the faster way; Off draws it in step with the game, for a game whose 3D shows on the wrong screen or a frame late (the Dragon Quest games). The others follow Settings > Nintendo DS > SuperDrastic > Threaded 3D.	仅限 SuperDrastic（DraStic）。开启：异步渲染 DS 的 3D 画面，速度更快；关闭：与游戏同步渲染，适合 3D 显示在错误屏幕或延迟一帧的游戏（如勇者斗恶龙系列）。其余遵循“设置 > Nintendo DS > SuperDrastic > 多线程 3D”。
 settings		The size the DS's 3D is drawn at for this game, in either emulator: 1x the DS's own, 2x twice, 3x and 4x (experimental) three and four times, the sharpest and the heaviest (a busy 3D scene can drop below full speed). SuperDrastic draws 3x and 4x at 2x, its most. The others follow each emulator's 3D resolution (Settings > Nintendo DS > BananaDS or SuperDrastic).	此游戏在两款模拟器中的 DS 3D 渲染分辨率：1x 为 DS 原生，2x 为两倍，3x 和 4x（实验性）为三倍和四倍，画面最清晰但负载最高（复杂 3D 场景可能掉帧）。SuperDrastic 最高为 2x，3x 和 4x 均按 2x 渲染。其余遵循各模拟器的 3D 分辨率设置（设置 > Nintendo DS > BananaDS 或 SuperDrastic）。
 settings		BananaDS only. How fast the DS's own CPU runs for this game, over Settings' and its Timing's. Faster stops a game's own slowdown in busy places (Origin HeartGold's towns). Above 67 MHz isn't a DS's speed: if this game hangs or goes wrong, set it back.	仅限 BananaDS。此游戏的 DS CPU 频率，覆盖全局设置与“时序”设置。提高频率可消除繁忙场景的自身卡顿（如 Origin HeartGold 的城镇）。高于 67 MHz 非 DS 原生频率：若游戏卡死或异常，请调回。
@@ -2938,7 +2805,6 @@ menu		Tap: save states	轻触：即时存档
 menu		All achievements	全部成就
 menu		Waiting for the emulator...	正在等待模拟器...
 menu		RetroArch can't read the game's memory with this emulator: {error}	RetroArch 无法通过此模拟器读取游戏内存：{error}
-menu		%s %s: %d screens	%s %s：%d 块屏幕
 menu		1 point	1 分
 menu		{n} points	{n} 分
 menu		{n} of {m} unlocked	已解锁 {n} / {m}
@@ -2964,43 +2830,7 @@ menu		Content-Type: application/x-www-form-urlencoded	Content-Type: application/
 menu		Client-ID: {id}	Client-ID: {id}
 menu		Authorization: Bearer {token}	Authorization: Bearer {token}
 menu		Accept: application/json	Accept: application/json
-menu		AXVS	AXVS
-menu		Pokémon Rubí	宝可梦 红宝石
-menu		AXPS	AXPS
-menu		Pokémon Zafiro	宝可梦 蓝宝石
-menu		BPES	BPES
-menu		Pokémon Esmeralda	宝可梦 绿宝石
-menu		BPRS	BPRS
-menu		Pokémon Rojo Fuego	宝可梦 火红
-menu		BPGS	BPGS
-menu		Pokémon Verde Hoja	宝可梦 叶绿
-menu		Hardy	勤奋
-menu		Lonely	怕寂寞
-menu		Brave	勇敢
-menu		Adamant	固执
-menu		Naughty	顽皮
-menu		Bold	大胆
-menu		Docile	坦率
-menu		Relaxed	悠闲
-menu		Impish	淘气
-menu		Lax	乐天
-menu		Timid	胆小
-menu		Hasty	急躁
-menu		Serious	认真
-menu		Jolly	爽朗
-menu		Naive	天真
-menu		Modest	内敛
-menu		Mild	慢吞吞
 menu		Quiet	冷静
-menu		Bashful	害羞
-menu		Rash	马虎
-menu		Calm	温和
-menu		Gentle	温顺
-menu		Sassy	自大
-menu		Quirky	浮躁
-menu		NORMAL	一般
-menu		FIGHT	格斗
-menu		FAIRY	妖精
 menu		Starting {game.title}	正在启动 {game.title}
 menu		ISSUE #{sys.index + 1}	第 #{sys.index + 1} 期
 menu		GAME INSIDE!	内含游戏！
@@ -3231,12 +3061,6 @@ menu		Then the game is saved and closed until tomorrow.	之后游戏将自动存
 menu		Play time is up for today	今日游玩时间已用完
 menu		The game is saved. More tomorrow.	游戏已存档，明天再玩吧。
 menu		Address {done}	处理 {done}
-menu		the icon's fields	图标的字段
-menu		the icon's tap area is too small	图标的点击区域太小
-menu		the picture is mostly black	画面大部分为黑色
-menu		no dot under the finger	手指下方没有圆点
-menu		the drag changed the page's title too	拖动时连页面标题也一起改变了
-menu		Back to game didn't ask to close	返回游戏时未询问是否关闭
 menu		; settings cache %zu entries, %.1f MB of a %.1f MB budget	；设置缓存 %zu 条目，已用 %.1f MB（预算 %.1f MB）
 menu		LOAD_STATE_SLOT %d\n	LOAD_STATE_SLOT %d\n
 menu		QUIT\n	QUIT\n
@@ -3278,7 +3102,6 @@ settings		Display appropriate	按机型自动匹配
 settings		Each system as its own screen: an LCD's grid for the handhelds (Game Boy, GBA), a CRT's scanlines for the consoles (NES, Super Nintendo, Mega Drive, PlayStation...).	按各机型原有屏幕效果显示：掌机（Game Boy、GBA）使用 LCD 像素网格，主机（NES、Super Nintendo、Mega Drive、PlayStation 等）使用 CRT 扫描线。
 settings		Achievements and tiles to save, load, open the menu, fast-forward and quit.	显示成就以及存档、读档、打开菜单、快进和退出磁贴。
 settings		The look of the screen this system was made for: an LCD's grid for a handheld, a CRT's scanlines for a console.	还原该机型原本的屏幕观感：掌机为 LCD 像素网格，主机为 CRT 扫描线。
-settings		{btnHelp} Companion: the second screen switches between its menu and the Pokémon or Game companion (F always shows the menu).	{btnHelp} 助手：副屏在菜单与宝可梦或游戏助手之间切换（按 F 始终显示菜单）。
 settings		The name and password below, for SMB and SFTP. Windows needs one.	使用下方用户名和密码访问 SMB 与 SFTP。Windows 系统需要此凭据。
 settings		Anyone on the network, and no SFTP. Only on a network you trust.	允许局域网内任何人访问，且不启用 SFTP。仅限在信任的网络中使用。
 settings		Parental controls	家长控制
