@@ -193,7 +193,7 @@ namespace banana
 		double playLeftAt = -1e9;
 		long playLeftSeen = -1;
 		// Settings > Look & sound > Theme options > Game pictures: "box" (the scraped box art, the game's own icon without one) or
-		// "icon" (the DS or 3DS game's own icon on every cartridge, as the DSi menu shows it)
+		// "icon" (the DS, 3DS or Wii game's own icon on every cartridge, as the DSi menu shows it)
 		bool dsCartIcons = false;
 
 	private:

@@ -1,5 +1,6 @@
 // A Pocket Native game's own icon on the 3DS shelf: its launcher names it, the kit's folder has the picture. In both
-// places the launchers can be, behind the art the player has, and in front of it with Game pictures on Game icon.
+// places the launchers can be, behind the art the player has, and in front of it with Game pictures on Game icon. And on
+// the Wii shelf, whose launchers are in roms/wii.
 #include "library.h"
 #include "theme.h"
 #include "../rnds/RndsRaster.h"
@@ -36,11 +37,12 @@ int main()
 	std::string root = "/tmp/kit-icon-test-" + std::to_string((long)getpid());
 	std::string roms = root + "/roms", dir = roms + "/3ds", kit = dir + "/Pocket Native";
 	fs::create_directories(root + "/data");
-	writeFile(root + "/systems.conf", "[3ds]\nname = Nintendo 3DS\nfolder = 3ds\next = sh\n");
+	writeFile(root + "/systems.conf", "[3ds]\nname = Nintendo 3DS\nfolder = 3ds\next = sh\n[wii]\nname = Nintendo Wii\next = sh\n");
 	auto icon = [&](const std::string& id) { return kit + "/games/" + id + "/icon.png"; };
 	writeFile(kit + "/engine/run", "");
-	const std::string A = "0004000000000A00", B = "0004000000000B00", C = "0004000000000C00", D = "0004000000000D00";
-	for (auto& id : { A, B, D }) writeFile(icon(id), "icon");
+	const std::string A = "0004000000000A00", B = "0004000000000B00", C = "0004000000000C00", D = "0004000000000D00", W = "0001000041414145";
+	for (auto& id : { A, B, D, W }) writeFile(icon(id), "icon");
+	writeFile(roms + "/wii/Wii Game.sh", launcher(W));
 	writeFile(kit + "/Beside.sh", launcher(A));
 	writeFile(dir + "/Up.sh", launcher(B));
 	writeFile(kit + "/Older.sh", launcher(C));				// (no picture in its folder)
@@ -85,6 +87,15 @@ int main()
 		g = game("Older");
 		check(g.bottomBox.empty() && !g.bottomPicked, "Older, Game icon: a picture where there is none");
 	}
+	for (int i = 0; i < lib.systemCount(); i++)
+		if (lib.shelf(i).def.id == "wii")
+		{
+			lib.openLibrary(i);
+			at = -1;
+			const std::string box = lib.game(0).box;
+			check(lib.shelf(i).games.size() == 1 && fs::exists(box) && fs::equivalent(box, icon(W)), "Wii Game: box \"" + box + "\"");
+		}
+	check(at == -1, "no Wii shelf");
 	fs::remove_all(root);
 	if (!fails) fprintf(stderr, "kit-icon-test: all passed\n");
 	return fails ? 1 : 0;

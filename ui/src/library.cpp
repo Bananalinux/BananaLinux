@@ -274,7 +274,8 @@ namespace banana
 
 	// A Pocket Native game's own icon: the 3DS HOME Menu's (48x48), which its kit writes since 0.7.0 to
 	// games/<title id>/icon.png, beside the launcher or in the "Pocket Native" folder there where only the launchers were
-	// moved up. "" for a launcher that names no game (Download Play) or a game without the picture (an older kit)
+	// moved up. A launcher on the Wii shelf goes by the folder in roms/3ds. "" for a launcher that names no game (Download
+	// Play) or a game without the picture (an older kit)
 	static std::string kitIcon(const std::string& launcher)
 	{
 		char buf[1024];
@@ -286,7 +287,7 @@ namespace banana
 		std::string id = text.substr(at + run.size(), 16);
 		if (id.size() != 16 || id.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) return "";
 		std::string dir = launcher.substr(0, launcher.find_last_of('/'));
-		for (const char* in : { "", "/Pocket Native" })
+		for (const char* in : { "", "/Pocket Native", "/../3ds/Pocket Native" })
 			if (std::string icon = dir + in + "/games/" + id + "/icon.png"; exists(icon)) return icon;
 		return "";
 	}
@@ -864,7 +865,7 @@ namespace banana
 						if (g.box.empty()) g.box = g.toolIcon;
 						if (g.marquee.empty()) g.marquee = g.toolIcon;
 					}
-					if (def.id == "3ds") g.icon = kitIcon(g.path);
+					if (def.id == "3ds" || def.id == "wii") g.icon = kitIcon(g.path);
 					if (g.cart.empty()) g.cart = media.find(dir, "cart", stem);
 					if (g.label.empty()) g.label = media.find(dir, "label", stem);
 					// a source picked for a screen (the game's, its system's, all games'): its cover from
@@ -1365,7 +1366,7 @@ namespace banana
 		const std::string& bottomBox = g.topPicked || g.bottomPicked ? g.boxBottom : g.box;
 		const std::string own = ownIcon(dataDir, g, systemOf(i).id);
 		if (r.box.empty()) r.box = own;
-		r.marquee = own.empty() && !isDsRom(g.path, systemOf(i).id) ? g.marquee : own;	// (a DS or 3DS game: its icon)
+		r.marquee = own.empty() && !isDsRom(g.path, systemOf(i).id) ? g.marquee : own;	// (a DS, 3DS or Wii game: its icon)
 		std::string ext = lower(g.path.substr(g.path.rfind('.') + 1));
 		// the DS ROM's own icon on the cartridge: when there is no art (from inside a .zip too), or on every one when the
 		// owner picked the icons (DS cartridges: Game icon). Never over a source picked for the bottom screen
