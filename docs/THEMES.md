@@ -103,7 +103,7 @@ Colours are `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, `rgba(...)`, `t
 
 Pictures from hooks (`sys.icon`, `game.art`...) are full paths. A theme's own files are relative to its JSON file.
 `game.romIcon` is a DS game's own icon from its ROM. `marquee` is the game's logo (`media/marquee/<rom name>.png`, which a box-art fetch
-downloads from libretro, or gamelist.xml's `<marquee>`), and a DS game's own icon; "" without one.
+downloads from libretro, or gamelist.xml's `<marquee>`), and a DS game's or a Pocket Native 3DS game's own icon; "" without one.
 
 ## Elements
 
