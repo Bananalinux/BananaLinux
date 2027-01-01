@@ -59,6 +59,7 @@ AZAHAR_RF_CONF_OPTS = \
 define AZAHAR_RF_WRITE_COMMIT
 	echo $(AZAHAR_RF_VERSION) > $(@D)/GIT-COMMIT
 	echo unknown > $(@D)/GIT-TAG
+	$(INSTALL) -m 0644 $(AZAHAR_RF_PKGDIR)/banana-card-paths.h $(@D)/src/common/banana_card_paths.h
 endef
 AZAHAR_RF_POST_PATCH_HOOKS += AZAHAR_RF_WRITE_COMMIT
 

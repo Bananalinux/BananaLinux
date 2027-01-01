@@ -467,6 +467,21 @@ A `<game>.sh` and a `<game>.3dsx` of the same stem are two entries, each with it
 (by path), while a cover in `media/box/<stem>` serves either. Peel 3DS is offered for both handhelds (Store:
 `rgds`, `rgds-plus`; needs BananaOS 0.7.0).
 
+On the RG DDS, 3DS ROMs run in Azahar RF instead. Game save archives are in `/data/saves/3ds/title` and SD extdata
+(which can include progress, settings and caches) is in `/data/saves/3ds/extdata`. Save states are in
+`/data/states/3ds`. The rest of the emulated SD card, including installed games, updates and DLC, is in
+`/data/azahar/sdmc`. The NAND, system files, configuration, cheats and caches are also in `/data/azahar`; logs are in
+`/data/banana/logs/azahar`. The NAND can hold saves, and homebrew can write elsewhere on the SD card, so back those up
+too. BananaOS's 3DS settings remain in `/data/banana`.
+
+At the first game start, `run-azahar` moves files from the old `/data/saves/azahar` layout. It never replaces an
+existing destination: if both locations contain an entry, the game does not start. Conflicts are reported in
+`/data/banana/logs/game.log` for the old folder move and `/data/banana/logs/azahar/azahar.log` for save archives.
+Keep both copies until the conflict is resolved, then start the game again. An
+interrupted migration continues at the next start. Custom NAND and SD paths outside the old Azahar folder stay as
+configured; their SD save archives and extdata are moved to `/data/saves/3ds` too. A move across filesystems cannot
+be completed automatically: the error is in `/data/banana/logs/azahar/azahar.log` and the original files are kept.
+
 ## PSP and Dreamcast: EasyPSP and EasyCast
 
 PSP games (`roms/psp`: `.iso .cso .chd .pbp`) start in EasyPSP (PPSSPP) on the RG DS Plus, and Dreamcast games

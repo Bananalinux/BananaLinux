@@ -1,0 +1,383 @@
+RG DDS: keep saves, states and logs apart from Azahar's console data.
+The launcher sets BANANA_AZAHAR_DATA after moving a card's old files. Other builds
+keep Azahar's own paths. Custom NAND and SD paths stay custom, while SD save
+archives and extdata move to the card's saves folder.
+
+diff --git a/src/common/file_util.cpp b/src/common/file_util.cpp
+index abfd55d..89b5459 100644
+--- a/src/common/file_util.cpp
++++ b/src/common/file_util.cpp
+@@ -7,6 +7,7 @@
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
+ #include <array>
++#include <cstdlib>
+ #include <fstream>
+ #include <limits>
+ #include <memory>
+@@ -19,6 +20,7 @@
+ #include <fmt/format.h>
+ #include "common/archives.h"
+ #include "common/assert.h"
++#include "common/banana_card_paths.h"
+ #include "common/common_funcs.h"
+ #include "common/common_paths.h"
+ #include "common/error.h"
+@@ -1063,6 +1065,13 @@ void SetUserPath(const std::string& path) {
+ #endif
+     }
+ 
++    const char* banana_data = std::getenv("BANANA_AZAHAR_DATA");
++    if (banana_data && *banana_data) {
++        user_path = std::string(banana_data) + "/azahar/";
++        g_paths[UserPath::ConfigDir] = user_path + "config/";
++        g_paths[UserPath::CacheDir] = user_path + "cache/xdg/";
++    }
++
+     g_paths.emplace(UserPath::SDMCDir, user_path + SDMC_DIR DIR_SEP);
+     g_paths.emplace(UserPath::NANDDir, user_path + NAND_DIR DIR_SEP);
+     g_paths.emplace(UserPath::SysDataDir, user_path + SYSDATA_DIR DIR_SEP);
+@@ -1075,6 +1084,12 @@ void SetUserPath(const std::string& path) {
+     g_paths.emplace(UserPath::LoadDir, user_path + LOAD_DIR DIR_SEP);
+     g_paths.emplace(UserPath::StatesDir, user_path + STATES_DIR DIR_SEP);
+     g_paths.emplace(UserPath::IconsDir, user_path + ICONS_DIR DIR_SEP);
++    if (banana_data && *banana_data) {
++        g_paths[UserPath::SDMCDir] = user_path + "sdmc/";
++        g_paths[UserPath::StatesDir] = std::string(banana_data) + "/states/3ds/";
++        g_paths[UserPath::ShaderDir] = user_path + "cache/shaders/";
++        g_paths[UserPath::LogDir] = std::string(banana_data) + "/banana/logs/azahar/";
++    }
+     g_default_paths = g_paths;
+ }
+ 
+@@ -1105,6 +1120,44 @@ bool StringReplace(std::string& haystack, const std::string& a, const std::strin
+ std::string SerializePath(const std::string& input, bool is_saving) {
+     auto result = input;
+     StringReplace(result, "%CITRA_ROM_FILE%", g_currentRomPath, is_saving);
++    const char* banana_data = std::getenv("BANANA_AZAHAR_DATA");
++    if (!is_saving && banana_data && *banana_data) {
++        const std::string root = banana_data;
++        const std::string legacy = root + "/saves/azahar";
++        const std::string old = legacy + "/data/azahar-emu";
++        const auto sdmc = SanitizePath(GetUserPath(UserPath::SDMCDir));
++        if (!BananaCardPaths::TranslateArchive(result, "%CITRA_USER_DIR%sdmc/") &&
++            !BananaCardPaths::TranslateArchive(result, "%CITRA_USER_SDMC%") &&
++            !BananaCardPaths::TranslateArchive(result, old + "/sdmc/")) {
++            BananaCardPaths::TranslateArchive(result, sdmc + "/");
++        }
++        const auto replace = [&](const std::string& from, const std::string& to) {
++            if (result == from || result.starts_with(from + "/")) {
++                result = SanitizePath(to) + result.substr(from.size());
++                return true;
++            }
++            return false;
++        };
++        // Older states contain both absolute paths and paths relative to the old user directory.
++        if (!replace("%CITRA_USER_DIR%sdmc", GetDefaultUserPath(UserPath::SDMCDir)) &&
++            !replace("%CITRA_USER_DIR%states", GetDefaultUserPath(UserPath::StatesDir)) &&
++            !replace("%CITRA_USER_DIR%shaders", GetDefaultUserPath(UserPath::ShaderDir)) &&
++            !replace("%CITRA_USER_DIR%log", GetDefaultUserPath(UserPath::LogDir)) &&
++            !replace(old + "/sdmc", GetDefaultUserPath(UserPath::SDMCDir)) &&
++            !replace(old + "/nand", GetDefaultUserPath(UserPath::NANDDir)) &&
++            !replace(old + "/states", GetDefaultUserPath(UserPath::StatesDir)) &&
++            !replace(old + "/shaders", GetDefaultUserPath(UserPath::ShaderDir)) &&
++            !replace(old + "/log", GetDefaultUserPath(UserPath::LogDir)) &&
++            !replace(old, GetDefaultUserPath(UserPath::UserDir)) &&
++            !replace(legacy + "/config/azahar-emu", GetDefaultUserPath(UserPath::ConfigDir)) &&
++            !replace(legacy + "/cache/azahar-emu", GetDefaultUserPath(UserPath::CacheDir)) &&
++            !replace(legacy + "/cache/mesa", root + "/azahar/cache/mesa") &&
++            !replace(legacy + "/log", GetDefaultUserPath(UserPath::LogDir)) &&
++            !replace(legacy + "/config", root + "/azahar/legacy-xdg/config") &&
++            !replace(legacy + "/data", root + "/azahar/legacy-xdg/data")) {
++            replace(legacy + "/cache", root + "/azahar/legacy-xdg/cache");
++        }
++    }
+     StringReplace(result, "%CITRA_USER_DIR%", GetUserPath(UserPath::UserDir), is_saving);
+     StringReplace(result, "%CITRA_USER_SDMC%", GetUserPath(UserPath::SDMCDir), is_saving);
+     StringReplace(result, "%CITRA_USER_NAND%", GetUserPath(UserPath::NANDDir), is_saving);
+diff --git a/src/citra_qt/configuration/config.cpp b/src/citra_qt/configuration/config.cpp
+index bf71bec..6d33cb2 100644
+--- a/src/citra_qt/configuration/config.cpp
++++ b/src/citra_qt/configuration/config.cpp
+@@ -4,12 +4,15 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <cstdio>
++#include <cstdlib>
+ #include <QKeySequence>
+ #include <QSettings>
+ #include <QVariant>
+ #include <QVector>
+ #include "citra_qt/configuration/config.h"
+ #include "citra_qt/setting_qkeys.h"
++#include "common/banana_card_paths.h"
+ #include "common/file_util.h"
+ #include "common/settings.h"
+ #include "core/hle/service/service.h"
+@@ -513,16 +516,29 @@ void QtConfig::ReadDataStorageValues() {
+     ReadBasicSetting(Settings::values.compress_cia_installs);
+     ReadBasicSetting(Settings::values.async_fs_operations);
+ 
+-    const std::string nand_dir =
++    std::string nand_dir =
+         ReadSetting(Settings::QKeys::nand_directory, QStringLiteral("")).toString().toStdString();
+-    const std::string sdmc_dir =
++    std::string sdmc_dir =
+         ReadSetting(Settings::QKeys::sdmc_directory, QStringLiteral("")).toString().toStdString();
+ 
++    if (const char* banana_data = std::getenv("BANANA_AZAHAR_DATA"); banana_data && *banana_data) {
++        nand_dir = FileUtil::SerializePath(nand_dir, false);
++        sdmc_dir = FileUtil::SerializePath(sdmc_dir, false);
++    }
++
+     if (Settings::values.use_custom_storage) {
+         FileUtil::UpdateUserPath(FileUtil::UserPath::NANDDir, nand_dir);
+         FileUtil::UpdateUserPath(FileUtil::UserPath::SDMCDir, sdmc_dir);
+     }
+
++    if (const auto saves = BananaCardPaths::SaveRoot(); !saves.empty()) {
++        std::string error;
++        if (!BananaCardPaths::Migrate(FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir), saves, error)) {
++            std::fprintf(stderr, "Azahar save migration: %s\n", error.c_str());
++            std::exit(EXIT_FAILURE);
++        }
++    }
++
+     qt_config->endGroup();
+ }
+
+diff --git a/src/core/file_sys/archive_sdmc.h b/src/core/file_sys/archive_sdmc.h
+index 55f4d71..00ccd18 100644
+--- a/src/core/file_sys/archive_sdmc.h
++++ b/src/core/file_sys/archive_sdmc.h
+@@ -9,6 +9,7 @@
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/export.hpp>
+ #include <boost/serialization/string.hpp>
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/hle/result.h"
+ 
+@@ -48,6 +49,9 @@ protected:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveBackend>(*this);
+         ar & mount_point;
++        if (Archive::is_loading::value) {
++            mount_point = FileUtil::SerializePath(mount_point, false);
++        }
+     }
+     friend class boost::serialization::access;
+ };
+@@ -80,6 +84,9 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveFactory>(*this);
+         ar & sdmc_directory;
++        if (Archive::is_loading::value) {
++            sdmc_directory = FileUtil::SerializePath(sdmc_directory, false);
++        }
+     }
+     friend class boost::serialization::access;
+ };
+diff --git a/src/core/file_sys/archive_sdmcwriteonly.h b/src/core/file_sys/archive_sdmcwriteonly.h
+index 1a711b5..ef88ece 100644
+--- a/src/core/file_sys/archive_sdmcwriteonly.h
++++ b/src/core/file_sys/archive_sdmcwriteonly.h
+@@ -66,6 +66,9 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveFactory>(*this);
+         ar & sdmc_directory;
++        if (Archive::is_loading::value) {
++            sdmc_directory = FileUtil::SerializePath(sdmc_directory, false);
++        }
+     }
+     friend class boost::serialization::access;
+ };
+diff --git a/src/core/file_sys/archive_nand.h b/src/core/file_sys/archive_nand.h
+index b3bf862..5c4c6bb 100644
+--- a/src/core/file_sys/archive_nand.h
++++ b/src/core/file_sys/archive_nand.h
+@@ -9,6 +9,7 @@
+ #include <boost/serialization/base_object.hpp>
+ #include <boost/serialization/export.hpp>
+ #include <boost/serialization/string.hpp>
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/hle/result.h"
+ 
+@@ -51,6 +52,9 @@ protected:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveBackend>(*this);
+         ar & mount_point;
++        if (Archive::is_loading::value) {
++            mount_point = FileUtil::SerializePath(mount_point, false);
++        }
+         ar & archive_type;
+     }
+     friend class boost::serialization::access;
+@@ -104,6 +108,9 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveFactory>(*this);
+         ar & nand_directory;
++        if (Archive::is_loading::value) {
++            nand_directory = FileUtil::SerializePath(nand_directory, false);
++        }
+         ar & archive_type;
+     }
+     friend class boost::serialization::access;
+diff --git a/src/core/file_sys/archive_source_sd_savedata.h b/src/core/file_sys/archive_source_sd_savedata.h
+index 1914983..11dc291 100644
+--- a/src/core/file_sys/archive_source_sd_savedata.h
++++ b/src/core/file_sys/archive_source_sd_savedata.h
+@@ -8,6 +8,8 @@
+ #include <string>
+ #include <boost/serialization/export.hpp>
+ #include <boost/serialization/string.hpp>
++#include "common/banana_card_paths.h"
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/file_sys/artic_cache.h"
+ #include "core/hle/result.h"
+@@ -52,6 +54,10 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArticCacheProvider>(*this);
+         ar & mount_point;
++        if (Archive::is_loading::value) {
++            const auto saves = BananaCardPaths::SaveRoot();
++            mount_point = saves.empty() ? FileUtil::SerializePath(mount_point, false) : saves + "title/";
++        }
+     }
+     friend class boost::serialization::access;
+ };
+diff --git a/src/core/file_sys/savedata_archive.h b/src/core/file_sys/savedata_archive.h
+index 8b53e58..2fabe34 100644
+--- a/src/core/file_sys/savedata_archive.h
++++ b/src/core/file_sys/savedata_archive.h
+@@ -5,6 +5,7 @@
+ #pragma once
+ 
+ #include <string>
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/file_sys/directory_backend.h"
+ #include "core/file_sys/file_backend.h"
+@@ -44,6 +45,9 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveBackend>(*this);
+         ar & mount_point;
++        if (Archive::is_loading::value) {
++            mount_point = FileUtil::SerializePath(mount_point, false);
++        }
+         ar & allow_zero_size_create;
+     }
+     friend class boost::serialization::access;
+diff --git a/src/core/file_sys/archive_extsavedata.h b/src/core/file_sys/archive_extsavedata.h
+index d51e180..1182645 100644
+--- a/src/core/file_sys/archive_extsavedata.h
++++ b/src/core/file_sys/archive_extsavedata.h
+@@ -11,6 +11,7 @@
+ #include <boost/serialization/export.hpp>
+ #include <boost/serialization/string.hpp>
+ #include "common/common_types.h"
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/file_sys/artic_cache.h"
+ #include "core/hle/result.h"
+@@ -88,6 +89,9 @@ private:
+         ar& boost::serialization::base_object<ArticCacheProvider>(*this);
+         ar & type;
+         ar & mount_point;
++        if (Archive::is_loading::value) {
++            mount_point = FileUtil::SerializePath(mount_point, false);
++        }
+     }
+     friend class boost::serialization::access;
+ };
+diff --git a/src/core/file_sys/archive_systemsavedata.h b/src/core/file_sys/archive_systemsavedata.h
+index 8abb5f1..bc41101 100644
+--- a/src/core/file_sys/archive_systemsavedata.h
++++ b/src/core/file_sys/archive_systemsavedata.h
+@@ -9,6 +9,7 @@
+ #include <boost/serialization/export.hpp>
+ #include <boost/serialization/string.hpp>
+ #include "common/common_types.h"
++#include "common/file_util.h"
+ #include "core/file_sys/archive_backend.h"
+ #include "core/file_sys/artic_cache.h"
+ #include "core/hle/result.h"
+@@ -57,6 +58,9 @@ private:
+     void serialize(Archive& ar, const unsigned int) {
+         ar& boost::serialization::base_object<ArchiveFactory>(*this);
+         ar & base_path;
++        if (Archive::is_loading::value) {
++            base_path = FileUtil::SerializePath(base_path, false);
++        }
+     }
+     friend class boost::serialization::access;
+ };
+diff --git a/src/core/file_sys/layered_fs.h b/src/core/file_sys/layered_fs.h
+index 135e9bf..4992c09 100644
+--- a/src/core/file_sys/layered_fs.h
++++ b/src/core/file_sys/layered_fs.h
+@@ -14,6 +14,7 @@
+ #include <boost/serialization/shared_ptr.hpp>
+ #include <boost/serialization/string.hpp>
+ #include "common/common_types.h"
++#include "common/file_util.h"
+ #include "common/swap.h"
+ #include "core/file_sys/romfs_reader.h"
+ 
+@@ -146,6 +147,8 @@ private:
+         ar & patch_ext_path;
+         ar & load_relocations;
+         if (Archive::is_loading::value) {
++            patch_path = FileUtil::SerializePath(patch_path, false);
++            patch_ext_path = FileUtil::SerializePath(patch_ext_path, false);
+             Load();
+         }
+         // NOTE: Everything else is essentially cached, updated when we call Load
+diff --git a/src/core/file_sys/archive_source_sd_savedata.cpp b/src/core/file_sys/archive_source_sd_savedata.cpp
+index 4b138be..d2cc28e 100644
+--- a/src/core/file_sys/archive_source_sd_savedata.cpp
++++ b/src/core/file_sys/archive_source_sd_savedata.cpp
+@@ -4,6 +4,7 @@
+
+ #include <fmt/format.h>
+ #include "common/archives.h"
++#include "common/banana_card_paths.h"
+ #include "common/file_util.h"
+ #include "common/logging/log.h"
+ #include "core/file_sys/archive_artic.h"
+@@ -20,6 +21,9 @@ namespace FileSys {
+ namespace {
+
+ std::string GetSaveDataContainerPath(const std::string& sdmc_directory) {
++    if (const auto saves = BananaCardPaths::SaveRoot(); !saves.empty()) {
++        return saves + "title/";
++    }
+     return fmt::format("{}Nintendo 3DS/{}/{}/title/", sdmc_directory, SYSTEM_ID, SDCARD_ID);
+ }
+
+diff --git a/src/core/file_sys/archive_extsavedata.cpp b/src/core/file_sys/archive_extsavedata.cpp
+index d1dd583..cc65eb7 100644
+--- a/src/core/file_sys/archive_extsavedata.cpp
++++ b/src/core/file_sys/archive_extsavedata.cpp
+@@ -7,6 +7,7 @@
+ #include <vector>
+ #include <fmt/format.h>
+ #include "common/archives.h"
++#include "common/banana_card_paths.h"
+ #include "common/common_types.h"
+ #include "common/file_util.h"
+ #include "common/logging/log.h"
+@@ -193,7 +194,10 @@ std::string GetExtDataContainerPath(std::string_view mount_point, bool shared) {
+     if (shared) {
+         return fmt::format("{}data/{}/extdata/", mount_point, SYSTEM_ID);
+     }
++    if (const auto saves = BananaCardPaths::SaveRoot(); !saves.empty()) {
++        return saves + "extdata/";
++    }
+     return fmt::format("{}Nintendo 3DS/{}/{}/extdata/", mount_point, SYSTEM_ID, SDCARD_ID);
+ }
+
+ std::string GetExtDataPathFromId(std::string_view mount_point, u64 extdata_id) {
