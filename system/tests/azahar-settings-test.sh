@@ -12,8 +12,19 @@ check() {
         failed=$((failed + 1)); echo "FAIL: $3: got '$1', want '$2'"
     fi
 }
-ini=$T/data/saves/azahar/config/azahar-emu/qt-config.ini
-mkdir -p "$T/usr/bin" "$T/usr/libexec/banana" "$T/usr/lib/turnip-a22" "$T/data/banana" "$T/data/roms/3ds" "${ini%/*}"
+old=$T/data/saves/azahar
+data=$old/data/azahar-emu
+ini=$T/data/azahar/config/qt-config.ini
+mkdir -p "$T/usr/bin" "$T/usr/libexec/banana" "$T/usr/lib/turnip-a22" "$T/data/banana" "$T/data/roms/3ds" \
+    "$old/config/azahar-emu" "$data/sdmc" "$data/states" "$data/nand" "$data/sysdata" "$data/shaders" \
+    "$data/log" "$data/cheats" "$old/log" "$old/cache/mesa" "$old/cache/azahar-emu" "$old/config/other" \
+    "$T/data/saves/3ds"
+printf 'original config\n' > "$old/config/azahar-emu/qt-config.ini"
+for f in "$data/sdmc/save" "$data/states/state" "$data/nand/system-save" "$data/sysdata/boot9.bin" \
+    "$data/shaders/shader" "$data/log/azahar_log.txt" "$data/cheats/.hidden" "$old/log/azahar.log" \
+    "$old/cache/mesa/shader" "$old/cache/azahar-emu/cached" "$old/config/other/setting"; do
+    printf 'old data\n' > "$f"
+done
 : > "$T/usr/lib/turnip-a22/libvulkan_freedreno.so"
 printf '#!/bin/sh\nenv > "%s/env"\n' "$T" > "$T/usr/bin/azahar"
 printf '#!/bin/sh\necho "$1" >> "%s/perf"\n' "$T" > "$T/usr/libexec/banana/banana-perf"
@@ -31,6 +42,17 @@ env_of() { sed -n "s/^$1=//p" "$T/env"; }
 a22=$T/usr/lib/turnip-a22
 
 start "$game"
+check "$(cat "$ini")" "original config" "Azahar's configuration moves"
+for path in azahar/sdmc/save states/3ds/state azahar/nand/system-save azahar/sysdata/boot9.bin \
+    azahar/cache/shaders/shader azahar/cache/mesa/shader azahar/cache/xdg/cached \
+    banana/logs/azahar/azahar_log.txt azahar/cheats/.hidden azahar/legacy-xdg/config/other/setting; do
+    check "$(cat "$T/data/$path" 2>/dev/null)" "old data" "$path moves intact"
+done
+check "$([ ! -e "$old/log/azahar.log" ] && [ -f "$T/data/banana/logs/azahar/azahar.log" ] && echo moved)" moved \
+    "launcher log moves and the new session writes there"
+check "$(env_of BANANA_AZAHAR_DATA)" "$T/data" "Azahar receives the card's data root"
+check "$(env_of XDG_DATA_HOME)" "$T/data/azahar" "other XDG data stays under Azahar"
+check "$(env_of MESA_SHADER_CACHE_DIR)" "$T/data/azahar/cache/mesa" "Mesa uses the new cache"
 check "$(cat "$T/run/banana/azahar.conf")" "driver = a22" "nothing set: Azahar's own configuration decides, on Turnip A22"
 check "$(env_of LD_LIBRARY_PATH)" "$a22" "A22 is found first"
 check "$(env_of QT_QPA_EGLFS_KMS_NO_EVENT_READER_THREAD)" 1 "Vulkan reads the page flips itself"
@@ -67,12 +89,35 @@ for set in "off:" "50:50" "junk:"; do
 done
 check "$(env_of BANANA_SETTINGS_CONF)" "$T/data/banana/settings.conf" "the in-game menu keeps it in settings.conf"
 
-save=$T/data/saves/azahar/data/azahar-emu/sdmc/save
-mkdir -p "${save%/*}" "$T/data/saves/azahar/data/azahar-emu/shaders/vulkan"
-: > "$save"; : > "$T/data/saves/azahar/cache/mesa/x"
+save=$T/data/azahar/sdmc/save
+mkdir -p "$data/shaders/vulkan" "$old/cache/mesa" "$T/data/azahar/cache/shaders/vulkan"
+: > "$old/cache/mesa/x"; : > "$T/data/azahar/cache/mesa/x"
 BANANA_TEST_ROOT="$T" sh buildroot/package/azahar-rf/run-azahar --clear-shaders
-check "$(find "$T/data/saves/azahar" -name shaders -o -name mesa)" "" "--clear-shaders empties both caches"
+check "$([ ! -e "$data/shaders" ] && [ ! -e "$old/cache/mesa" ] && [ ! -e "$T/data/azahar/cache/shaders" ] &&
+    [ ! -e "$T/data/azahar/cache/mesa" ] && echo cleared)" cleared "--clear-shaders empties old and new caches"
 check "$([ -f "$save" ] && [ -f "$ini" ] && echo kept)" kept "and keeps saves and configuration"
+
+mkdir -p "$data/sdmc"
+printf 'old save\n' > "$data/sdmc/save"
+rm -f "$T/env"
+if BANANA_TEST_ROOT="$T" sh buildroot/package/azahar-rf/run-azahar "$game" 2>"$T/conflict"; then
+    result=started
+else
+    result=stopped
+fi
+check "$result" stopped "a conflicting destination stops the launch"
+check "$(cat "$data/sdmc/save"):$(cat "$save")" "old save:old data" "both versions of the save are kept"
+check "$([ ! -e "$T/env" ] && grep -q 'already exists' "$T/conflict" && echo reported)" reported \
+    "the emulator is not started and the conflict is reported"
+rm -f "$save"
+start "$game"
+check "$(cat "$save")" "old save" "migration resumes after the conflict is resolved"
+
+if python3 system/tests/azahar-paths-test.py; then
+    passed=$((passed + 1))
+else
+    failed=$((failed + 1)); echo "FAIL: Azahar save-state paths"
+fi
 
 echo "azahar-settings-test: $passed passed, $failed failed"
 [ $failed = 0 ]

@@ -3,17 +3,70 @@
 # run-azahar --clear-shaders: the compiled shaders deleted; games build them again.
 set -e
 R=${BANANA_TEST_ROOT:-}
-A=$R/data/saves/azahar
+A=$R/data/azahar
+OLD=$R/data/saves/azahar
+LOG=$R/data/banana/logs/azahar
 if [ "$1" = --clear-shaders ]; then
-    rm -rf "$A/data/azahar-emu/shaders" "$A/cache/mesa"
+    rm -rf "$OLD/data/azahar-emu/shaders" "$OLD/cache/mesa" "$A/cache/shaders" "$A/cache/mesa"
     exit 0
 fi
 [ -f "$1" ] || { echo "run-azahar: missing game: $1" >&2; exit 1; }
 
+# Move one entry at a time: an interrupted move can be resumed, and an existing destination is never replaced.
+move() {
+    [ -e "$1" ] || return 0
+    if [ -d "$1" ] && [ -d "$2" ]; then
+        rmdir "$2" 2>/dev/null || :
+    fi
+    if [ -e "$2" ]; then
+        echo "run-azahar: cannot move $1: $2 already exists; both were kept" >&2
+        exit 1
+    fi
+    mkdir -p "$(dirname "$2")"
+    mv -nT "$1" "$2"
+    if [ -e "$1" ]; then
+        echo "run-azahar: cannot move $1: $2 already exists; both were kept" >&2
+        exit 1
+    fi
+}
+move_contents() {
+    [ -d "$1" ] || return 0
+    for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+        [ -e "$entry" ] || continue
+        move "$entry" "$2/${entry##*/}"
+    done
+}
+DATA=$OLD/data/azahar-emu
+move "$DATA/sdmc" "$A/sdmc"
+move "$DATA/states" "$R/data/states/3ds"
+move "$DATA/nand" "$A/nand"
+move "$DATA/shaders" "$A/cache/shaders"
+move "$DATA/log/azahar.log" "$LOG/azahar.log"
+move_contents "$DATA/log" "$LOG"
+move "$OLD/log/azahar.log" "$LOG/azahar.log"
+move_contents "$OLD/log" "$LOG"
+move_contents "$OLD/config/azahar-emu" "$A/config"
+move "$OLD/cache/mesa" "$A/cache/mesa"
+move_contents "$OLD/cache/azahar-emu" "$A/cache/xdg"
+for entry in "$DATA"/* "$DATA"/.[!.]* "$DATA"/..?*; do
+    [ -e "$entry" ] || continue
+    case ${entry##*/} in sdmc|states|nand|shaders|log) continue ;; esac
+    move "$entry" "$A/${entry##*/}"
+done
+# Preserve non-Azahar XDG entries too, without mixing them into the emulator's own files.
+for tree in config data cache; do
+    for entry in "$OLD/$tree"/* "$OLD/$tree"/.[!.]* "$OLD/$tree"/..?*; do
+        [ -e "$entry" ] || continue
+        case $tree:${entry##*/} in config:azahar-emu|data:azahar-emu|cache:azahar-emu|cache:mesa) continue ;; esac
+        move "$entry" "$A/legacy-xdg/$tree/${entry##*/}"
+    done
+done
+
 export HOME=$R/data/home XDG_RUNTIME_DIR=$R/run
-export XDG_CONFIG_HOME=$A/config XDG_DATA_HOME=$A/data XDG_CACHE_HOME=$A/cache
+export XDG_CONFIG_HOME=$A XDG_DATA_HOME=$A XDG_CACHE_HOME=$A/cache
+export BANANA_AZAHAR_DATA=$R/data
 export MESA_SHADER_CACHE_DIR=$A/cache/mesa MESA_SHADER_CACHE_MAX_SIZE=512M
-mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$MESA_SHADER_CACHE_DIR" "$A/log" "$R/run/banana"
+mkdir -p "$HOME" "$A/config" "$A/cache/xdg" "$MESA_SHADER_CACHE_DIR" "$LOG" "$R/run/banana"
 
 # BananaOS's 3DS settings: 3ds.conf, then this game's own values over it (the last line of a key counts). Azahar reads
 # the result on top of its own configuration and never saves it there. A key in neither file stays as Azahar has it.
@@ -39,7 +92,7 @@ setting() { awk -v k="$1" '$1 == k && $2 == "=" { v = $3 } END { print v }' "$BA
 # build wrote.
 renderer=$(setting renderer)
 if [ -z "$renderer" ]; then
-    C=$XDG_CONFIG_HOME/azahar-emu/qt-config.ini
+    C=$A/config/qt-config.ini
     renderer=vulkan
     ! { grep -q '^graphics_api=.*x1)' "$C" && grep -q '^graphics_api\\default=false' "$C"; } 2>/dev/null || renderer=opengl
 fi
@@ -78,4 +131,4 @@ cat > "$QT_QPA_EGLFS_KMS_CONFIG" <<KMS
  {"name":"DSI1","mode":"preferred","virtualIndex":0,"touchDevice":"$top"},
  {"name":"DSI2","mode":"preferred","virtualIndex":1,"touchDevice":"$bottom"}]}
 KMS
-exec "$R/usr/bin/azahar" "$1" > "$A/log/azahar.log" 2>&1
+exec "$R/usr/bin/azahar" "$1" > "$LOG/azahar.log" 2>&1
