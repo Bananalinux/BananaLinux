@@ -1093,6 +1093,72 @@
       }
     },
     {
+      "id": "pocketrm",
+      "name": "PocketRM",
+      "tile": "PocketRM",
+      "kind": "app",
+      "developer": "xboo1985",
+      "genre": "Emulator",
+      "players": "1",
+      "releasedate": "20261225T000000",
+      "accent": "#c0392b",
+      "summary": "[Community] [Chinese option] RPG Maker XP, VX and VX Ace games: a dual-screen launcher with covers, engine and save checks, and hold-R2 4x fast-forward in play.",
+      "description": "[Community] [Chinese option] PocketRM runs RPG Maker XP, VX and VX Ace games on the RG DS / RG DS Plus with mkxp-z (GLES, aarch64). The Store tile opens a dual-screen launcher: the top screen is the game grid with covers, the bottom one the selected game's card (the engine it detected, the RTP files it still needs, its fonts and its saves) with Launch, Cover and Settings there; the first launch asks for Chinese or English once and Settings switches it later. It scans roms/rpgss on both cards with case-insensitive paths, taking game folders, .zip packs, squashfs images and .rgssdir pointers, and a game without a cover gets one from its own title screen. The installer also registers the [rpgss] system on the main menu, so games start from the shelf as well. In play, holding R2 runs at 4x with a corner badge (release to go back to 1x), the volume keys bring up BananaOS's volume display over the game, and F + Start force-quits. The RTP (audio, fonts, graphics) is not bundled: download its packages from the releases and unpack them into roms/rpgss/_rtp on either card. Games, covers, saves and settings stay on the card when it is removed. Free software; the Store follows its releases.",
+      "icon": "apps/pocketrm/icon.png",
+      "screenshots": [
+        "apps/pocketrm/grid-top.png",
+        "apps/pocketrm/lang-top.png",
+        "apps/pocketrm/settings-bottom.png"
+      ],
+      "devices": [
+        "rgds",
+        "rgds-plus"
+      ],
+      "release": {
+        "github": "xboo1985/PocketRM",
+        "tag_prefix": "v",
+        "asset": "PocketRM-v{version}-BananaOS-aarch64.zip"
+      },
+      "package": {
+        "root": "apps/pocketrm",
+        "dest": "/storage/.config/rocknixds/pocketrm",
+        "check": "launch.sh",
+        "keep": [
+          "settings.json"
+        ],
+        "executable": [
+          "launch.sh",
+          "launch-game.sh",
+          "install.sh",
+          "uninstall.sh",
+          "store-remove.sh",
+          "runtime/mkxp-z",
+          "bin/auto-cover.py",
+          "bin/engine_probe.py",
+          "bin/merge-systems.py",
+          "bin/pkm-bridge-wrap",
+          "bin/pocketrm-hotkeys.py",
+          "bin/pocketrm-picker.py",
+          "bin/shelf-icon.py",
+          "bin/unpack-game.py"
+        ],
+        "version_file": "VERSION",
+        "version_match": "([0-9]+(?:[.][0-9]+)*)",
+        "post_install": "install.sh",
+        "pre_remove": "store-remove.sh"
+      },
+      "menu": {
+        "system": "pocketrm",
+        "folder": "/storage/.config/rocknixds/apps/pocketrm",
+        "entry": "PocketRM.sh",
+        "launch": "launch.sh",
+        "ports": false,
+        "media": {
+          "image": "images/icon.png"
+        }
+      }
+    },
+    {
       "id": "onsyuri",
       "name": "ONScripter Yuri",
       "tile": "ONScripter",
