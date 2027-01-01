@@ -1,4 +1,5 @@
 #include "library.h"
+#include "cci_icon.h"
 #include "lang.h"
 #include "pinyin_initials.h"
 #include "playtime.h"
@@ -194,7 +195,7 @@ namespace banana
 	}
 
 	// ---- setup ------------------------------------------------------------------------------------------------------
-	// A DS game with no box art: its own icon (the banner's 32x32, as the bottom screen's cartridge shows it) drawn up
+	// A DS or 3DS game with no box art: its own icon drawn up
 	// with hard pixel edges to the cover's size on this panel (the cover frame is 214 CSS px wide, 1.6x on the RG DS
 	// Plus's 1024x768), written once to <data>/cache/icons, so the top screen's cover and the home screen's
 	// last-played cartridge show the game instead of the system's console. "" when the ROM has no icon.
@@ -227,7 +228,16 @@ namespace banana
 		return iconNames[rom] = base + tail;
 	}
 
-	static std::string romIconCover(const std::string& dataDir, const std::string& rom)
+	static bool isCciRom(const std::string& path, const std::string& system)
+	{
+		if (system != "3ds") return false;
+		const size_t dot = path.rfind('.');
+		if (dot == std::string::npos) return false;
+		const std::string ext = lower(path.substr(dot + 1));
+		return ext == "cci" || ext == "3ds";
+	}
+
+	static std::string romIconCover(const std::string& dataDir, const std::string& rom, bool cci = false)
 	{
 		static int size = 0;
 		if (!size)
@@ -249,7 +259,7 @@ namespace banana
 		if (!stat(out.c_str(), &st)) return st.st_size > 0 ? out : "";
 		// (this icon's picture under the name it had before the path and time were in it: gone)
 		unlink((dir + "/" + rom.substr(rom.find_last_of('/') + 1) + "." + std::to_string(size) + ".png").c_str());
-		rnds::Bitmap ic = rnds::romIcon(rom);
+		rnds::Bitmap ic = cci ? cciIcon(rom) : rnds::romIcon(rom);
 		if (mkdir((dataDir + "/cache").c_str(), 0755) && errno != EEXIST) return "";
 		if (mkdir(dir.c_str(), 0755) && errno != EEXIST) return "";
 		if (ic.empty() || ic.alpha || ic.px.size() < (size_t)ic.w * ic.h * 4)
@@ -1299,12 +1309,14 @@ namespace banana
 		if (res >= 0)
 		{
 			const Game& g = s.games[res];
+			const std::string& gameSystem = s.favorites && res < (int)s.sysOf.size() && s.sysOf[res] >= 0 &&
+				s.sysOf[res] < (int)shelves.size() ? shelves[s.sysOf[res]].def.id : s.def.id;
 			r.hasResume = true;
 			r.resumeEyebrow = g.last > 0 ? "Last played" : "Not played yet";
 			r.resumeTitle = g.title;
 			r.resumeBox = g.box; r.resumeCart = g.cart; r.resumeLabel = g.label;
-			if (g.box.empty() && g.cart.empty() && g.label.empty() && isDsRom(g.path, s.def.id))
-				r.resumeLabel = romIconCover(dataDir, g.path);	// the game's own icon on the chip's cartridge
+			if (g.box.empty() && g.cart.empty() && g.label.empty() && (isDsRom(g.path, gameSystem) || isCciRom(g.path, gameSystem)))
+				r.resumeLabel = romIconCover(dataDir, g.path, isCciRom(g.path, gameSystem));
 			else if (dsCartIcons && isDsRom(g.path, s.def.id))
 			{
 				// DS cartridges: Game icon, as the reel has it (#107): over the label art and the card's scan, the box
@@ -1338,7 +1350,8 @@ namespace banana
 		if (g.topPicked || g.bottomPicked) r.bottomBox = g.boxBottom;
 		r.bottomPicked = g.bottomPicked;
 		const std::string& bottomBox = g.topPicked || g.bottomPicked ? g.boxBottom : g.box;
-		if (r.box.empty() && isDsRom(g.path, systemOf(i).id)) r.box = romIconCover(dataDir, g.path);	// its own icon
+		if (r.box.empty() && (isDsRom(g.path, systemOf(i).id) || isCciRom(g.path, systemOf(i).id)))
+			r.box = romIconCover(dataDir, g.path, isCciRom(g.path, systemOf(i).id));
 		r.marquee = isDsRom(g.path, systemOf(i).id) ? romIconCover(dataDir, g.path) : g.marquee;	// (a DS game: its icon)
 		std::string ext = lower(g.path.substr(g.path.rfind('.') + 1));
 		// the DS ROM's own icon on the cartridge: when there is no art (from inside a .zip too), or on every one when the

@@ -82,7 +82,8 @@ ROCKNIXDS, ES is the Source and its GL renderer the Backend. In Banana:
 - **Source** (`src/library.cpp`): the systems in `/run/banana/systems.conf` (`/etc/banana/systems.conf` with the card's `/data/banana/systems.conf` merged over it per system by `libexec/banana/systems-merge` at the menu's start),
   their icons and colours from the theme's `systems.cfg`, the games found in each system's folder, names and art
   from an EmulationStation `gamelist.xml` when one is there (a card scraped under ROCKNIX keeps its art) or from
-  `media/box|cart|label/<rom name>.png`, and Banana's own play counts, play time and favourites.
+  `media/box|cart|label/<rom name>.png`, and Banana's own play counts, play time and favourites. Without box art,
+  DS games and unencrypted 3DS CCI/3DS images can supply their own icon, cached under `<data>/cache/icons`.
 - **Backend** (`src/soft.cpp`): software, on the CPU. Each screen's draw calls are recorded and compared with the
   last frame's, draw by draw, each with the rectangle it can touch (its clip resolved), in order: a screen whose
   list didn't change keeps its pixels (most animations move one screen), and in one that changed only the
