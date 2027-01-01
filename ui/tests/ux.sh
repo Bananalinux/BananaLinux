@@ -215,6 +215,12 @@ echo unrelated > "$ps/Again.notes"
 ux_run delete-whole "lib psx 0; press x; press up; press right; press a; press a; wait 300" BANANA_RUN="$UXFX/run"
 [ -f "$ps/Again.notes" ] || { echo "FAIL $size: Delete with saves took an unrelated sibling"; fail=1; }
 [ ! -e "$ps/Again.m3u" ] && [ ! -d "$ps/.discs/Again" ] || { echo "FAIL $size: whole set left behind"; fail=1; }
+# the Wii shelf: only the launcher is a game there, and Delete with saves leaves the dump of the same name beside it
+mkdir -p "$UXFX/roms/wii"; echo data > "$UXFX/roms/wii/Lawn Sports.iso"; printf '#!/bin/bash\n' > "$UXFX/roms/wii/Lawn Sports.sh"
+ux_run wii "lib wii 0; wait 600; shot ux-wii; press x; press up; press right; press a; press a; wait 300" BANANA_RUN="$UXFX/run"
+[ ! -e "$UXFX/roms/wii/Lawn Sports.sh" ] || { echo "FAIL $size: Delete left the Wii game's launcher"; fail=1; }
+[ -e "$UXFX/roms/wii/Lawn Sports.iso" ] || { echo "FAIL $size: Delete took the dump beside a Wii game's launcher"; fail=1; }
+rm -rf "$UXFX/roms/wii"
 # Networks: a saved network with a password, and a nearer one of the same name with none. With both in reach the row is
 # the one with the password (A joins it with the saved password); with only the open one, A doesn't join it and the
 # saved password stays (it put an open network in its place, joined from then on wherever one of that name was)

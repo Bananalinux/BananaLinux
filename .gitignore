@@ -63,6 +63,7 @@ ui/tests/nds-romfile-test
 /ui/tests/collection-fav-test
 /ui/tests/offrow-test
 /ui/tests/portmaster-art-test
+/ui/tests/kit-icon-test
 /ui/tests/sound-reload-test
 /ui/rc-obj/
 /ui/obj/

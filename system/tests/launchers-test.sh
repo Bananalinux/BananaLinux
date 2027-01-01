@@ -1259,6 +1259,16 @@ check "$(DLP_CHILD=$DP7 r3 "$N3/Download Play.sh")" "0:$N3/games/download-play|$
 check "$(r3 "$K3/Game.sh" | cut -d'|' -f1)" "0:$K3/pocket-native/games/$ID3/game.3ds" "a launcher from before 0.7.0: as before, its game.3ds and data/ in pocket-native/games/"
 rm -rf "$P3/store" "$P3/roms7" "$P3/took"
 
+echo "run-3ds: a launcher on the Wii shelf (roms/wii), its folder in roms/3ds"
+W8="$P3/roms8"; ID8=0001000057474D45; mkdir -p "$W8/wii" "$W8/3ds/Pocket Native/engine" "$W8/3ds/Pocket Native/games/$ID8"
+: > "$W8/3ds/Pocket Native/games/$ID8/title.so"
+printf '#!/bin/sh\necho "engine $1 $MALLOC_ARENA_MAX" >> "%s/ran"\n' "$P3" > "$W8/3ds/Pocket Native/engine/run"
+printf '#!/bin/bash\nd="$(dirname "$0")"; [ -f "$d/engine/run" ] || d="$d"/%s\nexec bash "$d/engine/run" %s\n' "'../3ds/Pocket Native'" "$ID8" > "$W8/wii/Game.sh"
+rm -f "$P3/ran"; echo 'MemTotal: 1004968 kB' > "$P3/meminfo"; (unset MALLOC_ARENA_MAX; sh "$P3/allocator" "$W8/wii/Game.sh" >/dev/null 2>&1)
+check "$(cat "$P3/ran" 2>/dev/null)" "engine $ID8 2" "its engine/run starts it, with the memory settings 3DS games get on 1 GB"
+check "$(sed -n '/^\[wii\]/,/^$/p' "$R/system/rootfs/etc/banana/systems.conf" | grep -cE '^(ext = sh|run = /usr/libexec/banana/run-3ds %ROM%)$')" "2" "the shelf lists .sh files alone and starts them with run-3ds"
+rm -rf "$W8"
+
 echo "run-3ds-pick and run-peel3ds: a ROM file goes to Peel 3DS, a Pocket Native launcher stays run-3ds's"
 check "$(sh "$L/run-3ds-pick" '/data/roms/3ds/Game.3ds')" "/usr/libexec/banana/run-peel3ds %ROM%" "a .3ds ROM file: Peel 3DS's run line"
 check "$(sh "$L/run-3ds-pick" '/data/roms/3ds/Homebrew.3DSX')" "/usr/libexec/banana/run-peel3ds %ROM%" "... in any case"
