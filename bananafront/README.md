@@ -20,6 +20,9 @@ resume (SIGUSR1), PR #151's button jobs, the direct framebuffer for cores that a
 pads connected while playing (players 2-4), frames a slow refresh left behind caught up when they fit, the sound
 device opened on a thread (the Plus's amps take 0.3 s), RetroArch hotkeys off (ra_hotkeys) honoured.
 
+The in-game menu stays on the game's screen; the other screen keeps banana-ui's game panel. Its layout fits both the
+4:3 RG DS panels and the RG DDS's wider top panel.
+
 Measured against RetroArch through the same menu launch (tools/ab.sh, CPU% x clock = cycles, both handhelds): GBC
 -50/-57 %, GBA -40 %, MD -33/-25 %, SNES -23 %, PICO-8 -6/-7 %, NES -4/-3 %; RSS 37-53 MB -> 7-27 MB. Saves and states
 carry over both ways (tools/xcompat.sh: GB, NES, MD, PICO-8 on both handhelds).

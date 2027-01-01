@@ -92,6 +92,10 @@ build/host/test_cpugov: tests/test_cpugov.c src/cpugov.c src/cpugov.h
 build/host/test_menu_accent: tests/test_menu_accent.c src/menu.c src/lang.c src/*.h
 	@mkdir -p build/host
 	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 $(WARN) $(MENU_WARN) $(DEFS) -Isrc -o $@ tests/test_menu_accent.c src/lang.c -lm -lpthread
+build/host/test_menu_layout: tests/test_menu_layout.c src/menu.c src/lang.c src/*.h
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -fsanitize=address,undefined -std=gnu11 $(WARN) $(MENU_WARN) -Isrc -o $@ tests/test_menu_layout.c src/lang.c -lm -lpthread
+test: build/host/test_menu_layout
 # Quick settings' shader row (menu_host.c built into the test; only the functions it calls are linked)
 build/host/test_menu_shader: tests/test_menu_shader.c src/menu_host.c src/util.c src/*.h
 	@mkdir -p $(@D)
@@ -102,6 +106,7 @@ test: build/host/test_menu_shader build/host/test_unit build/host/test_cpugov bu
 	./build/host/test_input
 	./build/host/test_menu_accent
 	./build/host/test_menu_shader
+	ASAN_OPTIONS=detect_leaks=0 BANANA_RNDS_FONTS=$(BANANA_RNDS_FONTS) ./build/host/test_menu_layout
 	./build/host/test_cpugov
 	./build/host/test_gpufloor
 	./build/host/test_audio_mute

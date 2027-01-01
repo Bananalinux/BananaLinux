@@ -90,7 +90,7 @@ static uint32_t ac_base = 0xf0b429, ac_light = 0xffe68a, ac_on = 0x17161c, ac_on
 #define C_NOPIC   0x38333b
 
 /* ---------- drawing: XRGB8888 canvases in ordinary memory, copied to the panel's buffer when done ---------- */
-typedef struct { uint32_t *px; int w, h; float s; } canvas;   /* s: panel width / 640 (layouts are made at 640x480) */
+typedef struct { uint32_t *px; int w, h; float s; } canvas;   /* layouts are made at 640x480 */
 #define S(v) ((int)lroundf((v) * c->s))
 
 static int clip_x0 = -1, clip_x1 = -1;   /* a marquee's box (text_raw): only these columns drawn; -1: no clip */
@@ -737,7 +737,7 @@ static int setup(void) {
         uint32_t *px; int pitch;
         if (i == 0 && H.canvas(H.ctx, 0, &px, &pitch, &pw[0], &ph[0]) < 0) { single = 1; pw[0] = ph[0] = 1; CV[0].w = CV[0].h = 1; CV[0].s = 1; CV[0].px = calloc(1, 4); continue; }   /* BananaFront */
         if (H.canvas(H.ctx, i, &px, &pitch, &pw[i], &ph[i]) < 0) { mlog("[menu] no panel buffers\n"); return 0; }
-        CV[i].w = pw[i]; CV[i].h = ph[i]; CV[i].s = pw[i] / 640.0f;
+        CV[i].w = pw[i]; CV[i].h = ph[i]; CV[i].s = fminf(pw[i] / 640.0f, ph[i] / 480.0f);
         if (!(CV[i].px = malloc((size_t)pw[i] * ph[i] * 4))) return 0;
     }
     if (!(bgtop = malloc((size_t)pw[0] * ph[0] * 4))) return 0;
