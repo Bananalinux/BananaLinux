@@ -33,6 +33,7 @@ cp system/rootfs/etc/banana/systems.conf system/rootfs/etc/banana/settings.conf 
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
 check $? 0 "post-build.sh takes the shared systems.conf"
 check "$(value 3ds run)" "/usr/libexec/banana/run-azahar %ROM%" "3DS games start Azahar RF"
+check "$(value 3ds pick)" "" "the shared Peel 3DS picker cannot override Azahar"
 check "$(value 3ds perf)" superdrastic "with the profile that holds full speed"
 check "$(value nds perf)" steady "DS games keep theirs"
 check "$(value dreamcast run)" "/usr/libexec/banana/run-retroarch flycast %ROM%" "Dreamcast games start in RetroArch"
@@ -44,6 +45,7 @@ check "$(sed -n 's/^theme = //p' system/rootfs/etc/banana/settings.conf)" dark "
 # Buildroot runs the script again on a target it has already changed
 sh buildroot/board/rgdds/post-build.sh "$T" rgdds
 check $? 0 "post-build.sh runs again on its own result"
+check "$(value 3ds pick)" "" "the Peel picker stays absent after another build"
 
 # an image without one of BananaFront's shaders isn't built (0.7.0 and 0.8.0's had none, and nothing said so)
 for s in zfast-lcd zfast-crt sharp-bilinear; do
