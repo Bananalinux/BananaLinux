@@ -1,6 +1,6 @@
 # BananaOS translation: German (Deutsch)
 # Translated by POTTomy.
-# Made for BananaOS 0.7.0 from the full lang-extract catalog, reviewed. Columns: part, context, English, translation.
+# Made for BananaOS 0.8.1 from the full lang-extract catalog, reviewed. Columns: part, context, English, translation.
 #: language = Deutsch
 #: language-en = German
 #: translated-by = POTTomy
@@ -3326,3 +3326,118 @@ settings		No games on the card yet.	Noch keine Spiele auf der Karte.
 settings		This system's own settings: its emulator, screen, look and buttons. No games on the card yet.	Die eigenen Einstellungen dieses Systems: Emulator, Bildschirm, Look und Tasten. Noch keine Spiele auf der Karte.
 settings		Home server > Get games: the games to download, taken off as each comes	Heimserver > Spiele holen: die Spiele zum Herunterladen, jedes wird gestrichen, sobald es da ist
 settings		Home server > Get games: why a game still on the list didn't come last time	Heimserver > Spiele holen: warum ein Spiel auf der Liste beim letzten Mal nicht ankam
+menu		Apps & tools	Apps & Tools
+menu		{prog} is missing from this image	{prog} fehlt in diesem Image
+menu		{prog} cannot be started (no executable bit)	{prog} kann nicht gestartet werden (nicht ausführbar)
+menu		The game couldn't start	Das Spiel konnte nicht starten
+menu		The menu could not start it: {errno}	Das Menü konnte es nicht starten: {errno}
+menu		It ended at once (status {WIFEXITED}).	Es hat sofort wieder aufgehört (Status {WIFEXITED}).
+menu		The game didn't start	Das Spiel ist nicht gestartet
+settings		800, XL and XE	800, XL und XE
+settings		Theme options	Design-Optionen
+settings		The theme's colours, its game pictures and its motion.	Die Farben des Designs, seine Spielbilder und seine Bewegung.
+settings		Game pictures	Spielbilder
+settings		What the games show: the cartridges, Glass's cards, Plaza's tiles.	Was die Spiele zeigen: die Module, die Karten von Glass, die Kacheln von Plaza.
+settings		The covers Scrape artworks fetched. A game without one shows its own icon.	Die Cover, die Artworks laden geholt hat. Ein Spiel ohne Cover zeigt sein eigenes Symbol.
+settings		A DS game's own icon, as the DSi menu shows it. Other games show their logo, or their box art without one.	Das eigene Symbol eines DS-Spiels, wie im DSi-Menü. Andere Spiele zeigen ihr Logo, oder ohne Logo ihr Cover.
+settings		The menu's gentle movement and shine.	Das sanfte Wippen und Glänzen des Menüs.
+settings		The menu moves and shines.	Das Menü wippt und glänzt.
+settings		The menu holds still, and saves a little battery.	Das Menü bleibt still und spart etwas Akku.
+settings		Reset theme options	Design-Optionen zurücksetzen
+settings		The accent, its text, the game pictures and motion as they first were. Press A twice.	Akzentfarbe, ihr Text, die Spielbilder und die Bewegung wie am Anfang. Zweimal A drücken.
+settings		Screens	Bildschirme
+settings		Each screen's brightness, and its colours.	Die Helligkeit jedes Bildschirms und seine Farben.
+settings		Sound	Ton
+settings		The volume, the menu's sounds and the speakers' EQ.	Die Lautstärke, die Menütöne und der Lautsprecher-EQ.
+settings		The menu's sounds, softer than the games.	Die Töne des Menüs, leiser als die Spiele.
+settings		Evens out the speakers. Headphones stay as they are.	Gleicht die Lautsprecher aus. Kopfhörer bleiben, wie sie sind.
+settings		Home row	Startleiste
+settings		Which systems are on it, where the apps go, and whether it goes round.	Welche Systeme darauf stehen, wohin die Apps kommen und ob sie rundum läuft.
+settings		Arcade systems	Arcade-Systeme
+settings		Where Arcade, Neo Geo and the CPS systems go on the home row.	Wo Arcade, Neo Geo und die CPS-Systeme in der Startleiste stehen.
+settings		In an Arcade tile	In einer Arcade-Kachel
+settings		With the systems	Bei den Systemen
+settings		With games in two or more of them, one Arcade tile holds them. A opens it, B goes back.	Haben zwei oder mehr davon Spiele, fasst eine Arcade-Kachel sie zusammen. A öffnet sie, B geht zurück.
+settings		Each has its own tile on the row, as before.	Jedes hat seine eigene Kachel in der Leiste, wie bisher.
+settings		Where Files, Bshare, PortMaster and the Store's apps go on the home row.	Wo Dateien, Bshare, PortMaster und die Apps aus dem Store in der Startleiste stehen.
+settings		In an Apps tile	In einer Apps-Kachel
+settings		One Apps tile at the end of the row holds every app.	Eine Apps-Kachel am Ende der Leiste enthält alle Apps.
+settings		Each app has its own tile on the row, among the systems.	Jede App hat ihre eigene Kachel in der Leiste, zwischen den Systemen.
+settings		Endless row	Endlose Leiste
+settings		Whether the home row goes round, the first system after the last.	Ob die Startleiste rundum läuft, mit dem ersten System nach dem letzten.
+settings		The row goes round: right on the last is the first again.	Die Leiste läuft rundum: Rechts nach dem letzten kommt wieder das erste.
+settings		The row has two ends, as a game list. Plaza's pages always do.	Die Leiste hat zwei Enden, wie eine Spieleliste. Die Seiten von Plaza haben das immer.
+settings		How the date shows on the top screen, in the themes that show it.	Wie das Datum auf dem oberen Bildschirm erscheint, in den Designs, die es zeigen.
+settings		Month, then day.	Erst der Monat, dann der Tag.
+settings		Day, then month.	Erst der Tag, dann der Monat.
+settings		Day, then month, with dots.	Erst der Tag, dann der Monat, mit Punkten.
+settings		Year, month, day.	Jahr, Monat, Tag.
+settings		The month's name, then the day.	Der Monatsname, dann der Tag.
+settings		The day, then the month's name.	Der Tag, dann der Monatsname.
+settings		The weekday, the month's name, the day.	Der Wochentag, der Monatsname, der Tag.
+settings		The weekday, the day, the month's name.	Der Wochentag, der Tag, der Monatsname.
+settings		Which screen PSP games play on.	Auf welchem Bildschirm PSP-Spiele laufen.
+settings		What the other screen shows while PSP games play.	Was der andere Bildschirm zeigt, während PSP-Spiele laufen.
+settings		Achievements and tiles to save, load, open PPSSPP's menu, fast-forward and quit.	Erfolge und Kacheln zum Speichern, Laden, Öffnen des PPSSPP-Menüs, Vorspulen und Beenden.
+settings		Open RetroArch	RetroArch öffnen
+settings		RetroArch's own menu: cores, playlists and its updater. F + Start comes back.	Das eigene Menü von RetroArch: Cores, Playlists und sein Updater. F + Start kommt zurück.
+settings		Scrape artworks	Artworks laden
+settings		Covers, logos and title screens: fetch them, for the systems you pick.	Cover, Logos und Titelbildschirme: für die gewählten Systeme laden.
+settings		Fetch artworks	Artworks holen
+settings		Covers, logos, title screens, genres and years for the systems picked. Needs Wi-Fi.	Cover, Logos, Titelbildschirme, Genres und Jahre für die gewählten Systeme. WLAN nötig.
+settings		Which systems' games get artworks.	Welche Systeme Artworks für ihre Spiele bekommen.
+settings		Artworks from	Artworks von
+settings		The cover the top screen shows. Run Fetch artworks again after changing it.	Das Cover, das der obere Bildschirm zeigt. Führe danach Artworks holen erneut aus.
+settings		The cover Artworks from picked.	Das Cover, das unter „Artworks von“ gewählt ist.
+settings		The cover on the bottom screen's cartridges. Run Fetch artworks again after changing it.	Das Cover auf den Modulen des unteren Bildschirms. Führe danach Artworks holen erneut aus.
+settings		The cover Artworks from picked, or the game's icon, as DS cartridges says.	Das Cover, das unter „Artworks von“ gewählt ist, oder das Symbol des Spiels, wie unter „DS-Module“ eingestellt.
+settings		The model, the versions, the storage, the battery and the network.	Das Modell, die Versionen, der Speicher, der Akku und das Netzwerk.
+settings		Back twice	Zweimal zurück
+settings		In a port (PortMaster's games, and PortMaster itself) and in PICO-8: Back pressed twice quickly.	In einem Port (Spiele von PortMaster und PortMaster selbst) und in PICO-8: zweimal schnell Zurück drücken.
+settings		Back to Splore	Zurück zu Splore
+settings		In a PICO-8 game started from Splore: back to Splore's list.	In einem PICO-8-Spiel, das aus Splore gestartet wurde: zurück zur Liste von Splore.
+settings		%.1f of %.1f GB free	%.1f von %.1f GB frei
+settings		Rockchip {soc}	Rockchip {soc}
+settings		{n} cores	{n} Kerne
+settings		%ld of %ld MB used	%ld von %ld MB belegt
+settings		{m} d {m2} h	{m} T. {m2} Std.
+settings		Version	Version
+settings		Kernel	Kernel
+settings		Not installed	Nicht installiert
+settings		Processor	Prozessor
+settings		Memory	Arbeitsspeicher
+settings		Storage	Speicher
+settings		Second card	Zweite Karte
+settings		No card	Keine Karte
+settings		IP address	IP-Adresse
+settings		Wi-Fi MAC address	WLAN-MAC-Adresse
+settings		Up time	Laufzeit
+settings		Artwork systems	Artwork-Systeme
+settings		open RetroArch	RetroArch öffnen
+settings		Theme options reset	Design-Optionen zurückgesetzt
+settings		The accent, its text, the game pictures and motion as they first were.	Akzentfarbe, ihr Text, die Spielbilder und die Bewegung wie am Anfang.
+settings		The screens PSP games play on.	Die Bildschirme, auf denen PSP-Spiele laufen.
+settings		Whether Fetch artworks gets this system's covers, logos and title screens.	Ob Artworks holen Cover, Logos und Titelbildschirme für dieses System lädt.
+settings		Fetch	Holen
+settings		Its games get artworks.	Seine Spiele bekommen Artworks.
+settings		Left as they are: what they have stays.	So gelassen, wie sie sind: Was sie haben, bleibt.
+settings		The cover on this system's cartridges on the bottom screen. A game's own page can pick another. Run Fetch artworks again after changing it.	Das Cover auf den Modulen dieses Systems auf dem unteren Bildschirm. Die Seite eines Spiels kann ein anderes wählen. Führe danach Artworks holen erneut aus.
+settings		The cover the top screen shows for this system's games. A game's own page can pick another. Run Fetch artworks again after changing it.	Das Cover, das der obere Bildschirm für die Spiele dieses Systems zeigt. Die Seite eines Spiels kann ein anderes wählen. Führe danach Artworks holen erneut aus.
+settings		Which systems show, the theme, games artworks, brightness, volume and sounds.	Welche Systeme angezeigt werden, Design, Artworks der Spiele, Helligkeit, Lautstärke und Töne.
+settings		The two screens rarely show the same white. The same test pattern on both, and red, green, blue, gamma, brightness and black for the top, the bottom or both; each screen keeps its own. A game that draws on both screens (the DS) shows only the top one corrected. Now: {c}	Die beiden Bildschirme zeigen selten dasselbe Weiß. Dasselbe Testbild auf beiden, dazu Rot, Grün, Blau, Gamma, Helligkeit und Schwarz für oben, unten oder beide; jeder Bildschirm behält seine eigenen Werte. Ein Spiel, das auf beiden Bildschirmen zeichnet (der DS), zeigt nur den oberen korrigiert. Jetzt: {c}
+settings		both screens corrected.	beide Bildschirme korrigiert.
+settings		Back to no correction on both: A keeps that, B goes back to what was kept.	Zurück zu keiner Korrektur auf beiden: A behält das, B kehrt zum Gespeicherten zurück.
+settings		Back to no correction on the top: A keeps that, B goes back to what was kept.	Zurück zu keiner Korrektur oben: A behält das, B kehrt zum Gespeicherten zurück.
+settings		Back to no correction on the bottom: A keeps that, B goes back to what was kept.	Zurück zu keiner Korrektur unten: A behält das, B kehrt zum Gespeicherten zurück.
+settings		Both screens corrected	Beide Bildschirme korrigiert
+settings		Both: a step moves each screen's own value. X: no correction on both.	Beide: Ein Schritt verschiebt den eigenen Wert jedes Bildschirms. X: keine Korrektur auf beiden.
+settings		Make one screen look like the other. X: no correction on it.	Gleiche einen Bildschirm an den anderen an. X: keine Korrektur auf diesem.
+settings		Both	Beide
+settings		Covers, title screens, genres and years for the games on the card, from libretro's free collections: no account needed. Settings > Look & sound > Scrape artworks runs it again for new games.	Cover, Titelbildschirme, Genres und Jahre für die Spiele auf der Karte, aus den kostenlosen Sammlungen von libretro: kein Konto nötig. Einstellungen > Aussehen & Ton > Artworks laden führt es für neue Spiele erneut aus.
+settings		{have} of {all} games	{have} von {all} Spielen
+settings		Waiting for PPSSPP...	Warte auf PPSSPP...
+settings		another BananaOS card is in the handheld ({_o}): take it out, restart and try again	eine andere BananaOS-Karte steckt im Handheld ({_o}): Nimm sie heraus, starte neu und versuch es erneut
+settings		the package has no {_fdt}, the device tree slot {slot} starts with: nothing was written	das Paket hat kein {_fdt}, mit dem der Device-Tree-Slot {slot} beginnt: nichts wurde geschrieben
+settings		slot {slot}'s entry in extlinux.conf doesn't name its own kernel, root and device tree: nothing was written	der Eintrag von Slot {slot} in extlinux.conf nennt nicht seinen eigenen Kernel, Root und Device Tree: nichts wurde geschrieben
+settings		{partition} is named {pn}, not banana-root-{slot}: nothing was written	{partition} heißt {pn}, nicht banana-root-{slot}: nichts wurde geschrieben
+settings		the update repository changed since the check: Check for updates again	das Update-Repository hat sich seit der Suche geändert: Suche erneut nach Updates
