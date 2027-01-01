@@ -31,6 +31,8 @@ for d in rk3568-anbernic-rg-ds rk3568-anbernic-rg-ds-plus; do
     check "$(prop $f '&usb2phy0_otg {' phy-supply)" '' "... and not on whenever the PHY is (it would stop charging)"
     check "$(prop $f 'otg_switch: OTG_SWITCH {' regulator-always-on)" '' "... nor always"
     check "$(prop $f 'dcdc_boost: BOOST {' regulator-min-microvolt)" '<5000000>' "the boost behind it gives 5V"
+    check "$(prop $f '&usb_host0_ohci {' status)" '"okay"' "slow devices have their controller (OHCI)"
+    check "$(prop $f '&usb_host0_ohci {' clocks | grep -c '<&usb2phy1>')" 1 "... with the PHY's clock, or it hangs in sleep"
 done
 echo "kernel"
 check "$(grep -l '^+.*"vbus"' $B/linux-patches/*.patch | wc -l)" 1 "one patch has the PHY take vbus-supply"
