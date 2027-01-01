@@ -122,6 +122,8 @@ BR2_PACKAGE_UTIL_LINUX_PARTX=y
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+# USB network > Share Wi-Fi: nft for the masquerade (usr/libexec/banana/usbnet)
+BR2_PACKAGE_NFTABLES=y
 BR2_PACKAGE_WPA_SUPPLICANT_AUTOSCAN=y
 # iw: wifi-busy turns power saving off while File sharing and Bshare move files (#535)
 BR2_PACKAGE_IW=y

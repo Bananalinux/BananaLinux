@@ -58,8 +58,54 @@ CONFIG_CPU_FREQ_GOV_POWERSAVE=y
 # sharing is switched on
 CONFIG_SMB_SERVER=m
 # out of ROCKNIX's config, shared by many devices, what the RG DS never uses: a smaller root (modules) and nothing
-# on the network path (no packet filtering or connection tracking on every Wi-Fi packet)
-# CONFIG_NETFILTER is not set
+# on the network path (no packet filtering or connection tracking on every Wi-Fi packet). Netfilter itself is there
+# for USB network's Share Wi-Fi (usr/libexec/banana/usbnet: nftables' masquerade), with connection tracking, NAT and
+# nf_tables as modules loaded only then; ROCKNIX's built-in rest of it (iptables, IP sets, IPVS, queues, logs) off
+CONFIG_NETFILTER=y
+CONFIG_NETFILTER_ADVANCED=y
+# CONFIG_NETFILTER_INGRESS is not set
+# CONFIG_NETFILTER_EGRESS is not set
+# CONFIG_NETFILTER_NETLINK_QUEUE is not set
+# CONFIG_NETFILTER_NETLINK_LOG is not set
+# CONFIG_NETFILTER_NETLINK_ACCT is not set
+# CONFIG_NETFILTER_NETLINK_OSF is not set
+# CONFIG_NETFILTER_XTABLES is not set
+# CONFIG_IP_SET is not set
+# CONFIG_IP_VS is not set
+# CONFIG_NF_LOG_SYSLOG is not set
+# CONFIG_NF_FLOW_TABLE is not set
+CONFIG_NF_CONNTRACK=m
+# CONFIG_NF_CONNTRACK_MARK is not set
+# CONFIG_NF_CONNTRACK_EVENTS is not set
+# CONFIG_NF_CONNTRACK_TIMEOUT is not set
+# CONFIG_NF_CONNTRACK_TIMESTAMP is not set
+# CONFIG_NF_CONNTRACK_LABELS is not set
+# CONFIG_NF_CONNTRACK_FTP is not set
+# CONFIG_NF_CONNTRACK_H323 is not set
+# CONFIG_NF_CONNTRACK_IRC is not set
+# CONFIG_NF_CONNTRACK_NETBIOS_NS is not set
+# CONFIG_NF_CONNTRACK_SNMP is not set
+# CONFIG_NF_CONNTRACK_PPTP is not set
+# CONFIG_NF_CONNTRACK_SANE is not set
+# CONFIG_NF_CONNTRACK_SIP is not set
+# CONFIG_NF_CONNTRACK_TFTP is not set
+# CONFIG_NF_CONNTRACK_AMANDA is not set
+# CONFIG_NF_CT_NETLINK is not set
+CONFIG_NF_NAT=m
+CONFIG_NF_TABLES=m
+CONFIG_NF_TABLES_IPV4=y
+# CONFIG_NF_TABLES_IPV6 is not set
+# CONFIG_NF_TABLES_INET is not set
+# CONFIG_NF_TABLES_NETDEV is not set
+# CONFIG_NF_TABLES_ARP is not set
+# CONFIG_NF_TABLES_BRIDGE is not set
+CONFIG_NFT_CT=m
+CONFIG_NFT_NAT=m
+CONFIG_NFT_MASQ=m
+# CONFIG_NFT_COMPAT is not set
+# CONFIG_IP_NF_IPTABLES is not set
+# CONFIG_IP6_NF_IPTABLES is not set
+# CONFIG_NF_DEFRAG_IPV6 is not set
 # CONFIG_BRIDGE is not set
 # CONFIG_OPENVSWITCH is not set
 # CONFIG_NET_IPIP is not set
