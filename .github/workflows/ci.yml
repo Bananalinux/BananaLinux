@@ -85,7 +85,7 @@ jobs:
       - name: banana-ui with ALSA
         run: |
           make -j"$(nproc)" -C ui banana-ui tests/sound-reload-test
-          timeout 15s ui/tests/sound-reload-test
+          timeout 75s ui/tests/sound-reload-test
       # the PC tests, then the sources only a handheld runs (KMS, the shaders, ALSA), which the tests don't build
       - name: BananaFront (its tests, and the handheld's sources built for this machine)
         run: |

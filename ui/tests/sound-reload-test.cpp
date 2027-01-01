@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <fstream>
@@ -19,12 +20,23 @@ namespace rnds { ThemeFiles themeFiles; }
 // (the file plugin closes its slave through the same call: only the handle Sound opened counts)
 static std::atomic<int> closeMs{0};
 static std::atomic<snd_pcm_t*> device{nullptr};
+static std::atomic<int> opens{0};
+static std::atomic<unsigned long> written{0};
 extern "C" int snd_pcm_open(snd_pcm_t** pcm, const char* name, snd_pcm_stream_t stream, int mode)
 {
 	static auto real = (decltype(&snd_pcm_open))dlsym(RTLD_NEXT, "snd_pcm_open");
 	int r = real(pcm, name, stream, mode);
-	if (r >= 0) device = *pcm;
+	if (r >= 0) { device = *pcm; if (!strcmp(name, "default")) ++opens; }
 	return r;
+}
+extern "C" snd_pcm_sframes_t snd_pcm_writei(snd_pcm_t* pcm, const void* buffer, snd_pcm_uframes_t frames)
+{
+	static auto real = (decltype(&snd_pcm_writei))dlsym(RTLD_NEXT, "snd_pcm_writei");
+	// The null slave has no clock: pace the menu's writes as the handheld does.
+	if (pcm == device) std::this_thread::sleep_for(std::chrono::microseconds(frames * 1000000 / 48000));
+	snd_pcm_sframes_t n = real(pcm, buffer, frames);
+	if (pcm == device && n > 0) written += (unsigned long)n;
+	return n;
 }
 extern "C" int snd_pcm_close(snd_pcm_t* pcm)
 {
@@ -60,6 +72,7 @@ int main()
 	if (fd < 0) return 1;
 	{ std::ofstream f(config); f << "pcm.!default { type file slave.pcm { type null } file \"" << fifo << "\" format \"raw\" }\n"; }
 	setenv("ALSA_CONFIG_PATH", config.c_str(), 1);
+	setenv("BANANA_BOARD", "rgdds", 1);
 	std::atomic<bool> done{false}, first{false}, second{false}, fallback{false};
 	std::thread reader([&] {
 		unsigned char b[4096];
@@ -92,6 +105,14 @@ int main()
 		sound.reload(root);
 		sound.play("select");
 		if (!heard(fallback)) { fprintf(stderr, "FAIL fallback theme sound\n"); result = 1; }
+		const int beforeIdle = opens;
+		const unsigned long beforeSilence = written;
+		std::this_thread::sleep_for(std::chrono::seconds(31));
+		if (!device || opens != beforeIdle || written <= beforeSilence) { fprintf(stderr, "FAIL DDS stopped its idle menu stream\n"); result = 1; }
+		fallback = false;
+		sound.play("select");
+		for (int i = 0; i < 200 && !fallback; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		if (!fallback || opens != beforeIdle) { fprintf(stderr, "FAIL DDS's first sound after idle wasn't immediate on the same stream\n"); result = 1; }
 		// a game starts while its launch cue plays: the device is closed when release() returns, however slow the close
 		closeMs = 700;
 		sound.play("select", true);
@@ -99,6 +120,37 @@ int main()
 		if (!device) { fprintf(stderr, "FAIL the launch cue doesn't play\n"); result = 1; }
 		sound.release();
 		if (device) { fprintf(stderr, "FAIL release() returned with the device still open\n"); result = 1; }
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if (device) { fprintf(stderr, "FAIL DDS reopened its stream while a game owns audio\n"); result = 1; }
+		sound.resume();
+		for (int i = 0; i < 2000 && !device; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		if (!device) { fprintf(stderr, "FAIL DDS didn't open audio on return from a game before a cue\n"); result = 1; }
+		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		const int afterGame = opens;
+		fallback = false;
+		sound.play("select");
+		for (int i = 0; i < 200 && !fallback; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		if (!fallback || opens != afterGame) { fprintf(stderr, "FAIL DDS's first sound after a game wasn't immediate on the warmed stream\n"); result = 1; }
+		sound.release();
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if (device) { fprintf(stderr, "FAIL DDS reopened after an ordinary release\n"); result = 1; }
+		closeMs = 0;
+		fallback = false;
+		sound.play("select", true);
+		if (!heard(fallback)) { fprintf(stderr, "FAIL DDS launch cue\n"); result = 1; }
+		for (int i = 0; i < 2000 && device; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if (device) { fprintf(stderr, "FAIL DDS launch cue didn't leave audio closed without release()\n"); result = 1; }
+	}
+	closeMs = 0;
+	setenv("BANANA_BOARD", "rgds", 1);
+	{
+		banana::Sound sound(root);
+		fallback = false;
+		sound.play("select");
+		if (!heard(fallback)) { fprintf(stderr, "FAIL RG DS sound\n"); result = 1; }
+		std::this_thread::sleep_for(std::chrono::seconds(21));
+		if (device) { fprintf(stderr, "FAIL RG DS no longer closes its idle stream\n"); result = 1; }
 	}
 	done = true;
 	reader.join();

@@ -1,4 +1,5 @@
 #include "sound.h"
+#include "board.h"
 #include "tune.h"
 #include "../rnds/RndsUI.h"
 #include <algorithm>
@@ -136,6 +137,7 @@ namespace banana
 			if (it == clips.end()) return;
 			queued = it->second;
 			closeAfterQueued = closeAfter;
+			menuActive = !closeAfter;
 			if (closeAfter) musicWanted = false;
 		}
 		cv.notify_all();
@@ -159,6 +161,7 @@ namespace banana
 		{
 			std::lock_guard<std::mutex> l(m);
 			closeNow = true;
+			menuActive = false;
 			musicWanted = false;
 			queued.reset();
 		}
@@ -177,6 +180,15 @@ namespace banana
 		}
 	}
 
+	void Sound::resume()
+	{
+		{
+			std::lock_guard<std::mutex> l(m);
+			menuActive = true;
+		}
+		cv.notify_all();
+	}
+
 	void Sound::run()
 	{
 #ifdef BANANA_ALSA
@@ -187,6 +199,9 @@ namespace banana
 		// open (one speaker, or none). A running stream lets the retry find its clock. Writing 10 ms at a time also
 		// lets a new sound cut the one playing (a held direction scrolls fast) within the 30 ms buffer.
 		const auto QUIET = std::chrono::seconds(20);
+		// The DDS loses short cues while its audio path starts. Keep it clocked between presses, and start it
+		// during the return animation rather than on the first press after a game.
+		const bool keepWarm = detectBoard() == "rgdds";
 		snd_pcm_t* pcm = nullptr;
 		int openRate = 0, openCh = 0;
 		std::vector<int16_t> silence;
@@ -223,9 +238,12 @@ namespace banana
 		auto openDev = [&](int rate, int channels)
 		{
 			if (long long r = routeId(); r != routeLoaded) { snd_config_update_free_global(); routeLoaded = r; }
-			if (snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) < 0) { pcm = nullptr; return false; }
-			if (snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED, channels, rate, 1, 30000) < 0)
+			int err = snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0);
+			if (err < 0) { fprintf(stderr, "banana-ui: sound: open: %s\n", snd_strerror(err)); pcm = nullptr; return false; }
+			err = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED, channels, rate, 1, 30000);
+			if (err < 0)
 			{
+				fprintf(stderr, "banana-ui: sound: parameters: %s\n", snd_strerror(err));
 				snd_pcm_close(pcm); pcm = nullptr; return false;
 			}
 			openRate = rate; openCh = channels;
@@ -237,15 +255,17 @@ namespace banana
 			std::shared_ptr<const Clip> next;
 			std::string wantPath;
 			float wantLevel = 0;	// 0: no music now
+			bool wantActive;
 			{
 				std::unique_lock<std::mutex> l(m);
 				if (!pcm)	// closed: nothing to do
 				{
 					auto due = [this] { return stop || closeNow || queued; };
-					if (!cv.wait_until(l, retryAt, due)) cv.wait(l, [&] { return due() || musicWanted; });
+					if (!cv.wait_until(l, retryAt, due)) cv.wait(l, [&] { return due() || musicWanted || (keepWarm && menuActive); });
 				}
 				if (stop) break;
 				wantPath = musicPath;
+				wantActive = menuActive;
 				if (musicWanted) wantLevel = musicLevel;
 				if (closeNow)	// a game is starting: the device closed, after the sound still playing (the chime)
 				{
@@ -265,7 +285,8 @@ namespace banana
 				continue;
 			}
 			auto now = std::chrono::steady_clock::now();
-			if (wantLevel > 0 && !next && !cur && !under && tail < 0 && !mixing)	// the music's own stream
+			if ((keepWarm && wantActive && !pcm) ||
+				(wantLevel > 0 && !next && !cur && !under && tail < 0 && !mixing))	// the music's own stream, or the DDS's idle stream
 			{
 				closeDev();
 				mixing = openDev(48000, 2);
@@ -291,7 +312,7 @@ namespace banana
 				at = 0;
 				lastSound = now;
 			}
-			else if (!cur && !under && level <= 0 && wantLevel <= 0 && now - lastSound >= QUIET) { closeDev(); continue; }
+			else if (!keepWarm && !cur && !under && level <= 0 && wantLevel <= 0 && now - lastSound >= QUIET) { closeDev(); continue; }
 			// the jack changed while the stream runs (every 250 ms): the next sound opens where sound plays now
 			if (++routeCheck >= 25) { routeCheck = 0; if (routeId() != routeLoaded) { closeDev(); cur = under = nullptr; tail = -1; continue; } }
 			// the next 10 ms: the sound's, or silence
