@@ -3329,3 +3329,9 @@ settings		can't clear the old trial mark	无法清除旧的试用标记
 settings		extlinux.conf reads back wrong	extlinux.conf 回读校验失败
 settings		can't write {boot}/{slot}/{file}	无法写入 {boot}/{slot}/{file}
 settings		{boot}/{slot}/{file} reads back wrong	{boot}/{slot}/{file} 回读校验失败
+menu		Real-time clock	实时时钟
+menu		Which clock DS games use after loading a save state.	即时读档后 DS 游戏使用的时钟来源。
+menu		Save state	即时存档
+menu		System time	系统时间
+menu		Loading a state keeps the time the state was saved at.	即时读档时保持存档当时的游戏时间。
+menu		Loading a state updates the game's clock to the handheld's current time.	即时读档时将游戏时钟同步为掌机当前时间。
