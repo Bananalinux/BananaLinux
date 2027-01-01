@@ -1,0 +1,30 @@
+From: BananaOS <noreply@github.com>
+Subject: [PATCH] usb: ehci: switch a port's power on also while the companion
+ has the port
+
+When a device doesn't enumerate, hub_wq switches its port off and on for
+another try. If the companion controller has the port by then, EHCI does
+the "off" but skips the "on": the port stays dead for everything plugged in
+later, until a restart.
+
+On the RG DS a keyboard's receiver and a USB stick each left the port like
+that once, after a first contact that didn't enumerate.
+
+---
+diff --git a/drivers/usb/host/ehci-hub.c b/drivers/usb/host/ehci-hub.c
+--- a/drivers/usb/host/ehci-hub.c
++++ b/drivers/usb/host/ehci-hub.c
+@@ -1044,7 +1044,12 @@
+ 			goto error;
+ 		wIndex--;
+ 		temp = ehci_readl(ehci, status_reg);
+-		if (temp & PORT_OWNER)
++		/*
++		 * The port's power stays EHCI's while the companion has the
++		 * port: hub_wq switches it off and on for a retry, and off
++		 * (ClearPortFeature) works then too.
++		 */
++		if ((temp & PORT_OWNER) && wValue != USB_PORT_FEAT_POWER)
+ 			break;
+ 
+ 		temp &= ~PORT_RWC_BITS;
