@@ -31,12 +31,16 @@ for d in rk3568-anbernic-rg-ds rk3568-anbernic-rg-ds-plus; do
     check "$(prop $f '&usb2phy0_otg {' phy-supply)" '' "... and not on whenever the PHY is (it would stop charging)"
     check "$(prop $f 'otg_switch: OTG_SWITCH {' regulator-always-on)" '' "... nor always"
     check "$(prop $f 'dcdc_boost: BOOST {' regulator-min-microvolt)" '<5000000>' "the boost behind it gives 5V"
+    check "$(prop $f '&usb_host0_ohci {' status)" '"okay"' "slow devices have their controller (OHCI)"
+    check "$(prop $f '&usb_host0_ohci {' clocks | grep -c '<&usb2phy1>')" 1 "... with the PHY's clock, or it hangs in sleep"
 done
 echo "kernel"
 check "$(grep -l '^+.*"vbus"' $B/linux-patches/*.patch | wc -l)" 1 "one patch has the PHY take vbus-supply"
 check "$(grep -c '^+.*extcon_get_state(.*EXTCON_USB_HOST) != host' $B/linux-patches/5-mainline-rockchip-012-*.patch)" 1 \
     "... and tells of a role only when it changed (else its work queues itself every 2 s, for ever)"
 check "$(grep -l '^+.*RK817_OTG_SWITCH_EN' $B/linux-patches/*.patch | wc -l)" 1 "one patch keeps that 5V from counting as a charger"
+check "$(grep -l '^+.*PORT_OWNER) && wValue != USB_PORT_FEAT_POWER' $B/linux-patches/*.patch | wc -l)" 1 \
+    "one patch turns a port's power back on while OHCI has the port"
 for c in USB_DWC3_DUAL_ROLE USB_GADGET EXTCON; do
     check "$(grep -c "^CONFIG_$c=y" $B/linux-banana-otg.fragment)" 1 "CONFIG_$c=y"
 done

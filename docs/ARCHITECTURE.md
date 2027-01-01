@@ -811,3 +811,9 @@ Its 5 V is the RK817's `OTG_SWITCH`, on only as a host (`vbus-supply`, `linux-pa
 off in sleep. While it is on the RK817 can't charge from the DC port, and `013` keeps the 5 V from counting as a
 charger. Neither tree describes the connector's CC pins, so which adapters pull the ID pin low is for a handheld to
 say.
+
+On an RG DS, the port marked OTG turned out to be the other one: `usb_host0_ehci` and `usb_host0_ohci` on
+`usb2phy1_otg`, always a host, with 5 V also while `OTG_SWITCH` is off. What is plugged into the charging port shows up on
+`usb2phy0` instead. EHCI hands USB 1.1 devices (most keyboards and mice, many gamepads) to OHCI, whose registers need
+the PHY's 480 MHz clock: both trees add it, `rk356x-base.dtsi` leaves it out.
+`linux-patches/5-mainline-rockchip-014` keeps a device that doesn't enumerate at once from leaving the port off.

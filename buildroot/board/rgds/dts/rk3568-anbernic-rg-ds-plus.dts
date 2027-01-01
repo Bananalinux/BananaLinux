@@ -1389,7 +1389,11 @@
 	};
 };
 
-/* Disabled due to PM issues */
+/*
+ * The slow devices on the port beside the charging one (gamepads, keyboards, mice). Its registers need the PHY's
+ * 480 MHz, which rk356x-base.dtsi leaves out and the stock firmware has: without it they hang the handheld in sleep.
+ */
 &usb_host0_ohci {
-	status = "disabled";
+	clocks = <&cru HCLK_USB2HOST0>, <&cru HCLK_USB2HOST0_ARB>, <&cru PCLK_USB>, <&usb2phy1>;
+	status = "okay";
 };
