@@ -3522,3 +3522,14 @@ settings		None yet	暂无
 files		Replace	替换
 files		Empty	空
 settings		FXAA	FXAA 抗锯齿
+settings	Settings	Saturn	世嘉土星
+settings	Settings	failed: the installer did not confirm completion	失败：安装程序未确认完成
+settings	Settings	failed: could not clear previous install status	失败：无法清除上次安装状态
+settings	Settings	failed: could not start the installer	失败：无法启动安装程序
+settings	Settings: updates	Written: restarting	写入完成，正在重启
+settings	Settings	Restarting into the new version. If it ever fails to start, Settings > System > Updates > Previous version brings this one back.	正在重启进入新版本。若无法启动，可通过设置 > 系统 > 更新 > 上一版本恢复当前版本。
+settings	Settings	Removes this game's file from the card: {file}. Left and right choose whether its saves, save states and box art go too, or stay (they come back if you copy the game again). A disc game's discs go with it either way, except a disc another game in the folder shares. No other game, no BIOS. A asks first; A again deletes.	从卡中删除 {file}。左右选择是否同时删除存档、即时存档和封面。保留的数据在重新复制游戏后可继续使用。光盘游戏的各张光盘也会删除，同目录其他游戏共用的除外。不会删除其他游戏或 BIOS。按 A 确认，再按 A 删除。
+settings	Settings: updates (progress and errors)	can't write {boot}/{slot}/{server}	无法写入 {boot}/{slot}/{server}
+settings	Settings: updates (progress and errors)	{boot}/{slot}/{server} reads back wrong	回读校验失败：{boot}/{slot}/{server}
+settings	Settings: updates (progress and errors)	this package doesn't support booting by PARTUUID: nothing was written	此更新包不支持通过 PARTUUID 启动，未写入任何内容
+settings	Settings: updates (progress and errors)	can't remove slot {slot}'s kernel	无法移除槽位 {slot} 的内核
