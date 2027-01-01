@@ -1,0 +1,69 @@
+#!/bin/sh
+# Settings > Network > Tailscale. Only status JSON goes back to the menu. In particular the one-time
+# login link printed by up must not go to the menu or boot logs.
+set -u
+umask 077
+run=/run/banana/tailscale
+store=/data/banana/tailscale
+mkdir -p "$run" || exit 1
+[ -n "${TS_LOCKED:-}" ] || TS_LOCKED=1 exec flock -o "$run/lock" "$0" "$@"
+
+report() { printf '{"BackendState":"%s"}\n' "$1"; exit 0; }
+running() {
+    [ -s "$run/pid" ] && read -r pid < "$run/pid" &&
+        [ "$(readlink "/proc/$pid/exe")" = /usr/sbin/tailscaled ]
+}
+client() { timeout 4 /usr/bin/tailscale --socket="$run/socket" "$@"; }
+
+case $1 in
+boot|up)
+    [ "$1" = up ] || [ -f "$store/enabled" ] || exit 0
+    [ ! -L "$store" ] && mkdir -p "$store" || report CardError
+    if ! running; then
+        modprobe tun 2>/dev/null && [ -c /dev/net/tun ] || report TunError
+        rm -f "$run/socket"
+        /usr/sbin/tailscaled --socket="$run/socket" --statedir="$store" --no-logs-no-support </dev/null >/dev/null 2>&1 &
+        pid=$!
+        echo "$pid" > "$run/pid"
+        i=0
+        while [ ! -S "$run/socket" ]; do
+            i=$((i + 1))
+            [ "$i" -le 40 ] && kill -0 "$pid" 2>/dev/null || report StartError
+            sleep 0.1
+        done
+    fi
+    if [ ! -f "$store/enabled" ] && ! touch "$store/enabled"; then
+        kill "$pid"
+        report CardError
+    fi
+    # Banana has no netfilter. Keep the resolver supplied by DHCP. The menu follows the login through
+    # status while up waits in the background, so Back never has to wait for the phone.
+    /usr/bin/tailscale --socket="$run/socket" up --netfilter-mode=off --accept-dns=false --timeout=120s </dev/null >/dev/null 2>&1 &
+    report Starting
+    ;;
+down|logout|shutdown)
+    if running; then
+        if [ "$1" = logout ]; then
+            client logout >/dev/null || report LogoutError
+        fi
+        kill "$pid" || report StopError
+        i=0
+        while running; do
+            i=$((i + 1))
+            [ "$i" -le 40 ] || report StopError
+            sleep 0.1
+        done
+    fi
+    [ "$1" = shutdown ] && exit 0
+    rm -f "$store/enabled" || report CardError
+    report Off
+    ;;
+status)
+    if ! running; then
+        [ ! -f "$store/enabled" ] || report StartError
+        report Off
+    fi
+    client status --json --peers=false
+    ;;
+*) exit 2 ;;
+esac
