@@ -113,10 +113,10 @@ RG DDS: present one native GL surface per EGLFS screen, without a raster shell.
  
  std::pair<u32, u32> GRenderWindow::ScaleTouch(const QPointF pos) const {
 +    if (window_info.type == Frontend::WindowSystemType::EGLFS) {
-+        // Invert the final scanout blit before Azahar applies its upright layout.
++        // The inverted touchscreen axes cancel the scanout's 180-degree flip.
 +        const auto& layout = GetFramebufferLayout();
-+        return {layout.width - 1 - std::clamp(qRound(pos.x()), 0, int(layout.width) - 1),
-+                layout.height - 1 - std::clamp(qRound(pos.y()), 0, int(layout.height) - 1)};
++        return {static_cast<u32>(std::clamp(qRound(pos.x()), 0, int(layout.width) - 1)),
++                static_cast<u32>(std::clamp(qRound(pos.y()), 0, int(layout.height) - 1))};
 +    }
      const qreal pixel_ratio = windowPixelRatio();
      return {static_cast<u32>(std::max(std::round(pos.x() * pixel_ratio), qreal{0.0})),
