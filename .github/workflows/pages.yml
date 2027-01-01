@@ -31,8 +31,10 @@ jobs:
           cp -r web/. _site/
           cd tools/theme-studio
           # what the page loads: no tests, no server, no build scripts
-          cp index.html ui.css app.js engine.js expr.js guide.js optimize.js render.js schema.js templates.js zip.js \
+          cp index.html ui.css app.js engine.js expr.js guide.js i18n.js optimize.js render.js schema.js templates.js zip.js \
              ../../_site/theme-studio/
+          mkdir -p ../../_site/theme-studio/locales
+          cp locales/messages.js ../../_site/theme-studio/locales/
           cp -r assets ../../_site/theme-studio/
           mkdir -p ../../_site/theme-studio/premade && cp -r premade/thumbs ../../_site/theme-studio/premade/
           cp wasm/banana-engine.js ../../_site/theme-studio/wasm/

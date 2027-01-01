@@ -212,6 +212,17 @@
   const api = { VIEWS, SCREENS, DARK, LIGHT, ACCENTS, ACCENT_SHADES, COLOR_GROUPS, COLOR_KEYS, SOUNDS,
     BUILTIN_FONTS, BUTTONS, BUTTON_ACTIONS, COMMON, APPEARANCE, TYPE_PROPS, TYPE_LABELS,
     FIELD_LABELS, FIELD_TIPS, SYS_FIELDS, GAME_FIELDS, HOOKS, HOOK_NAMES, BEHAVIOR_KEYS, SYSTEM_IDS };
+  // Localize display metadata lazily; keys, option values and hook names remain the protocol's English.
+  const T = (s) => global.BananaI18n ? global.BananaI18n.t(s) : s;
+  const labels = (obj) => Object.fromEntries(Object.entries(obj).map(([key, value]) => [key, T(value)]));
+  Object.defineProperties(api, {
+    TYPE_LABELS: { get: () => labels(TYPE_LABELS) },
+    FIELD_LABELS: { get: () => labels(FIELD_LABELS) },
+    FIELD_TIPS: { get: () => labels(FIELD_TIPS) },
+    COLOR_GROUPS: { get: () => COLOR_GROUPS.map(([label, keys]) => [T(label), keys]) },
+    BUTTON_ACTIONS: { get: () => BUTTON_ACTIONS.map(([value, label]) => [value, T(label)]) },
+    HOOKS: { get: () => HOOKS.map((hook) => ({ group: T(hook.group), names: hook.names })) },
+  });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.BananaSchema = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -81,6 +81,21 @@ def main():
         check(len(ff.js("return BananaStudio.state.templates") or []) >= 4, "the example themes are there with no server")
         check("file:" in ff.js("return location.protocol"), "the page is opened from a file")
 
+        before = ff.js("return BananaStudio.themeText()")
+        for locale, label in (("zh-Hans", "主题工作室"), ("zh-Hant", "主題工作室"), ("en", "Theme Studio")):
+            ff.js("const s = document.querySelector('#languageSelect'); s.value = arguments[0]; s.dispatchEvent(new Event('change'));", locale)
+            check(ff.js("return document.documentElement.lang") == locale and
+                  ff.js("return document.querySelector('.app-name').textContent") == label and
+                  ff.js("return BananaStudio.themeText()") == before, "switching to " + locale + " keeps the theme offline")
+
+        ff.js("BananaI18n.setLocale('zh-Hans'); BananaStudio.openGuide('make')")
+        check(ff.js("return !!document.querySelector('#guide #md-change-colours')"), "the Chinese guide has a working contents target")
+        ff.js("document.querySelector('#guide a[href=\"THEMES.md\"]').click()")
+        check(ff.js("return document.querySelector('#guide .md h2').textContent") == "布局主题", "the Chinese guide opens the localized reference")
+        ff.js("BananaStudio.openGuide('colours')")
+        check(ff.js("return document.querySelector('#guide .md').textContent.includes('onPickAccent')"), "the localized colour reference keeps machine keys")
+        ff.js("document.querySelector('#guide').remove(); BananaI18n.setLocale('en')")
+
         # the buttons move the menu
         w0 = ff.js("return BananaEngine.where()")
         ff.js("BananaStudio.press('right')")

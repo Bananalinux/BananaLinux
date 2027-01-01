@@ -7,6 +7,8 @@
 // its files as a .zip (zip.js). serve.py, when it runs, adds your themes folder and Send to handheld (render.js).
 (function () {
   "use strict";
+  // Translate only editor-owned messages, never theme data or protocol values.
+  const T = (text, values) => globalThis.BananaI18n ? globalThis.BananaI18n.t(text, values) : text;
   const G = typeof globalThis !== "undefined" ? globalThis : window;
   const E = G.BananaExpr, S = G.BananaSchema, RENDER = G.BananaRender;
   const $ = (s) => document.querySelector(s);
@@ -124,11 +126,11 @@
 
   // ---- a plain-words complaint about broken JSON, instead of the parser's raw message -------------------
   function badJson(what, e) {
-    alert("That isn't valid JSON, so it could not be used.\n\n" +
-      "You were editing: " + what + "\n" +
-      "What went wrong: " + e.message + "\n\n" +
-      "The usual slips: a missing comma between two items, a comma just before a } or ], " +
-      "or a word that needs \"quotes\" around it.");
+    alert(T("That isn't valid JSON, so it could not be used.\n\n") +
+      T("You were editing: ") + what + "\n" +
+      T("What went wrong: ") + e.message + "\n\n" +
+      T("The usual slips: a missing comma between two items, a comma just before a } or ], ") +
+      T("or a word that needs \"quotes\" around it."));
   }
 
   // ---- paths into the theme JSON ---------------------------------------------------------------------
@@ -309,7 +311,7 @@
       ctl.innerHTML = "";
       const cur = get(), form = formOf(cur);
       // one small switch: a plain value, or an =expression worked out live (text with {braces} is a template by itself)
-      const seg = h("button", { type: "button", class: "fx", title: form === "expr" ? "Back to a plain value" : "Use an expression instead: =sel ? accent : '#202430'" }, "ƒx");
+      const seg = h("button", { type: "button", class: "fx", title: form === "expr" ? T("Back to a plain value") : T("Use an expression instead: =sel ? accent : '#202430'") }, "ƒx");
       seg.setAttribute("aria-pressed", String(form === "expr"));
       seg.onclick = () => {
         const to = form === "expr" ? "lit" : "expr";
@@ -319,8 +321,8 @@
         const i = ctl.querySelector("input[type=text]"); if (i && to === "expr") i.focus();
       };
       seg.classList.toggle("on", form === "expr");
-      if (form === "expr") { ctl.appendChild(document.createTextNode("=")); const i = h("input", { type: "text", spellcheck: "false", value: empty(cur) ? "" : cur.slice(1), placeholder: "an expression" }); i.oninput = () => commit(i.value === "" ? "" : "=" + i.value); ctl.appendChild(i); }
-      else if (form === "tmpl") { const i = h("input", { type: "text", spellcheck: "false", value: empty(cur) ? "" : String(cur), placeholder: "text with {expressions}" }); i.oninput = () => commit(i.value); ctl.appendChild(i); }
+      if (form === "expr") { ctl.appendChild(document.createTextNode("=")); const i = h("input", { type: "text", spellcheck: "false", value: empty(cur) ? "" : cur.slice(1), placeholder: T("an expression") }); i.oninput = () => commit(i.value === "" ? "" : "=" + i.value); ctl.appendChild(i); }
+      else if (form === "tmpl") { const i = h("input", { type: "text", spellcheck: "false", value: empty(cur) ? "" : String(cur), placeholder: T("text with {expressions}") }); i.oninput = () => commit(i.value); ctl.appendChild(i); }
       else buildLiteral(cur);
       ctl.appendChild(seg);
       // what an expression or a template works out to now (a plain value shows itself)
@@ -331,7 +333,7 @@
       if (kind === "enum") {
         const sel = h("select"); sel.appendChild(h("option", { value: "" }, "(none)"));
         const known = opts().map((o) => (Array.isArray(o) ? o[0] : o));
-        if (typeof cur === "string" && cur !== "" && known.indexOf(cur) < 0) { const op = h("option", { value: cur }, cur + "  (not one of the list)"); op.setAttribute("selected", ""); sel.appendChild(op); }
+        if (typeof cur === "string" && cur !== "" && known.indexOf(cur) < 0) { const op = h("option", { value: cur }, cur + T("  (not one of the list)")); op.setAttribute("selected", ""); sel.appendChild(op); }
         opts().forEach((o) => {
           const val = Array.isArray(o) ? o[0] : o, txt = Array.isArray(o) ? o[1] : o;
           const op = h("option", { value: val }, txt); if (val === cur) op.setAttribute("selected", ""); sel.appendChild(op);
@@ -341,17 +343,17 @@
       if (kind === "color") {
         const argb = E.parseColorText(typeof cur === "string" ? cur : "#000000"); const c = argb === null ? 0xff000000 : argb;
         const p = argbParts(c), hex = "#" + (c & 0xffffff).toString(16).padStart(6, "0");
-        const ci = h("input", { type: "color", value: hex, title: "The colour" });
-        const ai = h("input", { type: "range", min: 0, max: 255, value: p.a, title: "Opacity: 0 is clear, 255 is solid" });
+        const ci = h("input", { type: "color", value: hex, title: T("The colour") });
+        const ai = h("input", { type: "range", min: 0, max: 255, value: p.a, title: T("Opacity: 0 is clear, 255 is solid") });
         const sw = h("span", { class: "hex" }, hex + (p.a === 255 ? "" : " a" + p.a));
         const put = () => { const a = +ai.value; const s = ci.value + (a === 255 ? "" : a.toString(16).padStart(2, "0")); sw.textContent = s; commit(s); };
         ci.oninput = put; ai.oninput = put; ctl.appendChild(ci); ctl.appendChild(ai); ctl.appendChild(sw); return;
       }
       // (emptied, the property goes: the element is back to its default, as if it had never been set)
-      if (kind === "number") { const i = h("input", { type: "number", value: typeof cur === "number" ? cur : "", placeholder: "default" }); i.oninput = () => commit(i.value === "" ? "" : +i.value); ctl.appendChild(i); return; }
+      if (kind === "number") { const i = h("input", { type: "number", value: typeof cur === "number" ? cur : "", placeholder: T("default") }); i.oninput = () => commit(i.value === "" ? "" : +i.value); ctl.appendChild(i); return; }
       if (kind === "length") {
         const pct = typeof cur === "string" && cur.slice(-1) === "%";
-        const i = h("input", { type: "number", value: pct ? parseFloat(cur) : (typeof cur === "number" ? cur : ""), placeholder: "default" });
+        const i = h("input", { type: "number", value: pct ? parseFloat(cur) : (typeof cur === "number" ? cur : ""), placeholder: T("default") });
         const p = h("button", { type: "button" }, "%"); p.setAttribute("aria-pressed", String(pct));
         i.oninput = () => commit(i.value === "" ? "" : pct ? (parseFloat(i.value) || 0) + "%" : (isNaN(parseFloat(i.value)) ? 0 : +i.value));
         p.onclick = () => { const n = parseFloat(i.value) || 0; commit(pct ? n : n + "%"); build(); };
@@ -378,7 +380,7 @@
         field(kv, "", () => (get() || {})[k], (nv) => { const o = Object.assign({}, get() || {}); o[k] = nv; set(o); }, k === "color" ? "color" : "any");
         box.appendChild(kv);
       });
-      const clr = h("button", { class: "ghost", type: "button" }, "clear"); clr.onclick = () => { set(undefined); markDirty(); build(); };
+      const clr = h("button", { class: "ghost", type: "button" }, T("clear")); clr.onclick = () => { set(undefined); markDirty(); build(); };
       box.appendChild(clr);
     }
     build(); return { refresh: build };
@@ -394,7 +396,7 @@
         // (each edit starts from the stops as they are now: another stop may have changed since this was drawn)
         const now = () => (Array.isArray(get()) ? get().slice() : []);
         const i2 = h("input", { type: "text", spellcheck: "false", value: s }); i2.oninput = () => { const a = now(); a[i] = i2.value; set(a); markDirty(); };
-        const rm = h("button", { class: "ghost danger", type: "button", title: "Remove this stop" }, "✕"); rm.onclick = () => { const a = now(); a.splice(i, 1); set(a); markDirty(); build(); };
+        const rm = h("button", { class: "ghost danger", type: "button", title: T("Remove this stop") }, "✕"); rm.onclick = () => { const a = now(); a.splice(i, 1); set(a); markDirty(); build(); };
         r.appendChild(i2); r.appendChild(h("span")); r.appendChild(rm); box.appendChild(r);
       });
       const add = h("button", { class: "ghost", type: "button" }, "+ stop"); add.onclick = () => { set((Array.isArray(get()) ? get() : []).concat(["#000000"])); markDirty(); build(); };
@@ -419,11 +421,11 @@
           field(f, k, () => rest[k], (nv) => { const a = arr.slice(); a[i] = Object.assign({}, a[i]); a[i][k] = nv; set(a); markDirty(); }, k === "fill" || k === "color" || k === "borderColor" || k === "tint" ? "color" : "any");
         });
         const raw = h("textarea", { rows: 3 }); raw.value = JSON.stringify(rest, null, 1);
-        const apply = h("button", { class: "ghost", type: "button" }, "apply overrides JSON"); apply.onclick = () => {
-          try { const o = looseParse(raw.value || "{}"); const a = arr.slice(); const n = Object.assign({ when: a[i].when }, o); a[i] = n; set(a); markDirty(); build(); } catch (e) { badJson("a state's overrides", e); }
+        const apply = h("button", { class: "ghost", type: "button" }, T("apply overrides JSON")); apply.onclick = () => {
+          try { const o = looseParse(raw.value || "{}"); const a = arr.slice(); const n = Object.assign({ when: a[i].when }, o); a[i] = n; set(a); markDirty(); build(); } catch (e) { badJson(T("a state's overrides"), e); }
         };
         d.appendChild(raw); d.appendChild(apply);
-        const rm = h("button", { class: "ghost danger", type: "button" }, "remove"); rm.onclick = () => { const a = arr.slice(); a.splice(i, 1); set(a); markDirty(); build(); };
+        const rm = h("button", { class: "ghost danger", type: "button" }, T("remove")); rm.onclick = () => { const a = arr.slice(); a.splice(i, 1); set(a); markDirty(); build(); };
         d.appendChild(rm);
         box.appendChild(d);
       });
@@ -440,14 +442,14 @@
       if (cur === undefined || cur === null || typeof cur === "number") {
         const f = h("div"); box.appendChild(f);
         field(f, "smooth (ms)", () => (typeof get() === "number" ? get() : ""), (nv) => set(nv), "number");
-        const obj = h("button", { class: "ghost", type: "button" }, "per property"); obj.onclick = () => { set({ x: 120, scale: 90 }); markDirty(); build(); };
+        const obj = h("button", { class: "ghost", type: "button" }, T("per property")); obj.onclick = () => { set({ x: 120, scale: 90 }); markDirty(); build(); };
         box.appendChild(obj);
       } else {
         const keys = Object.keys(cur);
         keys.forEach(function (k) { const f = h("div"); box.appendChild(f); field(f, k, () => cur[k], (nv) => { const o = Object.assign({}, get()); o[k] = nv; set(o); markDirty(); }, "number"); });
-        const addKey = h("input", { type: "text", placeholder: "property (x, y, scale…)" });
+        const addKey = h("input", { type: "text", placeholder: T("property (x, y, scale…)") });
         const add = h("button", { class: "ghost", type: "button" }, "+"); add.onclick = () => { if (!addKey.value) return; const o = Object.assign({}, get()); o[addKey.value] = 100; set(o); markDirty(); build(); };
-        const back = h("button", { class: "ghost", type: "button" }, "one number"); back.onclick = () => { set(100); markDirty(); build(); };
+        const back = h("button", { class: "ghost", type: "button" }, T("one number")); back.onclick = () => { set(100); markDirty(); build(); };
         box.appendChild(h("div", { class: "ctl" }, addKey, add, back));
       }
     }
@@ -460,10 +462,10 @@
       const cur = get();
       if (Array.isArray(cur)) {
         ["tl", "tr", "br", "bl"].forEach(function (n, i) { const f = h("div"); box.appendChild(f); field(f, "radius " + n, () => (Array.isArray(get()) ? get() : cur)[i], (nv) => { const a = (Array.isArray(get()) ? get() : cur).slice(); a[i] = nv; set(a); markDirty(); }, "length"); });
-        const one = h("button", { class: "ghost", type: "button" }, "single"); one.onclick = () => { set(12); markDirty(); build(); }; box.appendChild(one);
+        const one = h("button", { class: "ghost", type: "button" }, T("single")); one.onclick = () => { set(12); markDirty(); build(); }; box.appendChild(one);
       } else {
         const f = h("div"); box.appendChild(f); field(f, "radius", () => (typeof get() === "number" || typeof get() === "string" ? get() : ""), (nv) => set(nv), "length");
-        const four = h("button", { class: "ghost", type: "button" }, "four corners"); four.onclick = () => { set([12, 12, 12, 12]); markDirty(); build(); }; box.appendChild(four);
+        const four = h("button", { class: "ghost", type: "button" }, T("four corners")); four.onclick = () => { set([12, 12, 12, 12]); markDirty(); build(); }; box.appendChild(four);
       }
     }
     build(); return { refresh: build };
@@ -475,24 +477,24 @@
       const cur = get();
       const isObj = cur && typeof cur === "object";
       const f = h("div"); box.appendChild(f);
-      if (isObj) field(f, "border width", () => cur.width, (nv) => { const o = Object.assign({}, cur); o.width = nv; set(o); markDirty(); }, "number");
+      if (isObj) field(f, T("border width"), () => cur.width, (nv) => { const o = Object.assign({}, cur); o.width = nv; set(o); markDirty(); }, "number");
       else field(f, "border", () => (typeof cur === "number" ? cur : ""), (nv) => set(nv), "number");
-      if (isObj) { const f2 = h("div"); box.appendChild(f2); field(f2, "border colour", () => cur.color, (nv) => { const o = Object.assign({}, cur); o.color = nv; set(o); markDirty(); }, "color"); }
-      const t = h("button", { class: "ghost", type: "button" }, isObj ? "one number" : "width + colour");
+      if (isObj) { const f2 = h("div"); box.appendChild(f2); field(f2, T("border colour"), () => cur.color, (nv) => { const o = Object.assign({}, cur); o.color = nv; set(o); markDirty(); }, "color"); }
+      const t = h("button", { class: "ghost", type: "button" }, isObj ? T("one number") : "width + colour");
       t.onclick = () => { set(isObj ? 2 : { width: 2, color: "#ffffff" }); markDirty(); build(); }; box.appendChild(t);
     }
     build(); return { refresh: build };
   }
   function rawField(parent, get) {
-    const d = h("details", { class: "adv" }); d.appendChild(h("summary", null, "raw JSON (this element)"));
+    const d = h("details", { class: "adv" }); d.appendChild(h("summary", null, T("raw JSON (this element)")));
     const ta = h("textarea", { rows: 10 }); ta.value = JSON.stringify(get(), null, 2);
-    const apply = h("button", { class: "ghost", type: "button" }, "apply JSON");
+    const apply = h("button", { class: "ghost", type: "button" }, T("apply JSON"));
     apply.onclick = () => {
       try {
         const o = looseParse(ta.value);
         const par = getPath(parentOf(state.sel)); const key = state.sel[state.sel.length - 1];
         par[key] = o; markDirty(); renderAll(); rerender();
-      } catch (e) { badJson("the element as JSON", e); }
+      } catch (e) { badJson(T("the element as JSON"), e); }
     };
     d.appendChild(ta); d.appendChild(apply); parent.appendChild(d);
   }
@@ -517,15 +519,15 @@
     all: "Drawn over every view (a status bar, a clock...)" };
   function renderTree() {
     const pane = $("#pane-elements"); pane.innerHTML = "";
-    const vsel = h("div", { class: "viewsel seg", title: "Which part of the menu you are editing" });
-    S.VIEWS.forEach((v) => { const b = h("button", { type: "button", title: VIEW_TIPS[v] || "" }, VIEW_LABELS[v] || v); b.setAttribute("aria-pressed", String(state.view === v)); b.onclick = () => { state.view = v; renderTree(); renderPalette(); previewView(v); }; vsel.appendChild(b); });
+    const vsel = h("div", { class: "viewsel seg", title: T("Which part of the menu you are editing") });
+    S.VIEWS.forEach((v) => { const b = h("button", { type: "button", title: T(VIEW_TIPS[v]) || "" }, T(VIEW_LABELS[v]) || v); b.setAttribute("aria-pressed", String(state.view === v)); b.onclick = () => { state.view = v; renderTree(); renderPalette(); previewView(v); }; vsel.appendChild(b); });
     pane.appendChild(vsel);
     S.SCREENS.forEach(function (scr) {
       const head = h("div", { class: "screenhead" });
-      const nm = h("span", { class: "name" + (state.screen === scr ? " on" : ""), title: "Click to work on this screen: elements you add go here" }, scr === "top" ? "Top screen" : "Bottom screen");
+      const nm = h("span", { class: "name" + (state.screen === scr ? " on" : ""), title: T("Click to work on this screen: elements you add go here") }, scr === "top" ? T("Top screen") : T("Bottom screen"));
       nm.onclick = () => { state.screen = scr; state.addScreen = scr; renderTree(); renderPalette(); };
       head.appendChild(nm);
-      const add = h("button", { class: "ghost small", type: "button", title: "Add an element to the " + scr + " screen" }, icon("plus"), "Add");
+      const add = h("button", { class: "ghost small", type: "button", title: T("Add an element to the {0} screen", [T(scr)]) }, icon("plus"), T("Add"));
       add.onclick = (e) => { e.stopPropagation(); addTo(screenArr(scr), ["screens", state.view, scr], undefined, add); }; head.appendChild(add);
       pane.appendChild(head);
       const arr = screenArr(scr);
@@ -535,7 +537,7 @@
     // the components, so their insides can be edited like any element's (every use follows)
     const comps = state.theme.components && typeof state.theme.components === "object" ? Object.keys(state.theme.components) : [];
     if (comps.length) {
-      const head = h("div", { class: "screenhead" }, h("span", { class: "name", title: "Reusable elements: change one here and every use of it follows" }, "Components"));
+      const head = h("div", { class: "screenhead" }, h("span", { class: "name", title: T("Reusable elements: change one here and every use of it follows") }, T("Components")));
       pane.appendChild(head);
       comps.forEach((n) => { const c = state.theme.components[n]; if (c && typeof c === "object" && !Array.isArray(c)) pane.appendChild(node(["components", n], c, 0, null)); });
     }
@@ -544,10 +546,10 @@
   function emptyNote(view, scr) {
     const sc = state.theme.screens || {};
     const has = (v) => Array.isArray(sc[v] && sc[v][scr]) ? sc[v][scr].length > 0 : !!(sc[v] && sc[v][scr]);
-    if (view === "all") return "Nothing is drawn over the views.";
+    if (view === "all") return T("Nothing is drawn over the views.");
     const next = view === "launch" ? ["library", "home"] : view === "library" ? ["home"] : [];
-    for (const v of next) if (has(v)) return "Empty: the menu shows the " + (VIEW_LABELS[v] || v) + " " + scr + " screen here. Add an element to give this view its own.";
-    return "Empty: this screen is black. Add an element, or pick one from the Add tab.";
+    for (const v of next) if (has(v)) return T("Empty: the menu shows the ") + (T(VIEW_LABELS[v]) || v) + " " + scr + T(" screen here. Add an element to give this view its own.");
+    return T("Empty: this screen is black. Add an element, or pick one from the Add tab.");
   }
   function node(path, el, index, arr) {
     const wrap = h("div", { class: "node" });
@@ -564,12 +566,12 @@
     const acts = h("div", { class: "acts" });
     const mk = (ic, tip, fn, danger) => { const b = h("button", { class: "ghost" + (danger ? " danger" : ""), type: "button", title: tip, "aria-label": tip }, icon(ic)); b.onclick = (e) => { e.stopPropagation(); fn(b); }; return b; };
     if (Array.isArray(arr)) {
-      acts.appendChild(mk("up", "Move up (drawn earlier, further back)", () => { if (index > 0) { const x = arr.splice(index, 1)[0]; arr.splice(index - 1, 0, x); state.sel = parentOf(path).concat(index - 1); markDirty(); renderAll(); rerender(); } }));
-      acts.appendChild(mk("down", "Move down (drawn later, in front)", () => { if (index < arr.length - 1) { const x = arr.splice(index, 1)[0]; arr.splice(index + 1, 0, x); state.sel = parentOf(path).concat(index + 1); markDirty(); renderAll(); rerender(); } }));
-      acts.appendChild(mk("plus", "Add an element after this one", (b) => addTo(arr, parentOf(path), index, b)));
-      acts.appendChild(mk("copy", "Duplicate", () => { arr.splice(index + 1, 0, clone(el)); state.sel = parentOf(path).concat(index + 1); markDirty(); renderAll(); rerender(); }));
+      acts.appendChild(mk("up", T("Move up (drawn earlier, further back)"), () => { if (index > 0) { const x = arr.splice(index, 1)[0]; arr.splice(index - 1, 0, x); state.sel = parentOf(path).concat(index - 1); markDirty(); renderAll(); rerender(); } }));
+      acts.appendChild(mk("down", T("Move down (drawn later, in front)"), () => { if (index < arr.length - 1) { const x = arr.splice(index, 1)[0]; arr.splice(index + 1, 0, x); state.sel = parentOf(path).concat(index + 1); markDirty(); renderAll(); rerender(); } }));
+      acts.appendChild(mk("plus", T("Add an element after this one"), (b) => addTo(arr, parentOf(path), index, b)));
+      acts.appendChild(mk("copy", T("Duplicate"), () => { arr.splice(index + 1, 0, clone(el)); state.sel = parentOf(path).concat(index + 1); markDirty(); renderAll(); rerender(); }));
     }
-    acts.appendChild(mk("trash", "Delete", () => { delPath(path); state.sel = null; markDirty(); renderAll(); rerender(); }, true));
+    acts.appendChild(mk("trash", T("Delete"), () => { delPath(path); state.sel = null; markDirty(); renderAll(); rerender(); }, true));
     row.appendChild(acts);
     row.onclick = () => { state.sel = path; renderTree(); rerender(); };
     row.setAttribute("draggable", "true");
@@ -591,18 +593,18 @@
       if (Array.isArray(el.children)) el.children.forEach((c, i) => kidsBox.appendChild(node(path.concat("children", i), c, i, el.children)));
       else if (el.item !== undefined) {
         const it = node(path.concat("item"), el.item, 0, null);
-        const t = it.querySelector(".lbl"); if (t) t.textContent = "drawn for each item";
+        const t = it.querySelector(".lbl"); if (t) t.textContent = T("drawn for each item");
         kidsBox.appendChild(it);
       }
       if (el.type === "group" || el.children !== undefined) {
-        const addc = h("button", { class: "ghost add-child", type: "button", title: "Add an element inside this group" }, icon("plus"), "Add inside");
+        const addc = h("button", { class: "ghost add-child", type: "button", title: T("Add an element inside this group") }, icon("plus"), T("Add inside"));
         addc.onclick = (e) => { e.stopPropagation(); if (!Array.isArray(el.children)) el.children = []; addTo(el.children, path.concat("children"), undefined, addc); };
         kidsBox.appendChild(addc);
       }
     }
     if (!kids && (typeOf(el) === "group" || Array.isArray(el.children)) && !el.use) {
       // an empty group (a new list's item too): something to put in it
-      const addc = h("button", { class: "ghost add-child", type: "button", title: "Add an element inside this group" }, icon("plus"), "Add inside");
+      const addc = h("button", { class: "ghost add-child", type: "button", title: T("Add an element inside this group") }, icon("plus"), T("Add inside"));
       addc.onclick = (e) => { e.stopPropagation(); if (!Array.isArray(el.children)) el.children = []; addTo(el.children, path.concat("children"), undefined, addc); };
       kidsBox.appendChild(addc);
     }
@@ -611,8 +613,8 @@
   }
   function addTo(arr, parPath, at, anchor) {
     if (anchor) {
-      popMenu(anchor, [["Rectangle", () => addTo2("rect"), "rect"], ["Text", () => addTo2("text"), "text"], ["Picture", () => addTo2("image"), "image"],
-        ["Group (holds others)", () => addTo2("group"), "group"], ["List (repeats for each system or game)", () => addTo2("list"), "list"]]);
+      popMenu(anchor, [[T("Rectangle"), () => addTo2("rect"), "rect"], [T("Text"), () => addTo2("text"), "text"], [T("Picture"), () => addTo2("image"), "image"],
+        [T("Group (holds others)"), () => addTo2("group"), "group"], [T("List (repeats for each system or game)"), () => addTo2("list"), "list"]]);
       return;
     }
     addTo2("rect");
@@ -646,23 +648,23 @@
   function renderInspector() {
     const pane = $("#inspector"); pane.innerHTML = "";
     if (!state.sel) {
-      pane.appendChild(h("div", { class: "empty" }, h("p", null, h("b", null, "Nothing selected")),
-        h("p", null, "Pick an element in Layers on the left to change it here."),
-        h("p", null, "Settings for the whole theme (name, colours, system icons, buttons) are on the Theme tab.")));
+      pane.appendChild(h("div", { class: "empty" }, h("p", null, h("b", null, T("Nothing selected"))),
+        h("p", null, T("Pick an element in Layers on the left to change it here.")),
+        h("p", null, T("Settings for the whole theme (name, colours, system icons, buttons) are on the Theme tab."))));
       return;
     }
     const el = getPath(state.sel);
     if (!el || typeof el !== "object") { state.sel = null; renderInspector(); return; }
-    const crumbs = state.sel.slice(1).map((s) => (/^\d+$/.test(String(s)) ? "#" + (+s + 1) : VIEW_LABELS[s] || s));
+    const crumbs = state.sel.slice(1).map((s) => (/^\d+$/.test(String(s)) ? "#" + (+s + 1) : T(VIEW_LABELS[s]) || s));
     const tn = el.use ? "component" : typeOf(el);
-    pane.appendChild(h("div", { class: "insp-head" }, h("span", { class: "type-badge" }, icon(tn), el.use ? "Component: " + el.use : ((S.TYPE_LABELS && S.TYPE_LABELS[typeOf(el)]) || typeOf(el)))));
-    pane.appendChild(h("div", { class: "crumbs", title: "Where it sits in the file: " + state.sel.join(".") }, crumbs.join("  ›  ")));
+    pane.appendChild(h("div", { class: "insp-head" }, h("span", { class: "type-badge" }, icon(tn), el.use ? T("Component: ") + el.use : ((S.TYPE_LABELS && S.TYPE_LABELS[typeOf(el)]) || typeOf(el)))));
+    pane.appendChild(h("div", { class: "crumbs", title: T("Where it sits in the file: ") + state.sel.join(".") }, crumbs.join("  ›  ")));
     // type
-    const trow = h("div", { class: "field" }); trow.appendChild(h("label", null, "Type"));
+    const trow = h("div", { class: "field" }); trow.appendChild(h("label", null, T("Type")));
     const tctl = h("div", { class: "ctl" });
     const cur0 = typeOf(el);
     const sel = h("select"); ["rect", "text", "image", "group", "list"].forEach((t) => { const o = h("option", { value: t }, S.TYPE_LABELS[t] || t); if (cur0 === t) o.setAttribute("selected", ""); sel.appendChild(o); });
-    sel.title = "What this element is: a rectangle, some text, a picture, a box of children, or a list of repeats";
+    sel.title = T("What this element is: a rectangle, some text, a picture, a box of children, or a list of repeats");
     sel.onchange = () => {
       // the old type's leftovers that mean nothing to the new one (a group's empty children, a list's defaults) go
       const old = typeOf(el), keep = {}; (S.TYPE_PROPS[sel.value] || []).forEach((p) => { keep[p[0]] = true; });
@@ -672,24 +674,24 @@
       el.type = sel.value; markDirty(); renderAll(); rerender();
     };
     tctl.appendChild(sel);
-    const dup = h("button", { class: "ghost danger", type: "button", title: "Delete this element" }, icon("trash"), "Delete"); dup.onclick = () => { delPath(state.sel); state.sel = null; markDirty(); renderAll(); rerender(); };
+    const dup = h("button", { class: "ghost danger", type: "button", title: T("Delete this element") }, icon("trash"), T("Delete")); dup.onclick = () => { delPath(state.sel); state.sel = null; markDirty(); renderAll(); rerender(); };
     tctl.appendChild(dup); trow.appendChild(tctl); pane.appendChild(trow);
     field(pane, "id", () => el.id, (nv) => { if (nv === "" || nv === undefined) delete el.id; else el.id = nv; markDirty(); renderTree(); }, "text", null,
-      h("label", { title: "A name of your own for it, shown in Layers (the menu ignores it)" }, "Name"));
+      h("label", { title: T("A name of your own for it, shown in Layers (the menu ignores it)") }, T("Name")));
 
-    pane.appendChild(h("h3", { class: "sec" }, "Position, size and visibility"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Position, size and visibility")));
     S.COMMON.forEach((p) => field(pane, p[0], () => el[p[0]], (nv) => { if (nv === "" || nv === undefined) delete el[p[0]]; else el[p[0]] = nv; markDirty(); }, p[1], p[2]));
     field(pane, "onTap", () => el.onTap, (nv) => { if (nv) el.onTap = nv; else delete el.onTap; markDirty(); }, "enum", S.BUTTONS);
 
     pane.appendChild(h("h3", { class: "sec" }, (S.TYPE_LABELS[typeOf(el)] || typeOf(el)) + " settings"));
     (S.TYPE_PROPS[typeOf(el)] || []).forEach(function (p) {
       const k = p[0], kind = p[1];
-      if (k === "children") { pane.appendChild(h("div", { class: "field" }, h("label", null, "Children"), h("span", { class: "muted" }, (Array.isArray(el.children) ? el.children.length : 0) + " (edit in the tree)"))); return; }
-      if (k === "item") { pane.appendChild(h("div", { class: "field" }, h("label", null, "Item"), h("span", { class: "muted" }, el.item ? "1 (edit in the tree)" : "none"))); return; }
+      if (k === "children") { pane.appendChild(h("div", { class: "field" }, h("label", null, T("Children")), h("span", { class: "muted" }, (Array.isArray(el.children) ? el.children.length : 0) + T(" (edit in the tree)")))); return; }
+      if (k === "item") { pane.appendChild(h("div", { class: "field" }, h("label", null, T("Item")), h("span", { class: "muted" }, el.item ? T("1 (edit in the tree)") : "none"))); return; }
       if (kind === "object" && k === "gradient") {
         const f = h("div"); pane.appendChild(f);
-        field(f, "gradient angle", () => (el.gradient || {}).angle, (nv) => { el.gradient = Object.assign({}, el.gradient || {}); el.gradient.angle = nv; markDirty(); }, "number");
-        stopsField(pane, "gradient stops", () => (el.gradient || {}).stops, (a) => { el.gradient = Object.assign({}, el.gradient || {}); el.gradient.stops = a; markDirty(); });
+        field(f, T("gradient angle"), () => (el.gradient || {}).angle, (nv) => { el.gradient = Object.assign({}, el.gradient || {}); el.gradient.angle = nv; markDirty(); }, "number");
+        stopsField(pane, T("gradient stops"), () => (el.gradient || {}).stops, (a) => { el.gradient = Object.assign({}, el.gradient || {}); el.gradient.stops = a; markDirty(); });
         return;
       }
       if (kind === "object" && (k === "shadow" || k === "outline")) { kvField(pane, k, () => el[k], (o) => { if (o === undefined) delete el[k]; else el[k] = o; markDirty(); }, k === "shadow" ? ["x", "y", "blur", "spread", "color"] : ["width", "color"]); return; }
@@ -701,15 +703,15 @@
       field(pane, k, () => el[k], (nv) => { if (nv === "" || nv === undefined) delete el[k]; else el[k] = nv; markDirty(); }, kind, p[2]);
     });
     // how it changes (states) and eases (smooth): every type has them
-    pane.appendChild(h("h3", { class: "sec" }, "Changes when…"));
-    pane.appendChild(h("p", { class: "muted", style: "font-size:12px" }, "Other values while a condition holds, e.g. when =sel (the selected item of a list) it is bigger and brighter."));
+    pane.appendChild(h("h3", { class: "sec" }, T("Changes when…")));
+    pane.appendChild(h("p", { class: "muted", style: "font-size:12px" }, T("Other values while a condition holds, e.g. when =sel (the selected item of a list) it is bigger and brighter.")));
     statesField(pane, () => el.states, (a) => { if (a && a.length) el.states = a; else delete el.states; markDirty(); });
-    pane.appendChild(h("h3", { class: "sec" }, "Ease smoothly"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Ease smoothly")));
     smoothField(pane, () => el.smooth, (o) => { if (o === undefined || o === "") delete el.smooth; else el.smooth = o; markDirty(); });
 
     // component use
     const comps = Object.keys(state.theme.components || {});
-    pane.appendChild(h("h3", { class: "sec" }, "Reusable component"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Reusable component")));
     field(pane, "use", () => el.use, (nv) => {
       if (nv) { if (!el.use) dropDefaults(el); el.use = nv; } else delete el.use;
       markDirty(); renderTree(); setTimeout(rerender, 0);
@@ -717,8 +719,8 @@
     if (el.use) {
       // its parameters (with): a field each, and a row to add one (the component reads it by that name)
       kvField(pane, "with", () => el.with, (nv) => { if (nv && Object.keys(nv).length) el.with = nv; else delete el.with; }, Object.keys(el.with || {}));
-      const pn = h("input", { type: "text", placeholder: "parameter name" });
-      const pa = h("button", { type: "button", class: "ghost" }, icon("plus"), "Add parameter");
+      const pn = h("input", { type: "text", placeholder: T("parameter name") });
+      const pa = h("button", { type: "button", class: "ghost" }, icon("plus"), T("Add parameter"));
       pa.onclick = () => { const n = pn.value.trim(); if (!n) return; el.with = Object.assign({}, el.with || {}); if (!(n in el.with)) el.with[n] = ""; markDirty(); rerender(); };
       pane.appendChild(h("div", { class: "ctl", style: "margin:4px 0 8px" }, pn, pa));
       rawWitheditor(pane, el);
@@ -727,8 +729,8 @@
   }
   function rawWitheditor(pane, el) {
     const ta = h("textarea", { rows: 3 }); ta.value = JSON.stringify(el.with || {}, null, 1);
-    const apply = h("button", { class: "ghost", type: "button" }, "set with JSON");
-    apply.onclick = () => { try { el.with = looseParse(ta.value || "{}"); markDirty(); renderInspector(); } catch (e) { badJson("the component's values", e); } };
+    const apply = h("button", { class: "ghost", type: "button" }, T("set with JSON"));
+    apply.onclick = () => { try { el.with = looseParse(ta.value || "{}"); markDirty(); renderInspector(); } catch (e) { badJson(T("the component's values"), e); } };
     pane.appendChild(ta); pane.appendChild(apply);
   }
 
@@ -736,18 +738,18 @@
   function renderColours() {
     const pane = $("#pane-colours"); pane.innerHTML = "";
     const th = state.theme;
-    const baseRow = h("div", { class: "field" }); baseRow.appendChild(h("label", { title: "The light or dark palette Settings and the keyboard start from" }, "Settings look"));
+    const baseRow = h("div", { class: "field" }); baseRow.appendChild(h("label", { title: T("The light or dark palette Settings and the keyboard start from") }, T("Settings look")));
     const bsel = h("select"); ["dark", "light"].forEach((b) => { const o = h("option", { value: b }, b); if (th.base === b) o.setAttribute("selected", ""); bsel.appendChild(o); });
     bsel.onchange = () => { th.base = bsel.value; markDirty(); renderColours(); }; baseRow.appendChild(h("div", { class: "ctl" }, bsel)); pane.appendChild(baseRow);
 
     // accent
     const a = th.accent;
     const amode = typeof a === "object" ? "five" : (S.ACCENTS[a] ? a : "custom");
-    const arow = h("div", { class: "field" }); arow.appendChild(h("label", { title: "The selection colour; also the accent hook in expressions" }, "Accent"));
+    const arow = h("div", { class: "field" }); arow.appendChild(h("label", { title: T("The selection colour; also the accent hook in expressions") }, T("Accent")));
     const actl = h("div", { class: "ctl" });
     const asel = h("select");
     Object.keys(S.ACCENTS).forEach((n) => { const o = h("option", { value: n }, n.charAt(0).toUpperCase() + n.slice(1)); if (amode === n) o.setAttribute("selected", ""); asel.appendChild(o); });
-    asel.appendChild(h("option", { value: "custom" }, "My own colour")); asel.appendChild(h("option", { value: "five" }, "Five shades of my own"));
+    asel.appendChild(h("option", { value: "custom" }, T("My own colour"))); asel.appendChild(h("option", { value: "five" }, T("Five shades of my own")));
     if (amode === "custom") asel.value = "custom"; if (amode === "five") asel.value = "five";
     actl.appendChild(asel);
     if (amode === "custom") { const c = h("input", { type: "color", value: (E.parseColorText(typeof a === "string" ? a : "#7c9cff") === null ? "#7c9cff" : (typeof a === "string" ? a.slice(0, 7) : "#7c9cff")) }); c.oninput = () => { th.accent = c.value; markDirty(); }; actl.appendChild(c); }
@@ -756,8 +758,8 @@
     if (amode === "five") S.ACCENT_SHADES.forEach((s) => field(pane, "accent." + s, () => (th.accent || {})[s], (v) => { th.accent[s] = v; markDirty(); }, "color"));
 
     // colour keys
-    pane.appendChild(h("h3", { class: "sec" }, "Settings colours"));
-    pane.appendChild(h("p", { class: "muted", style: "font-size:12px" }, "The colours of Banana's Settings screens and keyboard. In your own elements they are palette.<name>."));
+    pane.appendChild(h("h3", { class: "sec" }, T("Settings colours")));
+    pane.appendChild(h("p", { class: "muted", style: "font-size:12px" }, T("The colours of Banana's Settings screens and keyboard. In your own elements they are palette.<name>.")));
     const cols = th.colors || (th.colors = {});
     S.COLOR_GROUPS.forEach((g) => {
       const d = h("details", { class: "adv" }); d.appendChild(h("summary", null, g[0]));
@@ -778,18 +780,18 @@
     });
 
     // fonts, logo, background
-    pane.appendChild(h("h3", { class: "sec" }, "Fonts and pictures"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Fonts and pictures")));
     const fonts = th.fonts || (th.fonts = {});
-    field(pane, "font regular", () => fonts.regular, (v) => { if (v) fonts.regular = v; else delete fonts.regular; markDirty(); }, "text", null, h("label", { title: "A .ttf file beside the theme: the text of Settings" }, "Regular font"));
-    field(pane, "font medium", () => fonts.medium, (v) => { if (v) fonts.medium = v; else delete fonts.medium; markDirty(); }, "text", null, h("label", { title: "A .ttf file beside the theme: titles in Settings" }, "Medium font"));
-    field(pane, "logo", () => th.logo, (v) => { if (v) th.logo = v; else delete th.logo; markDirty(); }, "text", null, h("label", null, "Logo"));
+    field(pane, "font regular", () => fonts.regular, (v) => { if (v) fonts.regular = v; else delete fonts.regular; markDirty(); }, "text", null, h("label", { title: T("A .ttf file beside the theme: the text of Settings") }, T("Regular font")));
+    field(pane, "font medium", () => fonts.medium, (v) => { if (v) fonts.medium = v; else delete fonts.medium; markDirty(); }, "text", null, h("label", { title: T("A .ttf file beside the theme: titles in Settings") }, T("Medium font")));
+    field(pane, "logo", () => th.logo, (v) => { if (v) th.logo = v; else delete th.logo; markDirty(); }, "text", null, h("label", null, T("Logo")));
     const bg = th.background || (th.background = {});
-    field(pane, "background top", () => bg.top, (v) => { if (v) bg.top = v; else delete bg.top; markDirty(); }, "text", null, h("label", null, "Top picture"));
-    field(pane, "background bottom", () => bg.bottom, (v) => { if (v) bg.bottom = v; else delete bg.bottom; markDirty(); }, "text", null, h("label", null, "Bottom picture"));
-    field(pane, "dither", () => bg.dither, (v) => { if (v === "" || v === undefined) delete bg.dither; else bg.dither = v; markDirty(); }, "bool", null, h("label", { title: "The dot pattern over the background pictures" }, "Dot pattern"));
+    field(pane, "background top", () => bg.top, (v) => { if (v) bg.top = v; else delete bg.top; markDirty(); }, "text", null, h("label", null, T("Top picture")));
+    field(pane, "background bottom", () => bg.bottom, (v) => { if (v) bg.bottom = v; else delete bg.bottom; markDirty(); }, "text", null, h("label", null, T("Bottom picture")));
+    field(pane, "dither", () => bg.dither, (v) => { if (v === "" || v === undefined) delete bg.dither; else bg.dither = v; markDirty(); }, "bool", null, h("label", { title: T("The dot pattern over the background pictures") }, T("Dot pattern")));
 
     // sounds
-    pane.appendChild(h("h3", { class: "sec" }, "Sounds (WAV files)"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Sounds (WAV files)")));
     const snd = th.sounds || (th.sounds = {});
     S.SOUNDS.forEach((s) => { const f = h("div"); pane.appendChild(f); field(f, s, () => snd[s], (v) => { if (v) snd[s] = v; else delete snd[s]; markDirty(); }, "text"); });
 
@@ -801,9 +803,9 @@
   // back. The preview shows it at once; "every system" in the preview's library puts each one on the shelf.
   function iconSystems() {
     const out = ENGINE && ENGINE.ready() ? ENGINE.systems()
-      : S.SYSTEM_IDS.map((id) => ({ id: id, name: id, icon: "" })).concat([{ id: "favorites", name: "Favorites", icon: "" }, { id: "recently-played", name: "Recently played", icon: "" }, { id: "search", name: "Search", icon: "" }]);
+      : S.SYSTEM_IDS.map((id) => ({ id: id, name: id, icon: "" })).concat([{ id: "favorites", name: T("Favorites"), icon: "" }, { id: "recently-played", name: T("Recently played"), icon: "" }, { id: "search", name: T("Search"), icon: "" }]);
     (state.systemIds || []).forEach((id) => { if (!out.some((x) => x.id === id)) out.push({ id: id, name: id, icon: "" }); });
-    Object.keys(state.theme.icons || {}).forEach((id) => { if (!out.some((x) => x.id === id)) out.push({ id: id, name: id + "  (not a system Banana knows)", icon: "", unknown: true }); });
+    Object.keys(state.theme.icons || {}).forEach((id) => { if (!out.some((x) => x.id === id)) out.push({ id: id, name: id + T("  (not a system Banana knows)"), icon: "", unknown: true }); });
     return out;
   }
   const builtinUrl = {};
@@ -815,8 +817,8 @@
   function renderIcons() {
     const pane = $("#pane-icons"); if (!pane) return; pane.innerHTML = "";
     const th = state.theme;
-    pane.appendChild(h("p", { class: "muted", style: "font-size:12.5px" }, "Give any system (Game Boy Advance, Nintendo DS…) a picture of your own. It replaces Banana's icon everywhere in the menu. PNG or JPEG, up to 4096 px; Banana's own are 32 × 32 pixel art."));
-    const q = h("input", { type: "search", class: "icon-filter", placeholder: "Find a system…", value: state.iconQuery || "" });
+    pane.appendChild(h("p", { class: "muted", style: "font-size:12.5px" }, T("Give any system (Game Boy Advance, Nintendo DS…) a picture of your own. It replaces Banana's icon everywhere in the menu. PNG or JPEG, up to 4096 px; Banana's own are 32 × 32 pixel art.")));
+    const q = h("input", { type: "search", class: "icon-filter", placeholder: T("Find a system…"), value: state.iconQuery || "" });
     q.oninput = () => { state.iconQuery = q.value; const v = q.value.trim().toLowerCase(); list.querySelectorAll(".icon-row").forEach((r) => { r.hidden = !!v && r.dataset.k.indexOf(v) < 0; }); };
     pane.appendChild(q);
     const list = h("div", { class: "icons" });
@@ -826,38 +828,38 @@
       const row = h("div", { class: "icon-row" + (path ? " set" : "") });
       row.dataset.k = (sys.id + " " + sys.name).toLowerCase(); row.dataset.id = sys.id;
       if (state.iconQuery && row.dataset.k.indexOf(state.iconQuery.trim().toLowerCase()) < 0) row.hidden = true;
-      const def = h("span", { class: "ic", title: "the menu's own" + (sys.icon ? ": " + sys.icon.replace(/^\/rnds\//, "ui/assets/rnds/") : "") });
+      const def = h("span", { class: "ic", title: T("the menu's own") + (sys.icon ? ": " + sys.icon.replace(/^\/rnds\//, "ui/assets/rnds/") : "") });
       const du = builtinIcon(sys.icon); if (du) def.appendChild(h("img", { src: du, alt: "" }));
       row.appendChild(def);
-      const mine = h("span", { class: "ic mine", title: path || "no picture of the theme's" });
+      const mine = h("span", { class: "ic mine", title: path || T("no picture of the theme's") });
       if (a) mine.appendChild(h("img", { src: assetUrl(a), alt: "" })); else if (path) mine.appendChild(h("span", { class: "bad" }, "?"));
       row.appendChild(mine);
       const nm = h("div", { class: "nm" }, h("div", null, h("b", null, sys.name !== sys.id ? sys.name : sys.id), h("span", { class: "muted" }, sys.name !== sys.id ? "  " + sys.id : "")));
-      nm.appendChild(h("div", { class: "muted", style: "font-size:11.5px" }, path ? (a ? "Yours: " + path : path + " — file missing, Banana's is shown") : "Banana's icon"));
+      nm.appendChild(h("div", { class: "muted", style: "font-size:11.5px" }, path ? (a ? T("Yours: ") + path : path + T(" — file missing, Banana's is shown")) : T("Banana's icon")));
       row.appendChild(nm);
       const pick = h("input", { type: "file", accept: ".png,.jpg,.jpeg,image/png,image/jpeg", class: "hidden" });
       pick.addEventListener("change", function () { const f = this.files[0]; this.value = ""; if (f) setIcon(sys.id, f); });
-      const choose = h("button", { type: "button" }, path ? "Replace…" : "Choose…"); choose.onclick = () => pick.click();
+      const choose = h("button", { type: "button" }, path ? T("Replace…") : T("Choose…")); choose.onclick = () => pick.click();
       row.appendChild(h("div", { class: "ctl" }, choose, pick));
-      if (path) { const rs = h("button", { class: "ghost", type: "button", title: "Back to Banana's icon" }, "Reset"); rs.onclick = () => resetIcon(sys.id); row.lastChild.appendChild(rs); }
+      if (path) { const rs = h("button", { class: "ghost", type: "button", title: T("Back to Banana's icon") }, T("Reset")); rs.onclick = () => resetIcon(sys.id); row.lastChild.appendChild(rs); }
       list.appendChild(row);
     });
     pane.appendChild(list);
-    const other = h("input", { type: "text", placeholder: "Another system id" });
-    const add = h("button", { class: "ghost", type: "button" }, "Add"); add.onclick = () => {
+    const other = h("input", { type: "text", placeholder: T("Another system id") });
+    const add = h("button", { class: "ghost", type: "button" }, T("Add")); add.onclick = () => {
       const id = other.value.trim(); if (!id) return;
       th.icons = th.icons || {}; if (!th.icons[id]) th.icons[id] = fileStem() + "/icons/" + id + ".png"; markDirty(); renderIcons();
     };
     pane.appendChild(h("div", { class: "ctl", style: "margin-top:6px" }, other, add));
-    const show = h("button", { class: "ghost", type: "button", title: "The preview's library with a game for every system, so each icon is on the shelf" }, icon("grid"), "Show every system in the preview");
+    const show = h("button", { class: "ghost", type: "button", title: T("The preview's library with a game for every system, so each icon is on the shelf") }, icon("grid"), T("Show every system in the preview"));
     show.onclick = () => { setLibrary(true); showTab("center", "design"); };
     pane.appendChild(h("div", { class: "ctl", style: "margin-top:4px" }, show));
   }
   async function setIcon(id, file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const info = pictureInfo(bytes);
-    if (!info) { alert(file.name + " isn't a PNG or JPEG picture, which is all the menu reads."); return; }
-    if (info.w > 4096 || info.h > 4096) { alert(file.name + " is " + info.w + " × " + info.h + ". The menu reads pictures up to 4096 px a side and would show its own icon instead."); return; }
+    if (!info) { alert(file.name + T(" isn't a PNG or JPEG picture, which is all the menu reads.")); return; }
+    if (info.w > 4096 || info.h > 4096) { alert(T("{0} is {1} \u00d7 {2}. The menu reads pictures up to 4096 px a side and would show its own icon instead.", [file.name, info.w, info.h])); return; }
     const th = state.theme; th.icons = th.icons || {};
     const old = th.icons[id], ext = info.type === "jpeg" ? (/\.jpe?g$/i.test(file.name) ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : ".jpg") : ".png";
     // its own file under the theme's folder; a path the theme already gave it is kept when it has the right kind
@@ -880,28 +882,28 @@
   // ---- vars ------------------------------------------------------------------------------------------
   function renderVars() {
     const pane = $("#pane-vars"); pane.innerHTML = "";
-    pane.appendChild(h("p", { class: "muted" }, "Named values any expression can read (e.g. vars: { bg: \"#10131c\", hi: \"=accent\" }). Used in every colour and number field as =name."));
+    pane.appendChild(h("p", { class: "muted" }, T("Named values any expression can read (e.g. vars: { bg: \"#10131c\", hi: \"=accent\" }). Used in every colour and number field as =name.")));
     const vars = state.theme.vars || (state.theme.vars = {});
     Object.keys(vars).forEach((k) => { const f = h("div"); pane.appendChild(f); field(f, k, () => vars[k], (v) => { if (v === "" || v === undefined) delete vars[k]; else vars[k] = v; markDirty(); }, "any"); });
-    const nk = h("input", { type: "text", placeholder: "name" }); const nv = h("input", { type: "text", placeholder: "value  (#10131c or =accent)" });
-    const add = h("button", { class: "ghost", type: "button" }, "add"); add.onclick = () => { if (nk.value) { vars[nk.value] = nv.value || ""; markDirty(); renderVars(); } };
+    const nk = h("input", { type: "text", placeholder: T("name") }); const nv = h("input", { type: "text", placeholder: T("value  (#10131c or =accent)") });
+    const add = h("button", { class: "ghost", type: "button" }, T("add")); add.onclick = () => { if (nk.value) { vars[nk.value] = nv.value || ""; markDirty(); renderVars(); } };
     pane.appendChild(h("div", { class: "ctl" }, nk, nv, add));
   }
 
   // ---- components ------------------------------------------------------------------------------------
   function renderComponents() {
     const pane = $("#pane-components"); pane.innerHTML = "";
-    pane.appendChild(h("p", { class: "muted" }, "A component is an element you design once and use in many places. Change it here and every use follows. To use one, add an element and pick it under \"Reusable component\"."));
+    pane.appendChild(h("p", { class: "muted" }, T("A component is an element you design once and use in many places. Change it here and every use follows. To use one, add an element and pick it under \"Reusable component\".")));
     const comps = state.theme.components || (state.theme.components = {});
     const names = Object.keys(comps);
-    if (!names.length) pane.appendChild(h("div", { class: "empty" }, "No components yet."));
+    if (!names.length) pane.appendChild(h("div", { class: "empty" }, T("No components yet.")));
     names.forEach(function (n) {
       const row = h("div", { class: "comp-row" });
-      const edit = h("button", { type: "button", class: "ghost", title: "Edit " + n }, icon("component"), n); edit.onclick = () => { state.sel = ["components", n]; showTab("properties", "inspector"); renderTree(); rerender(); };
-      const ren = h("button", { class: "ghost small", type: "button" }, "Rename"); ren.onclick = () => {
-        const nn = (prompt("Rename component", n) || "").trim();
+      const edit = h("button", { type: "button", class: "ghost", title: T("Edit ") + n }, icon("component"), n); edit.onclick = () => { state.sel = ["components", n]; showTab("properties", "inspector"); renderTree(); rerender(); };
+      const ren = h("button", { class: "ghost small", type: "button" }, T("Rename")); ren.onclick = () => {
+        const nn = (prompt(T("Rename component"), n) || "").trim();
         if (!nn || nn === n) return;
-        if (comps[nn]) { alert("There is already a component called " + nn + "."); return; }
+        if (comps[nn]) { alert(T("There is already a component called ") + nn + "."); return; }
         // the same place in the key order, and every instance follows
         const all = {}; Object.keys(comps).forEach((k) => { all[k === n ? nn : k] = comps[k]; });
         Object.keys(comps).forEach((k) => delete comps[k]); Object.assign(comps, all);
@@ -909,30 +911,30 @@
         if (state.sel && state.sel[0] === "components" && state.sel[1] === n) state.sel = ["components", nn];
         markDirty(); renderAll(); rerender();
       };
-      const del = h("button", { class: "ghost danger icon-btn", type: "button", title: "Delete " + n, "aria-label": "Delete " + n }, icon("trash")); del.onclick = () => {
+      const del = h("button", { class: "ghost danger icon-btn", type: "button", title: T("Delete ") + n, "aria-label": T("Delete ") + n }, icon("trash")); del.onclick = () => {
         let used = 0; eachElement((el) => { if (el.use === n) used++; });
-        if (used && !confirm(n + " is used " + used + (used === 1 ? " time" : " times") + ". Delete it anyway? Those elements will draw nothing.")) return;
+        if (used && !confirm(T("“{0}” is used {1} time(s). Delete it anyway? Those elements will draw nothing.", [n, used]))) return;
         delete comps[n]; if (state.sel && state.sel[0] === "components" && state.sel[1] === n) state.sel = null; markDirty(); renderAll(); rerender();
       };
       row.appendChild(edit); row.appendChild(ren); row.appendChild(del); pane.appendChild(row);
     });
-    const nn = h("input", { type: "text", placeholder: "New component name" });
-    const add = h("button", { type: "button" }, icon("plus"), "Create"); add.onclick = () => { if (nn.value) { comps[nn.value] = { type: "group", children: [] }; markDirty(); renderComponents(); } };
+    const nn = h("input", { type: "text", placeholder: T("New component name") });
+    const add = h("button", { type: "button" }, icon("plus"), T("Create")); add.onclick = () => { if (nn.value) { comps[nn.value] = { type: "group", children: [] }; markDirty(); renderComponents(); } };
     pane.appendChild(h("div", { class: "ctl" }, nn, add));
   }
 
   // ---- input / hints / behaviour / theme --------------------------------------------------------------
   function renderInput() {
     const pane = $("#pane-input"); pane.innerHTML = "";
-    pane.appendChild(h("p", { class: "muted" }, "What each button does. \"home\" is the screen you pick a system on; \"library\" is a system's games."));
+    pane.appendChild(h("p", { class: "muted" }, T("What each button does. \"home\" is the screen you pick a system on; \"library\" is a system's games.")));
     const inp = state.theme.input || (state.theme.input = {});
-    const BTN = { left: "Left", right: "Right", up: "Up", down: "Down", a: "A", b: "B", x: "X", y: "Y", l: "L", r: "R" };
+    const BTN = { left: T("Left"), right: T("Right"), up: T("Up"), down: T("Down"), a: "A", b: "B", x: "X", y: "Y", l: "L", r: "R" };
     ["home", "library"].forEach(function (v) {
       inp[v] = inp[v] || {};
       pane.appendChild(h("h3", { class: "sec" }, v));
       S.BUTTONS.forEach((b) => { const f = h("div"); pane.appendChild(f); field(f, b, () => inp[v][b], (nv) => { if (nv) inp[v][b] = nv; else delete inp[v][b]; markDirty(); }, "enum", S.BUTTON_ACTIONS, h("label", null, BTN[b] || b)); });
     });
-    pane.appendChild(h("h3", { class: "sec" }, "hints"));
+    pane.appendChild(h("h3", { class: "sec" }, T("hints")));
     const hints = state.theme.hints || (state.theme.hints = {});
     ["home", "library"].forEach(function (v) {
       pane.appendChild(h("div", { class: "muted mono" }, v));
@@ -944,7 +946,7 @@
         const rm = h("button", { class: "ghost danger", type: "button" }, "✕"); rm.onclick = () => { arr.splice(i, 1); markDirty(); renderInput(); };
         row.appendChild(k); row.appendChild(l); row.appendChild(rm); pane.appendChild(row);
       });
-      const add = h("button", { class: "ghost", type: "button" }, "+ hint"); add.onclick = () => { arr.push(["A", "Open"]); markDirty(); renderInput(); };
+      const add = h("button", { class: "ghost", type: "button" }, "+ hint"); add.onclick = () => { arr.push(["A", T("Open")]); markDirty(); renderInput(); };
       pane.appendChild(add);
     });
   }
@@ -952,51 +954,51 @@
     const pane = $("#pane-behaviour"); pane.innerHTML = "";
     const b = state.theme.behavior || (state.theme.behavior = {});
     // the engine's names, in plain words
-    const BL = { launchMs: "Game start lasts (ms)", scrollMs: "Scrolling speed (ms)", settleMs: "Settle after a move (ms)",
-      fps: "Redraws a second", wrap: "Wrap the buttons around", extraHints: "Add Banana's own hints" };
-    const BT = { launchMs: "How long the \"Starting…\" view stays up before the game runs",
-      scrollMs: "How fast a list scrolls when you hold a direction",
-      settleMs: "How long it keeps animating after the selection moves (the theme's own move animations)",
-      fps: "Only matters if the theme reads the time hook; it redraws this often",
-      wrap: "Up from the first item goes round to the last",
-      extraHints: "Banana's own hints (SELECT Search, and X Options on a DS game) sit beside the theme's" };
+    const BL = { launchMs: T("Game start lasts (ms)"), scrollMs: T("Scrolling speed (ms)"), settleMs: T("Settle after a move (ms)"),
+      fps: T("Redraws a second"), wrap: T("Wrap the buttons around"), extraHints: T("Add Banana's own hints") };
+    const BT = { launchMs: T("How long the \"Starting…\" view stays up before the game runs"),
+      scrollMs: T("How fast a list scrolls when you hold a direction"),
+      settleMs: T("How long it keeps animating after the selection moves (the theme's own move animations)"),
+      fps: T("Only matters if the theme reads the time hook; it redraws this often"),
+      wrap: T("Up from the first item goes round to the last"),
+      extraHints: T("Banana's own hints (SELECT Search, and X Options on a DS game) sit beside the theme's") };
     const blab = (k) => { const l = h("label", null, BL[k] || k); l.title = BT[k] || ""; return l; };
     ["launchMs", "scrollMs", "settleMs", "fps"].forEach((k) => { const f = h("div"); pane.appendChild(f); field(f, k, () => b[k], (nv) => { if (nv === "" || nv === undefined) delete b[k]; else b[k] = nv; markDirty(); }, "number", null, blab(k)); });
     ["wrap", "extraHints"].forEach((k) => { const f = h("div"); pane.appendChild(f); field(f, k, () => b[k], (nv) => { if (nv === "" || nv === undefined) delete b[k]; else b[k] = nv; markDirty(); }, "bool", null, blab(k)); });
-    pane.appendChild(h("h3", { class: "sec" }, "Sound cue times (ms)"));
+    pane.appendChild(h("h3", { class: "sec" }, T("Sound cue times (ms)")));
     b.cues = b.cues || {};
     ["insert", "scroll", "select", "back", "fav", "ready"].forEach((k) => { const f = h("div"); pane.appendChild(f); field(f, k, () => b.cues[k], (nv) => { if (nv === "" || nv === undefined) delete b.cues[k]; else b.cues[k] = nv; markDirty(); }, "number"); });
-    pane.appendChild(h("h3", { class: "sec" }, "other behavior members (raw)"));
+    pane.appendChild(h("h3", { class: "sec" }, T("other behavior members (raw)")));
     const ta = h("textarea", { rows: 5 }); ta.value = JSON.stringify(state.theme.behavior, null, 2);
-    const apply = h("button", { class: "ghost", type: "button" }, "apply behavior JSON");
-    apply.onclick = () => { try { state.theme.behavior = looseParse(ta.value || "{}"); markDirty(); renderBehaviour(); } catch (e) { badJson("the behaviour settings", e); } };
+    const apply = h("button", { class: "ghost", type: "button" }, T("apply behavior JSON"));
+    apply.onclick = () => { try { state.theme.behavior = looseParse(ta.value || "{}"); markDirty(); renderBehaviour(); } catch (e) { badJson(T("the behaviour settings"), e); } };
     pane.appendChild(ta); pane.appendChild(apply);
   }
   function renderTheme() {
     const pane = $("#pane-theme"); pane.innerHTML = "";
     const L = (t, tip) => { const l = h("label", { title: tip || "" }, t); return l; };
-    field(pane, "name", () => state.theme.name, (v) => { state.theme.name = v; markDirty(); titleNow(); }, "text", null, L("Name", "Shown in Settings › Look & sound › Theme"));
-    field(pane, "author", () => state.theme.author, (v) => { state.theme.author = v; markDirty(); }, "text", null, L("Author"));
-    field(pane, "font (default)", () => state.theme.font, (v) => { state.theme.font = v; markDirty(); }, "enum", S.BUILTIN_FONTS, L("Font", "The font text uses unless it says otherwise"));
-    field(pane, "debug", () => state.theme.debug, (v) => { if (v === "" || v === undefined) delete state.theme.debug; else state.theme.debug = v; markDirty(); }, "bool", null, L("Show errors", "Draw the theme's problems on the handheld's top screen (for testing)"));
+    field(pane, "name", () => state.theme.name, (v) => { state.theme.name = v; markDirty(); titleNow(); }, "text", null, L(T("Name"), T("Shown in Settings › Look & sound › Theme")));
+    field(pane, "author", () => state.theme.author, (v) => { state.theme.author = v; markDirty(); }, "text", null, L(T("Author")));
+    field(pane, "font (default)", () => state.theme.font, (v) => { state.theme.font = v; markDirty(); }, "enum", S.BUILTIN_FONTS, L(T("Font"), T("The font text uses unless it says otherwise")));
+    field(pane, "debug", () => state.theme.debug, (v) => { if (v === "" || v === undefined) delete state.theme.debug; else state.theme.debug = v; markDirty(); }, "bool", null, L(T("Show errors"), T("Draw the theme's problems on the handheld's top screen (for testing)")));
     if (RENDER && RENDER.available && RENDER.localThemes) {
-      pane.appendChild(h("h3", { class: "sec" }, "Your themes folder"));
+      pane.appendChild(h("h3", { class: "sec" }, T("Your themes folder")));
       pane.appendChild(h("div", { class: "muted", style: "font-size:12px" }, "in " + RENDER.localThemes));
-      const save = h("button", { class: "primary", type: "button" }, "Save here");
+      const save = h("button", { class: "primary", type: "button" }, T("Save here"));
       save.onclick = async () => {
-        try { const r = await RENDER.saveLocal(fileStem(), themeOut(), assetList()); state.unsaved = false; titleNow(); setStatus("saved to " + r.path, "ok"); loadLocalThemes(); }
-        catch (e) { setStatus("save failed: " + e.message, "bad"); }
+        try { const r = await RENDER.saveLocal(fileStem(), themeOut(), assetList()); state.unsaved = false; titleNow(); setStatus(T("saved to ") + r.path, "ok"); loadLocalThemes(); }
+        catch (e) { setStatus(T("save failed: ") + e.message, "bad"); }
       };
       pane.appendChild(h("div", { class: "ctl", style: "margin:4px 0" }, save));
       const list = state.localThemes || [];
-      if (!list.length) pane.appendChild(h("div", { class: "muted" }, "(nothing there yet — Save here puts one in)"));
+      if (!list.length) pane.appendChild(h("div", { class: "muted" }, T("(nothing there yet — Save here puts one in)")));
       list.forEach(function (t) {
         const b = h("button", { type: "button" }, t.name);
-        b.onclick = () => { if (!guardUnsaved("Open " + t.name)) return; try { loadTheme(looseParse(t.json), null, "opened " + t.name); } catch (e) { setStatus("couldn't load " + t.name + ": " + e.message, "bad"); } };
+        b.onclick = () => { if (!guardUnsaved(T("Open ") + t.name)) return; try { loadTheme(looseParse(t.json), null, T("opened {0}", [t.name])); } catch (e) { setStatus(T("couldn't load ") + t.name + ": " + e.message, "bad"); } };
         pane.appendChild(h("div", { class: "ctl" }, b));
       });
     }
-    const t = h("button", { type: "button", class: "ghost" }, icon("grid"), "Start from a template…"); t.onclick = () => openTemplates();
+    const t = h("button", { type: "button", class: "ghost" }, icon("grid"), T("Start from a template…")); t.onclick = () => openTemplates();
     pane.appendChild(h("div", { class: "ctl", style: "margin-top:10px" }, t));
   }
 
@@ -1004,19 +1006,19 @@
   function openTemplates(draft) {
     closePop();
     let box = $("#templates");
-    if (!box) { box = h("div", { id: "templates", class: "modal", role: "dialog", "aria-label": "Start a theme" }); box.addEventListener("click", (e) => { if (e.target === box) box.remove(); }); document.body.appendChild(box); }
+    if (!box) { box = h("div", { id: "templates", class: "modal", role: "dialog", "aria-label": T("Start a theme") }); box.addEventListener("click", (e) => { if (e.target === box) box.remove(); }); document.body.appendChild(box); }
     box.innerHTML = "";
     const card = h("div", { class: "card" });
-    const close = h("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close" }, icon("x")); close.onclick = () => box.remove();
-    card.appendChild(h("div", { class: "modal-head" }, h("div", null, h("b", null, "Start a theme"), h("div", { class: "muted", style: "font-size:12.5px" }, "Pick one of the ready-made themes and make it yours, or start from scratch.")), h("span", { class: "grow" }), close));
+    const close = h("button", { type: "button", class: "icon-btn", title: T("Close (Esc)"), "aria-label": T("Close") }, icon("x")); close.onclick = () => box.remove();
+    card.appendChild(h("div", { class: "modal-head" }, h("div", null, h("b", null, T("Start a theme")), h("div", { class: "muted", style: "font-size:12.5px" }, T("Pick one of the ready-made themes and make it yours, or start from scratch."))), h("span", { class: "grow" }), close));
     if (draft) {
       // the theme kept in this browser last time: first, so going on with it is one click
-      card.appendChild(h("div", { class: "tpl-head" }, h("b", null, "Continue where you left off")));
+      card.appendChild(h("div", { class: "tpl-head" }, h("b", null, T("Continue where you left off"))));
       const cg = h("div", { class: "tpl-grid" }); card.appendChild(cg);
       const when = new Date(draft.when);
       let dd = {}; try { dd = JSON.parse(draft.text); } catch (e) { /* ignore */ }
-      const b = h("button", { type: "button", class: "tpl" }, thumb(dd), h("b", null, draft.name || "Untitled"),
-        h("span", null, "Kept in this browser · " + when.toLocaleDateString() + " " + when.toLocaleTimeString().slice(0, 5) + (draft.unsaved ? " · not exported yet" : "")));
+      const b = h("button", { type: "button", class: "tpl" }, thumb(dd), h("b", null, draft.name || T("Untitled")),
+        h("span", null, T("Kept in this browser · ") + when.toLocaleDateString() + " " + when.toLocaleTimeString().slice(0, 5) + (draft.unsaved ? T(" · not exported yet") : "")));
       b.onclick = () => { box.remove(); restoreDraft(draft); };
       cg.appendChild(b);
     }
@@ -1028,7 +1030,7 @@
       const ac = typeof t.accent === "string" ? (S.ACCENTS[t.accent] ? null : pick(t.accent)) : null;
       const d = h("div", { class: "thumb" });
       d.style.background = "linear-gradient(160deg, " + bg + " 55%, " + (ac || bg) + ")";
-      d.appendChild(h("span", { style: "font-weight:700;font-size:20px;color:" + ink }, (t && t.name) || "Theme"));
+      d.appendChild(h("span", { style: "font-weight:700;font-size:20px;color:" + ink }, (t && t.name) || T("Theme")));
       return d;
     }
     let into = grid;
@@ -1043,24 +1045,24 @@
       const b = h("button", { type: "button", class: "tpl" }, th, h("b", null, name), h("span", null, desc)); b.onclick = fn; into.appendChild(b);
     };
     const open = (t) => () => {
-      if (!guardUnsaved("Start from " + t.name)) return;
-      box.remove(); loadTheme(looseParse(t.json), null, "started from " + t.name + ": make it yours, then Export");
+      if (!guardUnsaved(T("Start from ") + t.name)) return;
+      box.remove(); loadTheme(looseParse(t.json), null, T("started from ") + t.name + T(": make it yours, then Export"));
     };
     const all = state.templates || [];
     const premade = all.filter((t) => t.group === "premade"), examples = all.filter((t) => t.group !== "premade");
     const BLANK = { name: "My theme", author: "you", base: "dark", font: "inter", screens: { home: { top: [], bottom: [] }, library: { top: [], bottom: [] } } };
-    add("Blank", "Nothing on the screens: build it all yourself from the Add tab.", { name: "Blank" }, () => { if (guardUnsaved("Start a new theme")) { box.remove(); loadTheme(clone(BLANK), null, "a blank theme: add elements from the Add tab"); } });
-    add("Simple", "A plain starting point: a carousel of systems and a list of games.", STARTER, () => { if (guardUnsaved("Start a new theme")) { box.remove(); loadTheme(clone(STARTER), null, "a new theme: give it a name on the Theme tab"); } });
+    add(T("Blank"), T("Nothing on the screens: build it all yourself from the Add tab."), { name: "Blank" }, () => { if (guardUnsaved(T("Start a new theme"))) { box.remove(); loadTheme(clone(BLANK), null, T("a blank theme: add elements from the Add tab")); } });
+    add(T("Simple"), T("A plain starting point: a carousel of systems and a list of games."), STARTER, () => { if (guardUnsaved(T("Start a new theme"))) { box.remove(); loadTheme(clone(STARTER), null, T("a new theme: give it a name on the Theme tab")); } });
     const doc = (t) => { try { return looseParse(t.json); } catch (e) { return {}; } };
     if (premade.length) {
-      section("Ready-made themes", "Made with this editor. Pick one to use as it is, or to change.");
-      premade.forEach((t) => add(t.name, t.description || "", doc(t), open(t), t.thumb));
+      section(T("Ready-made themes"), T("Made with this editor. Pick one to use as it is, or to change."));
+      premade.forEach((t) => add(t.name, T(t.description) || "", doc(t), open(t), t.thumb));
     }
     if (examples.length) {
-      section("BananaOS examples", "The themes BananaOS ships.");
-      examples.forEach((t) => { const d = doc(t); add(t.name, t.description || (d.author ? "by " + d.author : "an example BananaOS ships"), d, open(t), t.thumb); });
+      section(T("BananaOS examples"), T("The themes BananaOS ships."));
+      examples.forEach((t) => { const d = doc(t); add(t.name, T(t.description) || (d.author ? T("by {0}", [d.author]) : T("an example BananaOS ships")), d, open(t), t.thumb); });
     }
-    card.appendChild(h("div", { class: "tpl-head" }, h("b", null, "Start from scratch")));
+    card.appendChild(h("div", { class: "tpl-head" }, h("b", null, T("Start from scratch"))));
     card.appendChild(grid);
     box.appendChild(card);
   }
@@ -1129,20 +1131,20 @@
   async function attach(path, file) {
     if (!file) return;
     const rel = ENGINE ? ENGINE.safeRel(path) : path;
-    if (!rel) { alert("“" + path + "” isn't a path beside the theme (no leading /, no ..), so the handheld couldn't find it."); return; }
+    if (!rel) { alert("“" + path + T("” isn't a path beside the theme (no leading /, no ..), so the handheld couldn't find it.")); return; }
     putAsset(rel, file.name, new Uint8Array(await file.arrayBuffer()));
     const a = state.assets[rel];
-    if (/^(png|jpe?g)$/.test(assetExt(rel)) && !a.info) setStatus(file.name + " isn't a PNG or JPEG: the menu won't draw it", "bad");
-    else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) setStatus(file.name + " is " + a.info.w + " × " + a.info.h + ": over 4096 px, the menu uses its default instead", "bad");
-    else setStatus("attached " + file.name + " as " + rel, "ok");
+    if (/^(png|jpe?g)$/.test(assetExt(rel)) && !a.info) setStatus(file.name + T(" isn't a PNG or JPEG: the menu won't draw it"), "bad");
+    else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) setStatus(T("{0} is {1} × {2}: over 4096 px, the menu uses its default instead", [file.name, a.info.w, a.info.h]), "bad");
+    else setStatus(T("attached {0} as {1}", [file.name, rel]), "ok");
     markDirty(); renderAssets(); renderIcons();
   }
   function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
   function renderAssets() {
     const pane = $("#pane-assets"); pane.innerHTML = "";
-    pane.appendChild(h("p", { class: "muted" }, "The pictures, fonts and sounds your theme uses. Attach each file (or drop files on the page); they go into the preview and the exported .zip. A missing file shows Banana's default instead, as on the handheld."));
+    pane.appendChild(h("p", { class: "muted" }, T("The pictures, fonts and sounds your theme uses. Attach each file (or drop files on the page); they go into the preview and the exported .zip. A missing file shows Banana's default instead, as on the handheld.")));
     const refs = detectAssets(), where = detectAssets.where || {};
-    if (!refs.length) pane.appendChild(h("div", { class: "empty" }, "This theme uses no files of its own yet."));
+    if (!refs.length) pane.appendChild(h("div", { class: "empty" }, T("This theme uses no files of its own yet.")));
     refs.forEach(function (p) {
       const a = state.assets[p];
       const row = h("div", { class: "asset" + (a ? "" : " missing") });
@@ -1151,19 +1153,19 @@
       row.appendChild(th);
       const info = h("div", { class: "nm" }, h("span", { class: "mono" }, p));
       const used = (where[p] || []).map((w) => w.join(".")).slice(0, 2).join(", ");
-      info.appendChild(h("div", { class: "muted", style: "font-size:11px" }, a ? a.name + " · " + fmtSize(a.bytes.length) + (a.info ? " · " + a.info.w + " × " + a.info.h : "") + "  — " + used : "not attached — " + used));
+      info.appendChild(h("div", { class: "muted", style: "font-size:11px" }, a ? a.name + " · " + fmtSize(a.bytes.length) + (a.info ? " · " + a.info.w + " × " + a.info.h : "") + "  — " + used : T("not attached — ") + used));
       row.appendChild(info);
       const file = h("input", { type: "file", accept: ".png,.jpg,.jpeg,.webp,.ttf,.otf,.wav", class: "hidden" });
       file.addEventListener("change", function () { const f = this.files[0]; this.value = ""; attach(p, f); });
-      const pick = h("button", { class: a ? "ghost" : "", type: "button" }, a ? "Replace…" : "Attach…"); pick.onclick = () => file.click();
+      const pick = h("button", { class: a ? "ghost" : "", type: "button" }, a ? T("Replace…") : T("Attach…")); pick.onclick = () => file.click();
       const ctl = h("div", { class: "ctl" }, pick, file);
-      if (a) { const rm = h("button", { class: "ghost danger", type: "button", title: "detach the file (the theme still names it)" }, "✕"); rm.onclick = () => { if (a.url) URL.revokeObjectURL(a.url); delete state.assets[p]; markDirty(); renderAssets(); renderIcons(); }; ctl.appendChild(rm); }
+      if (a) { const rm = h("button", { class: "ghost danger", type: "button", title: T("detach the file (the theme still names it)") }, "✕"); rm.onclick = () => { if (a.url) URL.revokeObjectURL(a.url); delete state.assets[p]; markDirty(); renderAssets(); renderIcons(); }; ctl.appendChild(rm); }
       row.appendChild(ctl);
       pane.appendChild(row);
     });
     const extra = Object.keys(state.assets).filter((p) => refs.indexOf(p) < 0);
     if (extra.length) {
-      pane.appendChild(h("h3", { class: "sec" }, "attached, not named by the theme"));
+      pane.appendChild(h("h3", { class: "sec" }, T("attached, not named by the theme")));
       extra.forEach(function (p) {
         const rm = h("button", { class: "ghost danger", type: "button" }, "✕"); rm.onclick = () => { delete state.assets[p]; markDirty(); renderAssets(); };
         pane.appendChild(h("div", { class: "ctl" }, h("span", { class: "mono", style: "flex:1" }, p), h("span", { class: "pill" }, fmtSize(state.assets[p].bytes.length)), rm));
@@ -1171,21 +1173,21 @@
     }
     const np = h("input", { type: "text", placeholder: fileStem() + "/extra.png" });
     const nf = h("input", { type: "file", accept: ".png,.jpg,.jpeg,.webp,.ttf,.otf,.wav" });
-    const add = h("button", { class: "ghost", type: "button" }, "attach as…");
+    const add = h("button", { class: "ghost", type: "button" }, T("attach as…"));
     add.onclick = () => { if (np.value && nf.files[0]) attach(np.value, nf.files[0]); };
     pane.appendChild(h("div", { class: "ctl" }, np, nf, add));
-    pane.appendChild(h("h3", { class: "sec" }, "Put it on the handheld"));
-    pane.appendChild(h("div", { class: "note" }, h("b", null, "Export"), " (top right) downloads " + fileStem() + ".zip with these files. Unzip it into banana/themes/ on the card, then pick the theme in Settings › Look & sound › Theme."));
+    pane.appendChild(h("h3", { class: "sec" }, T("Put it on the handheld")));
+    pane.appendChild(h("div", { class: "note" }, h("b", null, T("Export")), T(" (top right) downloads ") + fileStem() + T(".zip with these files. Unzip it into banana/themes/ on the card, then pick the theme in Settings › Look & sound › Theme.")));
     if (!RENDER || !RENDER.available || !RENDER.themesDir) return;
-    pane.appendChild(h("div", { class: "muted" }, "Send to handheld writes into " + RENDER.themesDir));
+    pane.appendChild(h("div", { class: "muted" }, T("Send to handheld writes into ") + RENDER.themesDir));
     const nm = h("input", { type: "text", value: fileStem() });
-    const go = h("button", { class: "primary", type: "button" }, "Send");
+    const go = h("button", { class: "primary", type: "button" }, T("Send"));
     go.onclick = async () => {
-      try { const r = await RENDER.send(nm.value, themeOut(), assetList()); setStatus("sent to " + r.path, "ok"); }
-      catch (e) { setStatus("send failed: " + e.message, "bad"); }
+      try { const r = await RENDER.send(nm.value, themeOut(), assetList()); setStatus(T("sent to ") + r.path, "ok"); }
+      catch (e) { setStatus(T("send failed: ") + e.message, "bad"); }
     };
     pane.appendChild(h("div", { class: "ctl" }, nm, go));
-    pane.appendChild(h("div", { class: "muted" }, "then pick it in Settings > Look & sound > Theme (it shows under its name)"));
+    pane.appendChild(h("div", { class: "muted" }, T("then pick it in Settings > Look & sound > Theme (it shows under its name)")));
   }
   function fileStem() {
     return (state.theme.name || "theme").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "theme";
@@ -1204,19 +1206,19 @@
     const pane = $("#palette"); pane.innerHTML = "";
     const seg = h("div", { class: "seg" });
     ["top", "bottom"].forEach(function (s) {
-      const b = h("button", { type: "button" }, s === "top" ? "Top screen" : "Bottom screen");
+      const b = h("button", { type: "button" }, s === "top" ? T("Top screen") : T("Bottom screen"));
       b.setAttribute("aria-pressed", String(state.addScreen === s));
       b.onclick = () => { state.addScreen = s; renderPalette(); };
       seg.appendChild(b);
     });
-    pane.appendChild(h("div", { class: "pal-target" }, "Add to", seg));
-    pane.appendChild(h("div", { class: "muted", style: "font-size:12px" }, "of the " + (VIEW_LABELS[state.view] || state.view) + " view. Click an element to add it, then change it on the Element tab."));
+    pane.appendChild(h("div", { class: "pal-target" }, T("Add to"), seg));
+    pane.appendChild(h("div", { class: "muted", style: "font-size:12px" }, T("of the ") + (T(VIEW_LABELS[state.view]) || state.view) + T(" view. Click an element to add it, then change it on the Element tab.")));
     PALETTE.forEach(function (grp) {
-      const g = h("div", { class: "pal-group" }); g.appendChild(h("h3", null, grp[0]));
+      const g = h("div", { class: "pal-group" }); g.appendChild(h("h3", null, T(grp[0])));
       const grid = h("div", { class: "pal-grid" });
       grp[1].forEach(function (it) {
-        const b = h("button", { type: "button", class: "pal" }, icon(it[3]), h("b", null, it[1]), h("span", null, it[2]));
-        b.title = "Add to the " + state.addScreen + " screen of the " + (VIEW_LABELS[state.view] || state.view) + " view";
+        const b = h("button", { type: "button", class: "pal" }, icon(it[3]), h("b", null, T(it[1])), h("span", null, T(it[2])));
+        b.title = T("Add to the ") + state.addScreen + T(" screen of the ") + (T(VIEW_LABELS[state.view]) || state.view) + " view";
         b.onclick = () => addPreset(it[0]);
         grid.appendChild(b);
       });
@@ -1307,23 +1309,23 @@
     normalize(); renderAll(); rerender(); state.cur = s; state.curKey = ""; renderUndo();
     state.unsaved = true; titleNow(); schedulePreview(); scheduleDraft();
   }
-  function undo() { if (!state.undo.length) return; state.redo.push(snap()); restore(state.undo.pop()); setStatus("undone", ""); }
-  function redo() { if (!state.redo.length) return; state.undo.push(snap()); restore(state.redo.pop()); setStatus("redone", ""); }
+  function undo() { if (!state.undo.length) return; state.redo.push(snap()); restore(state.undo.pop()); setStatus(T("undone"), ""); }
+  function redo() { if (!state.redo.length) return; state.undo.push(snap()); restore(state.redo.pop()); setStatus(T("redone"), ""); }
   function renderUndo() {
     const u = $("#undoBtn"), r = $("#redoBtn");
-    if (u) { u.disabled = !state.undo.length; u.title = "Undo (Ctrl+Z)" + (state.undo.length ? ": " + state.undo.length + " step(s)" : ""); }
-    if (r) { r.disabled = !state.redo.length; r.title = "Redo (Ctrl+Shift+Z)"; }
+    if (u) { u.disabled = !state.undo.length; u.title = T("Undo (Ctrl+Z)") + (state.undo.length ? ": " + state.undo.length + " step(s)" : ""); }
+    if (r) { r.disabled = !state.redo.length; r.title = T("Redo (Ctrl+Shift+Z)"); }
   }
   function markDirty(key) {
     record(key);
     state.unsaved = true; titleNow();
-    setStatus("edited", "");
+    setStatus(T("edited"), "");
     schedulePreview(); scheduleDraft();
   }
   function titleNow() {
-    document.title = (state.unsaved ? "• " : "") + (state.theme.name || "Untitled") + " — Banana Theme Studio";
+    document.title = (state.unsaved ? "• " : "") + (state.theme.name || T("Untitled")) + T(" — Banana Theme Studio");
     const n = $("#docName"), d = $("#dirtyDot");
-    if (n) n.textContent = state.theme.name || "Untitled";
+    if (n) n.textContent = state.theme.name || T("Untitled");
     if (d) d.hidden = !state.unsaved;
   }
 
@@ -1332,8 +1334,8 @@
   function renderPreviewControls() {
     const pane = $("#preview-controls"); pane.innerHTML = "";
     if (!liveOk() && !(RENDER && RENDER.available)) {
-      pane.appendChild(h("div", { class: "note" }, ENGINE && ENGINE.state === "loading" ? "Starting the menu's engine…" :
-        "No preview: " + (ENGINE ? ENGINE.detail : "engine.js isn't loaded") + ". Editing, the tree, expressions and colours all work without it."));
+      pane.appendChild(h("div", { class: "note" }, ENGINE && ENGINE.state === "loading" ? T("Starting the menu's engine…") :
+        T("No preview: ") + (ENGINE ? ENGINE.detail : T("engine.js isn't loaded")) + T(". Editing, the tree, expressions and colours all work without it.")));
       return;
     }
     const grid = h("div", { class: "pgrid" });
@@ -1342,60 +1344,60 @@
       const op = h("option", { value: o[0] }, o[1]); if (state.size === o[0]) op.setAttribute("selected", ""); sel.appendChild(op);
     });
     sel.onchange = () => { state.size = sel.value; if (liveOk()) restartLive(); else doServerPreview(); };
-    grid.appendChild(h("label", null, "Device")); grid.appendChild(sel);
+    grid.appendChild(h("label", null, T("Device"))); grid.appendChild(sel);
     if (liveOk()) {
       const lib = h("select");
-      [["0", "A few test games"], ["1", "Every system (one game each)"]].forEach(function (o) {
+      [["0", T("A few test games")], ["1", T("Every system (one game each)")]].forEach(function (o) {
         const op = h("option", { value: o[0] }, o[1]); if (String(state.every ? 1 : 0) === o[0]) op.setAttribute("selected", ""); lib.appendChild(op);
       });
       lib.onchange = () => setLibrary(lib.value === "1");
-      grid.appendChild(h("label", { title: "The made-up games the preview shows" }, "Games")); grid.appendChild(lib);
+      grid.appendChild(h("label", { title: T("The made-up games the preview shows") }, T("Games"))); grid.appendChild(lib);
       const o = ENGINE.hostOpts;
-      const bat = h("input", { type: "range", min: -1, max: 100, value: o.battery, title: "-1: no battery reading" });
+      const bat = h("input", { type: "range", min: -1, max: 100, value: o.battery, title: T("-1: no battery reading") });
       const batT = h("span", { class: "muted" }, o.battery < 0 ? "none" : o.battery + "%");
-      bat.oninput = () => { batT.textContent = +bat.value < 0 ? "none" : bat.value + "%"; ENGINE.setHost({ battery: +bat.value }); kick(); };
-      grid.appendChild(h("label", null, "Battery")); grid.appendChild(h("div", { class: "ctl" }, bat, batT));
+      bat.oninput = () => { batT.textContent = +bat.value < 0 ? T("none") : bat.value + "%"; ENGINE.setHost({ battery: +bat.value }); kick(); };
+      grid.appendChild(h("label", null, T("Battery"))); grid.appendChild(h("div", { class: "ctl" }, bat, batT));
       const flag = (label, key, tip) => {
         const c = h("input", { type: "checkbox" }); c.checked = !!o[key];
         c.onchange = () => { const x = {}; x[key] = c.checked; ENGINE.setHost(x); kick(); };
         return h("label", { class: "chk", title: tip || "" }, c, " " + label);
       };
-      grid.appendChild(h("label", null, "Handheld"));
-      grid.appendChild(h("div", { class: "ctl wrap" }, flag("Charging", "charging"), flag("Wi-Fi on", "online", "the online hook"), flag("12-hour clock", "twelveHour"),
-        flag("Motion", "motion", "Settings' motion (the motion hook)"), flag("Battery as %", "batteryText", "batteryMode: text")));
+      grid.appendChild(h("label", null, T("Handheld")));
+      grid.appendChild(h("div", { class: "ctl wrap" }, flag(T("Charging"), "charging"), flag(T("Wi-Fi on"), "online", T("the online hook")), flag(T("12-hour clock"), "twelveHour"),
+        flag(T("Motion"), "motion", T("Settings' motion (the motion hook)")), flag(T("Battery as %"), "batteryText", T("batteryMode: text"))));
     }
     pane.appendChild(grid);
-    const go = h("button", { type: "button", title: "Run a script of button presses and keep the screens it draws" }, "Take stills");
+    const go = h("button", { type: "button", title: T("Run a script of button presses and keep the screens it draws") }, T("Take stills"));
     go.onclick = () => (liveOk() ? doStills() : doServerPreview());
-    const scr = h("input", { type: "text", spellcheck: "false", value: state.script || DEFAULT_SCRIPT, title: "The script: home N, lib S G, wait MS, press BUTTON, touch SCREEN X Y, shot NAME" });
+    const scr = h("input", { type: "text", spellcheck: "false", value: state.script || DEFAULT_SCRIPT, title: T("The script: home N, lib S G, wait MS, press BUTTON, touch SCREEN X Y, shot NAME") });
     scr.onchange = () => { state.script = scr.value; };
-    pane.appendChild(h("div", { class: "stills" }, h("b", null, "Stills"), h("div", { class: "muted", style: "font-size:12px" }, "Pictures of the screens after a script of button presses, shown under the preview."),
-      h("div", { class: "ctl" }, scr, go, h("span", { class: "pill" }, state.shots ? state.shots.length + " still(s)" : "none yet"))));
+    pane.appendChild(h("div", { class: "stills" }, h("b", null, T("Stills")), h("div", { class: "muted", style: "font-size:12px" }, T("Pictures of the screens after a script of button presses, shown under the preview.")),
+      h("div", { class: "ctl" }, scr, go, h("span", { class: "pill" }, state.shots ? T("{0} still(s)", [state.shots.length]) : T("none yet")))));
     const b = ENGINE && ENGINE.build;
     pane.appendChild(h("div", { class: "about" }, liveOk()
-      ? "The preview runs the handheld's own menu engine in this page" + (b ? " (built " + b.built + ")" : "") + ": what you see is what the handheld shows."
-      : "Drawn by serve.py with the real engine."));
+      ? T("The preview runs the handheld's own menu engine in this page") + (b ? " (built " + b.built + ")" : "") + T(": what you see is what the handheld shows.")
+      : T("Drawn by serve.py with the real engine.")));
   }
   function renderJson() {
     const pane = $("#json"); pane.innerHTML = "";
     const ta = h("textarea", { spellcheck: "false" }); ta.value = themeText();
     const err = h("div", { class: "jerr" });
-    const apply = h("button", { class: "primary", type: "button" }, "Apply");
+    const apply = h("button", { class: "primary", type: "button" }, T("Apply"));
     apply.onclick = () => {
       let t;
       try { t = looseParse(ta.value); }
       catch (e) {
         const m = /line (\d+) column (\d+)/.exec(e.message) || /position (\d+)/.exec(e.message);
-        err.textContent = "Not applied — " + e.message;
+        err.textContent = T("Not applied — ") + e.message;
         if (m && m.length === 3) { const lines = ta.value.split("\n"); let at = 0; for (let i = 0; i < +m[1] - 1 && i < lines.length; i++) at += lines[i].length + 1; ta.focus(); ta.setSelectionRange(at + +m[2] - 1, at + +m[2]); }
-        setStatus("JSON error: " + e.message, "bad"); return;
+        setStatus(T("JSON error: {0}", [e.message]), "bad"); return;
       }
-      if (!t || typeof t !== "object" || Array.isArray(t)) { err.textContent = "Not applied — a theme is one { ... } object."; return; }
+      if (!t || typeof t !== "object" || Array.isArray(t)) { err.textContent = T("Not applied — a theme is one { ... } object."); return; }
       err.textContent = "";
-      state.theme = t; state.sel = null; normalize(); markDirty(); renderAll(); rerender(); setStatus("applied the JSON", "ok");
+      state.theme = t; state.sel = null; normalize(); markDirty(); renderAll(); rerender(); setStatus(T("applied the JSON"), "ok");
     };
-    const revert = h("button", { type: "button" }, "Revert"); revert.onclick = () => { ta.value = themeText(); err.textContent = ""; };
-    pane.appendChild(h("div", { class: "row" }, apply, revert, h("span", { class: "muted", style: "font-size:12px" }, "comments and trailing commas are allowed; saving writes plain JSON")));
+    const revert = h("button", { type: "button" }, T("Revert")); revert.onclick = () => { ta.value = themeText(); err.textContent = ""; };
+    pane.appendChild(h("div", { class: "row" }, apply, revert, h("span", { class: "muted", style: "font-size:12px" }, T("comments and trailing commas are allowed; saving writes plain JSON"))));
     pane.appendChild(err);
     pane.appendChild(ta);
   }
@@ -1416,9 +1418,9 @@
   function validate() {
     const errs = [], warns = [];
     eachElement(function (el, path) {
-      const T = ["rect", "text", "image", "group", "list"];
-      if (el.type !== undefined && T.indexOf(el.type) < 0 && !el.use) errs.push(path.join(".") + ": unknown type \"" + el.type + "\"");
-      if (el.use && !(state.theme.components && state.theme.components[el.use])) errs.push(path.join(".") + ": use \"" + el.use + "\" names a component that isn't there");
+      const types = ["rect", "text", "image", "group", "list"];
+      if (el.type !== undefined && types.indexOf(el.type) < 0 && !el.use) errs.push(path.join(".") + T(": unknown type \"") + el.type + "\"");
+      if (el.use && !(state.theme.components && state.theme.components[el.use])) errs.push(path.join(".") + ": use \"" + el.use + T("\" names a component that isn't there"));
       Object.keys(el).forEach(function (k) {
         const v = el[k];
         if (typeof v !== "string") return;
@@ -1437,21 +1439,21 @@
     const refs = detectAssets();
     refs.forEach(function (p) {
       const a = state.assets[p];
-      if (!ENGINE || !ENGINE.safeRel(p)) errs.push(p + ": a theme's files are named relative to its .json (no leading /, no ..)");
-      else if (!a) warns.push(p + ": not attached here, so the preview and Export leave it out (the handheld needs it beside the theme)");
-      else if (/^(png|jpe?g)$/.test(assetExt(p)) && !a.info) errs.push(p + ": " + a.name + " isn't a PNG or JPEG");
-      else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) errs.push(p + ": " + a.info.w + " × " + a.info.h + " is over 4096 px a side (the menu uses its default)");
+      if (!ENGINE || !ENGINE.safeRel(p)) errs.push(p + T(": a theme's files are named relative to its .json (no leading /, no ..)"));
+      else if (!a) warns.push(p + T(": not attached here, so the preview and Export leave it out (the handheld needs it beside the theme)"));
+      else if (/^(png|jpe?g)$/.test(assetExt(p)) && !a.info) errs.push(p + ": " + a.name + T(" isn't a PNG or JPEG"));
+      else if (a.info && (a.info.w > 4096 || a.info.h > 4096)) errs.push(p + ": " + a.info.w + " × " + a.info.h + T(" is over 4096 px a side (the menu uses its default)"));
     });
     const known = iconSystems().filter((x) => !x.unknown).map((x) => x.id);
-    Object.keys(state.theme.icons || {}).forEach((id) => { if (known.indexOf(id) < 0) warns.push("icons." + id + ": no system has that id (systems.conf's ids, favorites, recently-played)"); });
+    Object.keys(state.theme.icons || {}).forEach((id) => { if (known.indexOf(id) < 0) warns.push("icons." + id + T(": no system has that id (systems.conf's ids, favorites, recently-played)")); });
     return { errs: errs, warns: warns };
   }
   function doValidate() {
     const r = validate(), eng = liveOk() ? ENGINE.errors() : [];
     const log = $("#log"); log.innerHTML = "";
     const n = r.errs.length + eng.length;
-    log.appendChild(h("div", { class: "i" }, "Check: " + (n ? n + " problem(s)" : "no problems") + (r.warns.length ? ", " + r.warns.length + " note(s)" : "")));
-    eng.forEach((e) => log.appendChild(h("div", { class: "e" }, "engine: " + e)));
+    log.appendChild(h("div", { class: "i" }, T("Check: ") + (n ? T("{0} problem(s)", [n]) : T("no problems")) + (r.warns.length ? T(", {0} note(s)", [r.warns.length]) : "")));
+    eng.forEach((e) => log.appendChild(h("div", { class: "e" }, T("engine: {0}", [e]))));
     r.errs.forEach((e) => log.appendChild(h("div", { class: "e" }, e)));
     r.warns.forEach((e) => log.appendChild(h("div", { class: "w" }, e)));
     showTab.forceOpen = true; showTab("bottom", "problems");
@@ -1499,7 +1501,7 @@
     followPreview(w);
     if (w && el) {
       const ids = state.shelf || (state.shelf = ENGINE.shelf());
-      el.textContent = w.view + " · system " + (w.system + 1) + " of " + w.systems + (ids[w.system] ? " (" + ids[w.system] + ")" : "") + (w.view !== "home" ? " · game " + (w.game + 1) : "");
+      el.textContent = T("{0} · system {1} of {2}", [T(VIEW_LABELS[w.view]) || w.view, w.system + 1, w.systems]) + (ids[w.system] ? " (" + ids[w.system] + ")" : "") + (w.view !== "home" ? T(" · game {0}", [w.game + 1]) : "");
     }
   }
   function tick(t) {
@@ -1535,12 +1537,12 @@
     const p = $("#preview"); p.innerHTML = "";
     if (liveOk()) {
       state.shelf = ENGINE.shelf();
-      const ds = h("div", { class: "ds", tabindex: "0", title: "Click the screens, then use the keyboard: arrows, X or Enter = A, Z or Backspace = B, S = X, A = Y, Q and W = L and R. Tap the screens to touch them." });
-      live.top = h("canvas", { class: "scr", "aria-label": "top screen" });
-      live.bot = h("canvas", { class: "scr", "aria-label": "bottom screen" });
+      const ds = h("div", { class: "ds", tabindex: "0", title: T("Click the screens, then use the keyboard: arrows, X or Enter = A, Z or Backspace = B, S = X, A = Y, Q and W = L and R. Tap the screens to touch them.") });
+      live.top = h("canvas", { class: "scr", "aria-label": T("top screen") });
+      live.bot = h("canvas", { class: "scr", "aria-label": T("bottom screen") });
       live.imgTop = null;
-      ds.appendChild(h("div", { class: "screen-wrap" }, h("div", { class: "screen-label" }, "Top screen"), live.top));
-      ds.appendChild(h("div", { class: "screen-wrap" }, h("div", { class: "screen-label" }, "Bottom screen · touch"), live.bot));
+      ds.appendChild(h("div", { class: "screen-wrap" }, h("div", { class: "screen-label" }, T("Top screen")), live.top));
+      ds.appendChild(h("div", { class: "screen-wrap" }, h("div", { class: "screen-label" }, T("Bottom screen · touch")), live.bot));
       ds.addEventListener("keydown", (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const b = KEYMAP[e.key] || KEYMAP[e.key.toLowerCase && e.key.toLowerCase()];
@@ -1552,37 +1554,37 @@
         cv.addEventListener("pointerdown", (e) => { ds.focus(); const q = at(e); ENGINE.touch(screen, q[0], q[1], true); kick(); });
         cv.addEventListener("pointerup", (e) => { const q = at(e); ENGINE.touch(screen, q[0], q[1], false); kick(); });
       });
-      const btn = (label, b, cls) => { const x = h("button", { type: "button", class: "pk " + (cls || ""), title: "the " + label + " button" }, label); x.onclick = () => { press(b); ds.focus(); }; return x; };
+      const btn = (label, b, cls) => { const x = h("button", { type: "button", class: "pk " + (cls || ""), title: T("the {0} button", [label]) }, label); x.onclick = () => { press(b); ds.focus(); }; return x; };
       const pad = h("div", { class: "pad" },
         h("div", { class: "dpad" }, btn("▲", "up", "pu"), btn("◀", "left", "pl"), btn("▶", "right", "pr"), btn("▼", "down", "pd")),
         h("div", { class: "abxy" }, btn("X", "x", "pu"), btn("Y", "y", "pl"), btn("A", "a", "pr"), btn("B", "b", "pd")),
         h("div", { class: "lr" }, btn("L", "l"), btn("R", "r")));
       const jump = h("div", { class: "jump" });
       const go = (label, ic, fn, tip) => { const b = h("button", { type: "button", class: "ghost small", title: tip }, icon(ic), label); b.onclick = () => { fn(); kick(); ds.focus(); }; return b; };
-      jump.appendChild(go("Home", "home", () => ENGINE.home(0), "Go to the Home view, on the first system"));
-      jump.appendChild(go("Games", "list", () => { const w = ENGINE.where(); ENGINE.library(w && w.view === "home" ? w.system : 0, 0); }, "Open the selected system's games"));
-      jump.appendChild(go("Restart", "reload", () => { live.pushed = ""; pushTheme(false); }, "Load the theme again from the start"));
+      jump.appendChild(go(T("Home"), "home", () => ENGINE.home(0), T("Go to the Home view, on the first system")));
+      jump.appendChild(go(T("Games"), "list", () => { const w = ENGINE.where(); ENGINE.library(w && w.view === "home" ? w.system : 0, 0); }, T("Open the selected system's games")));
+      jump.appendChild(go(T("Restart"), "reload", () => { live.pushed = ""; pushTheme(false); }, T("Load the theme again from the start")));
       p.appendChild(h("div", { class: "live" }, ds, h("div", { class: "side" }, h("div", { class: "ctlbar" }, pad, h("span", { class: "vsep" }), jump)),
-        h("div", { id: "where" }), h("div", { class: "keys-hint" }, "Keyboard: arrows · X = A · Z = B · S = X · A = Y · Q / W = L / R")));
+        h("div", { id: "where" }), h("div", { class: "keys-hint" }, T("Keyboard: arrows · X = A · Z = B · S = X · A = Y · Q / W = L / R"))));
       live.force = true;
       if (!live.raf) live.raf = requestAnimationFrame(tick);
     } else if (ENGINE && ENGINE.state === "loading") {
-      p.appendChild(h("div", { class: "note stage-msg" }, "Starting the preview…"));
+      p.appendChild(h("div", { class: "note stage-msg" }, T("Starting the preview…")));
     } else if (!RENDER || !RENDER.available) {
-      p.appendChild(h("div", { class: "note stage-msg", html: "No preview here: " + esc(ENGINE ? ENGINE.detail : "engine.js isn't loaded") +
-        ".<br><br>The preview is the menu's own engine, compiled to WebAssembly in <code>wasm/banana-engine.js</code> (build it with <code>sh tools/theme-studio/wasm/build.sh</code>), or drawn by <code>python3 tools/theme-studio/serve.py</code>. Everything else — the tree, the inspector, expressions, colours, Export — works without it." }));
-    } else if (!state.shots) p.appendChild(h("div", { class: "note stage-msg" }, "Press Take stills (Preview settings) to draw the theme with the real engine."));
+      p.appendChild(h("div", { class: "note stage-msg", html: T("No preview here: ") + esc(ENGINE ? ENGINE.detail : T("engine.js isn't loaded")) +
+        T(".<br><br>The preview is the menu's own engine, compiled to WebAssembly in <code>wasm/banana-engine.js</code> (build it with <code>sh tools/theme-studio/wasm/build.sh</code>), or drawn by <code>python3 tools/theme-studio/serve.py</code>. Everything else — the tree, the inspector, expressions, colours, Export — works without it.") }));
+    } else if (!state.shots) p.appendChild(h("div", { class: "note stage-msg" }, T("Press Take stills (Preview settings) to draw the theme with the real engine.")));
     if (state.shots && state.shots.length) {
       const shots = h("div", { class: "shots" });
       state.shots.forEach(function (s) {
         const card = h("div", { class: "shot" });
         card.appendChild(h("div", { class: "cap" }, s.name + "  (top / bottom)"));
         const pair = h("div", { class: "pair" });
-        if (s.top) pair.appendChild(h("img", { src: s.top, alt: s.name + " top" }));
-        if (s.bot) pair.appendChild(h("img", { src: s.bot, alt: s.name + " bottom" }));
+        if (s.top) pair.appendChild(h("img", { src: s.top, alt: T("{0} top", [s.name]) }));
+        if (s.bot) pair.appendChild(h("img", { src: s.bot, alt: T("{0} bottom", [s.name]) }));
         card.appendChild(pair); shots.appendChild(card);
       });
-      if (liveOk()) { const clr = h("button", { class: "ghost small", type: "button" }, icon("x"), "Clear the stills"); clr.onclick = () => { state.shots = null; renderPreview(); renderPreviewControls(); }; shots.appendChild(clr); }
+      if (liveOk()) { const clr = h("button", { class: "ghost small", type: "button" }, icon("x"), T("Clear the stills")); clr.onclick = () => { state.shots = null; renderPreview(); renderPreviewControls(); }; shots.appendChild(clr); }
       p.appendChild(shots);
     }
   }
@@ -1591,8 +1593,8 @@
     try {
       pushTheme(false);
       state.shots = ENGINE.stills(state.script || DEFAULT_SCRIPT);
-      setStatus(state.shots.length + " still(s) drawn", "ok");
-    } catch (e) { setStatus("stills: " + e.message, "bad"); }
+      setStatus(T("{0} still(s) drawn", [state.shots.length]), "ok");
+    } catch (e) { setStatus(T("stills: {0}", [e.message]), "bad"); }
     live.pushed = ""; pushTheme(false);			// (the script moved the menu: the live preview starts again)
     renderPreview(); renderPreviewControls();
   }
@@ -1625,11 +1627,11 @@
   }
   function showLog(text, errors) {
     const log = $("#log"); log.innerHTML = "";
-    if (errors && errors.length) { log.appendChild(h("div", { class: "i" }, errors.length + " problem(s) the engine reports:")); errors.forEach((e) => log.appendChild(h("div", { class: "e" }, e))); }
-    else log.appendChild(h("div", { class: "i" }, "No problems: the engine is happy with the theme."));
+    if (errors && errors.length) { log.appendChild(h("div", { class: "i" }, T("The engine reported {0} problem(s):", [errors.length]))); errors.forEach((e) => log.appendChild(h("div", { class: "e" }, e))); }
+    else log.appendChild(h("div", { class: "i" }, T("No problems: the engine is happy with the theme.")));
     if (text) log.appendChild(h("div", { class: "i" }, text.slice(0, 4000)));
     const tab = document.querySelector('.tabs[data-group="bottom"] button[data-tab="problems"]');
-    if (tab) { tab.textContent = errors && errors.length ? "Problems (" + errors.length + ")" : "No problems"; tab.classList.toggle("bad", !!(errors && errors.length)); }
+    if (tab) { tab.textContent = errors && errors.length ? T("Problems ({0})", [errors.length]) : T("No problems"); tab.classList.toggle("bad", !!(errors && errors.length)); }
   }
 
   // ---- open / save / export --------------------------------------------------------------------------
@@ -1646,7 +1648,7 @@
     scheduleDraft();
     if (how) setStatus(how, "ok");
   }
-  function guardUnsaved(what) { return !state.unsaved || confirm(what + "? The changes you haven't saved or exported are lost (the last one is kept in this browser until you start another)."); }
+  function guardUnsaved(what) { return !state.unsaved || confirm(what + T("? The changes you haven't saved or exported are lost (the last one is kept in this browser until you start another).")); }
   function download(name, data, type) {
     const blob = new Blob([data], { type: type });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1657,7 +1659,7 @@
     download(fileStem() + ".json", themeText(), "application/json");
     state.unsaved = false; titleNow();
     const n = Object.keys(state.assets).length;
-    setStatus("saved " + fileStem() + ".json" + (n ? " — it names " + n + " attached file(s): Export (.zip) takes them along" : ""), "ok");
+    setStatus(T("saved {0}.json", [fileStem()]) + (n ? T(" — it names ") + n + T(" attached file(s): Export (.zip) takes them along") : ""), "ok");
   }
   // the theme and its files, as they go into banana/themes/ on the card: <name>.json and the files at their paths
   function zipBytes() {
@@ -1669,7 +1671,7 @@
     const missing = detectAssets().filter((p) => !state.assets[p]);
     download(fileStem() + ".zip", zipBytes(), "application/zip");
     state.unsaved = false; titleNow();
-    setStatus("exported " + fileStem() + ".zip (" + (Object.keys(state.assets).length + 1) + " files)" + (missing.length ? " — not in it, not attached: " + missing.join(", ") : "") + ". Unzip it into banana/themes/ on the card.", missing.length ? "" : "ok");
+    setStatus(T("exported {0}.zip ({1} files)", [fileStem(), Object.keys(state.assets).length + 1]) + (missing.length ? T(" — not in it, not attached: ") + missing.join(", ") : "") + T(". Unzip it into banana/themes/ on the card."), missing.length ? "" : "ok");
   }
   // files from Open, Open folder or a drop: a theme's .json (or a .zip with one) and the files beside it.
   // A theme is picked (the one with "screens", the shallowest), its folder's files attached at their paths
@@ -1680,7 +1682,7 @@
       const bytes = new Uint8Array(await f.arrayBuffer());
       if (/\.zip$/i.test(f.name)) {
         try { (await ZIP.read(bytes)).forEach((e) => entries.push({ path: e.path, name: e.path.split("/").pop(), bytes: e.data })); }
-        catch (e) { alert(f.name + " couldn't be opened: " + e.message); return; }
+        catch (e) { alert(f.name + T(" couldn't be opened: ") + e.message); return; }
       } else entries.push({ path: f.webkitRelativePath || f.name, name: f.name, bytes: bytes, loose: !f.webkitRelativePath });
     }
     const dec = new TextDecoder();
@@ -1695,13 +1697,13 @@
       const refs = detectAssets(), done = [], left = [];
       entries.forEach((e) => { const p = refs.find((r) => r.split("/").pop() === e.name); if (p) { putAsset(p, e.name, e.bytes); done.push(p); } else left.push(e.name); });
       if (done.length) { markDirty(); renderAssets(); renderIcons(); }
-      setStatus((done.length ? "attached " + done.join(", ") : "") + (left.length ? (done.length ? "; " : "") + "the theme doesn't name " + left.join(", ") + " (Assets > attach as…)" : ""), done.length ? "ok" : "bad");
+      setStatus((done.length ? T("attached {0}", [done.join(", ")]) : "") + (left.length ? (done.length ? "; " : "") + T("the theme doesn't name ") + left.join(", ") + T(" (Assets > attach as…)") : ""), done.length ? "ok" : "bad");
       return;
     }
     if (!good.length) {
       const x = themes[0];
-      alert("This file is not a theme Banana can read, so it was not opened.\n\n" + x.e.path + ": " + x.err.message +
-        "\n\nThemes are JSON. The usual slips: a missing comma between two items, or a word that needs \"quotes\".");
+      alert(T("This file is not a theme Banana can read, so it was not opened.\n\n") + x.e.path + ": " + x.err.message +
+        T("\n\nThemes are JSON. The usual slips: a missing comma between two items, or a word that needs \"quotes\"."));
       return;
     }
     const depth = (p) => p.split("/").length;
@@ -1709,11 +1711,11 @@
     let pick = good[0];
     const top = good.filter((x) => !!x.t.screens === !!pick.t.screens && depth(x.e.path) === depth(pick.e.path));
     if (top.length > 1) {
-      const n = prompt("There are " + top.length + " themes here. Which one?\n\n" + top.map((x, i) => (i + 1) + ". " + x.e.path + (x.t.name ? "  (" + x.t.name + ")" : "")).join("\n"), "1");
+      const n = prompt(T("There are ") + top.length + T(" themes here. Which one?\n\n") + top.map((x, i) => (i + 1) + ". " + x.e.path + (x.t.name ? "  (" + x.t.name + ")" : "")).join("\n"), "1");
       if (n === null) return;
       pick = top[Math.max(0, Math.min(top.length - 1, (parseInt(n, 10) || 1) - 1))];
     }
-    if (!guardUnsaved("Open " + pick.e.path)) return;
+    if (!guardUnsaved(T("Open ") + pick.e.path)) return;
     const base = pick.e.path.indexOf("/") >= 0 ? pick.e.path.slice(0, pick.e.path.lastIndexOf("/") + 1) : "";
     // the files of the theme's folder (from Open folder or a .zip) at their paths relative to it; files picked
     // alone go where the theme names them, by their name (below)
@@ -1729,8 +1731,8 @@
     refs.forEach((p) => { if (state.assets[p]) return; const e = entries.find((x) => x.name === p.split("/").pop() && x !== pick.e); if (e) { putAsset(p, e.name, e.bytes); loose.push(p); } });
     if (loose.length) { renderAssets(); renderIcons(); live.pushed = ""; pushTheme(false); }
     const missing = refs.filter((p) => !state.assets[p]);
-    setStatus("opened " + pick.e.path + (Object.keys(state.assets).length ? " with " + Object.keys(state.assets).length + " file(s)" : "") +
-      (missing.length ? " — not found beside it: " + missing.join(", ") + " (open the theme's folder or .zip to bring them)" : ""), missing.length ? "" : "ok");
+    setStatus(T("opened {0}", [pick.e.path]) + (Object.keys(state.assets).length ? T(" with {0} file(s)", [Object.keys(state.assets).length]) : "") +
+      (missing.length ? T(" — not found beside it: ") + missing.join(", ") + T(" (open the theme's folder or .zip to bring them)") : ""), missing.length ? "" : "ok");
   }
 
   // ---- Optimize for the handheld (optimize.js, the desktop studio's rules) ------------------------------------------
@@ -1770,7 +1772,7 @@
   function openOptimize() {
     let box = $("#optimize");
     if (!box) {
-      box = h("div", { id: "optimize", class: "modal", role: "dialog", "aria-label": "Optimize for the handheld" });
+      box = h("div", { id: "optimize", class: "modal", role: "dialog", "aria-label": T("Optimize for the handheld") });
       box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
       document.body.appendChild(box);
     }
@@ -1780,25 +1782,25 @@
     const ticked = {};
     found.forEach((f) => { ticked[f.id] = f.category === OPT.SAFE && f.fixable; });
     const card = h("div", { class: "card opt" });
-    const close = h("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close" }, icon("x")); close.onclick = () => box.remove();
-    card.appendChild(h("div", { class: "modal-head" }, h("b", null, "Optimize for the handheld"), h("span", { class: "grow" }), close));
+    const close = h("button", { type: "button", class: "icon-btn", title: T("Close (Esc)"), "aria-label": T("Close") }, icon("x")); close.onclick = () => box.remove();
+    card.appendChild(h("div", { class: "modal-head" }, h("b", null, T("Optimize for the handheld")), h("span", { class: "grow" }), close));
     if (!found.length) {
-      card.appendChild(h("div", { class: "md" }, h("p", null, isObj(doc.screens) ? "Nothing to do: nothing in this theme makes the handheld work harder than it has to." : "This is a colour theme (no screens): there is nothing to optimize.")));
+      card.appendChild(h("div", { class: "md" }, h("p", null, isObj(doc.screens) ? T("Nothing to do: nothing in this theme makes the handheld work harder than it has to.") : T("This is a colour theme (no screens): there is nothing to optimize."))));
       box.appendChild(card); return;
     }
     const body = h("div", { class: "opt-body" });
     const list = h("div", { class: "opt-list" }), detail = h("div", { class: "opt-detail md" });
-    card.appendChild(h("div", { class: "opt-intro" }, "The handheld only redraws the menu while something on it moves; every redraw costs battery and can slow a game running in the background. Safe fixes keep every pixel the same and are ticked. The others change the look a little: tick them one by one and watch the preview."));
-    detail.appendChild(h("p", { class: "muted" }, "Click a finding to read what it means and see its element."));
+    card.appendChild(h("div", { class: "opt-intro" }, T("The handheld only redraws the menu while something on it moves; every redraw costs battery and can slow a game running in the background. Safe fixes keep every pixel the same and are ticked. The others change the look a little: tick them one by one and watch the preview.")));
+    detail.appendChild(h("p", { class: "muted" }, T("Click a finding to read what it means and see its element.")));
     const apply = h("button", { type: "button", class: "primary" });
-    const countTicked = () => { const n = found.filter((f) => ticked[f.id]).length; apply.textContent = n ? "Apply " + n + " fix" + (n === 1 ? "" : "es") : "Apply"; apply.disabled = !n; };
+    const countTicked = () => { const n = found.filter((f) => ticked[f.id]).length; apply.textContent = n ? T(n === 1 ? "Apply {0} fix" : "Apply {0} fixes", [n]) : T("Apply"); apply.disabled = !n; };
     [OPT.SAFE, OPT.LOOK, OPT.ADVICE].forEach(function (cat) {
       const fs = found.filter((f) => f.category === cat);
       if (!fs.length) return;
       const grp = h("div", { class: "opt-group " + cat });
-      const all = h("input", { type: "checkbox", title: "tick all of these" });
+      const all = h("input", { type: "checkbox", title: T("tick all of these") });
       if (cat !== OPT.ADVICE) { all.checked = fs.every((f) => ticked[f.id]); all.onchange = () => { fs.forEach((f) => { ticked[f.id] = all.checked; }); grp.querySelectorAll("input.one").forEach((c) => { c.checked = all.checked; }); countTicked(); }; }
-      grp.appendChild(h("h3", { class: "sec" }, cat !== OPT.ADVICE ? all : null, " " + OPT.CATEGORIES[cat] + " (" + fs.length + ")"));
+      grp.appendChild(h("h3", { class: "sec" }, cat !== OPT.ADVICE ? all : null, " " + T(OPT.CATEGORIES[cat]) + " (" + fs.length + ")"));
       fs.forEach(function (f) {
         const row = h("div", { class: "opt-row w" + f.weight, title: f.saving || "" });
         if (f.fixable && cat !== OPT.ADVICE) {
@@ -1814,8 +1816,8 @@
           detail.innerHTML = "";
           detail.appendChild(h("h3", null, f.title));
           detail.appendChild(h("p", null, f.detail));
-          if (f.saving) detail.appendChild(h("p", null, h("b", null, "Gain: "), f.saving));
-          detail.appendChild(h("p", { class: "muted mono", style: "font-size:11px" }, OPT.pathStr(f.path) + "  ·  " + ["tidying", "small", "heavy work while moving", "keeps a screen redrawing"][f.weight]));
+          if (f.saving) detail.appendChild(h("p", null, h("b", null, T("Gain: ")), f.saving));
+          detail.appendChild(h("p", { class: "muted mono", style: "font-size:11px" }, OPT.pathStr(f.path) + "  ·  " + ["tidying", "small", T("heavy work while moving"), T("keeps a screen redrawing")][f.weight]));
           selectFinding(f);
         };
         grp.appendChild(row);
@@ -1827,26 +1829,26 @@
     apply.onclick = async () => {
       const chosen = found.filter((f) => ticked[f.id]);
       const pics = chosen.filter((f) => f.rule === "image-cap");
-      if (pics.length && !confirm("Make smaller copies of " + pics.length + " picture" + (pics.length === 1 ? "" : "s") + "?\n\n" +
+      if (pics.length && !confirm(T("Make smaller copies of {0} picture(s)?\n\n", [pics.length]) +
         pics.map((f) => f.data.ref + ": " + f.data.old.join("x") + " -> " + f.data.new.join("x")).join("\n") +
-        "\n\nThe theme will name the copies (they are attached and go into Export); the originals stay as they are.")) return;
+        T("\n\nThe theme will name the copies (they are attached and go into Export); the originals stay as they are."))) return;
       const r = OPT.apply(doc, chosen, files);
       const made = [];
       for (const c of r.changes) {
         try { putAsset(c.dst, c.dst.split("/").pop(), await shrinkPicture(state.assets[c.src], c.newSize[0], c.newSize[1])); made.push(c.dst); }
-        catch (e) { alert("Couldn't make " + c.dst + ": " + e.message + ". The theme keeps naming " + c.ref + "."); restoreRef(r.doc, c); }
+        catch (e) { alert(T("Couldn't make ") + c.dst + ": " + e.message + T(". The theme keeps naming ") + c.ref + "."); restoreRef(r.doc, c); }
       }
       // as one step of undo: the theme as the optimizer left it (with the members the editor shows kept)
       state.theme = r.doc; normalize();
       if (state.sel && getPath(state.sel) === undefined) state.sel = null;
       markDirty(); renderAll(); rerender();
       const left = OPT.analyze(themeOut(), pictureSizes());
-      setStatus("optimized: " + (chosen.length) + " fix" + (chosen.length === 1 ? "" : "es") + (made.length ? ", " + made.length + " smaller picture(s)" : "") + "; " +
-        left.filter((f) => f.category !== OPT.ADVICE).length + " finding(s) left (Undo takes it all back)", "ok");
+      setStatus(T(chosen.length === 1 ? "optimized: {0} fix" : "optimized: {0} fixes", [chosen.length]) + (made.length ? ", " + made.length + T(" smaller picture(s)") : "") + "; " +
+        left.filter((f) => f.category !== OPT.ADVICE).length + T(" finding(s) left (Undo takes it all back)"), "ok");
       box.remove();
     };
     countTicked();
-    const foot = h("div", { class: "ctl opt-foot" }, h("span", { class: "muted grow" }, "Undo takes the fixes back in one step."), apply);
+    const foot = h("div", { class: "ctl opt-foot" }, h("span", { class: "muted grow" }, T("Undo takes the fixes back in one step.")), apply);
     card.appendChild(foot);
     box.appendChild(card);
   }
@@ -1860,7 +1862,7 @@
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
   // a picture at w x h (smooth, as Qt's SmoothTransformation in the desktop studio): PNG stays PNG, JPEG is JPEG 92
   async function shrinkPicture(a, w, hh) {
-    if (!a) throw new Error("the original isn't attached");
+    if (!a) throw new Error(T("the original isn't attached"));
     const jpeg = a.info && a.info.type === "jpeg";
     const bmp = await createImageBitmap(new Blob([a.bytes], { type: jpeg ? "image/jpeg" : "image/png" }));
     const cv = document.createElement("canvas"); cv.width = w; cv.height = hh;
@@ -1874,7 +1876,7 @@
     }
     ctx.drawImage(src, 0, 0, w, hh);
     const blob = await new Promise((res) => cv.toBlob(res, jpeg ? "image/jpeg" : "image/png", 0.92));
-    if (!blob) throw new Error("the browser couldn't encode it");
+    if (!blob) throw new Error(T("the browser couldn't encode it"));
     return new Uint8Array(await blob.arrayBuffer());
   }
 
@@ -1893,10 +1895,17 @@
       const l = L[i];
       if (/^```/.test(l)) { const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; out.push("<pre><code>" + esc(b.join("\n")) + "</code></pre>"); continue; }
       const hm = /^(#{1,4})\s+(.*)$/.exec(l);
-      if (hm) { out.push("<h" + (hm[1].length + 1) + ' id="md-' + slug(hm[2]) + '">' + inline(hm[2]) + "</h" + (hm[1].length + 1) + ">"); i++; continue; }
+      if (hm) {
+        const explicit = /^(.*?)\s+\{#([a-z0-9-]+)\}$/.exec(hm[2]);
+        const heading = explicit ? explicit[1] : hm[2];
+        const id = explicit ? explicit[2] : slug(heading);
+        const level = hm[1].length + 1;
+        out.push("<h" + level + ' id="md-' + id + '">' + inline(heading) + "</h" + level + ">");
+        i++; continue;
+      }
       if (/^\|/.test(l)) {
         const rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
-        const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        const cells = (r) => r.replace(/^\||\|$/g, "").split(/\|(?=(?:[^`]*`[^`]*`)*[^`]*$)/).map((c) => c.trim());
         let html = "<table>";
         rows.forEach((r, k) => { if (k === 1 && /^[\s|:-]+$/.test(r)) return; const tag = k === 0 && rows[1] && /^[\s|:-]+$/.test(rows[1]) ? "th" : "td"; const c = cells(r); if (tag === "th" && c.every((x) => !x)) return; html += "<tr>" + c.map((x) => "<" + tag + ">" + inline(x) + "</" + tag + ">").join("") + "</tr>"; });
         out.push(html + "</table>"); continue;
@@ -1922,20 +1931,22 @@
     if (!guides.length) { window.open("../../docs/MAKE-A-THEME.md", "_blank", "noopener"); return; }
     let box = $("#guide");
     if (!box) {
-      box = h("div", { id: "guide", class: "modal", role: "dialog", "aria-label": "Guide" });
+      box = h("div", { id: "guide", class: "modal", role: "dialog", "aria-label": T("Guide") });
       box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
       document.body.appendChild(box);
     }
     box.innerHTML = "";
     const g = guides.find((x) => x.id === which) || guides[0];
+    box.dataset.which = g.id;
     const card = h("div", { class: "card" });
     const bar = h("div", { class: "tabs" });
-    guides.forEach((x) => { const b = h("button", { type: "button" }, x.title); b.setAttribute("aria-selected", String(x === g)); b.onclick = () => openGuide(x.id); bar.appendChild(b); });
-    const close = h("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close" }, icon("x")); close.onclick = () => box.remove();
+    guides.forEach((x) => { const b = h("button", { type: "button" }, T(x.title)); b.setAttribute("aria-selected", String(x === g)); b.onclick = () => openGuide(x.id); bar.appendChild(b); });
+    const close = h("button", { type: "button", class: "icon-btn", title: T("Close (Esc)"), "aria-label": T("Close") }, icon("x")); close.onclick = () => box.remove();
     bar.appendChild(h("span", { style: "flex:1" })); bar.appendChild(close);
     card.appendChild(bar);
     const body = h("div", { class: "md" });
-    if (/\.md$/.test(g.file)) body.innerHTML = markdown(g.text); else body.appendChild(h("pre", null, g.text));
+    const localized = (g.translations || {})[G.BananaI18n?.locale];
+    if (localized || /\.md$/.test(g.file)) body.innerHTML = markdown(localized || g.text); else body.appendChild(h("pre", null, g.text));
     body.appendChild(h("p", { class: "muted", style: "font-size:12px" }, "(" + g.file + ")"));
     body.addEventListener("click", function (e) {
       const a = e.target.closest && e.target.closest("a[data-md]"); if (!a) return;
@@ -1945,7 +1956,7 @@
       if (href.charAt(0) === "#") { const t = body.querySelector("#md-" + CSS.escape(href.slice(1))); if (t) t.scrollIntoView(); return; }
       const name = href.split("#")[0].split("/").pop(), to = guides.find((x) => x.file.split("/").pop() === name);
       if (to) openGuide(to.id, href.split("#")[1]);
-      else setStatus(href + " is in the BananaLinux repository, not in this page", "");
+      else setStatus(href + T(" is in the BananaLinux repository, not in this page"), "");
     });
     card.appendChild(body);
     box.appendChild(card);
@@ -1990,7 +2001,7 @@
   }
   function restoreDraft(d) {
     const assets = {}; (d.assets || []).forEach((a) => { assets[a.path] = { name: a.name, bytes: a.bytes }; });
-    loadTheme(JSON.parse(d.text), assets, "opened your last theme");
+    loadTheme(JSON.parse(d.text), assets, T("opened your last theme"));
     if (d.orig) state.orig = d.orig;
     state.unsaved = !!d.unsaved; titleNow();
   }
@@ -2044,13 +2055,14 @@
   }
 
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+  let showMode;
   function wire() {
     document.querySelectorAll(".tabs button").forEach((b) => { b.onclick = () => showTab(b.parentElement.dataset.group, b.dataset.tab); });
     // the dark/light switch, like the website's
     // the editor's own light or dark look: the system's, until the switch is used
     const root = document.documentElement;
     const isDark = () => root.getAttribute("data-theme") === "dark" || (root.getAttribute("data-theme") !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-    const showMode = () => { const d = isDark(); const sw = $("#themeSwitch"); if (sw) { sw.querySelector(".sun").style.display = d ? "" : "none"; sw.querySelector(".moon").style.display = d ? "none" : ""; sw.title = d ? "Light editor" : "Dark editor"; } const lab = $("#themeLabel"); if (lab) lab.textContent = d ? "Dark" : "Light"; };
+    showMode = () => { const d = isDark(); const sw = $("#themeSwitch"); if (sw) { sw.querySelector(".sun").style.display = d ? "" : "none"; sw.querySelector(".moon").style.display = d ? "none" : ""; sw.title = d ? T("Light editor") : T("Dark editor"); } const lab = $("#themeLabel"); if (lab) lab.textContent = d ? T("Dark") : T("Light"); };
     const setTheme = (t) => { root.setAttribute("data-theme", t); showMode(); try { localStorage.setItem("banana-studio-theme", t); } catch (e) { /* ignore */ } };
     try { const q = new URLSearchParams(location.search).get("theme"); const saved = q || localStorage.getItem("banana-studio-theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) { /* ignore */ }
     showMode();
@@ -2065,7 +2077,7 @@
     document.addEventListener("click", shut);
     $("#exportQuickBtn").onclick = exportZip;
     $("#drawerClose").onclick = () => { $("#drawer").hidden = true; };
-    $("#docName").title = "The theme's name: change it on the Theme tab";
+    $("#docName").title = T("The theme's name: change it on the Theme tab");
     $("#docName").onclick = () => { showTab("properties", "theme"); const i = $("#pane-theme input[type=text]"); if (i) { i.focus(); i.select(); } };
     $("#newBtn").onclick = () => openTemplates();
     $("#openBtn").onclick = () => $("#fileInput").click();
@@ -2076,7 +2088,7 @@
     $("#exportBtn").onclick = exportZip;
     $("#undoBtn").onclick = undo;
     $("#redoBtn").onclick = redo;
-    $("#copyBtn").onclick = () => { const t = themeText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => setStatus("copied", "ok"), () => { const ta = h("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove(); setStatus("copied", "ok"); }); };
+    $("#copyBtn").onclick = () => { const t = themeText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => setStatus(T("copied"), "ok"), () => { const ta = h("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove(); setStatus(T("copied"), "ok"); }); };
     $("#validateBtn").onclick = doValidate;
     $("#optimizeBtn").onclick = openOptimize;
     $("#templatesBtn").onclick = () => openTemplates();
@@ -2105,6 +2117,31 @@
   }
 
   // ---- go --------------------------------------------------------------------------------------------
+  function changeLanguage() {
+    const I = G.BananaI18n;
+    // Keep unfinished JSON edits as well as committed theme data and history.
+    const json = $("#json textarea");
+    const pending = json && { value: json.value, start: json.selectionStart, end: json.selectionEnd };
+    document.documentElement.lang = I.locale;
+    I.apply(document);
+    $("#languageSelect").value = I.locale;
+    renderAll(); renderInspector(); renderUndo(); titleNow();
+    if (pending) { const next = $("#json textarea"); next.value = pending.value; next.setSelectionRange(pending.start, pending.end); }
+    renderPreview();
+    showMode();
+    $("#docName").title = T("The theme's name: change it on the Theme tab");
+    closePop();
+    if ($("#templates")) openTemplates();
+    if ($("#guide")) openGuide($("#guide").dataset.which);
+    if ($("#optimize")) openOptimize();
+  }
+  if (G.BananaI18n) {
+    G.BananaI18n.onChange(changeLanguage);
+    document.documentElement.lang = G.BananaI18n.locale;
+    G.BananaI18n.apply(document);
+    $("#languageSelect").value = G.BananaI18n.locale;
+    $("#languageSelect").onchange = (e) => G.BananaI18n.setLocale(e.target.value);
+  }
   wire(); normalize(); state.orig = snapshotOrig(state.theme); resetHistory(); titleNow();
   loadTemplates(); renderAll(); renderInspector(); renderPreview();
   try {						// ?tab=theme / ?tab=json opens on that dock tab
@@ -2112,7 +2149,7 @@
     if (t === "theme") showTab("properties", "theme");
     else if (t === "json") showTab("center", "json");
   } catch (e) { /* ignore */ }
-  setStatus(location.protocol === "file:" ? "opened from a file: everything works here, nothing is uploaded" : "ready", "");
+  setStatus(location.protocol === "file:" ? T("opened from a file: everything works here, nothing is uploaded") : T("ready"), "");
   offerDraft();
   if (ENGINE) {
     renderPreview(); renderPreviewControls();
@@ -2120,7 +2157,7 @@
       if (ok) {
         const wh = sizeWH(); ENGINE.configure(wh[0], wh[1], state.every);
         live.pushed = ""; pushTheme(false);
-        setStatus("the live preview is the menu's own engine", "ok");
+        setStatus(T("the live preview is the menu's own engine"), "ok");
       }
       renderPreview(); renderPreviewControls(); renderIcons();
     });
