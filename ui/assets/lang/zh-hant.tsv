@@ -3471,3 +3471,14 @@ settings		Stopped.	已停止。
 settings		Super Nintendo	Super Nintendo
 settings		{value} game	{value} 款遊戲
 settings		{value} games	{value} 款遊戲
+settings	Settings	Saturn	世嘉土星
+settings	Settings	failed: the installer did not confirm completion	失敗：安裝程式未確認完成
+settings	Settings	failed: could not clear previous install status	失敗：無法清除上次安裝狀態
+settings	Settings	failed: could not start the installer	失敗：無法啟動安裝程式
+settings	Settings: updates	Written: restarting	寫入完成，正在重新啟動
+settings	Settings	Restarting into the new version. If it ever fails to start, Settings > System > Updates > Previous version brings this one back.	正在重新啟動進入新版本。若無法啟動，可透過設定 > 系統 > 更新 > 上一版本還原目前版本。
+settings	Settings	Removes this game's file from the card: {file}. Left and right choose whether its saves, save states and box art go too, or stay (they come back if you copy the game again). A disc game's discs go with it either way, except a disc another game in the folder shares. No other game, no BIOS. A asks first; A again deletes.	從卡片刪除 {file}。左右選擇是否一併刪除存檔、即時存檔和封面。保留的資料在重新複製遊戲後可繼續使用。光碟遊戲的各張光碟也會刪除，同目錄其他遊戲共用的除外。不會刪除其他遊戲或 BIOS。按 A 確認，再按 A 刪除。
+settings	Settings: updates (progress and errors)	can't write {boot}/{slot}/{server}	無法寫入 {boot}/{slot}/{server}
+settings	Settings: updates (progress and errors)	{boot}/{slot}/{server} reads back wrong	讀回驗證失敗：{boot}/{slot}/{server}
+settings	Settings: updates (progress and errors)	this package doesn't support booting by PARTUUID: nothing was written	此更新套件不支援透過 PARTUUID 啟動，未寫入任何內容
+settings	Settings: updates (progress and errors)	can't remove slot {slot}'s kernel	無法移除槽位 {slot} 的核心
