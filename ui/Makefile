@@ -15,6 +15,7 @@ SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/co
 SRC += src/bovl.c src/nds/overlay.cpp src/nds/pages.cpp src/nds/model.cpp src/nds/nitro.cpp src/nds/rom.cpp src/nds/townmap.cpp src/nds/guide.cpp src/nds/ram.cpp src/nds/logic.cpp src/nds/session.cpp src/nds/romfile.cpp src/gba/gen3live.cpp src/gba/host.cpp src/gba/panel.cpp src/gba/gen3rom.cpp src/gba/hacks.cpp src/gba/gen3map.cpp src/gba/expansion.cpp
 # (Bshare's pages: its helper, banana-bshare, does the network)
 SRC += src/settings_bshare.cpp
+SRC += src/cci_icon.cpp
 # (Home server's pairing pages, and the QR code library they draw RomM's approval page with)
 SRC += src/settings_homesrv.cpp src/qr/qrcodegen.cpp src/get_list.cpp
 # (Files' servers: their pages, and the bits of banana-fetch they share with it; no network in banana-ui itself)
@@ -259,7 +260,7 @@ tests/board-test: tests/board-test.cpp src/board.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/board-test.cpp
 
 # (the three below link library.cpp, which reads the parental controls and writes the date: parental.cpp and lang.cpp come with it)
-LIB_TEST_OBJS = $(addprefix $(OBJ_DIR)/,src/library.o src/parental.o src/lang.o)
+LIB_TEST_OBJS = $(addprefix $(OBJ_DIR)/,src/library.o src/cci_icon.o src/parental.o src/lang.o)
 # second SD card racing the first library scan (tests/run.sh runs it)
 tests/sd2-race-test: tests/sd2-race-test.cpp $(LIB_TEST_OBJS) src/library.h src/parental.h src/lang.h
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/sd2-race-test.cpp $(LIB_TEST_OBJS) -lpthread
