@@ -1,4 +1,5 @@
 #include "theme.h"
+#include "../rnds/RndsRaster.h"
 #include "../rnds/RndsUI.h"
 #include "../third_party/stb_image.h"
 #include <algorithm>
@@ -7,7 +8,9 @@
 #include <dirent.h>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <sstream>
+#include <unistd.h>
 
 namespace banana
 {
@@ -269,6 +272,9 @@ namespace banana
 		rnds::ThemeFiles& f = rnds::themeFiles;
 		f.fontRegular = themeFile(dir, kv["fonts.regular"]);
 		f.fontMedium = themeFile(dir, kv["fonts.medium"]);
+		f.fontFallback = themeFile(dir, kv["fonts.fallback"]);
+		if (f.fontFallback.empty()) f.fontFallback = themeFile(dir, kv["fonts.cjk"]);
+		f.fontFallbackPx = kv["fonts.fallback_px"].empty() ? 0.0f : std::max(0.0f, (float)atof(kv["fonts.fallback_px"].c_str()));
 		f.logo = themeImage(dir, kv["logo"]);
 		f.wallTop = themeImage(dir, kv["background.top"]);
 		f.wallBottom = themeImage(dir, kv["background.bottom"]);
@@ -303,5 +309,105 @@ namespace banana
 	{
 		auto it = rnds::themeFiles.icons.find(systemId);
 		return it == rnds::themeFiles.icons.end() ? def : it->second;
+	}
+
+	static bool isFontFile(const std::string& name)
+	{
+		if (name.empty() || name[0] == '.') return false;
+		auto dot = name.rfind('.');
+		if (dot == std::string::npos) return false;
+		std::string ext = name.substr(dot);
+		for (char& ch : ext) ch = (char)tolower((unsigned char)ch);
+		return ext == ".ttf" || ext == ".otf" || ext == ".ttc";
+	}
+
+	std::vector<UserFont> userFonts(const std::string& dataDir)
+	{
+		std::vector<UserFont> out;
+		std::map<std::string, bool> seen;
+		for (const std::string& dir : { dataDir + "/fonts", std::string("/usr/share/banana/fonts") })
+		{
+			DIR* d = opendir(dir.c_str());
+			if (!d) continue;
+			while (struct dirent* e = readdir(d))
+			{
+				std::string name = e->d_name;
+				if (!isFontFile(name) || seen.count(name)) continue;
+				seen[name] = true;
+				std::string label = name.substr(0, name.rfind('.'));
+				out.push_back({ name, label });
+			}
+			closedir(d);
+		}
+		std::sort(out.begin(), out.end(), [](const UserFont& a, const UserFont& b) { return a.name < b.name; });
+		return out;
+	}
+
+	bool applyFallbackFont(const std::string& choice, const std::string& dataDir, const std::string& assetsDir, float deviceScale)
+	{
+		std::string path;
+		float px = 12.0f;
+		const std::string builtin = assetsDir + "/fonts/fusion-pixel-12px-proportional-zh_hans.ttf";
+		if (choice.empty() || choice == "auto")
+		{
+			if (!rnds::themeFiles.fontFallback.empty())
+			{
+				path = rnds::themeFiles.fontFallback;
+				px = rnds::themeFiles.fontFallbackPx;
+			}
+			else
+			{
+				path = builtin;
+				px = 12.0f;
+			}
+		}
+		else if (choice == "default")
+		{
+			path = builtin;
+			px = 12.0f;
+		}
+		else if (choice.find('/') == std::string::npos && choice.find("..") == std::string::npos)
+		{
+			std::string card = dataDir + "/fonts/" + choice;
+			std::string share = "/usr/share/banana/fonts/" + choice;
+			if (access(card.c_str(), R_OK) == 0) { path = card; px = 0.0f; }
+			else if (access(share.c_str(), R_OK) == 0) { path = share; px = 0.0f; }
+			else { path = builtin; px = 12.0f; }
+		}
+		else
+		{
+			path = builtin;
+			px = 12.0f;
+		}
+
+		static std::mutex mu;
+		static std::string lastPath;
+		static float lastPx = -1.0f;
+		static float lastScale = -1.0f;
+		{
+			std::lock_guard<std::mutex> lock(mu);
+			if (path == lastPath && px == lastPx && deviceScale == lastScale) return true;
+		}
+
+		auto f = rnds::Font::load(path);
+		if (!f && path != builtin)
+		{
+			path = builtin;
+			px = 12.0f;
+			{
+				std::lock_guard<std::mutex> lock(mu);
+				if (path == lastPath && px == lastPx && deviceScale == lastScale) return true;
+			}
+			f = rnds::Font::load(path);
+		}
+		if (!f) return false;
+		rnds::setFallbackFont(std::move(f), px, deviceScale);
+		{
+			std::lock_guard<std::mutex> lock(mu);
+			lastPath = path;
+			lastPx = px;
+			lastScale = deviceScale;
+		}
+		return true;
 	}
 }

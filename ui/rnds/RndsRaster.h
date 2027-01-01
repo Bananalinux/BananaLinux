@@ -126,6 +126,7 @@ namespace rnds
 		struct Key3 { uint32_t a, b, c; bool operator==(const Key3& o) const { return a == o.a && b == o.b && c == o.c; } };
 		struct Key3Hash { size_t operator()(const Key3& k) const { return ((size_t)k.a * 0x9E3779B1u) ^ ((size_t)k.b * 0x85EBCA77u) ^ ((size_t)k.c * 0xC2B2AE3Du); } };
 		struct Glyph { bool ok = false; int left = 0, top = 0; unsigned rows = 0, width = 0; std::vector<uint8_t> px; };
+		uint64_t mFallbackGen = 0;
 		std::unordered_map<Key3, int, Key3Hash> mAdvance;
 		std::unordered_map<Key3, Glyph, Key3Hash> mGlyphs;
 	};

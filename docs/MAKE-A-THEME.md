@@ -74,7 +74,7 @@ A colour theme can name its own files too:
   "background": { "top": "cherry/top.png", "bottom": "cherry/bottom.png" },
   "logo": "cherry/logo.png",
   "icons": { "nds": "cherry/ds.png", "gba": "cherry/gba.png" },
-  "fonts": { "regular": "cherry/MyFont.ttf", "medium": "cherry/MyFont-Medium.ttf" },
+  "fonts": { "regular": "cherry/MyFont.ttf", "medium": "cherry/MyFont-Medium.ttf", "fallback": "cherry/MyCJK.ttf" },
   "sounds": { "scroll": "cherry/tick.wav", "fav": "off" }
 }
 ```
@@ -87,7 +87,7 @@ name them like `"cherry/top.png"`.
 | **background** | pictures behind the two screens, scaled to fill |
 | **logo** | the picture at the top of the bottom screen |
 | **icons** | one picture per system, by its id (`nds`, `gba`, `gb`, `snes`, `ports`, ...) |
-| **fonts** | TTF files: the menu's text and its titles |
+| **fonts** | TTF/OTF files: `regular` and `medium` for the menu's text and titles; optional `fallback` (or `cjk`) to override the CJK fallback font (set `fallback_px` for a pixel font, e.g. `12`; omit or `0` for a vector font) |
 | **sounds** | WAV files for scrolling, selecting and so on; `"off"` for none |
 
 Pictures are PNG or JPEG, at most 4096 pixels a side. A file that is missing simply keeps the normal look for that

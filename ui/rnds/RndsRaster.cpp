@@ -440,6 +440,7 @@ namespace rnds
 	// device size (sDeviceScale: device px per CSS px, the host's)
 	static std::shared_ptr<Font> sFallback;
 	static float sFallbackPx = 12, sDeviceScale = 1;
+	static uint64_t sFallbackGen = 0;
 	void setFallbackFont(std::shared_ptr<Font> f, float pixelSize, float deviceScale)
 	{
 		// the font it replaces is released after the lock: its destructor takes sFtLock (FT_Done_Face), so dropping it
@@ -450,12 +451,14 @@ namespace rnds
 			std::lock_guard<std::mutex> lock(sFtLock);
 			old = std::move(sFallback);
 			sFallback = std::move(f); sFallbackPx = pixelSize; sDeviceScale = deviceScale > 0 ? deviceScale : 1;
+			++sFallbackGen;
 		}
 	}
 	// the fallback's device size for text of `device` px: the whole multiple of its pixel size nearest the text's em (as
 	// a CJK typeface is set at the same size as the Latin beside it), never under one pixel per pixel
 	static float fallbackSize(float device)
 	{
+		if (sFallbackPx <= 0) return device;
 		long k = std::lround(device / sFallbackPx);
 		return sFallbackPx * (float)(k < 1 ? 1 : k);
 	}
@@ -554,6 +557,7 @@ namespace rnds
 
 	int Font::advanceLocked(uint32_t cp, uint32_t next, float size)
 	{
+		if (mFallbackGen != sFallbackGen) { mAdvance.clear(); mFallbackGen = sFallbackGen; }
 		uint32_t sb;
 		memcpy(&sb, &size, sizeof sb);
 		auto it = mAdvance.find(Key3{ cp, next, sb });
