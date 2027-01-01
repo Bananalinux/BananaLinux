@@ -709,6 +709,14 @@ minute, the dim or sleep deadline, a pending save), so an idle handheld wakes it
 charger plugged in, shuts down cleanly. Settings: `/etc/banana/bananad.conf`, overridden by `/data/banana/bananad.conf`
 (the settings screen writes it and sends SIGHUP).
 
+bananad writes each volume or brightness change to `/run/banana/osd` and signals banana-ui to show its level
+card. Azahar on the RG DDS owns the display during a 3DS game, so it polls that file and uses BananaFront's
+level-card renderer, including the selected accent and slide animation, at the top of the top panel. Before gameplay,
+it pauses briefly to attach a transparent plane: later changes only update its pixels, not the display configuration.
+The card lasts 1.5 s after the last change, without pausing the game, with either OpenGL or Vulkan. Its plane is separate from
+the bottom panel's in-game menu, so volume and brightness changes show while that menu is open too.
+Files older than two seconds are ignored.
+
 ## What it costs
 
 Measured in the VM (`tools/qemu-boot.sh`, a 1 GB machine, idle in the menu): 95 MB used in all, the kernel and its

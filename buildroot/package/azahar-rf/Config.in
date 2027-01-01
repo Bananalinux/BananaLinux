@@ -11,6 +11,7 @@ config BR2_PACKAGE_AZAHAR_RF
 	depends on BR2_PACKAGE_QT6BASE_OPENGL_ES2
 	depends on BR2_PACKAGE_QT6MULTIMEDIA
 	depends on BR2_PACKAGE_SDL2
+	depends on BR2_PACKAGE_BANANAFRONT
 	depends on BR2_PACKAGE_HAS_LIBEGL
 	depends on BR2_PACKAGE_HAS_LIBGLES
 	help
@@ -29,12 +30,12 @@ config BR2_PACKAGE_AZAHAR_RF
 
 # BR2_INSTALL_LIBSTDCPP, not BR2_INSTALL_LIBSTDCXX: this Buildroot has no such symbol, and a depends on an
 # undefined symbol is false, so the package vanished from .config without a word (2026-12-20).
-comment "azahar-rf needs Qt6 (gui, widgets, concurrent, dbus, eglfs, OpenGL ES), qt6multimedia and SDL2"
+comment "azahar-rf needs Qt6 (gui, widgets, concurrent, dbus, eglfs, OpenGL ES), qt6multimedia, SDL2 and bananafront"
 	depends on BR2_aarch64
 	depends on BR2_INSTALL_LIBSTDCPP
 	depends on !BR2_STATIC_LIBS
 	depends on !(BR2_PACKAGE_QT6BASE_GUI && BR2_PACKAGE_QT6BASE_WIDGETS && \
 		BR2_PACKAGE_QT6BASE_CONCURRENT && BR2_PACKAGE_QT6BASE_DBUS && \
 		BR2_PACKAGE_QT6BASE_EGLFS && BR2_PACKAGE_QT6BASE_OPENGL_ES2 && \
-		BR2_PACKAGE_QT6MULTIMEDIA && BR2_PACKAGE_SDL2 && \
+		BR2_PACKAGE_QT6MULTIMEDIA && BR2_PACKAGE_SDL2 && BR2_PACKAGE_BANANAFRONT && \
 		BR2_PACKAGE_HAS_LIBEGL && BR2_PACKAGE_HAS_LIBGLES)
