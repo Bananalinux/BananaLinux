@@ -1,7 +1,8 @@
 #pragma once
-// banana-ui: the theme's menu sounds (rnds/sounds/*.wav) through ALSA. The device is opened on the first sound, kept
-// playing (silence between sounds, so the RG DS Plus's amplifiers stay started) and closed after 20 quiet seconds, and
-// at once when a game starts (release()), so nothing holds the audio device while a game wants it. A launch's last cue
+// banana-ui: the theme's menu sounds (rnds/sounds/*.wav) through ALSA. On the RG DS and RG DS Plus the device opens on
+// the first sound, keeps playing silence between sounds and closes after 20 quiet seconds. On the DDS it starts with
+// the menu, stays open while idle and resume() starts it during the return animation, before the first menu press.
+// release() closes it when a game starts, so nothing holds the audio device while a game wants it. A launch's last cue
 // (play(name, true)) closes it as soon as that sound has played out: on the RG DS Plus the close takes ~0.6 s (the
 // aw88166 amplifiers' stop), which then runs during the launch animation's last frames instead of after them.
 // A launch's cue plays over the sound before it (the "ready" chime A starts the launch with) instead of cutting it off;
@@ -38,6 +39,7 @@ namespace banana
 		// close the device now (a game is starting); wait: until it is closed, else the close goes on in the sound thread
 		// (a game opening the device meanwhile waits in the kernel for it, while everything before its open goes on)
 		void release(bool wait = true);
+		void resume();	// the menu is back: start the DDS's silent stream before navigation resumes
 		bool enabled = true;
 		std::atomic<float> gain{ 1.0f };	// Settings > Look & sound > Sound > Menu sounds: 1 Normal, less Quiet
 
@@ -49,6 +51,7 @@ namespace banana
 		std::condition_variable cv;
 		std::shared_ptr<const Clip> queued;
 		bool stop = false, closeNow = false, closeAfterQueued = false;
+		bool menuActive = true;
 		std::string musicPath;
 		float musicLevel = 0;
 		bool musicWanted = false;

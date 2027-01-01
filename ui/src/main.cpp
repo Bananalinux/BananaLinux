@@ -4331,6 +4331,7 @@ int main(int argc, char** argv)
 			}
 		}
 		recordEvent("game", "ended after %ld s (status %d)", secs, status);
+		sound.resume();
 		int openTries = 0;
 		for (; !disp.open(o.top, err) && openTries < 100; openTries++) usleep(50000);
 		if (disp.isOpen()) disp.blank();	// the game's last frame on either panel gone before the menu draws (issue: GBA's bottom UI lingering)

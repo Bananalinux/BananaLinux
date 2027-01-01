@@ -760,6 +760,12 @@ both directions of `default` to S16 stereo 48 kHz (the rate the DS emulators alr
 resamples the emulators' 44.1 kHz capture to it; opened at 44.1 kHz against a 48 kHz playback the capture's
 `hw_params` was refused, and the microphone never started whatever the gains were.
 
+On the RG DDS, banana-ui keeps its 48 kHz stereo stream playing silence between menu sounds, even after a long
+idle: closing it made the first short navigation cues disappear while the audio path restarted. It releases the
+device for a game and starts the silent stream again during the return animation, before navigation resumes.
+The RG DS and RG DS Plus still close the menu stream after 20 quiet seconds. Keeping the DDS stream running may
+cost more power while the menu is idle.
+
 **Speaker EQ** (Settings > Look & sound > Speaker EQ). On the speakers only, bananad's playback slave is
 `{ type banana_eq slave.pcm "hw:N" }` inside the `plug`: banana_eq is an ALSA extplug (`ui/src/eq/pcm_banana_eq.c`,
 installed as `/usr/lib/alsa-lib/libasound_module_pcm_banana_eq.so`) that runs RBJ biquads on the S16 48 kHz stream in
