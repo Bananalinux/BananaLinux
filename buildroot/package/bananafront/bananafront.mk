@@ -14,6 +14,23 @@ BANANAFRONT_LICENSE = GPL-3.0+, MIT (libretro.h, rcheevos, bcomp), public domain
 BANANAFRONT_LICENSE_FILES = LICENSE src/third_party/rcheevos/LICENSE
 BANANAFRONT_DEPENDENCIES = libdrm alsa-lib zlib
 
+ifeq ($(BR2_PACKAGE_AZAHAR_RF),y)
+BANANAFRONT_INSTALL_STAGING = YES
+
+define BANANAFRONT_BUILD_LEVEL
+	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(@D)/build/target/libbanana-level.so OUT=$(@D)/build/target \
+		CC="$(TARGET_CC)" A55_CFLAGS="$(TARGET_CFLAGS) -mcpu=cortex-a55 -O2" A55_LDFLAGS="$(TARGET_LDFLAGS)"
+endef
+
+define BANANAFRONT_INSTALL_STAGING_CMDS
+	$(INSTALL) -D -m 0755 $(@D)/build/target/libbanana-level.so $(STAGING_DIR)/usr/lib/libbanana-level.so
+endef
+
+define BANANAFRONT_INSTALL_LEVEL
+	$(INSTALL) -D -m 0755 $(@D)/build/target/libbanana-level.so $(TARGET_DIR)/usr/lib/libbanana-level.so
+endef
+endif
+
 # a board's own changes (<its patch directory>/bananafront/*.patch): Buildroot patches no local source, so here, on a
 # fresh copy each time (rsync keeps a file newer than its own: a patched one would stay and be patched twice)
 define BANANAFRONT_FRESH_COPY
@@ -32,10 +49,12 @@ define BANANAFRONT_BUILD_CMDS
 		CC="$(TARGET_CC)" AR="$(TARGET_AR)" \
 		A55_CFLAGS="$(TARGET_CFLAGS) -mcpu=cortex-a55 -O2" A55_LDFLAGS="$(TARGET_LDFLAGS)" \
 		A55_DRM_CFLAGS="-I$(STAGING_DIR)/usr/include/libdrm" VERSION=$(BANANAFRONT_VERSION)
+	$(BANANAFRONT_BUILD_LEVEL)
 endef
 
 define BANANAFRONT_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/build/target/bananafront $(TARGET_DIR)/usr/bin/bananafront
+	$(BANANAFRONT_INSTALL_LEVEL)
 endef
 
 $(eval $(generic-package))

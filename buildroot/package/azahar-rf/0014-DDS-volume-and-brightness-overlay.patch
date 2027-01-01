@@ -1,0 +1,458 @@
+RG DDS: show bananad's volume and brightness changes over the top screen.
+Use BananaFront's level-card renderer for the player's accent, the same card and
+the same slide as other emulators. Attach its transparent plane while the game
+is paused at startup; later updates only change pixels.
+
+diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
+index 15c1b3d3..1ce64e66 100644
+--- a/src/citra_qt/CMakeLists.txt
++++ b/src/citra_qt/CMakeLists.txt
+@@ -295,7 +295,7 @@ target_sources(citra_qt
+ # The in-game menu's plane (dds_menu.cpp)
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(LIBDRM REQUIRED IMPORTED_TARGET libdrm)
+-target_link_libraries(citra_qt PRIVATE PkgConfig::LIBDRM)
++target_link_libraries(citra_qt PRIVATE PkgConfig::LIBDRM banana-level)
+
+ if (WIN32)
+     target_link_libraries(citra_qt PRIVATE Qt6::EntryPointImplementation)
+diff --git a/src/citra_qt/dds_menu.cpp b/src/citra_qt/dds_menu.cpp
+index 33f4efa4..0e38ef8e 100644
+--- a/src/citra_qt/dds_menu.cpp
++++ b/src/citra_qt/dds_menu.cpp
+@@ -36,6 +36,10 @@
+ #include "input_common/main.h"
+ #include "video_core/overdrive.h"
+
++extern "C" int banana_level_draw(std::uint32_t* pixels, int pitch, int width, int height,
++                                 int brightness, int percent, long long elapsed,
++                                 long long remaining);
++
+ namespace DdsConfig {
+
+ static std::map<std::string, std::string> values;
+@@ -269,6 +273,10 @@ DdsMenu::DdsMenu(Core::System& system_, QWidget* window_) : system{system_}, win
+     timer.setInterval(16);
+     timer.setTimerType(Qt::PreciseTimer);
+     connect(&timer, &QTimer::timeout, this, &DdsMenu::Tick);
++    osd_clock.start();
++    QMetaObject::invokeMethod(window, "OnPauseGame", Qt::DirectConnection);
++    connect(&osd_timer, &QTimer::timeout, this, &DdsMenu::OsdTick);
++    osd_timer.start(16);
+     if (VideoCore::Overdrive::comparing) {
+         connect(&overdrive_timer, &QTimer::timeout, this, &DdsMenu::OverdriveKeys);
+         overdrive_timer.start(30);
+@@ -277,15 +285,22 @@ DdsMenu::DdsMenu(Core::System& system_, QWidget* window_) : system{system_}, win
+
+ DdsMenu::~DdsMenu() {
+     instance = nullptr;
+-    if (map) {
+-        munmap(map, map_size);
++    ReleasePlane(osd_plane);
++    ReleasePlane(menu_plane);
++}
++
++void DdsMenu::ReleasePlane(const Plane& target) {
++    if (target.map) {
++        munmap(target.map, target.map_size);
+     }
+-    if (fb) {
+-        Hide();
+-        drmModeRmFB(fd, fb);
++    if (target.fb) {
++        if (drmModeSetPlane(target.fd, target.plane, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) {
++            LOG_ERROR(Frontend, "Overlay: can't be taken off: {}", std::strerror(errno));
++        }
++        drmModeRmFB(target.fd, target.fb);
+     }
+-    if (handle) {
+-        drmModeDestroyDumbBuffer(fd, handle);
++    if (target.handle) {
++        drmModeDestroyDumbBuffer(target.fd, target.handle);
+     }
+ }
+
+@@ -311,6 +326,9 @@ void DdsMenu::OverdriveKeys() {
+ }
+
+ void DdsMenu::Toggle() {
++    if (osd_preparing) {
++        return;
++    }
+     if (state == State::Open) {
+         Close(After::Resume);
+         return;
+@@ -318,7 +336,7 @@ void DdsMenu::Toggle() {
+     if (state != State::Closed) {
+         return;
+     }
+-    if (!FindPlane()) {
++    if (!FindPlane(menu_plane, 1, false)) {
+         // Nothing to draw on: the menu key still ends the game, as it did before there was a menu.
+         LOG_ERROR(Frontend, "In-game menu: no free overlay plane");
+         std::raise(SIGTERM);
+@@ -721,11 +739,13 @@ bool DdsMenu::TakeEvent(QObject* object, QEvent* event) {
+     return true;
+ }
+
+-bool DdsMenu::FindPlane() {
++bool DdsMenu::FindPlane(Plane& target, int screen_index, bool alpha) {
++    auto& [fd, plane, crtc, handle, fb, pitch, width, height, map_size, map, canvas,
++           font_medium, font_regular] = target;
+     if (fb) {
+         return true;
+     }
+-    QScreen* screen = QGuiApplication::screens().value(1);
++    QScreen* screen = QGuiApplication::screens().value(screen_index);
+     auto* native = QGuiApplication::platformNativeInterface();
+     if (!screen || !native) {
+         return false;
+@@ -761,6 +781,7 @@ bool DdsMenu::FindPlane() {
+         drmModeFreeCrtc(mode);
+     }
+
++    const u32 format = alpha ? DRM_FORMAT_ARGB8888 : DRM_FORMAT_XRGB8888;
+     auto* planes = drmModeGetPlaneResources(fd);
+     for (u32 i = 0; planes && !plane && i < planes->count_planes; ++i) {
+         auto* candidate = drmModeGetPlane(fd, planes->planes[i]);
+@@ -770,7 +791,7 @@ bool DdsMenu::FindPlane() {
+         bool usable = !candidate->crtc_id && !candidate->fb_id &&
+                       (candidate->possible_crtcs & (1u << crtc_index)) &&
+                       std::find(candidate->formats, candidate->formats + candidate->count_formats,
+-                                DRM_FORMAT_XRGB8888) !=
++                                format) !=
+                           candidate->formats + candidate->count_formats;
+         drmModeFreePlane(candidate);
+         if (!usable) {
+@@ -825,28 +846,32 @@ bool DdsMenu::FindPlane() {
+     }
+     map = mapped;
+     const u32 handles[4] = {handle}, pitches[4] = {pitch}, offsets[4] = {};
+-    if (drmModeAddFB2(fd, width, height, DRM_FORMAT_XRGB8888, handles, pitches, offsets, &fb, 0)) {
++    if (drmModeAddFB2(fd, width, height, format, handles, pitches, offsets, &fb, 0)) {
+         fb = 0;
+         return false;
+     }
+-    canvas = QImage(static_cast<int>(height), static_cast<int>(width), QImage::Format_RGB32);
++    canvas = QImage(static_cast<int>(height), static_cast<int>(width),
++                    alpha ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+     font_medium = LoadFont("/usr/share/banana/rnds/fonts/PixelifySans-Medium.ttf");
+     font_regular = LoadFont("/usr/share/banana/rnds/fonts/PixelifySans-Regular.ttf");
+-    LOG_INFO(Frontend, "In-game menu: plane {} on CRTC {}, {}x{}", plane, crtc, width, height);
++    LOG_INFO(Frontend, "Overlay: screen {}, plane {} on CRTC {}, {}x{}", screen_index, plane, crtc,
++             width, height);
+     return true;
+ }
+
+ void DdsMenu::Show() {
+     Draw();
+-    if (drmModeSetPlane(fd, plane, crtc, fb, 0, 0, 0, width, height, 0, 0, width << 16,
+-                        height << 16)) {
++    const auto& p = menu_plane;
++    if (drmModeSetPlane(p.fd, p.plane, p.crtc, p.fb, 0, 0, 0, p.width, p.height, 0, 0,
++                        p.width << 16, p.height << 16)) {
+         LOG_ERROR(Frontend, "In-game menu: can't be shown: {}", std::strerror(errno));
+         Close(After::Resume);
+     }
+ }
+
+ void DdsMenu::Hide() {
+-    if (drmModeSetPlane(fd, plane, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) {
++    const auto& p = menu_plane;
++    if (drmModeSetPlane(p.fd, p.plane, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) {
+         LOG_ERROR(Frontend, "In-game menu: can't be taken off: {}", std::strerror(errno));
+     }
+ }
+@@ -868,7 +893,7 @@ void DdsMenu::DrawRow(QPainter& p, int row) {
+         p.setPen(QPen(LINE, 1));
+         p.drawLine(QPointF(24, plate.bottom() + 2), QPointF(UI_W - 24, plate.bottom() + 2));
+     }
+-    QFont font(font_medium);
++    QFont font(menu_plane.font_medium);
+     font.setPixelSize(20);
+     p.setFont(font);
+     p.setPen(on ? (quit ? LIGHT : DARK) : quit ? RED_LIGHT : LIGHT);
+@@ -886,7 +911,7 @@ void DdsMenu::DrawRow(QPainter& p, int row) {
+     if (value.isEmpty()) {
+         return;
+     }
+-    font.setFamily(font_regular);
++    font.setFamily(menu_plane.font_regular);
+     p.setFont(font);
+     const QRectF box(VALUE_X, plate.top(), VALUE_W - 6, plate.height());
+     p.setPen(on ? ON_SELECTED : GREY);
+@@ -911,6 +936,7 @@ void DdsMenu::DrawRow(QPainter& p, int row) {
+ }
+
+ void DdsMenu::Draw() {
++    QImage& canvas = menu_plane.canvas;
+     static const std::array<QString, RowCount> HINTS = {
+         tr("Changes here are kept for this game."),
+         tr("How sharp the 3D is. 3x is the panels' own; more is slower."),
+@@ -937,12 +963,12 @@ void DdsMenu::Draw() {
+     p.setBrush(PANEL);
+     p.drawRoundedRect(QRectF(8, 8, UI_W - 16, UI_H - 16), 10, 10);
+
+-    QFont font(font_medium);
++    QFont font(menu_plane.font_medium);
+     font.setPixelSize(24);
+     p.setFont(font);
+     p.setPen(LIGHT);
+     p.drawText(QRectF(28, 14, 300, 42), Qt::AlignVCenter | Qt::AlignLeft, tr("Nintendo 3DS"));
+-    font.setFamily(font_regular);
++    font.setFamily(menu_plane.font_regular);
+     font.setPixelSize(16);
+     p.setFont(font);
+     p.setPen(GREY);
+@@ -971,12 +997,88 @@ void DdsMenu::Draw() {
+                tr("Renderer, driver and buttons: in Settings, from the next start."));
+     p.end();
+
++    CopyCanvas(menu_plane);
++}
++
++void DdsMenu::OsdTick() {
++    const auto now = osd_clock.elapsed();
++    if (osd_preparing) {
++        if (now < PAUSE_MS) {
++            return;
++        }
++        osd_preparing = false;
++        if (FindPlane(osd_plane, DdsOsd::SCREEN, true)) {
++            auto& p = osd_plane;
++            p.canvas.fill(Qt::transparent);
++            CopyCanvas(p);
++            osd_ready = !drmModeSetPlane(p.fd, p.plane, p.crtc, p.fb, 0, 0, 0, p.width, p.height,
++                                         0, 0, p.width << 16, p.height << 16);
++            if (!osd_ready) {
++                LOG_ERROR(Frontend, "Level overlay: can't be attached: {}", std::strerror(errno));
++            }
++        } else {
++            LOG_ERROR(Frontend, "Level overlay: no free overlay plane");
++        }
++        QMetaObject::invokeMethod(window, "OnResumeGame", Qt::DirectConnection, Q_ARG(bool, false));
++    }
++    switch (osd.Poll("/run/banana/osd", now, std::time(nullptr))) {
++    case DdsOsd::Result::Updated:
++        osd_pending = true;
++        break;
++    case DdsOsd::Result::Invalid:
++        LOG_ERROR(Frontend, "Level overlay: invalid /run/banana/osd");
++        break;
++    case DdsOsd::Result::Error:
++        LOG_ERROR(Frontend, "Level overlay: can't read /run/banana/osd: {}", std::strerror(errno));
++        break;
++    case DdsOsd::Result::Unchanged:
++        break;
++    }
++    if (!osd.Active(now)) {
++        osd_pending = false;
++        if (osd_visible) {
++            osd_plane.canvas.fill(Qt::transparent);
++            CopyCanvas(osd_plane);
++            osd_visible = false;
++        }
++        return;
++    }
++    if (!osd_ready) {
++        return;
++    }
++    const auto elapsed = now - osd.Since(), remaining = osd.Until() - now;
++    if (!osd_pending && osd_settled && elapsed >= 160 && remaining > 160) {
++        return;
++    }
++    if (!DrawOsd(now)) {
++        LOG_ERROR(Frontend, "Level overlay: can't draw the card");
++        osd_ready = false;
++        return;
++    }
++    osd_visible = true;
++    osd_pending = false;
++    osd_settled = elapsed >= 160 && remaining > 160;
++}
++
++bool DdsMenu::DrawOsd(std::int64_t now) {
++    QImage& canvas = osd_plane.canvas;
++    canvas.fill(Qt::transparent);
++    if (!banana_level_draw(reinterpret_cast<std::uint32_t*>(canvas.bits()),
++                           canvas.bytesPerLine() / 4, canvas.width(), canvas.height(),
++                           osd.Brightness(), osd.Percent(), now - osd.Since(), osd.Until() - now)) {
++        return false;
++    }
++    CopyCanvas(osd_plane);
++    return true;
++}
++
++void DdsMenu::CopyCanvas(const Plane& target) {
+     // On its side for the panel: the picture turned a quarter clockwise
+-    const int w = canvas.width(), h = canvas.height();
++    const int w = target.canvas.width(), h = target.canvas.height();
+     for (int x = 0; x < w; ++x) {
+-        auto* out = reinterpret_cast<u32*>(static_cast<u8*>(map) + size_t(x) * pitch);
++        auto* out = reinterpret_cast<u32*>(static_cast<u8*>(target.map) + size_t(x) * target.pitch);
+         for (int y = 0; y < h; ++y) {
+-            out[h - 1 - y] = reinterpret_cast<const u32*>(canvas.constScanLine(y))[x];
++            out[h - 1 - y] = reinterpret_cast<const u32*>(target.canvas.constScanLine(y))[x];
+         }
+     }
+ }
+diff --git a/src/citra_qt/dds_menu.h b/src/citra_qt/dds_menu.h
+index 52dae936..0162dd53 100644
+--- a/src/citra_qt/dds_menu.h
++++ b/src/citra_qt/dds_menu.h
+@@ -13,6 +13,7 @@
+ #include <QString>
+ #include <QTimer>
+ #include "common/common_types.h"
++#include "citra_qt/dds_osd.h"
+
+ namespace Common {
+ class ParamPackage;
+@@ -52,7 +53,7 @@ public:
+     static DdsMenu* Instance();
+
+     bool IsOpen() const {
+-        return state != State::Closed;
++        return osd_preparing || state != State::Closed;
+     }
+     void Toggle();
+     /// Touches while the menu is open are the menu's. True when the event was one.
+@@ -93,11 +94,25 @@ private:
+     void Keep(const char* key, const std::string& value);
+     static void KeepLine(const std::string& path, const std::string& key, const std::string& value);
+
+-    bool FindPlane();
++    struct Plane {
++        int fd = -1;
++        u32 plane = 0, crtc = 0, handle = 0, fb = 0, pitch = 0;
++        u32 width = 0, height = 0;
++        u64 map_size = 0;
++        void* map = nullptr;
++        QImage canvas;
++        QString font_medium, font_regular;
++    };
++
++    bool FindPlane(Plane& target, int screen_index, bool alpha);
++    static void ReleasePlane(const Plane& target);
+     void Show();
+     void Hide();
+     void Draw();
+     void DrawRow(QPainter& p, int row);
++    void OsdTick();
++    bool DrawOsd(std::int64_t now);
++    static void CopyCanvas(const Plane& target);
+
+     Core::System& system;
+     QWidget* window;
+@@ -122,11 +137,13 @@ private:
+     int touch_row = -1;
+     qreal touch_x = 0;
+
+-    int fd = -1;
+-    u32 plane = 0, crtc = 0, handle = 0, fb = 0, pitch = 0;
+-    u32 width = 0, height = 0;
+-    u64 map_size = 0;
+-    void* map = nullptr;
+-    QImage canvas;
+-    QString font_medium, font_regular;
++    Plane menu_plane, osd_plane;
++    QTimer osd_timer;
++    QElapsedTimer osd_clock;
++    DdsOsd osd;
++    bool osd_pending = false;
++    bool osd_visible = false;
++    bool osd_settled = false;
++    bool osd_preparing = true;
++    bool osd_ready = false;
+ };
+diff --git a/src/citra_qt/dds_osd.h b/src/citra_qt/dds_osd.h
+new file mode 100644
+index 00000000..99f4c82e
+--- /dev/null
++++ b/src/citra_qt/dds_osd.h
+@@ -0,0 +1,85 @@
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#pragma once
++
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <ctime>
++#include <memory>
++#include <sys/stat.h>
++
++class DdsOsd {
++public:
++    enum class Result { Unchanged, Updated, Invalid, Error };
++    static constexpr int SCREEN = 0;
++
++    Result Poll(const char* path, std::int64_t now, std::time_t wall) {
++        const auto close = [](FILE* file) { std::fclose(file); };
++        std::unique_ptr<FILE, decltype(close)> file(std::fopen(path, "r"), close);
++        if (!file) {
++            return errno == ENOENT ? Result::Unchanged : Result::Error;
++        }
++        struct stat st {};
++        if (fstat(fileno(file.get()), &st)) {
++            return Result::Error;
++        }
++        if (seen && inode == st.st_ino && stamp.tv_sec == st.st_mtim.tv_sec &&
++            stamp.tv_nsec == st.st_mtim.tv_nsec) {
++            return Result::Unchanged;
++        }
++        seen = true;
++        inode = st.st_ino;
++        stamp = st.st_mtim;
++        if (wall < st.st_mtime || wall - st.st_mtime > 2) {
++            return Result::Unchanged;
++        }
++        char what[32] {};
++        int value = -1;
++        if (std::fscanf(file.get(), "%31s %d", what, &value) != 2) {
++            return std::ferror(file.get()) ? Result::Error : Result::Invalid;
++        }
++        if ((std::strcmp(what, "volume") && std::strcmp(what, "brightness")) ||
++            value < 0 || value > 100) {
++            return Result::Invalid;
++        }
++        brightness = !std::strcmp(what, "brightness");
++        percent = value;
++        if (!Active(now)) {
++            since = now;
++        }
++        until = now + 1500;
++        return Result::Updated;
++    }
++
++    bool Active(std::int64_t now) const {
++        return now < until;
++    }
++
++    bool Brightness() const {
++        return brightness;
++    }
++
++    int Percent() const {
++        return percent;
++    }
++
++    std::int64_t Since() const {
++        return since;
++    }
++
++    std::int64_t Until() const {
++        return until;
++    }
++
++private:
++    bool seen = false;
++    ino_t inode = 0;
++    timespec stamp {};
++    bool brightness = false;
++    int percent = 0;
++    std::int64_t since = 0;
++    std::int64_t until = 0;
++};

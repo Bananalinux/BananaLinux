@@ -25,6 +25,12 @@ all: device
 
 OUT := build/$(BOARD)
 device: $(OUT)/bananafront
+$(OUT)/libbanana-level.so: src/menu.c src/lang.c src/*.h
+	@mkdir -p $(dir $@)
+	$(CC) $(A55_CFLAGS) -Isrc -std=gnu11 $(WARN) $(MENU_WARN) -DBANANA_LEVEL_OVERLAY \
+		-fPIC -fvisibility=hidden -ffunction-sections -fdata-sections -shared \
+		-Wl,--gc-sections -Wl,-z,defs -Wl,-soname,libbanana-level.so \
+		-o $@ src/menu.c src/lang.c $(A55_LDFLAGS) -lm -lpthread
 # rcheevos once per board (its own flags, warnings off: upstream code)
 $(OUT)/rc/%.o: $(RC)/src/%.c
 	@mkdir -p $(dir $@)

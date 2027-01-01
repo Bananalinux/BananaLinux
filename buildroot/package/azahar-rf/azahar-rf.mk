@@ -19,7 +19,7 @@ AZAHAR_RF_SITE_METHOD = git
 AZAHAR_RF_GIT_SUBMODULES = YES
 AZAHAR_RF_LICENSE = GPL-3.0-or-later
 AZAHAR_RF_LICENSE_FILES = LICENSE.txt
-AZAHAR_RF_DEPENDENCIES = host-pkgconf qt6base qt6multimedia sdl2 libdrm libegl libgles zlib
+AZAHAR_RF_DEPENDENCIES = host-pkgconf qt6base qt6multimedia sdl2 libdrm libegl libgles zlib bananafront
 # Buildroot builds in the source directory unless told otherwise, and externals/oaknut refuses that
 # ("In-source builds are not allowed", then configure_file "into a source directory")
 AZAHAR_RF_SUPPORTS_IN_SOURCE_BUILD = NO

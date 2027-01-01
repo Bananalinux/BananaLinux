@@ -1719,6 +1719,26 @@ static int ov_slide(long long t, long long from, long long until, int rows) {
     float e = (float)m / OV_SLIDE_MS; e = 1 - (1 - e) * (1 - e);
     return (int)((1 - e) * rows + 0.5f);
 }
+#ifdef BANANA_LEVEL_OVERLAY
+/* The same card on Azahar's transparent plane, with its own level reader and clock. */
+__attribute__((visibility("default")))
+int banana_level_draw(uint32_t *px, int pitch, int w, int h, int brightness, int percent,
+                      long long elapsed, long long remaining) {
+    if (!px || w <= 0 || h <= 0 || pitch < w || percent < 0 || percent > 100 || !fonts_ready()) return 0;
+    float sc = w / 640.0f;
+    canvas probe = { 0, w, h, sc }, *c = &probe;
+    int pw = S(310), ph = S(42), y = S(4);
+    if (pw <= 0 || ph <= 0 || pw > w || y + ph > h) return 0;
+    ov_kind = brightness; ov_pct = percent;
+    if (w != ov_for_w || ov_pct != ov_built_pct || ov_kind != ov_built_kind) {
+        if (!ov_make(&OV, pw, ph, (w - pw) / 2, y, sc, ov_draw_level)) return 0;
+        ov_for_w = w; ov_built_pct = ov_pct; ov_built_kind = ov_kind;
+    }
+    bmenu_ov_argb = 1;
+    ov_blit(&OV, px, pitch, h, ov_slide(0, -elapsed, remaining, y + ph));
+    return 1;
+}
+#endif
 /* the rows bmenu_overlay can draw into (the strip; the FPS counter and the pill sit inside it) */
 int bmenu_overlay_rows(int w, int h) {
     int strip = (int)lroundf(72 * (w / 640.0f));
