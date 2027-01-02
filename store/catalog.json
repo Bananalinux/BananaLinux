@@ -1559,6 +1559,61 @@
           "image": "images/balatrobanana-icon.png"
         }
       }
+    },
+    {
+      "id": "cfj-rgds",
+      "name": "Capcom Fighting Evolution",
+      "tile": "Capcom Fighting Evolution",
+      "kind": "game",
+      "developer": "gibletto, KClough",
+      "genre": "Fighting",
+      "players": "1-2",
+      "releasedate": "20261228T000000",
+      "accent": "#C8641C",
+      "summary": "[Community] gibletto's port of Capcom Fighting Evolution (Fighting Jam), for your own US PS2 disc.",
+      "description": "[Community] An RG DS Plus build of gibletto's Capcom Fighting Jam / Evolution port, about 60 fps in fights, with your fighter's move list on the bottom screen. No disc comes with it. Put your own US PlayStation 2 disc (SLUS-20950) in roms/ports/cfj-rgds/disc/ as a CHD, ISO or BIN file; the Japanese, European and arcade versions don't work with this build. Back opens the port's menu, with an optional CRT look and EXIT THE GAME. Tested on the RG DS Plus only.",
+      "icon": "apps/cfj-rgds/icon.png",
+      "screenshots": [
+        "apps/cfj-rgds/screen-top.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/capcom-fighting-jam-decomp",
+        "tag_prefix": "rgds-v",
+        "asset": "cfj-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/cfj-rgds",
+        "dest": "/storage/roms/ports/cfj-rgds",
+        "check": "cfj_us",
+        "keep": [
+          "disc",
+          "cache",
+          ".cache",
+          "cfj.cfg",
+          "cfj_memcard1.ps2",
+          "lobby.key",
+          "lobby.games"
+        ],
+        "executable": [
+          "launch.sh",
+          "cfj_us",
+          "rgds-say",
+          "rt/ld-linux-armhf.so.3"
+        ]
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Capcom Fighting Evolution (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
     }
   ]
 }
