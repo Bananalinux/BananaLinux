@@ -1433,19 +1433,8 @@ BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data2" BANANA_PROC_SWAPS="$NS/no-sw
     sh "$L/run-store-app" "$NS/noop/BananaBrowser.sh" >/dev/null 2>&1
 check "$(cat "$NS_VICTIM/.banana_swapfile" 2>/dev/null || echo gone)" \
     "keep-victim" "noswap kernel: symlinked parent directory is not traversed for swapfile deletion"
-# 5) Kernel WITH /proc/swaps: zero interference, dd creates .banana_swapfile and run-store-app leaves it alone
-printf 'Filename\tType\tSize\tUsed\tPriority\n' > "$NS/swaps"
-mkdir -p "$NS/withswap"
-cat > "$NS/withswap/BananaBrowser.sh" << EOF
-#!/bin/sh
-dd if=/dev/zero of="$UD/.banana_swapfile" bs=1K count=4 2>/dev/null || exit 20
-exit 0
-EOF
-BANANA_SYS_MODULE="$SA/mod" BANANA_DATA="$NS/data" BANANA_PROC_SWAPS="$NS/swaps" BANANA_NOSWAP_BIN="$NSB" \
-    sh "$L/run-store-app" "$NS/withswap/BananaBrowser.sh" >/dev/null 2>&1
-check "$?:$([ -s "$UD/.banana_swapfile" ] && echo present || echo gone)" \
-    "0:present" "swap-enabled kernel: no interference with swapfile creation"
-rm -f "$UD/.banana_swapfile"
+# Swap-enabled kernel cases live in their own regression test.
+. "$R/system/tests/zram-store-test.sh"
 echo "run-pokedaisy: both panels for a PokeDaisy with a second screen, the bottom one alone for one without (#370)"
 # run-pokedaisy itself on a made-up card (its /data/ there, a one-panel that says what it was asked), with a stand-in
 # pokedaisy-linux that writes down what SDL and PokeDaisy would get

@@ -1,0 +1,3 @@
+#!/bin/sh
+# BananaBrowser must not initialise its own SD swapfile.
+exit 1

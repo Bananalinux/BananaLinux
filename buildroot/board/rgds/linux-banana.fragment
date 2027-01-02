@@ -201,8 +201,17 @@ CONFIG_VIDEO_HANTRO_ROCKCHIP=y
 # CONFIG_CRYPTO_USER_API_HASH is not set
 # CONFIG_CRYPTO_USER_API_SKCIPHER is not set
 # CONFIG_PROFILING is not set
-# CONFIG_ZRAM is not set
-# CONFIG_SWAP is not set
+# Swap only to compressed RAM at boot (usr/libexec/banana/zram); never write swapped pages to the SD card.
+CONFIG_SWAP=y
+# CONFIG_ZSWAP is not set
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
+CONFIG_ZRAM_BACKEND_LZ4=y
+# CONFIG_ZRAM_DEF_COMP_LZORLE is not set
+CONFIG_ZRAM_DEF_COMP_LZ4=y
+CONFIG_ZRAM_DEF_COMP="lz4"
+# CONFIG_ZRAM_WRITEBACK is not set
+# CONFIG_ZRAM_MULTI_COMP is not set
 
 # Less kernel overhead under a game (BananaDS's docs/BANANALINUX.md, B4): ROCKNIX's base config carries spinlock
 # debugging (checks on every lock the scheduler, futexes, DRM and ALSA take, the most likely to cost a

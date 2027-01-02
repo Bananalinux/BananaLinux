@@ -100,6 +100,8 @@ jobs:
       - name: DS launchers (run-drastic's drastic.cfg changes, nds-saves, against a made-up card)
         # (as root: run-port's mounts for a port on the second card, in a namespace of their own)
         run: sudo sh system/tests/launchers-test.sh
+      - name: RAM-only swap (boot policy against made-up proc and sys)
+        run: sh system/tests/zram-test.sh
       - name: Crash records (ramoops in both device trees, boot-log's copy of pstore against made-up files)
         run: sh system/tests/pstore-test.sh
       - name: OTG port's role and 5V
