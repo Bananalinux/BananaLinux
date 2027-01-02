@@ -1,5 +1,6 @@
 #!/bin/sh
 # RetroArch on its own menu, no game (Settings > Other systems > Open RetroArch, the Apps shelf's RetroArch): run-retroarch
 # --menu, with Banana's settings and buttons as for a game. (Named apart from run-retroarch: the menu gives a game of
-# run-retroarch's the game panel, and RetroArch's menu wants both screens' buttons, not those)
+# run-retroarch's the game panel, and RetroArch's menu spans both screens)
+export BANANA_RA_BOTH_SCREENS=1
 exec /usr/libexec/banana/run-retroarch --menu

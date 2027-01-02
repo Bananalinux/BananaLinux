@@ -1,0 +1,127 @@
+Subject: [PATCH] input/udev: support libudev-zero touchscreens and dual-screen mapping
+
+libudev-zero only tags EV_KEY devices with ID_INPUT_KEY, so touchscreens
+with ABS_X/ABS_Y and BTN_TOUCH are missed by ID_INPUT_TOUCHPAD. Fall back
+to scanning input event devices for ABS_X + ABS_Y + BTN_TOUCH, map the
+bottom (fe5e0000.i2c) and top (fe5c0000.i2c) touchscreens to their
+respective halves when BANANA_RA_BOTH_SCREENS=1, and report whichever
+touchscreen is currently pressed on port 0.
+---
+--- a/input/drivers/udev_input.c
++++ b/input/drivers/udev_input.c
+@@ -226,6 +226,7 @@
+    int32_t x_max, y_max;
+    int32_t x_rel, y_rel;
+    int32_t abs;
++   int screen_half; /* 0 = full, 1 = top half, 2 = bottom half */
+    bool l, r, m, b4, b5;
+    bool wu, wd, whu, whd;
+    bool pp;
+@@ -801,7 +802,12 @@
+       /* mouse coordinates are relative to the full screen; convert them
+        * to be relative to the viewport */
+       scaled_x = vp.full_width  * (mouse->x_abs - mouse->x_min) / (mouse->x_max - mouse->x_min + 1);
+-      scaled_y = vp.full_height * (mouse->y_abs - mouse->y_min) / (mouse->y_max - mouse->y_min + 1);
++      if (mouse->screen_half == 1)
++         scaled_y = (vp.full_height / 2) * (mouse->y_abs - mouse->y_min) / (mouse->y_max - mouse->y_min + 1);
++      else if (mouse->screen_half == 2)
++         scaled_y = (vp.full_height / 2) + (vp.full_height / 2) * (mouse->y_abs - mouse->y_min) / (mouse->y_max - mouse->y_min + 1);
++      else
++         scaled_y = vp.full_height * (mouse->y_abs - mouse->y_min) / (mouse->y_max - mouse->y_min + 1);
+    }
+    else /* mouse coords are viewport relative */
+    {
+@@ -3251,6 +3257,27 @@
+          }
+          device->mouse.y_min = absinfo.minimum;
+          device->mouse.y_max = absinfo.maximum;
++      }
++
++      if (device->mouse.abs == 1)
++      {
++         const char *both_env = getenv("BANANA_RA_BOTH_SCREENS");
++         if (both_env && both_env[0] == '1')
++         {
++            const char *ev = strrchr(devnode, '/');
++            if (ev)
++            {
++               char sys_in[256], resolved[512];
++               snprintf(sys_in, sizeof(sys_in), "/sys/class/input/%s/device", ev + 1);
++               if (realpath(sys_in, resolved))
++               {
++                  if (strstr(resolved, "fe5e0000.i2c"))
++                     device->mouse.screen_half = 2;
++                  else if (strstr(resolved, "fe5c0000.i2c"))
++                     device->mouse.screen_half = 1;
++               }
++            }
++         }
+       }
+ 
+       if (touch)
+@@ -3691,6 +3718,22 @@
+    int16_t res_x;
+    int16_t res_y;
+ 
++   if (port == 0 && (!mouse || !(mouse->abs == 1 && mouse->pp)))
++   {
++      unsigned i;
++      for (i = 0; i < MAX_INPUT_DEVICES; i++)
++      {
++         int dev_idx = udev->pointers[i];
++         if (dev_idx < 0)
++            break;
++         if (udev->devices[dev_idx]->mouse.abs == 1 && udev->devices[dev_idx]->mouse.pp)
++         {
++            mouse = &udev->devices[dev_idx]->mouse;
++            break;
++         }
++      }
++   }
++
+    if (mouse && udev_mouse_get_pointer(mouse, screen, true, &res_x, &res_y))
+    {
+       switch (id)
+@@ -4060,6 +4103,42 @@
+    }
+ 
+    udev_enumerate_unref(enumerate);
++
++   /* libudev-zero only tags EV_KEY devices with ID_INPUT_KEY, so touchscreens
++    * are not matched by ID_INPUT_TOUCHPAD/ID_INPUT_TOUCHSCREEN. Fall back to
++    * scanning input devices for ABS_X + ABS_Y + BTN_TOUCH when no touchpad was found. */
++   if (type == UDEV_INPUT_TOUCHPAD && !devs)
++   {
++      struct udev_enumerate *fb = udev_enumerate_new(udev->udev);
++      if (fb)
++      {
++         udev_enumerate_add_match_subsystem(fb, "input");
++         udev_enumerate_scan_devices(fb);
++         for (item = udev_enumerate_get_list_entry(fb); item; item = udev_list_entry_get_next(item))
++         {
++            const char *name = udev_list_entry_get_name(item);
++            dev              = udev_device_new_from_syspath(udev->udev, name);
++            const char *dn   = udev_device_get_devnode(dev);
++            if (dn && strstr(dn, "/dev/input/event"))
++            {
++               int fd = open(dn, O_RDONLY | O_NONBLOCK);
++               if (fd != -1)
++               {
++                  unsigned char kc[(KEY_MAX / 8) + 1] = {0};
++                  unsigned char ac[(ABS_MAX / 8) + 1] = {0};
++                  if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(kc)), kc) != -1
++                        && ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(ac)), ac) != -1
++                        && test_bit(kc, BTN_TOUCH)
++                        && test_bit(ac, ABS_X) && test_bit(ac, ABS_Y))
++                     udev_input_add_device(udev, type, dn, cb);
++                  close(fd);
++               }
++            }
++            udev_device_unref(dev);
++         }
++         udev_enumerate_unref(fb);
++      }
++   }
+ 
+    return true;
+ }

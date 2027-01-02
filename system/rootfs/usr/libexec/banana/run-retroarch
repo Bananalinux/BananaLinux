@@ -534,9 +534,15 @@ if [ -n "$BANANA_DRM_LEASE_FD" ]; then
     P=$!
     exec 4>&-
 else
-    # the panel RetroArch doesn't use (video_monitor_index: 2 the top, 1 the bottom) stays dark while the game runs
     . /usr/libexec/banana/one-panel
-    case $SMON in 2) one_panel_dark top ;; *) one_panel_dark bottom ;; esac
+    if [ "${BANANA_RA_BOTH_SCREENS:-0}" != 1 ]; then
+        # the panel RetroArch doesn't use (video_monitor_index: 2 the top, 1 the bottom) stays dark while the game runs
+        case $SMON in 2) one_panel_dark top ;; *) one_panel_dark bottom ;; esac
+    else
+        one_panel_dark top
+        one_panel_restore
+        [ -n "$ONE_PANEL_BL" ] && export BANANA_BOTTOM_BL="$ONE_PANEL_BL/bl_power"
+    fi
     # commands on its stdin here too (bananad's AUDIO_REINIT when the headphone jack changes), through the pipe the
     # game panel uses; held open here (fd 3) so RetroArch never reads an end
     FIFO=/run/banana/retroarch.cmd
@@ -544,6 +550,13 @@ else
     rm -f /run/banana/retroarch.log
     L=/run/banana/retroarch-stdin.cfg
     printf 'stdin_cmd_enable = "true"\n' > $L
+    if [ "${BANANA_RA_BOTH_SCREENS:-0}" = 1 ]; then
+        BOTH_FSX=$(sed -n 's/^video_fullscreen_x = "\(.*\)"/\1/p' $CFG | tail -n 1)
+        BOTH_FSY=$(sed -n 's/^video_fullscreen_y = "\(.*\)"/\1/p' $CFG | tail -n 1)
+        BOTH_ARI=$(sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' $CFG | tail -n 1)
+        BOTH_INT=$(sed -n 's/^video_scale_integer = "\(.*\)"/\1/p' $CFG | tail -n 1)
+        printf 'menu_pointer_enable = "true"\naspect_ratio_index = "22"\nvideo_scale_integer = "false"\nvideo_fullscreen_x = "0"\nvideo_fullscreen_y = "0"\n' >> $L
+    fi
     [ "$SMON" != "${MON:-2}" ] && echo "video_monitor_index = \"$SMON\"" >> $L
     [ $ONCE = 1 ] && echo 'savestate_auto_load = "true"' >> $L
     [ -n "$GBASAVE" ] && printf 'savefile_directory = "%s"\nsort_savefiles_enable = "false"\n' $GBASAVE >> $L
@@ -605,7 +618,15 @@ else
     exec 3>&-; rm -f $FIFO
     fix stdin_cmd_enable false
     [ "$SMON" != "${MON:-2}" ] && fix video_monitor_index ${MON:-2}
-    one_panel_restore
+    if [ "${BANANA_RA_BOTH_SCREENS:-0}" = 1 ]; then
+        fix menu_pointer_enable false
+        [ -n "$BOTH_ARI" ] && fix aspect_ratio_index "$BOTH_ARI"
+        [ -n "$BOTH_INT" ] && fix video_scale_integer "$BOTH_INT"
+        [ -n "$BOTH_FSX" ] && fix video_fullscreen_x "$BOTH_FSX"
+        [ -n "$BOTH_FSY" ] && fix video_fullscreen_y "$BOTH_FSY"
+    else
+        one_panel_restore
+    fi
 fi
 [ -n "$fix_d" ] && sed -i "$fix_d" $CFG && printf '%s' "$fix_l" >> $CFG
 sync    # (the slot, save folder and hotkeys are back on the card before the menu returns)

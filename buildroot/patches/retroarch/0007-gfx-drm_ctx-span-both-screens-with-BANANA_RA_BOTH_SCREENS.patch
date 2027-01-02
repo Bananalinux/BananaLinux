@@ -1,0 +1,520 @@
+Subject: [PATCH] gfx/drm_ctx: span both screens for dual-screen content when BANANA_RA_BOTH_SCREENS=1
+
+When BANANA_RA_BOTH_SCREENS=1, open both connected DRM connectors (top
+monitor #2 at y=0 and bottom monitor #1 at y=vdisplay) and start on the
+top screen only (bottom backlight off). Dynamically switch to spanning
+both screens (640x960 / 1024x1536, bottom backlight on) when DS/DSi/3DS
+content is loaded, and back to top-only when unloaded.
+---
+--- a/gfx/common/drm_common.h
++++ b/gfx/common/drm_common.h
+@@ -34,12 +34,18 @@
+ extern uint32_t g_connector_id;
+ extern int g_drm_fd;
+ extern uint32_t g_crtc_id;
++extern bool g_drm_both_screens;
++extern uint32_t g_connector_id_2;
++extern uint32_t g_crtc_id_2;
+ 
+ extern struct pollfd g_drm_fds;
+ 
+ extern drmModeConnector *g_drm_connector;
+ extern drmModeModeInfo *g_drm_mode;
+ extern drmModeCrtc *g_orig_crtc;
++extern drmModeConnector *g_drm_connector_2;
++extern drmModeModeInfo *g_drm_mode_2;
++extern drmModeCrtc *g_orig_crtc_2;
+ 
+ extern drmEventContext g_drm_evctx;
+ 
+@@ -58,6 +64,8 @@
+ 
+ bool drm_get_connector(int fd, unsigned monitor_index);
+ 
++bool drm_get_secondary_connector_and_encoder(int fd, unsigned monitor_index);
++
+ float drm_get_refresh_rate(void *data);
+ 
+ static INLINE bool drm_wait_flip(int timeout)
+--- a/gfx/common/drm_common.c
++++ b/gfx/common/drm_common.c
+@@ -27,28 +27,47 @@
+ uint32_t g_connector_id               = 0;
+ int g_drm_fd                          = 0;
+ uint32_t g_crtc_id                    = 0;
++bool g_drm_both_screens               = false;
++uint32_t g_connector_id_2             = 0;
++uint32_t g_crtc_id_2                  = 0;
+ drmModeCrtc *g_orig_crtc              = NULL;
+ drmModeConnector *g_drm_connector     = NULL;
+ drmModeModeInfo *g_drm_mode           = NULL;
++drmModeCrtc *g_orig_crtc_2            = NULL;
++drmModeConnector *g_drm_connector_2   = NULL;
++drmModeModeInfo *g_drm_mode_2         = NULL;
+ 
+ /* TODO/FIXME - static globals */
+ static drmModeRes *g_drm_resources    = NULL;
+ static drmModeEncoder *g_drm_encoder  = NULL;
++static drmModeEncoder *g_drm_encoder_2 = NULL;
+ 
+ /* Restore the original CRTC. */
+ void drm_restore_crtc(void)
+ {
+-   if (!g_orig_crtc)
+-      return;
++   if (g_orig_crtc)
++   {
++      drmModeSetCrtc(g_drm_fd, g_orig_crtc->crtc_id,
++            g_orig_crtc->buffer_id,
++            g_orig_crtc->x,
++            g_orig_crtc->y,
++            &g_connector_id, 1, &g_orig_crtc->mode);
+ 
+-   drmModeSetCrtc(g_drm_fd, g_orig_crtc->crtc_id,
+-         g_orig_crtc->buffer_id,
+-         g_orig_crtc->x,
+-         g_orig_crtc->y,
+-         &g_connector_id, 1, &g_orig_crtc->mode);
++      drmModeFreeCrtc(g_orig_crtc);
++      g_orig_crtc = NULL;
++   }
+ 
+-   drmModeFreeCrtc(g_orig_crtc);
+-   g_orig_crtc = NULL;
++   if (g_orig_crtc_2)
++   {
++      drmModeSetCrtc(g_drm_fd, g_orig_crtc_2->crtc_id,
++            g_orig_crtc_2->buffer_id,
++            g_orig_crtc_2->x,
++            g_orig_crtc_2->y,
++            &g_connector_id_2, 1, &g_orig_crtc_2->mode);
++
++      drmModeFreeCrtc(g_orig_crtc_2);
++      g_orig_crtc_2 = NULL;
++   }
+ }
+ 
+ bool drm_get_resources(int fd)
+@@ -170,8 +189,64 @@
+             g_drm_connector->modes[i].hdisplay,
+             g_drm_connector->modes[i].vdisplay,
+             drm_calc_refresh_rate(&g_drm_connector->modes[i]));
++   }
++
++   return true;
++}
++
++bool drm_get_secondary_connector_and_encoder(int fd, unsigned monitor_index)
++{
++   unsigned i;
++   unsigned monitor_index_count = 0;
++   unsigned monitor             = MAX(monitor_index, 1);
++
++   for (i = 0; (int)i < g_drm_resources->count_connectors; i++)
++   {
++      g_drm_connector_2 = drmModeGetConnector(fd,
++            g_drm_resources->connectors[i]);
++
++      if (!g_drm_connector_2)
++         continue;
++      if (g_drm_connector_2->connection == DRM_MODE_CONNECTED
++            && g_drm_connector_2->count_modes > 0)
++      {
++         monitor_index_count++;
++         if (monitor_index_count == monitor
++               && (!g_drm_connector
++                  || g_drm_connector_2->connector_id != g_drm_connector->connector_id))
++            break;
++      }
++
++      drmModeFreeConnector(g_drm_connector_2);
++      g_drm_connector_2 = NULL;
+    }
+ 
++   if (!g_drm_connector_2)
++      return false;
++
++   for (i = 0; (int)i < g_drm_resources->count_encoders; i++)
++   {
++      g_drm_encoder_2 = drmModeGetEncoder(fd, g_drm_resources->encoders[i]);
++
++      if (!g_drm_encoder_2)
++         continue;
++
++      if (g_drm_encoder_2->encoder_id == g_drm_connector_2->encoder_id
++            && g_drm_encoder_2->crtc_id != 0
++            && (!g_drm_encoder || g_drm_encoder_2->crtc_id != g_drm_encoder->crtc_id))
++         break;
++
++      drmModeFreeEncoder(g_drm_encoder_2);
++      g_drm_encoder_2 = NULL;
++   }
++
++   if (!g_drm_encoder_2)
++   {
++      drmModeFreeConnector(g_drm_connector_2);
++      g_drm_connector_2 = NULL;
++      return false;
++   }
++
+    return true;
+ }
+ 
+@@ -182,6 +257,15 @@
+    g_orig_crtc      = drmModeGetCrtc(fd, g_crtc_id);
+    if (!g_orig_crtc)
+       RARCH_WARN("[DRM] Cannot find original CRTC.\n");
++
++   if (g_drm_both_screens && g_drm_encoder_2 && g_drm_connector_2)
++   {
++      g_crtc_id_2      = g_drm_encoder_2->crtc_id;
++      g_connector_id_2 = g_drm_connector_2->connector_id;
++      g_orig_crtc_2    = drmModeGetCrtc(fd, g_crtc_id_2);
++      if (!g_orig_crtc_2)
++         RARCH_WARN("[DRM] Cannot find secondary original CRTC.\n");
++   }
+ }
+ 
+ float drm_get_refresh_rate(void *data)
+@@ -198,6 +282,10 @@
+ 
+ void drm_free(void)
+ {
++   if (g_drm_encoder_2)
++      drmModeFreeEncoder(g_drm_encoder_2);
++   if (g_drm_connector_2)
++      drmModeFreeConnector(g_drm_connector_2);
+    if (g_drm_encoder)
+       drmModeFreeEncoder(g_drm_encoder);
+    if (g_drm_connector)
+@@ -208,6 +296,12 @@
+    memset(&g_drm_fds,     0, sizeof(struct pollfd));
+    memset(&g_drm_evctx,   0, sizeof(drmEventContext));
+ 
++   g_drm_encoder_2    = NULL;
++   g_drm_connector_2  = NULL;
++   g_drm_mode_2       = NULL;
++   g_crtc_id_2        = 0;
++   g_connector_id_2   = 0;
++   g_drm_both_screens = false;
+    g_drm_encoder      = NULL;
+    g_drm_connector    = NULL;
+    g_drm_resources    = NULL;
+--- a/gfx/drivers_context/drm_ctx.c
++++ b/gfx/drivers_context/drm_ctx.c
+@@ -41,6 +41,8 @@
+ #endif
+ 
+ #include "../../configuration.h"
++#include "../../core_info.h"
++#include "../../paths.h"
+ #include "../../verbosity.h"
+ #include "../../frontend/frontend_driver.h"
+ #include "../common/drm_common.h"
+@@ -78,6 +80,7 @@
+    unsigned fb_height;
+    bool core_hw_context_enable;
+    bool waiting_for_flip;
++   bool waiting_for_flip_2;
+ } gfx_ctx_drm_data_t;
+ 
+ struct drm_fb
+@@ -114,7 +117,56 @@
+ static enum gfx_ctx_api drm_api           = GFX_CTX_NONE;
+ static drmModeModeInfo gfx_ctx_crt_switch_mode;
+ static bool switch_mode                   = false;
++static bool drm_dual_capable              = false;
+ 
++static void drm_set_bottom_backlight(bool on)
++{
++   const char *bl = getenv("BANANA_BOTTOM_BL");
++   int fd;
++   if (!bl || !*bl)
++      return;
++   fd = open(bl, O_WRONLY);
++   if (fd >= 0)
++   {
++      const char *val = on ? "0\n" : "4\n";
++      (void)!write(fd, val, 2);
++      close(fd);
++   }
++}
++
++static bool drm_is_dual_screen_core(void)
++{
++   core_info_t *info = NULL;
++   const char *fields[3];
++   int i;
++
++   if (path_is_empty(RARCH_PATH_CONTENT))
++      return false;
++
++   if (!core_info_get_current_core(&info) || !info)
++      return false;
++
++   fields[0] = info->system_id;
++   fields[1] = info->core_name;
++   fields[2] = info->path;
++
++   for (i = 0; i < 3; i++)
++   {
++      if (!fields[i])
++         continue;
++      if (strcasestr(fields[i], "nintendo_ds")
++            || strcasestr(fields[i], "nintendo_3ds")
++            || strcasestr(fields[i], "melonds")
++            || strcasestr(fields[i], "desmume")
++            || strcasestr(fields[i], "citra")
++            || strcasestr(fields[i], "azahar")
++            || strcasestr(fields[i], "panda3ds")
++            || strcasestr(fields[i], "noo_ds"))
++         return true;
++   }
++   return false;
++}
++
+ static float mode_vrefresh(drmModeModeInfo *mode)
+ {
+    return  mode->clock * 1000.00f / (mode->htotal * mode->vtotal);
+@@ -481,8 +533,21 @@
+ {
+    *resize = false;
+    *quit   = (bool)frontend_driver_get_signal_handler_state();
++   if (drm_dual_capable && g_drm_mode)
++   {
++      bool want_both = drm_is_dual_screen_core();
++      if (want_both != g_drm_both_screens)
++      {
++         g_drm_both_screens = want_both;
++         *resize            = true;
++         *width             = g_drm_mode->hdisplay;
++         *height            = g_drm_both_screens
++            ? g_drm_mode->vdisplay * 2 : g_drm_mode->vdisplay;
++         return;
++      }
++   }
+    *width = g_drm_mode->hdisplay;
+-   *height = g_drm_mode->vdisplay;
++   *height = g_drm_both_screens ? g_drm_mode->vdisplay * 2 : g_drm_mode->vdisplay;
+ }
+ 
+ static void drm_flip_handler(int fd, unsigned frame,
+@@ -495,19 +560,19 @@
+ {
+    int timeout = 0;
+ 
+-   if (!drm->waiting_for_flip)
++   if (!drm->waiting_for_flip && !drm->waiting_for_flip_2)
+       return false;
+ 
+    if (block)
+       timeout = -1;
+ 
+-   while (drm->waiting_for_flip)
++   while (drm->waiting_for_flip || drm->waiting_for_flip_2)
+    {
+       if (!drm_wait_flip(timeout))
+          break;
+    }
+ 
+-   if (drm->waiting_for_flip)
++   if (drm->waiting_for_flip || drm->waiting_for_flip_2)
+       return true;
+ 
+    /* Page flip has taken place. */
+@@ -520,6 +585,27 @@
+    return false;
+ }
+ 
++static bool gfx_ctx_drm_set_resize(void *data, unsigned width, unsigned height)
++{
++   gfx_ctx_drm_data_t *drm = (gfx_ctx_drm_data_t*)data;
++   if (!drm || !width || !height)
++      return false;
++
++   gfx_ctx_drm_wait_flip(drm, true);
++   drm->fb_width  = width;
++   drm->fb_height = height;
++   switch_mode    = true;
++
++   if (g_drm_both_screens)
++      drm_set_bottom_backlight(true);
++   else if (drm_dual_capable && g_crtc_id_2)
++   {
++      drmModeSetCrtc(g_drm_fd, g_crtc_id_2, 0, 0, 0, NULL, 0, NULL);
++      drm_set_bottom_backlight(false);
++   }
++   return true;
++}
++
+ static bool gfx_ctx_drm_queue_flip(gfx_ctx_drm_data_t *drm)
+ {
+    struct drm_fb *fb = NULL;
+@@ -534,15 +620,24 @@
+    {
+       RARCH_DBG("[KMS] modeswitch detected, creating the new CRTC.\n");
+       drmModeSetCrtc(g_drm_fd, g_crtc_id, fb->fb_id, 0, 0, &g_connector_id, 1, g_drm_mode);
++      if (g_drm_both_screens && g_crtc_id_2 && g_drm_mode_2)
++         drmModeSetCrtc(g_drm_fd, g_crtc_id_2, fb->fb_id, 0, g_drm_mode->vdisplay,
++               &g_connector_id_2, 1, g_drm_mode_2);
+       switch_mode = false;
+    }
+ 
+    if (drmModePageFlip(g_drm_fd, g_crtc_id, fb->fb_id,
+-         DRM_MODE_PAGE_FLIP_EVENT, &drm->waiting_for_flip) == 0)
+-      return true;
++         DRM_MODE_PAGE_FLIP_EVENT, &drm->waiting_for_flip) != 0)
++      return false;
+ 
+-   /* Failed to queue page flip. */
+-   return false;
++   if (g_drm_both_screens && g_crtc_id_2)
++   {
++      if (drmModePageFlip(g_drm_fd, g_crtc_id_2, fb->fb_id,
++            DRM_MODE_PAGE_FLIP_EVENT, &drm->waiting_for_flip_2) == 0)
++         drm->waiting_for_flip_2 = true;
++   }
++
++   return true;
+ }
+ 
+ static void gfx_ctx_drm_swap_buffers(void *data)
+@@ -559,8 +654,10 @@
+       {
+          if (drm->bo)
+             gbm_surface_release_buffer(drm->gbm_surface, drm->bo);
+-         if (drm->next_bo)
+-            gbm_surface_release_buffer(drm->gbm_surface, drm->bo);
++         if (drm->next_bo && drm->next_bo != drm->bo)
++            gbm_surface_release_buffer(drm->gbm_surface, drm->next_bo);
++         drm->bo      = NULL;
++         drm->next_bo = NULL;
+          egl_ctx_data_t *egl = &drm->egl;
+          eglDestroySurface(egl->dpy, egl->surf);
+ 
+@@ -674,6 +771,12 @@
+    /* Make sure we acknowledge all page-flips. */
+    gfx_ctx_drm_wait_flip(drm, true);
+ 
++   if (drm_dual_capable)
++   {
++      drm_set_bottom_backlight(true);
++      drm_dual_capable = false;
++   }
++
+ #ifdef HAVE_EGL
+    egl_destroy(&drm->egl);
+ #endif
+@@ -731,13 +834,39 @@
+    if (!drm_get_resources(fd))
+       goto nextgpu;
+ 
+-   if (!drm_get_connector(fd, video_monitor_index))
+-      goto nextgpu;
++   drm_dual_capable = false;
+ 
+-   if (!drm_get_encoder(fd))
+-      goto nextgpu;
++   {
++      const char *both_env = getenv("BANANA_RA_BOTH_SCREENS");
++      if (both_env && both_env[0] == '1')
++      {
++         if (drm_get_connector(fd, 2) && drm_get_encoder(fd)
++               && drm_get_secondary_connector_and_encoder(fd, 1))
++         {
++            drm_dual_capable   = true;
++            g_drm_both_screens = drm_is_dual_screen_core();
++         }
++         else
++         {
++            drm_free();
++            if (!drm_get_resources(fd))
++               goto nextgpu;
++         }
++      }
++   }
+ 
++   if (!drm_dual_capable)
++   {
++      if (!drm_get_connector(fd, video_monitor_index))
++         goto nextgpu;
++
++      if (!drm_get_encoder(fd))
++         goto nextgpu;
++   }
++
+    drm_setup(fd);
++   if (drm_dual_capable && !g_drm_both_screens)
++      drm_set_bottom_backlight(false);
+ 
+    /* Choose the optimal video mode for get_video_size():
+      - video mode issued by switchres through the CRT module
+@@ -765,6 +894,9 @@
+       drm->fb_height = g_drm_connector->modes[0].vdisplay;
+    }
+ 
++   if (g_drm_both_screens)
++      drm->fb_height *= 2;
++
+    drmSetMaster(g_drm_fd);
+ 
+    drm->gbm_dev      = gbm_create_device(fd);
+@@ -866,7 +998,9 @@
+             mode                   = &g_drm_connector->modes[i];
+ 
+             if (   (width  != mode->hdisplay)
+-                || (height != mode->vdisplay))
++                || (g_drm_both_screens
++                   ? (height != mode->vdisplay * 2 && height != mode->vdisplay)
++                   : (height != mode->vdisplay)))
+                continue;
+ 
+             mode_vrefresh          = drm_calc_refresh_rate(mode);
+@@ -889,7 +1023,22 @@
+    }
+ 
+    drm->fb_width                   = g_drm_mode->hdisplay;
+-   drm->fb_height                  = g_drm_mode->vdisplay;
++   drm->fb_height                  = g_drm_both_screens
++      ? g_drm_mode->vdisplay * 2 : g_drm_mode->vdisplay;
++
++   if (drm_dual_capable && g_drm_connector_2)
++   {
++      g_drm_mode_2 = &g_drm_connector_2->modes[0];
++      for (i = 0; i < g_drm_connector_2->count_modes; i++)
++      {
++         if (g_drm_connector_2->modes[i].hdisplay == g_drm_mode->hdisplay
++               && g_drm_connector_2->modes[i].vdisplay == g_drm_mode->vdisplay)
++         {
++            g_drm_mode_2 = &g_drm_connector_2->modes[i];
++            break;
++         }
++      }
++   }
+ 
+    /* Create GBM surface. */
+    drm->gbm_surface                = gbm_surface_create(
+@@ -919,6 +1068,14 @@
+          g_crtc_id, fb->fb_id, 0, 0, &g_connector_id, 1, g_drm_mode)) < 0)
+       goto error;
+ 
++   if (g_drm_both_screens && g_crtc_id_2 && g_drm_mode_2)
++   {
++      if ((ret = drmModeSetCrtc(g_drm_fd,
++            g_crtc_id_2, fb->fb_id, 0, g_drm_mode->vdisplay,
++            &g_connector_id_2, 1, g_drm_mode_2)) < 0)
++         goto error;
++   }
++
+    return true;
+ 
+ error:
+@@ -1089,7 +1246,7 @@
+    NULL,
+    NULL, /* update_title */
+    gfx_ctx_drm_check_window,
+-   NULL, /* set_resize */
++   gfx_ctx_drm_set_resize,
+    gfx_ctx_drm_has_focus,
+    gfx_ctx_drm_suppress_screensaver,
+    false, /* has_windowed */
