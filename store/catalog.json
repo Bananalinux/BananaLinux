@@ -583,6 +583,60 @@
       }
     },
     {
+      "id": "doa2-rgds",
+      "name": "Dead or Alive 2",
+      "tile": "Dead or Alive 2",
+      "kind": "game",
+      "developer": "gibletto, KClough",
+      "genre": "Fighting",
+      "players": "1-2",
+      "releasedate": "20270102T000000",
+      "accent": "#286ED7",
+      "summary": "[Community] gibletto's port of Dead or Alive 2 Millennium, for your own arcade ROM set.",
+      "description": "[Community] An RG DS Plus build of gibletto's Dead or Alive 2 port, at the arcade's 60 fps, with a move list on the bottom screen during a match. No ROM comes with it. Put your own arcade set, MAME's doa2m (doa2m.zip or doa2m.7z), in roms/ports/doa2-rgds/roms/; the other arcade versions and the Dreamcast and PlayStation 2 discs don't work with this build. Select is coin. Back opens the port's menu, where SETTINGS > EXIT THE GAME quits. No online play. Tested on the RG DS Plus only.",
+      "icon": "apps/doa2-rgds/icon.png",
+      "screenshots": [
+        "apps/doa2-rgds/screen-top.png",
+        "apps/doa2-rgds/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/doa2-naomi",
+        "tag_prefix": "rgds-v",
+        "asset": "doa2-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/doa2-rgds",
+        "dest": "/storage/roms/ports/doa2-rgds",
+        "check": "doa2",
+        "keep": [
+          "roms",
+          "cache",
+          ".cache",
+          "backup.bin",
+          "doa2.cfg"
+        ],
+        "executable": [
+          "launch.sh",
+          "doa2",
+          "rgds-say",
+          "rt/ld-linux-armhf.so.3"
+        ]
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Dead or Alive 2 (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
+    },
+    {
       "id": "pocketnative",
       "name": "Pocket Native",
       "tile": "Pocket Native",
