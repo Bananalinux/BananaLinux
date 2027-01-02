@@ -1403,6 +1403,64 @@
       }
     },
     {
+      "id": "mvc2-rgds",
+      "name": "Marvel vs. Capcom 2",
+      "tile": "Marvel vs. Capcom 2",
+      "kind": "game",
+      "developer": "gibletto, KClough",
+      "genre": "Fighting",
+      "players": "1-2",
+      "releasedate": "20261227T000000",
+      "accent": "#7A2BC0",
+      "summary": "[Community] gibletto's port of Marvel vs. Capcom 2, for your own arcade set or Dreamcast disc.",
+      "description": "[Community] An RG DS Plus build of gibletto's Marvel vs. Capcom 2 port, on the top screen (640x480, scaled up), about 60 fps. No disc or ROM comes with it. Put your own copy in roms/ports/mvc2-rgds/: the arcade set in roms/mvsc2/ (mvsc2.zip), or your USA Dreamcast disc in disc/ (CHD, GDI or CUE). The first start unpacks it once: the screen stays black meanwhile, and it needs up to 200 MB more. Select is coin, Back the port's menu; to quit, EXIT THE GAME in its SETTINGS. Tested on the RG DS Plus only.",
+      "icon": "apps/mvc2-rgds/icon.png",
+      "screenshots": [
+        "apps/mvc2-rgds/screen-top.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/mvc2-naomi-dc",
+        "tag_prefix": "rgds-v",
+        "asset": "mvc2-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/mvc2-rgds",
+        "dest": "/storage/roms/ports/mvc2-rgds",
+        "check": "mvc2",
+        "keep": [
+          "roms",
+          "disc",
+          "palettes",
+          "cache",
+          "vmu_save_A1.bin",
+          "eeprom.bin",
+          "backup.bin",
+          "mvc2.cfg",
+          "lobby.key",
+          "lobby.games"
+        ],
+        "executable": [
+          "launch.sh",
+          "mvc2",
+          "rgds-say",
+          "rt/ld-linux-armhf.so.3"
+        ]
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Marvel vs. Capcom 2 (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
+    },
+    {
       "id": "bananachat",
       "name": "BananaChat",
       "tile": "BananaChat",
