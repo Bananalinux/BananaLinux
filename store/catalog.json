@@ -1524,7 +1524,7 @@
       "releasedate": "20261227T000000",
       "accent": "#1E50B4",
       "summary": "[Community] gibletto's port of Capcom vs. SNK 2, for your own arcade set or Dreamcast disc.",
-      "description": "[Community] An RG DS Plus build of gibletto's Capcom vs. SNK 2 port, on the top screen (640x480, scaled up), 60 fps in fights. No disc or ROM comes with it. Put your own copy in roms/ports/cvs2-rgds/: the arcade set in roms/cvs2/ (gdl-0008.chd or gdl-0007a.chd, and cvs2.zip or cvs2gd.zip), or your Japanese Dreamcast disc in disc/ (CHD, GDI or CUE). The first start unpacks it once: the screen stays black for some minutes, and it needs up to 400 MB more. Select is coin, Back the port's menu, Select and Start quit. Tested on the RG DS Plus only.",
+      "description": "[Community] An RG DS Plus build of gibletto's Capcom vs. SNK 2 port, on the top screen (640x480, scaled up), 60 fps in fights. No disc or ROM comes with it. Put your own copy in roms/ports/cvs2-rgds/: the arcade set in roms/cvs2/ (gdl-0008.chd or gdl-0007a.chd, and cvs2.zip or cvs2gd.zip), or your Japanese Dreamcast disc in disc/ (CHD, GDI or CUE). The first start unpacks it once: the screen stays black for some minutes, and it needs up to 400 MB more. Select is coin, Back the port's menu, which has EXIT THE GAME under SETTINGS. With the US arcade disc (gdl-0008.chd), the lower screen shows your fighter's moves during a match. Tested on the RG DS Plus only.",
       "icon": "apps/cvs2-rgds/icon.png",
       "screenshots": [
         "apps/cvs2-rgds/screen-top.png"
