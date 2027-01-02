@@ -501,6 +501,63 @@
       }
     },
     {
+      "id": "ship3out",
+      "name": "Wipeout 3: Special Edition",
+      "tile": "Wipeout 3",
+      "kind": "game",
+      "developer": "hueponik, KClough",
+      "genre": "Racing",
+      "players": "1",
+      "releasedate": "20261227T000000",
+      "accent": "#B45ADC",
+      "summary": "[Community] WipEout 3 Special Edition, reconstructed: Remastered graphics at 1024x768 and the music below.",
+      "description": "[Community] An RG DS Plus build of hueponik's Ship3out, a reconstruction of WipEout 3: Special Edition. The Remastered renderer draws the top screen at 1024x768 with OpenGL ES 2.0 on the system's own driver, at 30 fps in races on all 16 tracks (the first picture of a race takes up to 0.2 s). The bottom screen shows the music (tap PREV, RANDOM/REPEAT and NEXT). Put your European disc image (CHD, or CUE and BIN) in roms/ports/ship3out/disc/; without one the game says where it goes. Your settings stay through updates. Non-commercial licence. Tested on the RG DS Plus only.",
+      "icon": "apps/ship3out/icon.png",
+      "screenshots": [
+        "apps/ship3out/screen-top.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/ship3out",
+        "tag_prefix": "rgds-v",
+        "asset": "ship3out-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/ship3out",
+        "dest": "/storage/roms/ports/ship3out",
+        "check": "ship3out",
+        "keep": [
+          "disc",
+          "config",
+          "data",
+          "cache",
+          "single-screen",
+          "no-rumble",
+          "box-placed.png"
+        ],
+        "executable": [
+          "launch.sh",
+          "ship3out",
+          "rgds-say",
+          "menu-picture.sh"
+        ],
+        "post_install": "menu-picture.sh",
+        "pre_remove": "menu-picture.sh"
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "Ship3out.sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
+    },
+    {
       "id": "bank",
       "name": "Poketool",
       "tile": "Poketool",
