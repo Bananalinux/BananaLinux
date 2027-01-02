@@ -42,7 +42,7 @@
      "bin/qmunana"
     ],
     "version_file": "VERSION",
-    "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+    "version_match": "([0-9]+(?:[.][0-9]+)*)"
    },
    "menu": {
     "system": "qmunana",
@@ -592,8 +592,8 @@
       "players": "1",
       "releasedate": "20261117T000000",
       "accent": "#d2463c",
-      "summary": "[Community] Plays 3DS games rebuilt for the handheld on a PC: the program behind the Nintendo 3DS shelf.",
-      "description": "[Community] Pocket Native plays Nintendo 3DS games that its kit has rebuilt, on a PC, into programs made for this handheld: no emulated CPU, so games like Pokémon X/Y run here. It comes with BananaOS: install it here to get the newest version. No games come with it. On a Windows or Linux PC, get the kit from github.com/whovian64/pocket-native (its START_HERE guide), drop your own game dumps on Build a game, and copy the Pocket Native folder it makes as it is into roms/3ds on the card (the banana share's roms\\3ds folder): the games are on the Nintendo 3DS shelf, both screens, the bottom one touchable. Each game builds its shaders the first time it starts, so that start is slow. Your saves and settings stay in the card's Pocket Native folder. Made by whovian64, a fork of fearkov's Zakuro (free software, MIT); the Store follows its releases.",
+      "summary": "[Community] Your own 3DS games, rebuilt for the handheld: right on it, or on a PC.",
+      "description": "[Community] Pocket Native plays Nintendo 3DS games rebuilt from your own dumps into programs made for this handheld: no emulated CPU, so games like Pokémon X/Y run here. No games come with it. Put your dumps in roms/3ds on the card (the banana share's roms\\3ds folder), open Pocket Native on the Nintendo 3DS shelf and add them there. Or build them on a Windows or Linux PC with the kit from github.com/whovian64/pocket-native and copy the Pocket Native folder it makes into roms/3ds. The games are on the Nintendo 3DS shelf, both screens, the bottom one touchable. Each game builds its shaders once, after you add it or the first time it starts, and that takes a while. Installing or updating it here also moves the games and saves of any older version into its new folders. Removing it leaves your games and saves in the card's Pocket Native folder, and the app too while there are games. Made by whovian64, a fork of fearkov's Zakuro (free software, MIT, its multiplayer code GPL-3.0-or-later); the Store follows its releases.",
       "icon": "apps/pocketnative/icon.png",
       "screenshots": [
         "apps/pocketnative/screen.png"
@@ -608,21 +608,19 @@
       "release": {
         "github": "whovian64/pocket-native",
         "tag_prefix": "v",
-        "asset": "pocket-native-kit-{version}.zip"
+        "asset": "pocket-native-handheld-{version}-aarch64.zip"
       },
       "package": {
         "root": ".",
         "dest": "/storage/.config/rocknixds/pocketnative",
         "check": "pocket-native",
         "setup": [
-          "/bin/sh",
-          "-c",
-          "set -eu; pkg=$1 dest=$2 ver=$3; src=\"$pkg/pocket-native-kit-$ver\"; [ -d \"$src\" ] || src=$pkg; [ -f \"$src/bin/aarch64/pocket-native\" ] && [ -f \"$src/scripts/device/power.sh\" ] && [ -d \"$src/titles\" ] || { echo 'Package incomplete'; exit 1; }; new=\"$dest.new\" old=\"$dest.old\"; rm -rf \"$new\" \"$old\"; trap 'rm -rf \"$new\"' EXIT; mkdir -p \"$new/titles\"; cp \"$src/bin/aarch64/pocket-native\" \"$new/pocket-native\"; cp \"$src/scripts/device/power.sh\" \"$new/power.sh\"; for p in \"$src\"/titles/*/profile.toml; do [ -f \"$p\" ] || continue; tid=${p%/*}; tid=${tid##*/}; mkdir -p \"$new/titles/$tid\"; cp \"$p\" \"$new/titles/$tid/profile.toml\"; done; for f in bin/aarch64/THIRD_PARTY_LICENSES.txt LICENSE CREDITS.md assets/fonts/OFL.txt; do [ ! -f \"$src/$f\" ] || cp \"$src/$f\" \"$new/\"; done; printf '%s\\n' \"$ver\" > \"$new/VERSION\"; chmod 0755 \"$new/pocket-native\" \"$new/power.sh\"; if [ -d \"$dest\" ]; then mv \"$dest\" \"$old\"; if ! mv \"$new\" \"$dest\"; then mv \"$old\" \"$dest\" 2>/dev/null || true; exit 1; fi; rm -rf \"$old\"; else mv \"$new\" \"$dest\"; fi; trap - EXIT",
-          "sh",
+          "/bin/bash",
+          "{package}/Pocket Native/engine/store",
           "{package}",
-          "{dest}",
-          "{version}"
-        ]
+          "{dest}"
+        ],
+        "pre_remove": "remove"
       }
     },
     {
@@ -633,7 +631,7 @@
       "developer": "PokeDaisy",
       "genre": "Emulator",
       "players": "1",
-      "releasedate": "20261222T000000",
+      "releasedate": "20261229T000000",
       "accent": "#e0a526",
       "summary": "[Community] Pokémon games from Game Boy to DS with a companion: party, Pokédex, routes and more beside the game.",
       "description": "[Community] An emulator made for the Pokémon games (Game Boy, Game Boy Color, Game Boy Advance and DS) with a companion beside the game: your party and its stats, the Pokédex, what can be caught on the route you're on, type match-ups in battle. It lists the Pokémon games in your roms/gb, gbc, gba and nds folders by itself (and its own folder, /data/apps/pokedaisy/roms). The Menu button opens its menu, where you quit. Its saves are its own (in /data/apps/pokedaisy, with its states and settings; removing it leaves them): they are not the saves the other emulators keep, copy a .sav in to carry on with a game. The game is on the top screen, the companion (or a DS game's touch screen) on the bottom one. A BananaOS that comes with PokeDaisy keeps that tile beside this one; both use the same saves. Made by the PokeDaisy team (pokedaisy.com, free software, GPL-3.0); the Store follows its releases.",
@@ -649,10 +647,10 @@
         "bananaos": "0.8.0"
       },
       "release": {
-        "url": "https://pokedaisy.com/dl/v1.7.2/pokedaisy-portmaster-aarch64.zip",
-        "version": "1.7.2",
-        "sha256": "bef527de29bdbf5e5e099a8029c043f280ce39349889ae67e21584528c35677e",
-        "size": 21006052
+        "url": "https://pokedaisy.com/dl/v1.7.3/pokedaisy-portmaster-aarch64.zip",
+        "version": "1.7.3",
+        "sha256": "3f3dd623413494c54af65784359db70e90d70bbedd230e970a59641e2f11e061",
+        "size": 25202461
       },
       "package": {
         "root": "pokedaisy-portmaster-aarch64/pokedaisy",
@@ -760,7 +758,7 @@
           "bin/bilinana"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bilinana",
@@ -812,7 +810,7 @@
           "bin/manganana"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "manganana",
@@ -917,7 +915,7 @@
           "launch.sh"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bananafilemanager",
@@ -973,7 +971,7 @@
           "{dest}"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bananaair",
@@ -1028,7 +1026,7 @@
           "bin/menutrim"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "twinana",
@@ -1081,7 +1079,7 @@
           "langpick.py"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "easyrpg",
@@ -1133,7 +1131,7 @@
           "merge-systems.py"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)",
+        "version_match": "([0-9]+(?:[.][0-9]+)*)",
         "post_install": "install.sh",
         "pre_remove": "uninstall.sh"
       },
@@ -1290,7 +1288,7 @@
           "bin/dbclient"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "rgdsssh",
@@ -1341,7 +1339,7 @@
           "moon"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "rgdsmoon",
@@ -1391,7 +1389,7 @@
           "touge"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+[.][0-9]+[.][0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "tougepocket",
@@ -1443,7 +1441,7 @@
           "bananachat"
         ],
         "version_file": "VERSION",
-        "version_match": "([0-9]+\\.[0-9]+\\.[0-9]+)"
+        "version_match": "([0-9]+(?:[.][0-9]+)*)"
       },
       "menu": {
         "system": "bananachat",
@@ -1521,7 +1519,7 @@
       "developer": "jesussaves-dev",
       "genre": "Cards",
       "players": "1",
-      "releasedate": "20261228T000000",
+      "releasedate": "20261230T000000",
       "accent": "#14423e",
       "summary": "[Official] Native dual-screen Balatro port. Bring your own game file.",
       "description": "[Official] Native BananaOS port of Balatro for RG DS and RG DS Plus: full game on the top panel, your hand in a touch strip on the bottom panel. Requires YOUR purchased copy of Balatro — copy Balatro.exe (or Balatro.love) into the app folder before first launch and the game is built on-device from your files; nothing game-related is downloaded. Not affiliated with or endorsed by LocalThunk or Playstack.",
@@ -1531,10 +1529,10 @@
         "rgds-plus"
       ],
       "release": {
-        "url": "https://github.com/jesussaves-dev/balatro-bananaos/releases/download/v1.0.0/balatro-banana-1.0.0-bananaos-aarch64.tar.gz",
-        "version": "1.0.0",
-        "sha256": "5afd09e111a2b1530b4b95fac9c882624f33b5a11b34b9dc0d63901011b047b4",
-        "size": 2301514
+        "url": "https://github.com/jesussaves-dev/balatro-bananaos/releases/download/v1.0.3/balatro-banana-1.0.3-bananaos-aarch64.tar.gz",
+        "version": "1.0.3",
+        "sha256": "6aa6ab5f43b03119de97b2d149ce495189e9fdb42346fb32a198392b4c59cc4f",
+        "size": 2302933
       },
       "package": {
         "root": "balatrobanana",
@@ -1556,7 +1554,10 @@
       "menu": {
         "system": "balatrobanana",
         "folder": "/storage/.config/rocknixds/apps/balatrobanana",
-        "entry": "Balatro.sh"
+        "entry": "Balatro.sh",
+        "media": {
+          "image": "images/balatrobanana-icon.png"
+        }
       }
     }
   ]

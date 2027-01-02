@@ -25,7 +25,12 @@ for d in /sys/class/block/mmcblk[0-9]; do
     card=$n; break
 done
 mounted=$(sed -n "s|^/dev/\([^ ]*\) $M .*|\1|p" /proc/mounts | head -n 1)
-if [ -z "$card" ]; then
+# another card under the same name (swapped while asleep, or before this ran): the kernel numbers every disk it finds
+seq=$(cat /sys/class/block/$card/diskseq 2>/dev/null)
+swapped=
+[ -n "$card" ] && [ -n "$mounted" ] && [ -n "$seq" ] && [ -f $S/diskseq ] && [ "$(cat $S/diskseq)" != "$seq" ] && swapped=1
+share_restart=
+if [ -z "$card" ] || [ -n "$swapped" ]; then
     if [ -n "$mounted" ]; then
         # file sharing stopped first (a computer with a file open on \\<address>\sd2 kept the card busy), then up
         # again without the card's share
@@ -33,11 +38,13 @@ if [ -z "$card" ]; then
         [ -n "$on" ] && /usr/libexec/banana/share down
         umount $M 2>/dev/null || umount -l $M
         [ -n "$on" ] && /usr/libexec/banana/share up
+        mounted=
     fi
-    rm -f $S/roms
+    rm -f $S/roms $S/diskseq
+fi
+if [ -z "$card" ]; then
     exit 0
 fi
-share_restart=
 if [ -z "$mounted" ] || [ "${mounted%p[0-9]*}" != "$card" ]; then
     [ -n "$mounted" ] && { umount $M 2>/dev/null || umount -l $M; }
     # the menu says the card is being read while this runs (a large card's mount, and its games coming after the
@@ -52,6 +59,7 @@ if [ -z "$mounted" ] || [ "${mounted%p[0-9]*}" != "$card" ]; then
         mount -t vfat -o rw,noatime,fmask=0000,dmask=0000,utf8 $part $M 2>/dev/null ||
         { rm -f $S/roms; logger -t sd2 "the card in the second slot ($part) can't be read: exFAT or FAT32 only"; exit 1; }
     logger -t sd2 "the second slot's card ($part) is at $M"
+    echo "$seq" > $S/diskseq
     share_restart=1
 fi
 on=$(sed -n 's/^sd2_roms *= *//p' /data/banana/settings.conf 2>/dev/null | tail -n 1)

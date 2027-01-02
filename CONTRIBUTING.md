@@ -29,9 +29,8 @@ make ui            # ui/banana-ui for this computer (headless, no ALSA) and its 
 make test          # make ui, then every suite below marked "make test"
 ```
 
-`banana-ui` is compiled by one command from all its sources, so any change to `ui/src` builds all of it again:
-about three and a half minutes on four cores, and `-j` doesn't shorten it. `make test` takes about eight
-minutes after that. While working on one thing, run the one suite that covers it:
+`make ui` compiles each source file on its own and, after a change, only what the change touches; `-j4` runs four at
+once. `make test` takes several minutes after that. While working on one thing, run the one suite that covers it:
 
 | Command | What it checks | Needs |
 |---|---|---|
@@ -47,9 +46,10 @@ minutes after that. While working on one thing, run the one suite that covers it
 | `make theme-studio` | the Banana Theme Studio: its expression port against `ui/src/expr.cpp`, the browser's engine against banana-ui, the preview server, the schema | node, g++, `make ui`, ImageMagick; Firefox, Chromium (`CHROME=<path>` when it isn't on PATH) and Python's `jsonschema` for the last parts (skipped without) |
 | `make fuzz` | the readers of the card's files under libFuzzer, ASan and UBSan (`FUZZ_SECONDS` each, 60 by default) | clang |
 
-CI runs the first four, the bananad build, the sleep and launcher tests, the validator, `make theme-studio`, a parse
-and a ShellCheck pass over the image's shell scripts, and a check that the Buildroot defconfigs keep every option
-they name.
+CI runs the first four, the bananad build, the sleep and launcher tests, the validator, `make theme-studio`, smaller
+checks of single parts (the card's layout, crash records, the Store's catalogue and others), a parse and a ShellCheck
+pass over the image's shell scripts, and a check that the Buildroot defconfigs keep every option they name. The full
+list is in `.github/workflows/`.
 
 Things that are easy to trip over:
 
@@ -66,6 +66,7 @@ Things that are easy to trip over:
 ```sh
 make rgds          # output/rgds/images/banana-rgds.img.gz
 make rgds-plus     # output/rgds-plus/images/banana-rgds-plus.img.gz
+make both          # the RG DS Plus's, then the RG DS's assembled from the same build
 ```
 
 On Debian or Ubuntu: `build-essential bc bison flex libssl-dev libelf-dev unzip rsync cpio file wget python3-dev
@@ -74,6 +75,14 @@ Mesa and the emulators into `output/`: an hour or more. `make menuconfig-rgds`, 
 on pass any Buildroot target to a board's build. `buildroot/` is the external
 tree (the defconfigs in `configs/`, Banana's packages, the board's kernel patches, device trees and image layout),
 and `system/rootfs` is the overlay copied over the root as it is.
+
+The number of compilers at once follows the computer's CPUs and memory; `make rgds JOBS=4` sets it. Leave `-j1` and
+`MAKEFLAGS=-j1` out of it: Buildroot already builds one package after another, and with those each package is
+compiled one file at a time too, several times slower. Compiled files are kept in `~/.buildroot-ccache` between
+builds, 8 GB of them: each new output folder sets that limit again, whatever `ccache -M` said, so for another put
+`CCACHE_MAXSIZE=20G` in your environment. `BANANA_BUILD_ROOT=/some/disk/banana` moves them, the downloads and the
+output there, for every checkout that uses it. The build refuses an output configured for another checkout:
+give a second checkout its own with `make rgds OUT=/some/disk/banana/out-second`.
 
 Next to the image the build leaves `banana-<board>-<version>.update.tar`: in `banana/updates/` on a card it is
 installed from Settings › System › Updates into the other system slot, and Previous version there goes back, so a
@@ -111,9 +120,10 @@ In the pull request, say the same, and which of the commands above you ran.
 
 ## Translations
 
-The languages are `ui/assets/lang/<code>.tsv` (Spanish, Finnish, Italian, Brazilian Portuguese, Russian and
-Simplified Chinese so far): tab-separated lines of part, context, English, translation, with the language's name and
-the translator's at the top. The menu, the settings, BananaDS and SuperDrastic all read the same file.
+The languages are `ui/assets/lang/<code>.tsv` (German, Spanish, Finnish, Italian, Brazilian Portuguese, Russian,
+Simplified Chinese and Traditional Chinese so far): tab-separated lines of part, context, English, translation, with
+the language's name and the translator's at the top. The menu, the settings, BananaDS and SuperDrastic all read the
+same file.
 
 - **A new language:** open an issue to ask for the translation document, a Word file with every line on screen,
   where it is shown and a column to fill in. `tools/lang-from-docx.py <document> <code> ui/assets/lang/<code>.tsv`

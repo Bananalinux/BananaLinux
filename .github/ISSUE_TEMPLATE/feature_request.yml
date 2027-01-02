@@ -36,7 +36,7 @@ body:
     attributes:
       label: BananaOS version you looked at
       description: Settings › System › About. A request is sometimes already answered by a newer version.
-      placeholder: "0.5.3.6"
+      placeholder: "0.8.3"
   - type: textarea
     id: today
     attributes:

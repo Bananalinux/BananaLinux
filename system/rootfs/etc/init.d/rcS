@@ -58,35 +58,47 @@ banana-perf performance
 # the loopback up (127.0.0.1): nothing brought it up, so a program that talks to itself on localhost (a port, a tool,
 # a helper's local server) couldn't even bind there
 ip link set lo up 2>/dev/null
-hostname banana	# (before syslogd: it takes the name once, and the kernel's default is ROCKNIX's unfilled @DEVICENAME@)
-syslogd -O /run/banana/messages -s 256 -b 1
-# RAM-only swap; a missing device or failed setup must not stop the menu from coming up.
-/usr/libexec/banana/zram || logger -t zram "setup failed; continuing boot"
-
-# the card we booted from: the system is one of its two root slots (partitions 2 and 3, banana-root-a and -b; the
-# kernel's root= says which one booted), the games and settings its fourth partition. The card the root is on, asked of
-# the kernel and not looked for by its partitions' names: with another Banana card in the RG DS Plus's second slot
-# (the old card, to copy its games from) there are two banana-root-a, and the last one found, the second slot's
-# (mmcblk2), was taken for this card: its games and settings shown as this one's, an update written to its slots
-# root_disk <mountinfo> <sys>: the disk of the partition mounted at /, as /dev/<disk>; nothing when the root isn't a
-# partition named <disk>p<n> (the names the rest of the boot goes by)
-root_disk() {
-    _d=$(awk '$5 == "/" { d = $3 } END { print d }' "$1" 2>/dev/null)   # (its major:minor; the last mount at /)
-    [ -n "$_d" ] || return 0
-    _p=$(readlink "$2/dev/block/$_d" 2>/dev/null)                      # (.../block/mmcblk1/mmcblk1p2)
-    _n=${_p##*/}; _p=${_p%/*}; _p=${_p##*/}
-    case $_n in "$_p"p[0-9]*) [ -n "$_p" ] && echo "/dev/$_p" ;; esac
+# the clock never earlier than the system's build: a clock chip that lost its time (the battery fully drained) starts
+# from years before, and the saves and logs written until Wi-Fi sets it got those dates (rcK saves it to the chip)
+clock_floor() {   # <the build's time file>
+    local b
+    b=$(cat "$1" 2>/dev/null) || return 0
+    case $b in ''|*[!0-9]*) return 0;; esac
+    [ "$(date +%s)" -lt "$b" ] && date -s "@$b" >/dev/null 2>&1
     return 0
 }
-DISK=$(root_disk /proc/self/mountinfo /sys)
-# (a root the kernel can't name that way: the card with a banana-root-a, as before)
-[ -n "$DISK" ] || for u in /sys/class/block/*p2/uevent; do
-    grep -q '^PARTNAME=banana-root-a$' "$u" 2>/dev/null || continue
-    p=${u%/uevent}; DISK=/dev/${p##*/}; DISK=${DISK%p2}
-done
-[ -n "$DISK" ] || DISK=/dev/mmcblk0
+clock_floor /etc/banana/built
+hostname banana	# (before syslogd: it takes the name once, and the kernel's default is ROCKNIX's unfilled @DEVICENAME@)
+syslogd -O /run/banana/messages -s 256 -b 1
+# RAM-only swap; a failed setup must not stop boot.
+/usr/libexec/banana/zram || logger -t zram "setup failed; continuing boot"
+
+# Use the mounted partition for both the disk and the slot. Even PARTUUID is
+# duplicated by a second copy of the same image. Neither that card nor Android's
+# eMMC may be the target of firstboot, fsck or an update. Both handheld DTs
+# reserve mmc1 for sdmmc0; QEMU virt has one PCI SDHCI and no MMC aliases.
+root_partition() {   # <mountinfo> <sys>
+    _d=$(awk '$5 == "/" { d = $3 } END { print d }' "$1" 2>/dev/null)
+    [ -n "$_d" ] || return 1
+    _p=$(readlink "$2/dev/block/$_d") || return 1
+    _disk=mmcblk1
+    if tr '\000' '\n' < "$2/firmware/devicetree/base/compatible" | grep -qx 'linux,dummy-virt'; then
+        _disk=mmcblk0
+    fi
+    case $_p in
+        */block/"$_disk"/"$_disk"p[23]) echo "/dev/${_p##*/}" ;;
+        *) return 1 ;;
+    esac
+}
+ROOT=$(root_partition /proc/self/mountinfo /sys) || {
+    echo "BananaOS: root is not a primary card slot. Remove other cards and retry." > /dev/console
+    # Returning from sysinit would start the UI with no verified data disk.
+    poweroff -f
+    while :; do sleep 60; done
+}
+DISK=${ROOT%p?}
+case $ROOT in *p2) SLOT=a ;; *p3) SLOT=b ;; esac
 echo "$DISK" > /run/banana/disk
-SLOT=a; grep -q 'root=PARTLABEL=banana-root-b' /proc/cmdline && SLOT=b
 echo "$SLOT" > /run/banana/slot
 mark "rcS: slot $SLOT booted"
 if [ ! -b ${DISK}p4 ]; then
@@ -101,12 +113,23 @@ mount -t vfat -o ro,noatime ${DISK}p1 /boot 2>/dev/null
 /usr/libexec/banana/boot-guard early
 # exFAT, so the card can be read and filled on any computer
 data() { mount -t exfat -o noatime,uid=0,gid=0,fmask=0000,dmask=0000,iocharset=utf8,errors=remount-ro ${DISK}p4 /data 2>/dev/null; }
-data || {
+# a card not cleanly unmounted (power cut, crash) is checked before it is mounted: it mounts all the same, but the
+# kernel keeps a dirty flag it found at the mount, so it would stay marked, unchecked, for good. The flag: bit 1 of the
+# byte at 106 of an exFAT boot sector. -p repairs only what is safe to; what it leaves mounts as before
+check_data() {
+    [ "$(dd if=${DISK}p4 bs=1 skip=3 count=8 2>/dev/null)" = "EXFAT   " ] || return 0
+    [ $(( $(dd if=${DISK}p4 bs=1 skip=106 count=1 2>/dev/null | od -An -tu1) & 2 )) = 0 ] && return 0
+    fsck.exfat -p ${DISK}p4 >/dev/null 2>&1
+    mark "rcS: data partition checked, not cleanly unmounted before (fsck $?)"
+}
+mount_data() {
+    check_data
+    data && return 0
     fsck.exfat -y ${DISK}p4 >/dev/null 2>&1
-    data
-} ||
     # formatted another way on a computer (FAT32...): whatever the kernel can mount
-    mount -o noatime ${DISK}p4 /data 2>/dev/null || {
+    data || mount -o noatime ${DISK}p4 /data 2>/dev/null
+}
+mount_data || {
     # nothing readable: the menu still comes up (and says so), with nothing kept until the next boot
     mount -t tmpfs -o mode=0755 tmpfs /data
     echo "${DISK}p4 could not be mounted" > /run/banana/data-failed
@@ -144,7 +167,7 @@ mark "rcS: bananad ready"
 
 # not needed for the menu's first frame
 (
-    hwclock -s 2>/dev/null
+    hwclock -s 2>/dev/null; clock_floor /etc/banana/built
     # the GPU (SuperDrastic's shaders, RetroArch's GLES) and the Wi-Fi: modules, and with no udev nothing loads a
     # module by itself (bananad loads USB devices' drivers as they come)
     modprobe -a panfrost rtw88_8821cs 2>/dev/null
