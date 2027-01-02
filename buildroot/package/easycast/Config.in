@@ -1,0 +1,13 @@
+config BR2_PACKAGE_EASYCAST
+	bool "easycast"
+	depends on BR2_PACKAGE_MALI_VULKAN
+	select BR2_PACKAGE_LIBCURL
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_PYTHON3
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_KMSDRM
+	select BR2_PACKAGE_ZLIB
+	help
+	  EasyCast by artmanul7: Flycast (Dreamcast) with Vulkan, made for the RG DS Plus. In /usr/share/easycast; its
+	  launcher is /usr/libexec/banana/run-easy, its settings and saves are in banana/easycast/userdata on the card.
+	  https://github.com/artmanul7/easycast
