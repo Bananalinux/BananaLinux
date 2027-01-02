@@ -159,6 +159,63 @@
       }
     },
     {
+      "id": "wipeout",
+      "name": "WipEout",
+      "tile": "WipEout",
+      "kind": "game",
+      "developer": "phoboslab, KClough",
+      "genre": "Racing",
+      "players": "1",
+      "releasedate": "20261226T000000",
+      "accent": "#3C8CE6",
+      "summary": "[Community] WipEout (1995) rebuilt in C from your own discs: the race on top, the music on the bottom screen.",
+      "description": "[Community] An RG DS Plus build of phoboslab's wipeout-rewrite: the race on the top screen at 1024x768 and 60 fps, the music on the bottom one (track, song and artist; tap PREV, RANDOM/REPEAT and NEXT). No game data comes with it. The first start copies the game's files from your own discs in roms/ports/wipeout-rgds/disc/: the US PlayStation disc as CUE and BIN (its CD audio becomes the music) and the PC disc as CUE and BIN or an ISO (four of its files). Data already in the PortMaster port's folder (roms/ports/Wip/wipeout) is used as it is. Hold Select and Start to quit. Tested on the RG DS Plus only.",
+      "icon": "apps/wipeout/icon.png",
+      "screenshots": [
+        "apps/wipeout/screen-top.png",
+        "apps/wipeout/screen-bottom.png"
+      ],
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "KClough/wipeout-rewrite",
+        "tag_prefix": "rgds-v",
+        "asset": "wipeout-rgds-v{version}.zip"
+      },
+      "package": {
+        "root": "roms/ports/wipeout-rgds",
+        "dest": "/storage/roms/ports/wipeout-rgds",
+        "check": "wipeout-rgds",
+        "keep": [
+          "disc",
+          "wipeout",
+          "single-screen",
+          "box-placed.png"
+        ],
+        "executable": [
+          "launch.sh",
+          "wipeout-rgds",
+          "setup/rgds-say",
+          "setup/cdda2qoa",
+          "setup/extract-data.py",
+          "menu-picture.sh"
+        ],
+        "post_install": "menu-picture.sh",
+        "pre_remove": "menu-picture.sh"
+      },
+      "menu": {
+        "system": "ports",
+        "folder": "/storage/roms/ports",
+        "entry": "WipEout (RG DS Plus).sh",
+        "launch": "launch.sh",
+        "ports": false
+      }
+    },
+    {
       "id": "bananaplayer",
       "name": "Banana Player",
       "tile": "Banana Player",
