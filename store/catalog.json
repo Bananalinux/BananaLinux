@@ -3,6 +3,55 @@
   "name": "Store",
   "_comment": "BananaOS's Store catalog (rocknixds-store reads it with RNDS_STORE_PLATFORM=banana). Paths are ROCKNIX's, mapped by the Store: /storage/.config/rocknixds/<id> -> /data/store/apps/<id>, the tile folder -> /data/store/tiles. Döda Kvarter and Bank come with the system (\"builtin\": removing one takes its tile off the menu, installing puts it back), and so does the Store.",
   "apps": [
+        {
+      "id": "audiobananashelf",
+      "name": "Audio Banana Shelf",
+      "tile": "Audio Banana Shelf",
+      "kind": "app",
+      "developer": "LocksmithArmy",
+      "genre": "Media",
+      "players": "1",
+      "accent": "#8a6a10",
+      "summary": "[Community] Audiobookshelf and local audiobooks on both screens, with offline listening and progress sync.",
+      "description": "[Community] An audiobook player for the RG DS Plus. Connect to your Audiobookshelf server to browse libraries, series, playlists and collections, or listen to local audiobooks from either SD card. Download books for offline playback, synchronize listening progress and use chapter navigation, bookmarks, a sleep timer and customizable colors. The upper screen shows artwork and book progress; the touch screen provides playback and browsing controls. Settings and audio remain separate from the Store installation.",
+      "icon": "apps/audiobananashelf/icon.png",
+      "devices": [
+        "rgds-plus"
+      ],
+      "requires": {
+        "bananaos": "0.8.1"
+      },
+      "release": {
+        "github": "LocksmithArmy/AudioBananaShelf-Public",
+        "tag_prefix": "v",
+        "asset": "AudioBananaShelf-{version}-aarch64.zip"
+      },
+      "package": {
+        "root": ".",
+        "dest": "/storage/.config/rocknixds/audiobananashelf",
+        "check": "AudioBananaShelf/bin/audio-banana-shelf",
+        "executable": [
+          "Audio Banana Shelf.sh",
+          "AudioBananaShelf/launch.sh",
+          "AudioBananaShelf/bin/audio-banana-shelf",
+          "AudioBananaShelf/bin/server-check",
+          "AudioBananaShelf/device-check.sh"
+        ],
+        "version_file": "AudioBananaShelf/VERSION",
+        "version_match": "([0-9][0-9.]*)"
+      },
+      "menu": {
+        "system": "audiobananashelf",
+        "folder": "/storage/.config/rocknixds/apps/audiobananashelf",
+        "entry": "Audio Banana Shelf.sh",
+        "launch": "Audio Banana Shelf.sh",
+        "ports": false,
+        "media": {
+          "image": "media/box/Audio Banana Shelf.png"
+        }
+      },
+      "releasedate": "20261226T000000"
+    },
   {
    "id": "qmunana",
    "name": "Qmunana",
