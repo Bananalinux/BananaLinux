@@ -309,7 +309,7 @@ static void pwm_vibrator_play_work(struct work_struct *work)
 }
 
 /*----------------------------------------------------------------------------*/
-static int joypad_amux_select(struct analog_mux *amux, int channel)
+static int joypad_amux_set_lines(struct analog_mux *amux, int channel)
 {
 	/* select mux channel */
 	if (amux->en_gpio != NULL)
@@ -338,9 +338,40 @@ static int joypad_amux_select(struct analog_mux *amux, int channel)
 				gpiod_set_value_cansleep(amux->en_gpio, 0);
 			return -1;
 	}
-	/* mux swtiching speed : 35ns(on) / 9ns(off) */
-	usleep_range(10, 20);
 	return 0;
+}
+
+static int joypad_amux_select(struct analog_mux *amux, int channel)
+{
+	if (joypad_amux_set_lines(amux, channel))
+		return -1;
+	/*
+	 * Allow the shared SARADC/mux node to settle through the stick
+	 * potentiometer impedance rather than only the 35 ns mux switch time.
+	 */
+	usleep_range(250, 260);
+	return 0;
+}
+
+/*
+ * Park the mux on ABS_Y between polls without sleeping. On the single-stick
+ * RG DS Plus, RY/RX are floating and retain the parked channel voltage, so Y
+ * settles across the full poll interval instead of inheriting X's voltage.
+ * On the two-stick RG DS, RY/RX are driven normally and settle on read.
+ */
+static void joypad_preselect_y(struct joypad *joypad)
+{
+	int i;
+
+	if (!joypad->amux)
+		return;
+	for (i = 0; i < joypad->amux_count; i++) {
+		if (joypad->adcs[i].report_type == ABS_Y) {
+			joypad_amux_set_lines(joypad->amux,
+					      joypad->adcs[i].amux_ch);
+			return;
+		}
+	}
 }
 
 /*----------------------------------------------------------------------------*/
@@ -658,6 +689,7 @@ static void joypad_adc_check(struct input_polled_dev *poll_dev)
 			adcy->invert ? adcy->value * (-1) : adcy->value);
 	}
 	input_sync(poll_dev->input);
+	joypad_preselect_y(joypad);
 }
 
 /*----------------------------------------------------------------------------*/
