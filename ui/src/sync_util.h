@@ -2,14 +2,20 @@
 // banana-sync's pieces that have no business with a server: SHA-1 and MD5 of files, JSON written out, an
 // EmulationStation gamelist.xml merged, paths checked. Header-only, so the host tests build them on their own.
 #include <algorithm>
+#include <cerrno>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
+#include <fcntl.h>
+#include <fstream>
 #include <map>
 #include <set>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace bsync
@@ -319,4 +325,64 @@ namespace bsync
 		out = head + (head.back() == '\n' ? "" : "\n") + kept + (kept.empty() ? "" : "\n") + adds + tail;
 		return true;
 	}
+
+	// RomM writes m3u; accept m3p and m3u8 lists already on the card too.
+	inline std::string fileExtLower(const std::string& name)
+	{
+		size_t d = name.rfind('.');
+		return d == std::string::npos || d == 0 ? "" : lower(name.substr(d + 1));
+	}
+	inline bool playlistName(const std::string& name)
+	{
+		const std::string e = fileExtLower(name);
+		return e == "m3u" || e == "m3u8" || e == "m3p";
+	}
+	inline bool discListName(const std::string& name)
+	{
+		const std::string e = fileExtLower(name);
+		return e == "m3u" || e == "m3u8" || e == "m3p" || e == "cue" || e == "gdi";
+	}
+	inline bool playlistRefs(const std::string& path, std::vector<std::string>& out)
+	{
+		std::ifstream f(path);
+		if (!f) return false;
+		const std::string e = fileExtLower(path);
+		auto flat = [](std::string s) { for (auto& c : s) if (c == '\\') c = '/'; return s; };	// (playlists made on Windows)
+		for (std::string ln; std::getline(f, ln);)
+		{
+			std::string s = trim(ln);
+			if (s.empty()) continue;
+			if (e == "cue")
+			{
+				if (s.size() < 5 || lower(s.substr(0, 4)) != "file" || (s[4] != ' ' && s[4] != '\t')) continue;
+				s = trim(s.substr(4));
+				std::string ref;
+				if (!s.empty() && s[0] == '"') { size_t q = s.find('"', 1); if (q != std::string::npos) ref = s.substr(1, q - 1); }
+				else { size_t sp = s.find_first_of(" \t"); ref = sp == std::string::npos ? s : s.substr(0, sp); }
+				if (!ref.empty()) out.push_back(flat(ref));
+			}
+			else if (e == "gdi")
+			{
+				// trackNumber startSector trackType sectorSize fileName offset
+				std::vector<std::string> tok;
+				for (size_t at = 0; at < s.size();)
+				{
+					size_t sp = s.find_first_of(" \t", at);
+					tok.push_back(s.substr(at, (sp == std::string::npos ? s.size() : sp) - at));
+					if (sp == std::string::npos) break;
+					at = s.find_first_not_of(" \t", sp);
+					if (at == std::string::npos) break;
+				}
+				if (tok.size() >= 5) out.push_back(flat(tok[4]));
+			}
+			else	// an .m3u-family list: one file a line, "#" a comment (#EXTM3U and friends)
+			{
+				if (s[0] == '#') continue;
+				if (s.size() >= 2 && s.front() == '"' && s.back() == '"') s = s.substr(1, s.size() - 2);
+				out.push_back(flat(s));
+			}
+		}
+		return f.eof() && !f.bad();
+	}
+
 }

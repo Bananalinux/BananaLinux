@@ -268,7 +268,7 @@ static int pwm_vibrator_start(struct joypad *joypad)
 	int err;
 
 	pwm_get_state(joypad->pwm, &state);
-	pwm_set_relative_duty_cycle(&state, joypad->level, 0xffff);
+	pwm_set_relative_duty_cycle(&state, READ_ONCE(joypad->level), 0xffff);
 	state.enabled = true;
 
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0))
@@ -300,7 +300,7 @@ static void pwm_vibrator_play_work(struct work_struct *work)
 		return;
 	}
 
-	if (joypad->level)
+	if (READ_ONCE(joypad->level))
 		 pwm_vibrator_start(joypad);
 	else
 		 pwm_vibrator_stop(joypad);
@@ -346,18 +346,16 @@ static int joypad_amux_select(struct analog_mux *amux, int channel)
 /*----------------------------------------------------------------------------*/
 static int joypad_adc_read(struct analog_mux *amux, struct bt_adc *adc)
 {
-	int value;
-
+	int value, ret;
 
 	if (joypad_amux_select(amux, adc->amux_ch))
-		return 0;
+		return -EINVAL;
 
-	if (iio_read_channel_raw(amux->iio_ch, &value) < 0)
-		return 0;
+	ret = iio_read_channel_raw(amux->iio_ch, &value);
+	if (ret < 0)
+		return ret;
 
-	value *= adc->scale;
-
-	return value;
+	return value * adc->scale;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -377,12 +375,12 @@ static ssize_t joypad_store_rumble_enable(struct device *dev,
 	bool enable = simple_strtoul(buf, NULL, 10);
 
 	mutex_lock(&joypad->lock);
-	if (enable && !joypad->rumble_enabled) {
-		joypad->rumble_enabled = true;
-	} else if (!enable && joypad->rumble_enabled) {
-		joypad->rumble_enabled = false;
-		joypad->level = 0;
-		cancel_work_sync(&joypad->play_work);
+	if (enable) {
+		WRITE_ONCE(joypad->rumble_enabled, true);
+	} else if (joypad->rumble_enabled) {
+		/* the work takes the lock and stops the motor once disabled: waiting for it here would deadlock */
+		WRITE_ONCE(joypad->rumble_enabled, false);
+		WRITE_ONCE(joypad->level, 0);
 		pwm_vibrator_stop(joypad);
 	}
 	mutex_unlock(&joypad->lock);
@@ -589,17 +587,12 @@ static void joypad_adc_check(struct input_polled_dev *poll_dev)
 
 		/* Read first joystick axis */
 		vx = joypad_adc_read(joypad->amux, adcx);
-		if (!vx) {
-			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
+		if (!jp_sample_valid(vx, adcx->scale, adcx->cal_initialized))
 			continue;
-		}
 
-		/* Read second joystick axis */
 		vy = joypad_adc_read(joypad->amux, adcy);
-		if (!vy) {
-			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
+		if (!jp_sample_valid(vy, adcy->scale, adcy->cal_initialized))
 			continue;
-		}
 
 		/*
 		 * The first successful read after boot is the only one that sets
@@ -722,25 +715,9 @@ static void joypad_open(struct input_polled_dev *poll_dev)
 		struct bt_adc *adc = &joypad->adcs[nbtn];
 
 		adc->value = joypad_adc_read(joypad->amux, adc);
-		if (!adc->value) {
-			dev_err(joypad->dev, "saradc channels[%d]!\n", nbtn);
-			continue;
-		}
-		if (!adc->cal_initialized) {
-			adc->cal = adc->value;
+		if (jp_cal_recenter_on_open(&adc->stick, &adc->cal,
+					    adc->value, adc->scale))
 			adc->cal_initialized = true;
-			jp_cal_reset(&adc->stick);
-		} else {
-			/* Off by default: the reading is the centre, as before
-			 * this calibration existed, so a stick held while the
-			 * device was opened recovers at the next open.  With
-			 * partial learning on, a held stick must not become the
-			 * centre short endpoints are measured from.
-			 */
-			jp_cal_recenter_on_open(&adc->stick, &adc->cal,
-						adc->value, adc->max,
-						stick_partial_cal);
-		}
 		/* New session: keep learned spans, drop partial windows. */
 		jp_cal_reset_candidates(&adc->stick);
 		jp_center_track_reset(&adc->rest);
@@ -979,6 +956,11 @@ static int joypad_gpio_setup(struct device *dev, struct joypad *joypad)
 }
 
 /*----------------------------------------------------------------------------*/
+/*
+ * Banana: ff-memless calls this from its timer and under the input device's
+ * event_lock (a spinlock, interrupts off): no mutex here (#471). The work does
+ * the PWM, under the lock, and looks at rumble_enabled again.
+ */
 static int rumble_play_effect(struct input_dev *dev, void *data, struct ff_effect *effect)
 {
 	struct joypad *joypad = data;
@@ -986,20 +968,15 @@ static int rumble_play_effect(struct input_dev *dev, void *data, struct ff_effec
 	if (effect->type != FF_RUMBLE)
 		 return 0;
 
-	mutex_lock(&joypad->lock);
-	if (!joypad->rumble_enabled) {
-		mutex_unlock(&joypad->lock);
+	if (!READ_ONCE(joypad->rumble_enabled))
 		return 0; // Ignore rumble effects if disabled
-	}
 
 	if (effect->u.rumble.strong_magnitude)
 		boosted_level = effect->u.rumble.strong_magnitude + joypad->boost_strong;
 	else
 		boosted_level = effect->u.rumble.weak_magnitude + joypad->boost_weak;
 
-	joypad->level = (u16)CLAMP(boosted_level, 0, 0xffff);
-
-	mutex_unlock(&joypad->lock);
+	WRITE_ONCE(joypad->level, (u16)CLAMP(boosted_level, 0, 0xffff));
 
 	schedule_work(&joypad->play_work);
 	return 0;

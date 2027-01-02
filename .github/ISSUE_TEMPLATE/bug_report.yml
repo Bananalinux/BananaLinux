@@ -23,7 +23,7 @@ body:
     attributes:
       label: BananaOS version
       description: "Settings › System › About says it, slot included: copy that line. Not \"the latest\": it changes every week."
-      placeholder: "Banana 0.5.3.6 (slot b) on the RG DS Plus"
+      placeholder: "Banana 0.8.3 (slot b) on the RG DS Plus"
     validations:
       required: true
   - type: dropdown
@@ -96,7 +96,7 @@ body:
     attributes:
       label: Did it work before?
       description: The last version where it worked, if you know one. Settings › System › Previous version restarts into the version before, to compare.
-      placeholder: "Yes, in 0.5.3.4"
+      placeholder: "Yes, in 0.8.1"
   - type: textarea
     id: settings
     attributes:
