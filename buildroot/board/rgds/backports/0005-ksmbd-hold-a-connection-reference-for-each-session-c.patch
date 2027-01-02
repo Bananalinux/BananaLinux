@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Namjae Jeon <linkinjeon@kernel.org>
+Date: Fri, 16 Oct 2026 23:17:58 +0900
+Subject: [PATCH] ksmbd: hold a connection reference for each session channel
+
+[ Upstream commit add8d7fb04efe564193df73581889c62fc0016f1 ]
+
+ksmbd_session_unregister() removes a session from the global and per-
+connection tables before dropping the table reference. A concurrent
+reference holder can keep the session and its channel list alive after
+those removals.
+
+Connection cleanup can no longer find the unpublished session to remove its
+channels. Since a channel only stores a raw conn pointer, the connection
+can be freed while another session reference holder is still accessing it,
+for example during SMB3.1.1 binding or a procfs read.
+
+Take a connection reference when registering a channel and release it on
+insertion failure, channel removal, or final session destruction. Keep the
+channels and signing keys until the session is destroyed so a response can
+still be signed after the session has been unregistered.
+
+Fixes: d7fd1f98607f ("ksmbd: follow SMB2 session expiration semantics")
+Cc: stable@vger.kernel.org
+Reported-by: Abdifatah Suruur <suruurism@gmail.com>
+Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+---
+ fs/smb/server/mgmt/user_session.c | 2 ++
+ fs/smb/server/smb2pdu.c           | 3 ++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/fs/smb/server/mgmt/user_session.c b/fs/smb/server/mgmt/user_session.c
+index cae555b5f7227d2f1eadec8130b343c3ab21c7b9..8314e4f0d534f16a40540b66eb76620a4526915d 100644
+--- a/fs/smb/server/mgmt/user_session.c
++++ b/fs/smb/server/mgmt/user_session.c
+@@ -271,6 +271,7 @@ static void free_channel_list(struct ksmbd_session *sess)
+ 	down_write(&sess->chann_lock);
+ 	xa_for_each(&sess->ksmbd_chann_list, index, chann) {
+ 		xa_erase(&sess->ksmbd_chann_list, index);
++		ksmbd_conn_put(chann->conn);
+ 		kfree_sensitive(chann);
+ 	}
+ 
+@@ -598,6 +599,7 @@ static int ksmbd_chann_del(struct ksmbd_conn *conn, struct ksmbd_session *sess)
+ 	if (!chann)
+ 		return -ENOENT;
+ 
++	ksmbd_conn_put(chann->conn);
+ 	kfree_sensitive(chann);
+ 	return 0;
+ }
+diff --git a/fs/smb/server/smb2pdu.c b/fs/smb/server/smb2pdu.c
+index 1ffff3e6eb284bbf77d135888517d347c613b3e0..dbda6dea061e1bdf84bd99b9b907121e7712c0e7 100644
+--- a/fs/smb/server/smb2pdu.c
++++ b/fs/smb/server/smb2pdu.c
+@@ -113,11 +113,12 @@ static int register_session_channel(struct ksmbd_session *sess,
+ 		goto out;
+ 	}
+ 
+-	chann->conn = conn;
++	chann->conn = ksmbd_conn_get(conn);
+ 	memcpy(chann->sess_key, sess_key, sizeof(chann->sess_key));
+ 	old = xa_store(&sess->ksmbd_chann_list, (long)conn, chann,
+ 		       KSMBD_DEFAULT_GFP);
+ 	if (xa_is_err(old)) {
++		ksmbd_conn_put(chann->conn);
+ 		kfree_sensitive(chann);
+ 		rc = xa_err(old);
+ 	}
+-- 
+2.56.1
+
