@@ -203,16 +203,15 @@
 	 * node was left at 2500000. "factory-internal-resistance-micro-ohms"
 	 * was set at 80 but based on context should likely be 80000.
 	 *
-	 * "constant-charge-current-max-microamp" is set at 10 AMPs
-	 * which is likely incorrect but I cannot validate; furthermore
-	 * the onboard charger of the rk817 cannot charge past 3.5A
-	 * anyway.
+	 * "constant-charge-current-max-microamp": 1.5 A, as ROCKNIX has it
+	 * since its PR 3539 (10 A before, which the rk817's driver cut to
+	 * 3.5 A: more than a 5 V supply of 1.5-2 A gives).
 	 */
 	battery: battery {
 		compatible = "simple-battery";
 		charge-full-design-microamp-hours = <4247000>;
 		charge-term-current-microamp = <300000>;
-		constant-charge-current-max-microamp = <10000000>;
+		constant-charge-current-max-microamp = <1500000>;
 		constant-charge-voltage-max-microvolt = <4350000>;
 		factory-internal-resistance-micro-ohms = <80000>;
 		precharge-current-microamp = <180000>;
@@ -884,8 +883,9 @@
 			dcdc_boost: BOOST {
 				regulator-always-on;
 				regulator-boot-on;
-				regulator-max-microvolt = <5400000>;
-				regulator-min-microvolt = <4700000>;
+				/* the OTG port's 5V: the stock firmware's voltage (4.7V is below USB's minimum) */
+				regulator-max-microvolt = <5000000>;
+				regulator-min-microvolt = <5000000>;
 				regulator-name = "boost";
 				regulator-state-mem {
 					regulator-off-in-suspend;
@@ -1348,7 +1348,12 @@
 	status = "okay";
 };
 
+/*
+ * 5V on the OTG port only while it is a host (linux-patches/5-mainline-rockchip-012). Never always-on: while the
+ * switch is on, the RK817 takes its own output for its charger and doesn't charge from the DC port.
+ */
 &usb2phy0_otg {
+	vbus-supply = <&otg_switch>;
 	status = "okay";
 };
 

@@ -1,0 +1,49 @@
+Makefile: fold dependency generation into the C compile
+
+Avoid a separate -MM pass over every C file before compilation. GCC
+writes the adjacent .d with the correct object target via -MMD, and
+refreshes it on each compile, including after the include list changes.
+
+--- a/Makefile
++++ b/Makefile
+@@ -957,7 +957,7 @@
+ 
+ %.o: %.c
+ 	@echo Compiling $<...
+-	$(HIDE)$(CC) -c $(OBJOUT)$@ $< $(CFLAGS)
++	$(HIDE)$(CC) -c -MMD -MP $(OBJOUT)$@ $< $(CFLAGS)
+ 
+ %.o: %.s
+ 	$(CC) -c $(OBJOUT)$@ $< $(CFLAGS)
+@@ -967,6 +967,8 @@
+ 	@$(RM) $@
+ 	$(HIDE)$(AR) cr $@ $^
+ 
++DEPFILES := $(OBJECTS:.o=.d)
++
+ clean:
+ 	@echo Cleaning project...
+ ifeq ($(SPLIT_UP_LINK), 1)
+@@ -975,19 +977,11 @@
+ 	$(HIDE)rm -f @$@.in $(TARGET)
+ 	@rm $@.in
+ endif
+ 	$(HIDE)rm -f $(OBJECTS) $(TARGET)
+-# 1. Map object files to dependency trackers
+-DEPFILES := $(OBJECTS:.o=.d)
++	$(HIDE)rm -f $(DEPFILES)
+ 
+-# 2. ONLY read or handle dependencies if we are NOT running a clean command
++# Missing trackers are compile outputs, not makefiles to regenerate.
+ ifneq ($(MAKECMDGOALS),clean)
+ -include $(DEPFILES)
+-
+-# 3. FIXED: Generate a pure, clean dependency file directly using the -MM flag
+-%.d: %.c
+-	@echo "Generating dependency tracker for $<..."
+-	$(HIDE)$(CC) -MM -MP -MT $(@:.d=.o) -MF $@ $< $(CFLAGS)
+-
+-# 4. Fallback stub to prevent build errors if a header file is deleted
+-$(DEPFILES):
++$(DEPFILES): ;
+ endif
