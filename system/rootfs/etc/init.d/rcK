@@ -12,6 +12,7 @@ touch /run/banana/powering-off 2>/dev/null
 # copies in the vault, the save, each synced), and is given up to 10 s more rather than the card pulled from under
 # it half done
 G= START=; read -r G START 2>/dev/null < /run/banana/game.pid
+case $G in *[!0-9]*|0*|1) G= ;; esac     # (kill -1 is every process, bananad and the sync too)
 # (the start time, when the file has one, tells a reused pid; /proc/<pid>'s file times can't: they are when it was
 # first looked up)
 if [ -n "$G" ] && [ -n "$START" ]; then
@@ -61,15 +62,18 @@ bl_pm() {
     # (under 5%: not a level anyone chose, e.g. a dim the menu never undid: the saved one stays, see bananad's BL_FLOOR_PM)
     [ "${m:-0}" -gt 0 ] && [ "${v:-0}" -gt 0 ] && [ $(( (v * 1000 + m / 2) / m )) -ge 50 ] && echo $(( (v * 1000 + m / 2) / m ))
 }
+rm -f /data/banana/backlight.new    # (one left by a power cut is no answer)
 if [ -f /run/banana/dim ] && read dt db < /run/banana/dim && [ "${dt:-0}" -ge 50 ] && [ "${db:-0}" -ge 50 ]; then
-    cp /run/banana/dim /data/banana/backlight 2>/dev/null
+    cp /run/banana/dim /data/banana/backlight.new 2>/dev/null
 else
     read old_t old_b 2>/dev/null < /data/banana/backlight
     t=$(bl_pm backlight1); b=$(bl_pm backlight0)
     t=${t:-$old_t}; b=${b:-${old_b:-$old_t}}
     [ -n "$t" ] || t=$b; [ -n "$b" ] || b=$t
-    [ -n "$t" ] && [ "$t $b" != "$old_t $old_b" ] && echo "$t $b" > /data/banana/backlight
+    [ -n "$t" ] && [ "$t $b" != "$old_t $old_b" ] && echo "$t $b" > /data/banana/backlight.new
 fi
+# (whole or not at all: cut short here, the levels saved before stay)
+[ -s /data/banana/backlight.new ] && sync && mv -f /data/banana/backlight.new /data/banana/backlight
 /usr/libexec/banana/boot-log off   # the boot's log, complete, whenever the handheld is turned off; the battery noted
 sync
 umount /data 2>/dev/null || mount -o remount,ro /data

@@ -1,0 +1,13 @@
+config BR2_PACKAGE_MALI_VULKAN
+	bool "mali-vulkan"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_LINUX_KERNEL
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_MALI_KBASE
+	select BR2_PACKAGE_VULKAN_LOADER
+	help
+	  Arm's Vulkan library for the Mali-G52 (Bifrost, g29p1), unchanged, for EasyPSP and EasyCast. Proprietary: Arm's
+	  licence allows it to be passed on with programs that run on a Mali GPU only, with the licence beside it, and
+	  can be withdrawn. Without this package both emulators are left out and the image has no Arm binary.

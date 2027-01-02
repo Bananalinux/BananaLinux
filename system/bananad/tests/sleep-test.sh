@@ -84,12 +84,34 @@ time_t time(time_t *t)
 	return v;
 }
 EOF
+    # a wakeup event during the suspend (LD_PRELOAD): "mem" written with /run/test/event there runs that script, once,
+    # and fails with EBUSY, as the kernel breaks a suspend off (sleep-test.d/wakeup-events.sh)
+    cc -O2 -shared -fPIC -o "$W/event-in-suspend.so" -x c - <<'EOF'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+ssize_t write(int fd, const void *b, size_t n)
+{
+	if (n == 3 && !memcmp(b, "mem", 3) && rename("/run/test/event", "/run/test/event.now") == 0) {
+		if (system("sh /run/test/event.now")) {}
+		errno = EBUSY;
+		return -1;
+	}
+	return ((ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write"))(fd, b, n);
+}
+EOF
     [ "$1" = --build ] && exit 0
     mkdir -p /data 2>/dev/null || true
     exec unshare -m -p -f --mount-proc sh "$0" --inside "$W" "$ROOTFS"
 fi
 
 # ---- inside: pid 1 is this shell, so bananad's "shut down" (SIGUSR2 to init) comes here ------------------------
+# (outside a PID namespace of its own, the shutdowns under test would go to the machine's real init)
+[ $$ -eq 1 ] || { echo "sleep-test.sh --inside: not pid 1 of a PID namespace, nothing run" >&2; exit 1; }
 W=$2 ROOTFS=$3
 POWEROFF=0
 trap 'POWEROFF=1' USR2
@@ -475,6 +497,11 @@ echo 1 > /run/test/lid; ev $EV_SW $SW_LID 1; sleep 4
 [ $POWEROFF = 0 ] && kill -0 $GAME 2>/dev/null && ok "dark on the charger past the deadline: no shutdown" || bad "shut down on the charger"
 echo 0 > /sys/class/power_supply/charger/online
 asleep && ok "asleep once unplugged" || bad "no sleep after unplugging"
+for b in backlight0 backlight1; do echo 0 > /sys/class/backlight/$b/bl_power; done     # the kernel's resume lights the panels
+echo 1 > /sys/class/power_supply/charger/online; wake
+[ "$(cat /sys/class/backlight/backlight0/bl_power)$(cat /sys/class/backlight/backlight1/bl_power)" = 44 ] && ok "plugged in again, the lid shut: dark again" || bad "the panels lit under the shut lid"
+echo 0 > /sys/class/power_supply/charger/online
+asleep && ok "... and asleep again once unplugged" || bad "no sleep after the second unplugging"
 [ "$(cat /sys/class/rtc/rtc0/wakealarm)" = +3 ] && ok "the deadline from the real sleep (+3)" || bad "wakealarm $(cat /sys/class/rtc/rtc0/wakealarm)"
 echo 0 > /run/test/lid; wake       # the lid opened before the alarm
 [ $POWEROFF = 0 ] && [ "$(gstate)" != T ] && ok "awake and playing, no shutdown" || bad "shut down or still paused after the lid opened"

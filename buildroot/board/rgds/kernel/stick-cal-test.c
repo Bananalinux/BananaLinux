@@ -21,7 +21,7 @@
 #define HOLD_SAMPLES	3
 
 /*
- * The readings themselves.  The RK3566 SARADC is 10-bit (iio raw 0..1023) and
+ * The readings themselves.  The RK3568 SARADC is 10-bit (iio raw 0..1023) and
  * the RG DS device tree sets button-adc-scale = 2, so adc->value runs
  * 0..2046, and a stick that reaches full scale both ways rests near the
  * middle of that, 1023.  ADC_MAX above is the advertised report range, not the
@@ -492,39 +492,35 @@ static void test_deadzone_boundary_unchanged(void)
 	CHECK(new_pipeline(center + DEADZONE + 1, center, &cal) > 0);
 }
 
-/*
- * Open the device while the stick is held, let it go, open it again.  With
- * partial learning off (the default) the second open must recover the centre,
- * as the driver did before this calibration existed: a wrong centre cannot be
- * relearned while the game runs, because the quiet-period relearn measures the
- * dead zone from the centre itself, so a held-at-open centre never looks quiet.
- */
 static void test_open_recentering(void)
 {
 	struct jp_cal_axis cal;
-	int center = HELD;
+	int center = REST;
 	int i;
 
 	jp_cal_reset(&cal);
+	CHECK(!jp_sample_valid(-5, ADC_SCALE, 1));
+	CHECK(!jp_sample_valid(0, ADC_SCALE, 0));
+	CHECK(!jp_sample_valid(HELD, ADC_SCALE, 0));
+	CHECK(jp_sample_valid(REST, ADC_SCALE, 0));
 
-	/* The first open takes the reading as the centre, held or not. */
-	CHECK_EQ(center, HELD);
-	/* With that centre the released stick reads full deflection ... */
-	CHECK_EQ(new_pipeline(REST, center, &cal), -ADC_MAX);
-
-	/* ... until the next open, which recovers the centre. */
-	CHECK(jp_cal_recenter_on_open(&cal, &center, REST, ADC_MAX, 0));
+	/* Opening a game with the stick held must not move its centre. */
+	CHECK(!jp_cal_recenter_on_open(&cal, &center, HELD, ADC_SCALE));
+	CHECK(!jp_cal_recenter_on_open(&cal, &center, 100, ADC_SCALE));
+	CHECK(!jp_cal_recenter_on_open(&cal, &center, -5, ADC_SCALE));
 	CHECK_EQ(center, REST);
-	CHECK_EQ(new_pipeline(REST, center, &cal), 0);
-	CHECK_EQ(new_pipeline(ADC_VALUE_MAX, center, &cal), ADC_MAX);
-	CHECK_EQ(new_pipeline(0, center, &cal), -ADC_MAX);
+	for (i = 0; i <= ADC_VALUE_MAX; i += ADC_VALUE_MAX) {
+		int end = i ? ADC_MAX : -ADC_MAX;
 
-	/* A healthy stick re-centres on every open, wherever it rests. */
+		CHECK(jp_sample_valid(i, ADC_SCALE, 1));
+		CHECK_EQ(new_pipeline2(i, center, center, center, &cal, &cal),
+			 end + ADC_MAX);
+		CHECK_EQ(new_pipeline2(center, i, center, center, &cal, &cal),
+			 end * 100000 + ADC_MAX);
+	}
 	for (i = REST - 200; i <= REST + 200; i += 40) {
-		int c = REST;
-
-		CHECK(jp_cal_recenter_on_open(&cal, &c, i, ADC_MAX, 0));
-		CHECK_EQ(c, i);
+		CHECK(jp_cal_recenter_on_open(&cal, &center, i, ADC_SCALE));
+		CHECK_EQ(center, i);
 	}
 
 	/* The learned spans move with the centre. */
@@ -534,27 +530,10 @@ static void test_open_recentering(void)
 	CHECK_EQ(cal.span_pos, 600);
 	CHECK_EQ(cal.span_neg, 600);
 	center = REST;
-	CHECK(jp_cal_recenter_on_open(&cal, &center, REST + 40, ADC_MAX, 0));
+	CHECK(jp_cal_recenter_on_open(&cal, &center, REST + 40, ADC_SCALE));
 	CHECK_EQ(center, REST + 40);
 	CHECK_EQ(cal.span_pos, 560);
 	CHECK_EQ(cal.span_neg, 640);
-
-	/*
-	 * Partial learning on (opt-in): the window applies, and it is measured
-	 * against the report range rather than the ADC's own, so it does the
-	 * opposite of what it is for -- a stick held near the middle of the report
-	 * range is adopted, and the real rest point is refused.  That is the
-	 * opt-in path's behaviour, kept as it was: reworking the window needs
-	 * evtest evidence from a unit that is actually short.  It is also why the
-	 * default must not depend on it.
-	 */
-	center = REST;
-	CHECK(jp_cal_recenter_on_open(&cal, &center, HELD, ADC_MAX, 1));
-	CHECK_EQ(center, HELD);
-	CHECK(!jp_cal_recenter_on_open(&cal, &center, REST, ADC_MAX, 1));
-	CHECK_EQ(center, HELD);
-	CHECK(!jp_cal_recenter_on_open(&cal, &center, 100, ADC_MAX, 1));
-	CHECK_EQ(center, HELD);
 }
 
 static void test_healthy_diagonal_unchanged(void)

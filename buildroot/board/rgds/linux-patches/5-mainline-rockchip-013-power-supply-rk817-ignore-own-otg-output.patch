@@ -1,0 +1,70 @@
+From: BananaOS <noreply@github.com>
+Subject: [PATCH] power: supply: rk817: don't report the PMIC's own OTG output
+ as a charger
+
+With OTG_SWITCH on, the RK817's 5V output is at its charger input and sets
+PLUG_IN. "online" would then say a charger is in while the battery powers a
+USB device: userspace would neither sleep nor shut down on a low battery,
+and a sleep would be credited with charge that never came.
+
+Report no charger while the switch is on (the BSP driver keeps the same
+state in otg_in).
+
+---
+diff --git a/drivers/power/supply/rk817_charger.c b/drivers/power/supply/rk817_charger.c
+index cb9ee2c..93e79c0 100644
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -254,6 +254,9 @@ static void rk817_dsoc_rebase(struct rk817_charger *charger, int charge_uah)
+ /* the stock RG DS's power_off_thresd (its rk817 battery node), the 0% of its OCV table */
+ #define RK817_PWROFF_UV	3400000
+ 
++/* RK817_POWER_EN_REG(3): the regulator driver's OTG_SWITCH */
++#define RK817_OTG_SWITCH_EN	BIT(2)
++
+ static void rk817_update_dsoc(struct rk817_charger *charger)
+ {
+ 	int now = charger->charge_now_uah, moved, before;
+@@ -691,6 +694,24 @@ static int rk817_bat_get_prop(struct power_supply *ps,
+ 	return 0;
+ }
+ 
++/*
++ * The PMIC's own 5V output (OTG_SWITCH, for a device on the USB port) shows up
++ * at the charger input and sets PLUG_IN like a charger. While it is on, no
++ * external supply charges the battery.
++ */
++static bool rk817_external_supply(struct rk817_charger *charger)
++{
++	unsigned int val;
++
++	if (!charger->plugged_in)
++		return false;
++
++	if (regmap_read(charger->rk808->regmap, RK817_POWER_EN_REG(3), &val))
++		return true;
++
++	return !(val & RK817_OTG_SWITCH_EN);
++}
++
+ static int rk817_chg_get_prop(struct power_supply *ps,
+ 			      enum power_supply_property prop,
+ 			      union power_supply_propval *val)
+@@ -699,7 +720,7 @@ static int rk817_chg_get_prop(struct power_supply *ps,
+ 
+ 	switch (prop) {
+ 	case POWER_SUPPLY_PROP_ONLINE:
+-		val->intval = charger->plugged_in;
++		val->intval = rk817_external_supply(charger);
+ 		break;
+ 	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
+ 		/* max voltage from datasheet at 5.5v (default 5.0v) */
+@@ -1543,7 +1564,7 @@ static int __maybe_unused rk817_suspend(struct device *dev)
+ 	charger->slp_boottime = ktime_get_boottime_seconds();
+ 	charger->slp_charge_uah = charger->charge_now_uah;
+ 	charger->slp_cur_ua = abs(charger->cur_avg_ua);
+-	charger->slp_charging = charger->plugged_in &&
++	charger->slp_charging = rk817_external_supply(charger) &&
+ 				(charger->charge_status == CC_OR_CV_CHRG ||
+ 				 charger->charge_status == TRICKLE_CHRG);
+ 

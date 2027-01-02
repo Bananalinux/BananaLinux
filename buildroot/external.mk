@@ -7,6 +7,21 @@ SDL2_CONF_OPTS += --enable-video-dummy
 # and its offscreen driver: GL apps made for one window over both panels draw there, and Banana's SDL patch
 # (patches/sdl2) puts each frame on the panels (SDL_BANANA_PANELS)
 SDL2_CONF_OPTS += --enable-video-offscreen
+# and Vulkan windows, which Buildroot turns off: EasyCast (it loads the Vulkan loader itself; no other program does)
+SDL2_CONF_OPTS += --enable-video-vulkan
+
+# the packages built from this repository (banana-ui, bananad) are copied into an empty folder each time. Buildroot
+# copies over the last build's files and goes by their dates: a file older than the copy there (another checkout with
+# the same output folder) stayed out, one removed here stayed in, and one saved while the last build ran came along
+# but wasn't compiled. (Its stamps are dot files, which * leaves; ccache makes the compiling again short. -reinstall
+# copies too, but builds nothing: what is built stays for it)
+define BANANA_SOURCES_ANEW
+	test -e $(@D)/.stamp_built || rm -rf $(@D)/*
+endef
+
+# Cython is here for PyYAML alone, which Mesa's build scripts import: run as plain Python it does that one small file as
+# well, and compiling Cython itself to C first takes a minute and a half without a ccache (9 s with a full one)
+HOST_PYTHON_CYTHON_ENV += NO_CYTHON_COMPILE=true
 
 # gesftpserver's --chroot and --user (File sharing's SFTP sessions: usr/libexec/banana/sftp-session), which only its
 # daemon mode builds
@@ -16,25 +31,29 @@ GESFTPSERVER_CONF_OPTS += --enable-daemon
 # generic DSI panel driver both panels use, and the ADC joypad driver for the sticks and buttons. Plus the two
 # handhelds' device trees, from ROCKNIX (tools/sync-rocknix-hw.sh), with Banana's changes to them (dts-patches: the
 # RG DS's panels at 60 Hz). And the RG DS's ICM-42607P IMU (3-axis gyroscope and accelerometer, i2c2 at 0x68), whose
-# driver mainline merged in v7.3 and v7.2.7 doesn't have (imu/inv_icm42607): copied in and wired into the IIO tree.
+# driver mainline merged in v7.3 and v7.2 doesn't have (imu/inv_icm42607): copied in and wired into the IIO tree.
 BANANA_RGDS = $(BR2_EXTERNAL_BANANA_PATH)/board/rgds
 # ROCKNIX's kernel patches, applied as ROCKNIX applies them (patch -p1, fuzz allowed): a few of them were written
-# against a slightly different kernel and only fit with fuzz, which Buildroot's own patch step (-F0) refuses
+# against a slightly different kernel and only fit with fuzz, which Buildroot's own patch step (-F0) refuses.
+# Then backports: mainline's fixes that v7.2's last stable release doesn't have, each naming its commit (their own
+# folder: tools/sync-rocknix-hw.sh writes linux-patches anew). They go when the kernel moves to a series with them.
 define BANANA_LINUX_ROCKNIX_PATCHES
-	for p in $(sort $(wildcard $(BANANA_RGDS)/linux-patches/*.patch)); do \
+	for p in $(sort $(wildcard $(BANANA_RGDS)/linux-patches/*.patch)) $(sort $(wildcard $(BANANA_RGDS)/backports/*.patch)); do \
 		echo "Applying $$(basename $$p)"; \
 		patch -p1 -N --no-backup-if-mismatch -d $(LINUX_DIR) < $$p || exit 1; \
 	done
 endef
 LINUX_POST_PATCH_HOOKS += BANANA_LINUX_ROCKNIX_PATCHES
 define BANANA_LINUX_RGDS_DRIVERS
+	patch -p1 -F0 -N -d $(LINUX_DIR) < $(BANANA_RGDS)/kernel/rgds-cubic.patch
+	cp $(BANANA_RGDS)/kernel/rgds-cubic.h $(LINUX_DIR)/drivers/gpu/drm/rockchip/
 	cp $(BANANA_RGDS)/kernel/panel-generic-dsi.c $(LINUX_DIR)/drivers/gpu/drm/panel/
 	grep -q panel-generic-dsi.o $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile || \
 		echo 'obj-$$(CONFIG_DRM_MIPI_DSI) += panel-generic-dsi.o' >> $(LINUX_DIR)/drivers/gpu/drm/panel/Makefile
 	cp $(BANANA_RGDS)/kernel/rocknix-singleadc-joypad.c $(BANANA_RGDS)/kernel/rocknix-joypad.h $(BANANA_RGDS)/kernel/rocknix-joypad-cal.h $(LINUX_DIR)/drivers/input/joystick/
 	grep -q rocknix-singleadc-joypad.o $(LINUX_DIR)/drivers/input/joystick/Makefile || \
 		echo 'obj-$$(CONFIG_INPUT_JOYSTICK) += rocknix-singleadc-joypad.o' >> $(LINUX_DIR)/drivers/input/joystick/Makefile
-	# the IMU (drivers/iio/imu/inv_icm42607): mainline's v7.3 driver, for the v7.2.7 Banana builds
+	# the IMU (drivers/iio/imu/inv_icm42607): mainline's v7.3 driver, for the v7.2 Banana builds
 	cp -r $(BANANA_RGDS)/imu/inv_icm42607 $(LINUX_DIR)/drivers/iio/imu/
 	grep -q 'drivers/iio/imu/inv_icm42607/Kconfig' $(LINUX_DIR)/drivers/iio/imu/Kconfig || \
 		echo 'source "drivers/iio/imu/inv_icm42607/Kconfig"' >> $(LINUX_DIR)/drivers/iio/imu/Kconfig

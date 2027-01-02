@@ -1,0 +1,180 @@
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -38,6 +38,7 @@
+ #include "rockchip_drm_gem.h"
+ #include "rockchip_drm_vop2.h"
+ #include "rockchip_rgb.h"
++#include "rgds-cubic.h"
+ 
+ /*
+  * VOP2 architecture
+@@ -951,6 +952,9 @@
+ 
+ 	vop2_crtc_enable_irq(vp, VP_INT_DSP_HOLD_VALID);
+ 
++	if (vp->use_cube)
++		vop2_vp_write(vp, RK3568_VP_3D_LUT_CTRL, 0);
++
+ 	vop2_vp_write(vp, RK3568_VP_DSP_CTRL, RK3568_VP_DSP_CTRL__STANDBY);
+ 
+ 	ret = wait_for_completion_timeout(&vp->dsp_hold_completion,
+@@ -960,6 +964,11 @@
+ 
+ 	vop2_crtc_disable_irq(vp, VP_INT_DSP_HOLD_VALID);
+ 
++	if (vp->use_cube) {
++		regmap_update_bits(vop2->map, RK3568_SYS_AXI_LUT_CTRL, BIT(0), 0);
++		vp->cube_reload = false;
++	}
++
+ 	if (vp->dclk_src)
+ 		clk_set_parent(vp->dclk, vp->dclk_src);
+ 
+@@ -1499,6 +1508,34 @@
+ 	vop2_vp_dsp_lut_enable(vp);
+ }
+ 
++/*
++ * Keep the shared 1D LUT available for VP1 by using VP0's dedicated 3D
++ * engine. The CRTC state owns the curve across master handoff and suspend.
++ */
++static void rgds_set_cube(struct vop2_video_port *vp, struct drm_property_blob *blob)
++{
++	struct vop2 *vop2 = vp->vop2;
++
++	if (!blob) {
++		vop2_vp_write(vp, RK3568_VP_3D_LUT_CTRL, 0);
++		regmap_update_bits(vop2->map, RK3568_SYS_AXI_LUT_CTRL, BIT(0), 0);
++		vp->cube_reload = false;
++		return;
++	}
++
++	/* Fill the inactive bank before publishing the address to the VOP. */
++	vp->cube_offset ^= RGDS_BANK_SIZE;
++	rgds_pack_cube(vp->cube->kvaddr + vp->cube_offset, blob->data);
++	/* Make the packed cube visible to the LUT DMA reader before reload. */
++	wmb();
++	vop2_vp_write(vp, RK3568_VP_3D_LUT_MST,
++		      lower_32_bits(vp->cube->dma_addr + vp->cube_offset));
++	/* Enable, reload at config done and enable the LUT AXI master. */
++	vop2_vp_write(vp, RK3568_VP_3D_LUT_CTRL, BIT(0) | BIT(2));
++	vp->cube_reload = true;
++	regmap_update_bits(vop2->map, RK3568_SYS_AXI_LUT_CTRL, BIT(0), BIT(0));
++}
++
+ static void vop2_crtc_atomic_try_set_gamma(struct vop2 *vop2,
+ 					   struct vop2_video_port *vp,
+ 					   struct drm_crtc *crtc,
+@@ -1507,6 +1544,11 @@
+ 	if (!vop2->lut_regs)
+ 		return;
+ 
++	if (vp->use_cube) {
++		rgds_set_cube(vp, crtc_state->gamma_lut);
++		return;
++	}
++
+ 	if (!crtc_state->gamma_lut) {
+ 		vop2_vp_dsp_lut_disable(vp);
+ 		return;
+@@ -1804,11 +1846,15 @@
+ 
+ 	vop2_post_config(crtc);
+ 
++	/* Latch the cube with the mode, even if no page flip follows. */
++	if (vp->use_cube)
++		rgds_set_cube(vp, crtc_state->gamma_lut);
+ 	vop2_cfg_done(vp);
+ 
+ 	vop2_vp_write(vp, RK3568_VP_DSP_CTRL, dsp_ctrl);
+ 
+-	vop2_crtc_atomic_try_set_gamma(vop2, vp, crtc, crtc_state);
++	if (!vp->use_cube)
++		vop2_crtc_atomic_try_set_gamma(vop2, vp, crtc, crtc_state);
+ 
+ 	drm_crtc_vblank_on(crtc);
+ 
+@@ -1834,6 +1880,21 @@
+ 		return -EINVAL;
+ 	}
+ 
++	if (vp->use_cube) {
++		struct rockchip_gem_object *obj;
++
++		/* The IOMMU is ready only after component bind. Allocate once
++		 * under the CRTC lock while we can still fail the commit.
++		 */
++		if (vp->cube)
++			return 0;
++		obj = rockchip_gem_create_object(crtc->dev, 2 * RGDS_BANK_SIZE, true);
++		if (IS_ERR(obj))
++			return PTR_ERR(obj);
++		vp->cube = obj;
++		return 0;
++	}
++
+ 	if (!vop2_supports_seamless_gamma_lut_update(vop2) && vop2_gamma_lut_in_use(vop2, vp)) {
+ 		drm_info(vop2->drm, "Gamma LUT can be enabled for only one CRTC at a time\n");
+ 		return -EINVAL;
+@@ -1881,8 +1942,15 @@
+ 	struct vop2 *vop2 = vp->vop2;
+ 
+ 	/* In case of modeset, gamma lut update already happened in atomic enable */
+-	if (!drm_atomic_crtc_needs_modeset(crtc_state) && crtc_state->color_mgmt_changed)
+-		vop2_crtc_atomic_try_set_gamma_locked(vop2, vp, crtc, crtc_state);
++	if (!drm_atomic_crtc_needs_modeset(crtc_state)) {
++		if (crtc_state->color_mgmt_changed) {
++			vop2_crtc_atomic_try_set_gamma_locked(vop2, vp, crtc, crtc_state);
++		} else if (vp->use_cube && crtc_state->gamma_lut && vp->cube_reload) {
++			/* Keep the cube enabled, but don't request another DMA read. */
++			vop2_vp_write(vp, RK3568_VP_3D_LUT_CTRL, BIT(0));
++			vp->cube_reload = false;
++		}
++	}
+ 
+ 	vop2_post_config(crtc);
+ 
+@@ -2500,8 +2568,17 @@
+ 		if (vop2->lut_regs) {
+ 			const struct vop2_video_port_data *vp_data = &vop2_data->vp[vp->id];
+ 
+-			drm_mode_crtc_set_gamma_size(&vp->crtc, vp_data->gamma_lut_len);
+-			drm_crtc_enable_color_mgmt(&vp->crtc, 0, false, vp_data->gamma_lut_len);
++			unsigned int size = vp_data->gamma_lut_len;
++
++			vp->use_cube = !vp->id && vop2->version == VOP_VERSION_RK3568 &&
++				(of_machine_is_compatible("anbernic,rg-ds") ||
++				 of_machine_is_compatible("anbernic,rg-ds-plus"));
++			if (vp->use_cube)
++				size = RGDS_STOPS;
++			ret = drm_mode_crtc_set_gamma_size(&vp->crtc, size);
++			if (ret)
++				return ret;
++			drm_crtc_enable_color_mgmt(&vp->crtc, 0, false, size);
+ 		}
+ 		init_completion(&vp->dsp_hold_completion);
+ 	}
+@@ -2537,6 +2614,10 @@
+ 	 * references the CRTC.
+ 	 */
+ 	list_for_each_entry_safe(crtc, tmpc, crtc_list, head) {
++		struct vop2_video_port *vp = to_vop2_video_port(crtc);
++
++		if (vp->cube)
++			drm_gem_object_put(&vp->cube->base);
+ 		of_node_put(crtc->port);
+ 		drm_crtc_cleanup(crtc);
+ 	}
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+@@ -242,6 +242,10 @@
+ 	const struct vop2_video_port_data *data;
+ 
+ 	struct completion dsp_hold_completion;
++	struct rockchip_gem_object *cube;
++	unsigned int cube_offset;
++	bool use_cube;
++	bool cube_reload;
+ 
+ 	/**
+ 	 * @win_mask: Bitmask of windows attached to the video port;
