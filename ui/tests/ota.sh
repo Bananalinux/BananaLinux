@@ -78,6 +78,22 @@ has repo-fork state=newer; has repo-fork latest=0.5.1; has repo-fork file=banana
 REUSE=300 ur repo-switch "" check; has repo-switch latest=0.5.0
 REUSE=300 ur repo-switch Some-One/BananaLinux.fork check; has repo-switch latest=0.5.1
 REUSE=300 ur repo-switch "" check; has repo-switch latest=0.5.0
+# a check made on one repository is not downloaded after update_repo changes: the list, package and checksums
+# must all come from the configured repository, so Check for updates again is needed
+udl() {   # udl <case>: download in a case's own card, with the repository settings it has now
+    c=$1
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u all_proxy -u ALL_PROXY -u BANANA_UPDATE_FEED PATH="$HPATH" \
+        BANANA_DATA="$OUT/$c/data" BANANA_RUN="$OUT/$c/run" BANANA_BOARD=rgds-plus BANANA_VERSION=0.4.2 BANANA_UPDATE_REPOS="$WEB/repos" \
+        BANANA_UPDATE_BETA_FEED="$WEB/auth/beta/feed.json" BANANA_UPDATE_REUSE=0 $SH "$UPD" download > "$OUT/$c.out" 2> "$OUT/$c.err"
+}
+ur repo-change "" check; has repo-change state=newer; has repo-change latest=0.5.0
+printf 'update_repo = Some-One/BananaLinux.fork\n' > "$OUT/repo-change/data/settings.conf"
+udl repo-change && bad "repo-change: download accepted a check from another repository"
+case $(st repo-change) in "failed: the update repository changed since the check"*) ;; *) bad "repo-change: status '$(st repo-change)'" ;; esac
+ur repo-change2 Some-One/BananaLinux.fork check; has repo-change2 latest=0.5.1
+rm -f "$OUT/repo-change2/data/settings.conf"
+udl repo-change2 && bad "repo-change2: download accepted a fork check after update_repo was removed"
+case $(st repo-change2) in "failed: the update repository changed since the check"*) ;; *) bad "repo-change2: status '$(st repo-change2)'" ;; esac
 for v in ../../etc a/b/c "Some One/x" noslash /x x/ Some-One/.hidden; do
     ur repo-bad "$v" check; has repo-bad latest=0.5.0; has repo-bad repo=
 done
@@ -231,7 +247,17 @@ FX=$OUT/fixture
 # the update script as it is, but apply only noted (the host has no slots to write)
 cat > "$OUT/update-tool.sh" <<EOT
 #!/bin/sh
-[ "\$1" = apply ] && { echo "\$*" >> "$OUT/applied.txt"; echo "done 0.4.3" > "\$BANANA_RUN/update-status"; exit 0; }
+if [ "\$1" = apply ]; then
+    echo "\$*" >> "$OUT/applied.txt"
+    case \$BANANA_RUN in
+        */ui-failed/run) echo "failed: verification" > "\$BANANA_RUN/update-status.menu"; exit 1 ;;
+        */ui-interrupted/run) kill -TERM \$\$ ;;
+        */ui-incomplete/run) echo "writing 90%" > "\$BANANA_RUN/update-status.menu"; exit 0 ;;
+    esac
+    echo "done 0.4.3" > "\$BANANA_RUN/update-status.menu"
+    case \$BANANA_RUN in */ui-conflict/run) exit 1 ;; esac
+    exit 0
+fi
 exec $SH "$UPD" "\$@"
 EOT
 chmod +x "$OUT/update-tool.sh"
@@ -253,12 +279,20 @@ clean() {   # (a download a test left running stopped first)
 }
 # check, download (a process of its own: the page polls it), install through apply
 clean
-ui flow "$GOOD" "upstate; shot open; press a; upstate; shot found; press a; sleep 1500; upstate; sleep 2500; upstate; shot ready; press a; upstate; press a; sleep 1000; upstate; shot applied"
+ui flow "$GOOD" "upstate; shot open; press a; upstate; shot found; press a; sleep 1500; upstate; sleep 2500; upstate; shot ready; press a; upstate; press a; sleep 1000; upstate; upstate; shot applied"
 upstate flow 'row "Check for updates" tag "" act "Check" state -'
 upstate flow 'row "Download Banana 0.4.3" tag "1 MB" act "Download" state newer latest 0.4.3'
 upstate flow 'row "Install Banana 0.4.3" tag "Downloaded" act "Install" .* dl "ready .*banana-rgds-0.4.3.update.tar" packages 1'
 upstate flow 'row "Install Banana 0.4.3" tag "Press A again" act "Confirm"'
 upstate flow 'status "done 0.4.3"'
+[ "$(grep -c 'update: restart requested' "$OUT/ui-flow.log")" = 1 ] || bad "ui flow: expected one automatic restart"
+for case_name in failed interrupted incomplete conflict; do
+    mkdir -p "$OUT/ui-$case_name/run"
+    echo "done old" > "$OUT/ui-$case_name/run/update-status"
+    ui "$case_name" "$GOOD" "press down; press down; press a; press a; sleep 1000; upstate; upstate"
+    upstate "$case_name" 'status "failed:'
+    if grep -q 'update: restart requested' "$OUT/ui-$case_name.log"; then bad "$case_name restarted"; fi
+done
 grep -q "^apply $FX/data/updates/banana-rgds-0.4.3.update.tar$" "$OUT/applied.txt" 2>/dev/null || bad "ui flow: apply wasn't handed the download: $(cat "$OUT/applied.txt" 2>/dev/null)"
 # cancelled from the page, then the row offers to carry on
 clean

@@ -62,7 +62,16 @@ PARTIAL=$UPDATES/.partial
 DL=$RUN/update-download
 other() { [ "$1" = a ] && echo b || echo a; }
 partition() { [ "$1" = a ] && echo ${DISK}p2 || echo ${DISK}p3; }
-status() { echo "$*" > $STATUS.new && mv -f $STATUS.new $STATUS; }
+partition_uuid() {
+    _slot_partition=$(partition "$1")
+    sed -n 's/^PARTUUID=//p' "/sys/class/block/${_slot_partition##*/}/uevent" 2>/dev/null
+}
+status() {
+    echo "$*" > "$STATUS.new" && mv -f "$STATUS.new" "$STATUS" || return 1
+    if [ "${BANANA_MENU_APPLY:-}" = yes ]; then
+        echo "$*" > "$STATUS.menu.new" && mv -f "$STATUS.menu.new" "$STATUS.menu"
+    fi
+}
 fail() {
     status "failed: $*"; echo "update: $*" >&2; rm -rf "$UPDATES/.unpack"
     [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null
@@ -71,6 +80,12 @@ fail() {
 # what was just written, read back from the card and not from memory (the page cache holds what was written, so a
 # card that dropped the writes would still hash right)
 uncache() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; }
+put() {   # put <package file> <name>: a file of the package into the slot being written, named once the card reads it back
+    cp "$DIR/$1" "$BOOT/$TO/$2.new" || fail "can't write $BOOT/$TO/$2"
+    uncache
+    [ "$(hash_of "$BOOT/$TO/$2.new")" = "$(hash_of "$DIR/$1")" ] || { rm -f "$BOOT/$TO/$2.new"; fail "$BOOT/$TO/$2 reads back wrong"; }
+    mv -f "$BOOT/$TO/$2.new" "$BOOT/$TO/$2" && sync || fail "can't write $BOOT/$TO/$2"
+}
 boot_rw() { [ -n "$TEST_BOOT" ] || mount -o remount,rw "$BOOT" || fail "the boot partition can't be written"; }
 boot_ro() { sync; [ -n "$TEST_BOOT" ] || mount -o remount,ro "$BOOT" 2>/dev/null; }
 default_slot() { sed -n 's/^DEFAULT *//p' "$BOOT/extlinux/extlinux.conf" 2>/dev/null | head -n 1; }
@@ -92,14 +107,17 @@ extlinux_ok() {   # extlinux_ok <slot> <new> <old>
         [ "$(grep -c '^LABEL ' "$2")" = "$(grep -c '^LABEL ' "$3")" ] &&
         [ "$(grep -c 'APPEND .*root=' "$2")" = "$(grep -c 'APPEND .*root=' "$3")" ] &&
         # (not "default": gawk 5.4 reserves it, and the card's awk is the build's own)
-        awk -v slot="$1" '
+        awk -v slot="$1" -v uuid="$(partition_uuid "$1")" '
             $1 == "DEFAULT" { def = ($2 == slot) }
             $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
             inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
             inlabel && $1 == "APPEND" {
-                for (i = 2; i <= NF; i++) if ($i == "root=PARTLABEL=banana-root-" slot) root = 1
+                for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                    roots++
+                    root = ($i == "root=PARTLABEL=banana-root-" slot || (uuid != "" && $i == "root=PARTUUID=" uuid))
+                }
             }
-            END { exit !(def && label && kernel && root) }
+            END { exit !(def && label && kernel && roots == 1 && root) }
         ' "$2" || return 1
     # a package without the device tree U-Boot loads (or with it under another name) would stop before rcS, where
     # no guard can choose the other slot: refuse the switch instead (#90)
@@ -126,21 +144,24 @@ extlinux_fdt_ok() {   # extlinux_fdt_ok <slot> <file>: the device tree U-Boot lo
     return 1
 }
 # label_fits <slot> <package dir>: the slot's label in extlinux.conf boots what the package brings: its own kernel
-# (LINUX /<slot>/Image), its own root (root=PARTLABEL=banana-root-<slot>) and a device tree from its own folder that
+# (LINUX /<slot>/Image), its own root (GPT PARTUUID or legacy PARTLABEL) and a device tree from its own folder that
 # the package has (FDT /<slot>/<name>.dtb, or FDTDIR /<slot>/). Asked before anything is written: extlinux_ok asked it
 # only at the switch, after the slot's root, kernel and device trees were already overwritten, so a package whose
 # device tree had another name was refused with Previous version (that slot's system) gone
 label_fits() {
-    _fdt=$(awk -v slot="$1" '
+    _fdt=$(awk -v slot="$1" -v uuid="$(partition_uuid "$1")" '
         $1 == "LABEL" { inlabel = ($2 == slot); label = label || inlabel }
         inlabel && $1 == "LINUX" { kernel = ($2 == "/" slot "/Image") }
         inlabel && $1 == "APPEND" {
-            for (i = 2; i <= NF; i++) if ($i == "root=PARTLABEL=banana-root-" slot) root = 1
+            for (i = 2; i <= NF; i++) if ($i ~ /^root=/) {
+                roots++
+                root = ($i == "root=PARTLABEL=banana-root-" slot || (uuid != "" && $i == "root=PARTUUID=" uuid))
+            }
         }
         inlabel && $1 == "FDT" { fdt = $2 }
         inlabel && $1 == "FDTDIR" { fdtdir = $2 }
         END {
-            if (!(label && kernel && root)) exit 1
+            if (!(label && kernel && roots == 1 && root)) exit 1
             if (fdt != "") { n = fdt; sub(/.*\//, "", n); if (fdt != "/" slot "/" n) exit 1; print n; exit 0 }
             if (fdtdir == "/" slot || fdtdir == "/" slot "/") exit 0
             exit 1
@@ -310,8 +331,9 @@ apply)
     # every file as the build hashed it. A wrong one: unpacked again once (a write the card got wrong while unpacking
     # comes out right the second time); still wrong, the package itself is damaged (#36: a download or a copy to the
     # card cut short or changed), and its own checksum is shown to compare with the release's SHA256SUMS
+    # (a last line with no newline is a line too: read fails on it but has filled h and f)
     bad=
-    while read -r h f; do
+    while read -r h f || [ -n "$h" ]; do
         [ -f "$DIR/$f" ] || fail "the package has no $f"
         [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=$f; break; }
     done < "$DIR/sha256sums"
@@ -320,8 +342,8 @@ apply)
         rm -rf "$X"; mkdir -p "$X"; sync
         tar -xf "$P" -C "$X" || fail "the package can't be unpacked"
         bad=
-        while read -r h f; do
-            [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=$f; break; }
+        while read -r h f || [ -n "$h" ]; do
+            [ "$(hash_of "$DIR/$f")" = "$h" ] || { bad=${f:-sha256sums}; break; }
         done < "$DIR/sha256sums"
     fi
     if [ -n "$bad" ]; then
@@ -336,10 +358,17 @@ apply)
     # the root is written to its own partition by the dd loop below, not beside the kernel: the boot partition is
     # 64 MB and a root is bigger than that, so copying it there filled the partition, the copy failed, and the
     # update stopped with the slot's kernel and device tree unwritten
-    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v '^rootfs.squashfs$')
+    BOOT_FILES=$(printf '%s\n' $PKG_FILES | grep -v -e '^rootfs.squashfs$' -e '^Image$')
     for f in $PKG_FILES; do
         grep -q "^[0-9a-f]\{64\} [ *]$f\$" "$DIR/sha256sums" || fail "the package's sha256sums doesn't list $f: download it again"
     done
+    # A pre-PARTUUID rcS would report slot a even when booting b, letting the
+    # next update overwrite the running root. Old cards keep their PARTLABELs.
+    if grep -q 'root=PARTUUID=' "$BOOT/extlinux/extlinux.conf"; then
+        [ "$(cat "$DIR/root-partuuid" 2>/dev/null)" = 1 ] &&
+            grep -q '^[0-9a-f]\{64\} [ *]root-partuuid$' "$DIR/sha256sums" ||
+            fail "this package doesn't support booting by PARTUUID: nothing was written"
+    fi
     ROOT_HASH=$(sed -n 's/ \+rootfs.squashfs$//p' "$DIR/sha256sums")
     TO=$(other $SLOT); PART=$(partition $TO)
     [ -b "$PART" ] || fail "no partition for slot $TO ($PART)"
@@ -360,7 +389,7 @@ apply)
     # boot ran half a system, with no menu to pick another) and no kernel (Previous version, update switch, only goes to
     # a slot with one: after a cut-off write it went to the half-written root)
     [ "$(default_slot)" = "$TO" ] && set_default $SLOT
-    boot_rw; rm -f "$BOOT/$TO/Image"; boot_ro
+    boot_rw; rm -f "$BOOT/$TO/Image" || fail "can't remove slot $TO's kernel"; boot_ro
     # the root, in 16 MB pieces so the progress can be told
     CHUNK=16
     pieces=$(( (SIZE + CHUNK * 1048576 - 1) / (CHUNK * 1048576) ))
@@ -373,25 +402,22 @@ apply)
     uncache
     status "verifying"
     [ "$(head -c "$SIZE" "$PART" | sha256sum | cut -d' ' -f1)" = "$ROOT_HASH" ] || fail "slot $TO reads back wrong"
-    # the kernel and device tree beside it, then the switch
+    # the device tree and kernel beside it, then the switch
     boot_rw
     mkdir -p "$BOOT/$TO"
-    for f in $BOOT_FILES; do
-        cp "$DIR/$f" "$BOOT/$TO/$f.new" && mv -f "$BOOT/$TO/$f.new" "$BOOT/$TO/$f" || fail "can't write $BOOT/$TO/$f"
-        uncache
-        [ "$(hash_of "$BOOT/$TO/$f")" = "$(hash_of "$DIR/$f")" ] || fail "$BOOT/$TO/$f reads back wrong"
-    done
     # a package from before boot confirmation (no boot-confirm) mustn't inherit the mark: the guard would wait on a
     # system that can't create boot-ok
     [ -f "$DIR/boot-confirm" ] || rm -f "$BOOT/$TO/boot-confirm"
     # device trees the package doesn't have would be old ones: they go
     for f in "$BOOT/$TO"/*.dtb; do [ -f "$DIR/$(basename "$f")" ] || rm -f "$f"; done
+    # the kernel last, on the card before it has its name: Previous version takes a slot with one for a whole system
+    for f in $BOOT_FILES Image; do put "$f" "$f"; done
     boot_ro
+    rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot (before the switch: a cut between)
     set_default $TO
-    rm -f $DATA/panel-tune.txt      # the new device tree is tuned on its first boot
     [ -d "$UPDATES/.unpack" ] && rm -rf "$UPDATES/.unpack"
     mkdir -p $DATA/logs; echo "$(date '+%Y-%m-%d %H:%M:%S') $PV to slot $TO from $(basename "$P")" >> $DATA/logs/updates.log
-    status "done $PV"
+    status "done $PV" || exit 1
     echo "update $PV written to slot $TO; restart to run it"
     ;;
 check)
@@ -577,6 +603,7 @@ download)
     dl "downloading $have $TOTAL"
     # the release's checksum first (small): the package isn't fetched if it can't be checked
     [ "$(lastchan)" = $CHANNEL ] || dfail "the update channel changed since the check: Check for updates again"
+    [ "$(field repo)" = "$REPO" ] || dfail "the update repository changed since the check: Check for updates again"
     sum=$(net $CURL -fL $AUTH $BANANA_UPDATE_CURL "$SUMS") || dfail "$(net_error $? "$SRC") (fetching SHA256SUMS-$BOARD.txt)"
     sum=$(printf '%s\n' "$sum" | awk -v f="$F" '$2 == f || $2 == "*" f { print $1; exit }')
     [ ${#sum} = 64 ] || dfail "the release's SHA256SUMS-$BOARD.txt doesn't list $F"

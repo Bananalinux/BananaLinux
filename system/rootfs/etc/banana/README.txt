@@ -73,5 +73,7 @@ Threaded 3D), nds-per-game-mic.conf (the microphone).
 A game's own name and sort title (X on any game in the library): banana/game-titles.tsv, one
 "<system>/<game's file> TAB name TAB sort title" a line; scraping box art again leaves it alone. A gamelist.xml's
 <sortname> sorts the game too.
-Logs: banana/logs/. After a crash or a reset, banana/logs/pstore-<boot>/ holds the kernel's own account of the
-boot before: its console's last lines, and the dmesg of a panic or an oops.
+Logs: banana/logs/. Compare the menu start lines in banana-ui.log and banana-ui.log.1. The same boot_id means
+the menu restarted without a reboot; different IDs mean a new kernel boot. An unknown ID tells us neither.
+voltage_boot_uV is the battery reading at power-on, not a measurement of a dip during play. After a reset,
+pstore-<new boot_id>/ can hold the previous boot's last console lines and the dmesg of a panic or an oops.

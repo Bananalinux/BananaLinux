@@ -1,0 +1,55 @@
+From: artmanul7
+Subject: [PATCH] kmsdrm: choose the Vulkan display by its name
+
+A Vulkan driver lists the displays in its own order, and SDL's Vulkan window took the first one, whichever panel that
+is. Take the one named in SDL_KMSDRM_VULKAN_DISPLAY (a name or a number) or, without it, in SDL_KMSDRM_FIRST, as the
+GL window does. EasyCast sets SDL_KMSDRM_FIRST to the panel chosen in its settings.
+
+From the SDL2-2.32.10-patched-source.tar.gz in EasyCast 0.3.3's source archive (github.com/artmanul7/easycast),
+unchanged. SDL's zlib licence.
+---
+--- a/src/video/kmsdrm/SDL_kmsdrmvulkan.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvulkan.c
+@@ -324,6 +324,7 @@
+        Vulkan only counts the connected displays.
+        Get the display count of the GPU. */
+     vkGetPhysicalDeviceDisplayPropertiesKHR(gpu, &display_count, NULL);
++    SDL_Log("KMSDRM Vulkan: driver reports %u display(s)", display_count);
+     if (display_count == 0) {
+         SDL_SetError("Vulkan can't find any displays.");
+         goto clean;
+@@ -335,6 +336,34 @@
+                                             &display_count,
+                                             display_props);
+ 
++    /* Claude/EasyCast: the Vulkan driver lists displays in its own order. Pick the one whose name
++       contains SDL_KMSDRM_VULKAN_DISPLAY (or SDL_KMSDRM_FIRST, e.g. "DSI-2" = RG DS top panel);
++       a plain number in SDL_KMSDRM_VULKAN_DISPLAY selects by index. */
++    {
++        const char *want = SDL_getenv("SDL_KMSDRM_VULKAN_DISPLAY");
++        uint32_t k;
++        for (k = 0; k < display_count; k++) {
++            SDL_Log("KMSDRM Vulkan display %u: %s", k,
++                    display_props[k].displayName ? display_props[k].displayName : "(null)");
++        }
++        if (want && want[0] >= '0' && want[0] <= '9') {
++            display_index = SDL_atoi(want);
++        } else {
++            const char *fb = SDL_getenv("SDL_KMSDRM_VULKAN_FALLBACK");
++            SDL_bool found = SDL_FALSE;
++            if (!want) want = SDL_getenv("SDL_KMSDRM_FIRST");
++            for (k = 0; want && k < display_count; k++) {
++                if (display_props[k].displayName && SDL_strstr(display_props[k].displayName, want)) {
++                    display_index = (int)k;
++                    found = SDL_TRUE;
++                    break;
++                }
++            }
++            if (!found && fb) display_index = SDL_atoi(fb);
++        }
++        if (display_index < 0 || (uint32_t)display_index >= display_count) display_index = 0;
++        SDL_Log("KMSDRM Vulkan: using display %d", display_index);
++    }
+     /* Get the chosen display based on the display index. */
+     display = display_props[display_index].display;
+ 
