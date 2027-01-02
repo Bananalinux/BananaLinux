@@ -499,7 +499,7 @@ VIDEOS = [  # (YouTube id, channel, title)
 STATS = [  # (icon, number, unit, label): 0.5.0's release notes
     ("gear", "9.8", "S", "POWER TO MENU"),
     ("nds", "+12.6", "%", "BANANADS SPEED"),
-    ("collection", "10", "", "BUILT-IN THEMES"),
+    ("collection", "14", "", "LAYOUT THEMES"),
     ("gamepad", "2", "", "DS EMULATORS"),
 ]
 
@@ -702,12 +702,12 @@ SHOTS = ["home", "library", "options", "settings", "nds", "zh-home", "zh-setting
 HEADERS = [  # (file, title, icon, subtitle)
     ("what", "What it is", "banana", "Lightweight Linux for two handhelds"),
     ("videos", "Seen on YouTube", "video", "See BananaOS in action"),
-    ("new", "New in 0.5.2.2", "store", "BananaFront, new cores and the DS Pokémon companion"),
+    ("new", "What's new", "store", "The latest releases, newest first"),
     ("install", "Get it", "cart", "Install, update and move your saves"),
     ("tour", "A tour", "picture", "Captured on an RG DS Plus running 0.4.2"),
     ("emulators", "Nintendo DS", "nds", "Two emulators. Your choice."),
     ("systems", "More to play", "gamepad", "More systems, apps and ports"),
-    ("themes", "Themes", "collection", "Ten layout themes, built in"),
+    ("themes", "Themes", "collection", "Layout themes, built in"),
     ("hardware", "Built for it", "handheld", "Built for two screens and a lid"),
     ("status", "Status", "tools", "Known issues and what comes next"),
     ("build", "Build", "computer", "Build from source and work on the menu"),

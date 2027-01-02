@@ -1,0 +1,203 @@
+From: BananaOS <bananaos@users.noreply.github.com>
+Subject: [PATCH] store: distinguish unknown release status from confirmed absence
+
+Keep a downloaded catalog and reject malformed release lists during outages.
+Only show SOON after a successful lookup found no matching release.
+
+Upstream: BananaOS-specific
+---
+--- a/store/device/rocknixds-store
++++ b/store/device/rocknixds-store
+@@ -354,7 +354,9 @@
+     out_ = []
+     for a in catalog().get("apps", []):
+         if isinstance(a, dict) and ID_RE.match(str(a.get("id", ""))):
+-            out_.append(a)
++            rel = a.get("release") or {}
++            if isinstance(rel, dict) and isinstance(rel.get("github", ""), str):
++                out_.append(a)
+     return out_
+ 
+ 
+@@ -544,6 +546,17 @@
+ RELCACHE = None
+ 
+ 
++def valid_releases(lst):
++    return isinstance(lst, list) and all(
++        isinstance(r, dict) and isinstance(r.get("tag_name"), str) and r["tag_name"].strip()
++        and (r.get("body") is None or isinstance(r["body"], str))
++        and isinstance(r.get("draft", False), bool)
++        and isinstance(r.get("assets", []), list)
++        and all(isinstance(a, dict) and isinstance(a.get("name"), str)
++                and isinstance(a.get("size", 0), int) for a in r.get("assets", []))
++        for r in lst)
++
++
+ def relcache():
+     """the persistent per-repo releases cache {repo: {etag, blocked_until, body}}: the parsed releases list of the
+     last good answer. Loaded once, saved atomically (save_json) when it changes; a corrupt file reads as empty."""
+@@ -555,7 +568,7 @@
+             for repo, ent in raw.items():
+                 if not isinstance(ent, dict):
+                     continue
+-                body = ent.get("body") if isinstance(ent.get("body"), list) and all(isinstance(r, dict) for r in ent["body"]) else None
++                body = ent.get("body") if valid_releases(ent.get("body")) else None
+                 if body is None and not ent.get("etag") and not ent.get("blocked_until"):
+                     continue
+                 try:
+@@ -594,11 +607,11 @@
+             lst = json.loads(body)
+         except ValueError:
+             lst = None
+-        if isinstance(lst, list) and all(isinstance(r, dict) for r in lst):   # only a well-formed list replaces the last good one
++        if valid_releases(lst):
+             if lst != ent.get("body"):
+                 ent["body"], changed = lst, True
+-            if headers.get("etag") and headers["etag"] != ent.get("etag"):
+-                ent["etag"], changed = headers["etag"], True
++            if headers.get("etag") != ent.get("etag"):
++                ent["etag"], changed = headers.get("etag"), True
+             if ent.get("blocked_until"):
+                 ent["blocked_until"], changed = 0, True
+             cache[repo] = (lst, True)
+@@ -1731,9 +1744,10 @@
+     c = fetch_catalog()
+     offline_if_none = False
+     if c is None and BANANA:
+-        # BananaOS: the catalog that came with the system until one is on the network (the releases still come
+-        # from GitHub; no network for those either is OFFLINE)
+-        c = packaged_catalog()
++        # Keep a newer live catalog through an outage; use the bundled one until the first successful fetch.
++        c = load_json(data("catalog.json"), None)
++        if not (isinstance(c, dict) and c.get("_from") in catalog_urls() and isinstance(c.get("apps"), list)):
++            c = packaged_catalog()
+         offline_if_none = True
+     if c is None:
+         out("OFFLINE")
+@@ -1747,6 +1761,7 @@
+     latest = {k: v for k, v in (old.items() if isinstance(old, dict) else [])   # last-known-good, for apps in the catalog
+               if k in ids and isinstance(v, dict) and v.get("version")}
+     repos = set()
++    unavailable = []
+     for a in apps():
+         rel = a.get("release") or {}
+         if rel.get("github"):
+@@ -1759,10 +1774,11 @@
+             latest[a["id"]] = {"version": r["version"], "size": r.get("size", 0), "notes": plain_notes(r.get("notes"))}
+         elif not transient:
+             latest.pop(a["id"], None)                    # positively no release (a list was had): drop the stale entry
++            unavailable.append(a["id"])
+     if offline_if_none and cache and not any(v[1] for v in cache.values()):
+         out("OFFLINE")
+         return
+-    save_json(data("latest.json"), {"time": int(time.time()), "apps": latest})
++    save_json(data("latest.json"), {"time": int(time.time()), "apps": latest, "unavailable": unavailable})
+     store = relcache()                                   # prune repos the catalog no longer references
+     if set(store) - repos:
+         save_json(data("releases-cache.json"), {k: v for k, v in store.items() if k in repos})
+@@ -1780,7 +1796,9 @@
+ 
+ 
+ def rows():
+-    latest = load_json(data("latest.json"), {}).get("apps", {})
++    saved = load_json(data("latest.json"), {})
++    latest = saved.get("apps", {})
++    unavailable = set(saved.get("unavailable", []))
+     dev, rv = device(), rocknixds_version()
+     res = []
+     for a in apps():
+@@ -1803,6 +1821,8 @@
+             state = "installed"
+         elif new:
+             state = "install"
++        elif (a.get("release") or {}).get("github") and a["id"] not in unavailable:
++            state = "unknown"
+         else:
+             state = "unavailable"
+         res.append((a, have, new, state, size))
+--- a/store/src/catalog.c
++++ b/store/src/catalog.c
+@@ -50,6 +50,7 @@
+ }
+ 
+ static int state_of(const char *s) {
++    if (!strcmp(s, "unknown")) return ST_UNKNOWN;
+     if (!strcmp(s, "install")) return ST_INSTALL;
+     if (!strcmp(s, "update")) return ST_UPDATE;
+     if (!strcmp(s, "installed")) return ST_INSTALLED;
+--- a/store/src/dsi.c
++++ b/store/src/dsi.c
+@@ -149,6 +149,7 @@
+     if (a->state == ST_UPDATE) snprintf(v, sizeof v, "%s > %s", a->have, a->latest);
+     else if (a->have[0]) snprintf(v, sizeof v, "Installed: %s", a->have);
+     else if (a->latest[0]) snprintf(v, sizeof v, "Version %s", a->latest);
++    else if (a->state == ST_UNKNOWN) snprintf(v, sizeof v, "Version unknown");
+     else snprintf(v, sizeof v, "Not released yet");
+     nt_fit(s, F12, x, D(31) + 37, w, D_CYAN, v);
+     nt_fit(s, F12, x, D(31) + 54, w, D_DIM, sz);
+@@ -327,7 +328,8 @@
+         if (!p) return;
+         const char *word = p->state == ST_INSTALL ? "Download  (Free)" : p->state == ST_UPDATE ? "Update" :
+                            p->state == ST_INSTALLED ? "Installed" : p->state == ST_UNSUPPORTED ? "Not for this handheld" :
+-                           p->state == ST_NEEDS ? "Needs a newer BananaOS" : "Not released yet";
++                           p->state == ST_NEEDS ? "Needs a newer BananaOS" :
++                           p->state == ST_UNKNOWN ? "Version unknown" : "Not released yet";
+         card(s, r, on);
+         nt_center(s, F18, cx, cy - nt_cap(F18) / 2, p->state <= ST_UPDATE ? D_TEXT : D_DIM, word);
+     }
+--- a/store/src/eshop.c
++++ b/store/src/eshop.c
+@@ -33,6 +33,7 @@
+     case ST_INSTALLED: return "Installed";
+     case ST_UNSUPPORTED: return "Not for this handheld";
+     case ST_NEEDS: return "Needs a newer system";
++    case ST_UNKNOWN: return "Version unknown";
+     default: return "Coming soon";
+     }
+ }
+@@ -364,6 +365,7 @@
+     char v[80], sz[24]; fmt_size(sz, sizeof sz, a->size);
+     if (a->state == ST_UPDATE) snprintf(v, sizeof v, "%s > %s", a->have, a->latest);
+     else if (a->have[0] || a->latest[0]) snprintf(v, sizeof v, "Version %s", a->have[0] ? a->have : a->latest);
++    else if (a->state == ST_UNKNOWN) snprintf(v, sizeof v, "Version unknown");
+     else snprintf(v, sizeof v, "Not released yet");
+     nt_fit(s, F12, 90, 79 + OY, W - 106, E_TEXT, v);
+     nt_fit(s, F12, 90, 96 + OY, W - 106, E_DIM, sz);
+--- a/store/src/main.c
++++ b/store/src/main.c
+@@ -76,6 +76,7 @@
+     case ST_INSTALLED: return "INSTALLED";
+     case ST_UNSUPPORTED: return "NOT FOR THIS";
+     case ST_NEEDS: return "NEEDS UPDATE";
++    case ST_UNKNOWN: return "UNKNOWN";
+     default: return "SOON";
+     }
+ }
+@@ -204,6 +205,7 @@
+     else if (a->state == ST_INSTALLED) toast("Installed: its tile is " WHERE_TILE);
+     else if (a->state == ST_NEEDS) toast("It needs a newer " OS_NAME ": update it from the menu first");
+     else if (a->state == ST_UNSUPPORTED) toast("It isn't made for this handheld");
++    else if (a->state == ST_UNKNOWN) toast("Could not check releases. Press START to retry.");
+     else toast(U.offline ? "No network: connect to Wi-Fi, then START" : "No release of it yet");
+ }
+ 
+@@ -408,6 +410,7 @@
+     if (a->have[0] && a->latest[0] && a->state == ST_UPDATE) snprintf(line, sizeof line, "%s  ->  %s", a->have, a->latest);
+     else if (a->have[0]) snprintf(line, sizeof line, "Version %s", a->have);
+     else if (a->latest[0]) snprintf(line, sizeof line, "Version %s", a->latest);
++    else if (a->state == ST_UNKNOWN) snprintf(line, sizeof line, "Version unknown");
+     else snprintf(line, sizeof line, "Not released yet");
+     int x = text(s, FONT_NORMAL, 84, 50, a->state == ST_UPDATE ? C_YELLOW : C_TEXT, line);
+     if (sz[0]) { text(s, FONT_NORMAL, x + 8, 50, C_DIM, sz); }
+--- a/store/src/store.h
++++ b/store/src/store.h
+@@ -7,7 +7,7 @@
+ #define MAX_APPS 64
+ 
+ enum { TAB_GAMES, TAB_APPS, TAB_INSTALLED, TAB_UPDATES, TAB_COUNT };
+-enum { ST_INSTALL, ST_UPDATE, ST_INSTALLED, ST_UNAVAILABLE, ST_UNSUPPORTED, ST_NEEDS };
++enum { ST_INSTALL, ST_UPDATE, ST_INSTALLED, ST_UNAVAILABLE, ST_UNSUPPORTED, ST_NEEDS, ST_UNKNOWN };
+ 
+ typedef struct {
+     char id[40], kind[12], name[72], dev[56], have[24], latest[24], state_s[32], summary[200], genre[56], players[12];

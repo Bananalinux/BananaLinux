@@ -660,149 +660,133 @@ print("RESULT installed " + ver)
         check("exec /usr/libexec/banana/run-pokedaisy '/data/store/apps/pokedaisy' \"$@\"" in text,
               "its Apps shelf entry runs run-pokedaisy with its folder")
         check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.6.2.2", "installed"], "list: PokeDaisy 1.6.2.2 installed: %s" % row("pokedaisy")[5:8])
-        # 1.7.0 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
-        pd["release"] = dict(rel, version="1.7.0")
+        # 1.7.3 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
+        pd["release"] = dict(rel, version="1.7.3")
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
-        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.0", "update"],
-              "list: PokeDaisy 1.7.0 offered: %s" % row("pokedaisy")[5:8])
+        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.3", "update"],
+              "list: PokeDaisy 1.7.3 offered: %s" % row("pokedaisy")[5:8])
         o = run("update", "pokedaisy")
-        check(o.strip().splitlines()[-1] == "DONE 1.7.0", "update PokeDaisy: " + o.strip().splitlines()[-1])
-        check(open(pdd + "/VERSION").read() == "1.7.0\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
-              "PokeDaisy 1.7.0 in place")
-        check(row("pokedaisy")[5:8] == ["1.7.0", "1.7.0", "installed"],
-              "list: PokeDaisy 1.7.0 installed: %s" % row("pokedaisy")[5:8])
+        check(o.strip().splitlines()[-1] == "DONE 1.7.3", "update PokeDaisy: " + o.strip().splitlines()[-1])
+        check(open(pdd + "/VERSION").read() == "1.7.3\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
+              "PokeDaisy 1.7.3 in place")
+        check(row("pokedaisy")[5:8] == ["1.7.3", "1.7.3", "installed"],
+              "list: PokeDaisy 1.7.3 installed: %s" % row("pokedaisy")[5:8])
         check(open(root + "/data/apps/pokedaisy/saves/game.sav").read() == "a save\n", "its saves kept by the update")
         o = run("remove", "pokedaisy")
         check(o.strip().endswith("DONE") and not os.path.exists(entry) and not os.path.exists(pdd), "remove PokeDaisy: entry and app gone")
         check(open(root + "/data/apps/pokedaisy/saves/game.sav").read() == "a save\n", "PokeDaisy's saves untouched")
-        # Pocket Native (the 3DS shelf's program): official upstream whovian64/pocket-native kit archive
-        # (pocket-native-kit-{version}.zip, installed via setup into /data/store/apps/pocketnative with the full
-        # runtime layout: pocket-native, power.sh, titles/, VERSION, licenses) so existing v0.6.0/v0.6.0.1 run-3ds
-        # works without a firmware update; no tile of its own, the games are on the 3DS shelf; the kit's folder,
-        # saves and config in roms/3ds are never touched.
+        # Pocket Native (the 3DS shelf's app): upstream's handheld zip, installed by the script it carries
+        # (Pocket Native/engine/store): the app onto the 3DS shelf, or to the games already on the card, whose older
+        # folders move into the ones of now, and the program run-3ds plays with into /data/store/apps/pocketnative.
+        # Its script is stood in for by one that notes how it was called and does the same with fewer files; the real
+        # one's cases are Pocket Native's own tests
         with open(root + "/etc/banana/version", "w") as f:
             f.write("0.6.0\n")
-        pn_kit = root + "/data/roms/3ds/Pocket Native"
-        os.makedirs(pn_kit + "/pocket-native/games/0004000000055D00/data")
-        os.makedirs(pn_kit + "/pocket-native/config")
-        with open(pn_kit + "/Game.sh", "w") as f:
+        pn_shelf = root + "/data/roms/3ds"
+        pn_old = pn_shelf + "/Pocket Native/pocket-native"
+        os.makedirs(pn_old + "/games/0004000000055D00/data")
+        with open(pn_shelf + "/Pocket Native/Game.sh", "w") as f:
             f.write("the user's game\n")
-        with open(pn_kit + "/pocket-native/games/0004000000055D00/data/main", "w") as f:
+        with open(pn_old + "/games/0004000000055D00/data/main", "w") as f:
             f.write("a 3ds save\n")
-        with open(pn_kit + "/pocket-native/config/settings.toml", "w") as f:
-            f.write("layout = 'BigTop'\n")
+        pn_save = pn_shelf + "/Pocket Native/saves/0004000000055D00/main"
 
-        def make_pn_kit(ver, broken=False):
-            path = os.path.join(t, "dl", "v" + ver, "pocket-native-kit-%s.zip" % ver)
+        def make_pn_zip(ver, broken=False):
+            path = os.path.join(t, "dl", "v" + ver, "pocket-native-handheld-%s-aarch64.zip" % ver)
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            prefix = "pocket-native-kit-%s/" % ver
             files = [
-                ("scripts/device/power.sh", "#!/bin/sh\n# power " + ver + "\n", 0o755),
-                ("titles/0004000000055D00/profile.toml", "name = 'Pokemon X " + ver + "'\n", 0o644),
-                ("titles/0004000000055D00/shaders.txt", "pc-only-shaders\n", 0o644),
-                ("titles/0004000000055D00/overrides/memcpy.c", "/* pc-only */\n", 0o644),
-                ("bin/aarch64/THIRD_PARTY_LICENSES.txt", "third-party\n", 0o644),
-                ("LICENSE", "MIT\n", 0o644),
-                ("CREDITS.md", "credits\n", 0o644),
-                ("assets/fonts/OFL.txt", "OFL\n", 0o644),
-                ("bin/3dsrecomp", "host-only\n", 0o755),
-                ("pocket-native-kit.exe", "windows-only\n", 0o644),
+                ("Pocket Native.sh", "#!/bin/bash\necho the app\n", 0o755),
+                ("Pocket Native/engine/run", "#!/bin/bash\necho " + ver + "\n", 0o755),
+                ("Pocket Native/engine/VERSION", ver + "\n", 0o644),
+                ("Pocket Native/engine/store", """#!/bin/bash
+set -e
+engine="$1/Pocket Native/engine" app="$2" shelf="${2%/store/apps/*}/roms/3ds"
+root="$shelf/Pocket Native"
+[ -f "$engine/pocket-native" ]
+mkdir -p "$root" "$app.new"
+rm -rf "$root/engine"
+cp -r "$engine" "$root/engine"
+cp "$1/Pocket Native.sh" "$shelf/"
+if [ -d "$root/pocket-native/games" ]; then
+    mv "$root/pocket-native/games/0004000000055D00/data" "$root/data"
+    mkdir "$root/saves" && mv "$root/data" "$root/saves/0004000000055D00"
+    rm -rf "$root/pocket-native"
+fi
+cp "$engine/pocket-native" "$engine/VERSION" "$app.new/"
+printf '#!/bin/bash\\nrm -rf "%s/engine" "%s/Pocket Native.sh"\\n' "$root" "$shelf" > "$app.new/remove"
+chmod 755 "$app.new/remove" "$app.new/pocket-native"
+rm -rf "$app"
+mv "$app.new" "$app"
+""", 0o644),
             ]
             if not broken:
-                files.insert(0, ("bin/aarch64/pocket-native", "pn-" + ver + "\n", 0o755))
+                files.append(("Pocket Native/engine/pocket-native", "pn-" + ver + "\n", 0o755))
             with zipfile.ZipFile(path, "w") as zf:
                 for name, body, mode in files:
-                    zi = zipfile.ZipInfo(prefix + name)
+                    zi = zipfile.ZipInfo(name)
                     zi.external_attr = (0o100000 | mode) << 16
                     zf.writestr(zi, body)
             return path
 
-        pn66 = make_pn_kit("0.6.6")
+        def pn_release(path, ver):
+            return {"tag_name": "v" + ver, "body": "Pocket Native " + ver, "assets": [
+                {"name": os.path.basename(path), "size": os.path.getsize(path),
+                 "digest": "sha256:" + hashlib.sha256(open(path, "rb").read()).hexdigest()}]}
+
+        def pn_lists(*rels):
+            with open(api, "w") as f:
+                json.dump(list(rels), f)
+            run("refresh")
+
         api = os.path.join(t, "api", "whovian64", "pocket-native.json")
         os.makedirs(os.path.dirname(api), exist_ok=True)
-        pn_rels = [{"tag_name": "v0.6.6", "body": "Pocket Native 0.6.6", "assets": [
-            {"name": os.path.basename(pn66), "size": os.path.getsize(pn66),
-             "digest": "sha256:" + hashlib.sha256(open(pn66, "rb").read()).hexdigest()}]}]
-        with open(api, "w") as f:
-            json.dump(pn_rels, f)
-        # 1) Migration from an existing fork (0.6.1) installation without manual removal
+        # 1) An update of the program alone, as the Store installed it before, with a card from before 0.7.0
         pnd = root + "/data/store/apps/pocketnative"
         os.makedirs(pnd + "/titles/x")
-        for name, body, mode in (("pocket-native", "fork-0.6.1\n", 0o755), ("power.sh", "#!/bin/sh\n", 0o755),
-                                 ("VERSION", "0.6.1\n", 0o644), ("titles/x/profile.toml", "x\n", 0o644)):
+        for name, body, mode in (("pocket-native", "pn-0.7.2\n", 0o755), ("power.sh", "#!/bin/sh\n", 0o755),
+                                 ("VERSION", "0.7.2\n", 0o644), ("titles/x/profile.toml", "x\n", 0o644)):
             p = os.path.join(pnd, name)
             with open(p, "w") as f:
                 f.write(body)
             os.chmod(p, mode)
-        run("refresh")
-        check(row("pocketnative")[5:8] == ["0.6.1", "0.6.6", "update"],
-              "list: Pocket Native 0.6.1 (fork) -> 0.6.6 (upstream) update offered: %s" % row("pocketnative")[5:8])
+        pn75 = pn_release(make_pn_zip("0.7.5"), "0.7.5")
+        pn_lists(pn75)
+        check(row("pocketnative")[5:8] == ["0.7.2", "0.7.5", "update"],
+              "list: Pocket Native 0.7.2 -> 0.7.5 update offered: %s" % row("pocketnative")[5:8])
         o = run("update", "pocketnative")
-        check(o.strip().splitlines()[-1] == "DONE 0.6.6", "migrate Pocket Native 0.6.1 -> 0.6.6: " + o.strip().splitlines()[-1])
-        check(os.access(pnd + "/pocket-native", os.X_OK) and open(pnd + "/pocket-native").read() == "pn-0.6.6\n"
-              and os.access(pnd + "/power.sh", os.X_OK) and "power 0.6.6" in open(pnd + "/power.sh").read()
-              and open(pnd + "/titles/0004000000055D00/profile.toml").read() == "name = 'Pokemon X 0.6.6'\n"
-              and open(pnd + "/VERSION").read().strip() == "0.6.6"
-              and all(os.path.isfile(pnd + "/" + lf) for lf in ("THIRD_PARTY_LICENSES.txt", "LICENSE", "CREDITS.md", "OFL.txt"))
-              and not os.path.exists(pnd + "/3dsrecomp") and not os.path.exists(pnd + "/pocket-native-kit.exe")
-              and not os.path.exists(pnd + "/titles/0004000000055D00/shaders.txt")
-              and not os.path.exists(pnd + "/titles/0004000000055D00/overrides"),
-              "upstream runtime, power.sh, handheld-only profiles, licenses and VERSION in /data/store/apps/pocketnative")
+        check(o.strip().splitlines()[-1] == "DONE 0.7.5", "update Pocket Native 0.7.2 -> 0.7.5: " + o.strip().splitlines()[-1])
+        check(os.access(pnd + "/pocket-native", os.X_OK) and open(pnd + "/pocket-native").read() == "pn-0.7.5\n"
+              and open(pnd + "/VERSION").read().strip() == "0.7.5" and not os.path.exists(pnd + "/titles"),
+              "the program in /data/store/apps/pocketnative, the one before gone")
+        check(os.path.isfile(pn_shelf + "/Pocket Native.sh")
+              and open(pn_shelf + "/Pocket Native/engine/VERSION").read() == "0.7.5\n", "the app on the 3DS shelf")
+        check(open(pn_save).read() == "a 3ds save\n" and not os.path.exists(pn_old)
+              and open(pn_shelf + "/Pocket Native/Game.sh").read() == "the user's game\n",
+              "the card's older folder in its new places, its save too")
         check(not any(n.lower().startswith("pocket") for n in os.listdir(root + "/data/store/tiles")), "no Apps shelf tile for it")
-        check(row("pocketnative")[5:8] == ["0.6.6", "0.6.6", "installed"],
-              "list: Pocket Native 0.6.6 installed after migration: %s" % row("pocketnative")[5:8])
-        check(open(pn_kit + "/pocket-native/games/0004000000055D00/data/main").read() == "a 3ds save\n"
-              and open(pn_kit + "/pocket-native/config/settings.toml").read() == "layout = 'BigTop'\n",
-              "saves and config untouched by migration")
-        # 2) Failed/incomplete upstream update preserves previous working 0.6.6 installation
-        pn_bad = make_pn_kit("0.6.7", broken=True)
-        pn_rels.insert(0, {"tag_name": "v0.6.7", "body": "Pocket Native 0.6.7 broken", "assets": [
-            {"name": os.path.basename(pn_bad), "size": os.path.getsize(pn_bad),
-             "digest": "sha256:" + hashlib.sha256(open(pn_bad, "rb").read()).hexdigest()}]})
-        with open(api, "w") as f:
-            json.dump(pn_rels, f)
-        run("refresh")
+        check(row("pocketnative")[5:8] == ["0.7.5", "0.7.5", "installed"],
+              "list: Pocket Native 0.7.5 installed: %s" % row("pocketnative")[5:8])
+        # 2) A failed update leaves the app that works
+        pn_lists(pn_release(make_pn_zip("0.7.6", broken=True), "0.7.6"), pn75)
         o = run("update", "pocketnative")
         check("FAIL" in o and "DONE" not in o, "broken Pocket Native update refused: " + o.strip().splitlines()[-1])
-        check(open(pnd + "/pocket-native").read() == "pn-0.6.6\n" and open(pnd + "/VERSION").read().strip() == "0.6.6"
-              and not os.path.exists(pnd + ".new") and not os.path.exists(pnd + ".old"),
-              "failed update preserves previous working 0.6.6 installation cleanly")
-        # 3) Subsequent valid upstream update (0.6.6 -> 0.6.7)
-        pn67 = make_pn_kit("0.6.7")
-        pn_rels[0]["assets"][0]["size"] = os.path.getsize(pn67)
-        pn_rels[0]["assets"][0]["digest"] = "sha256:" + hashlib.sha256(open(pn67, "rb").read()).hexdigest()
-        with open(api, "w") as f:
-            json.dump(pn_rels, f)
-        run("refresh")
-        check(row("pocketnative")[5:8] == ["0.6.6", "0.6.7", "update"],
-              "list: Pocket Native 0.6.6 -> 0.6.7 update offered: %s" % row("pocketnative")[5:8])
-        o = run("update", "pocketnative")
-        check(o.strip().splitlines()[-1] == "DONE 0.6.7", "update Pocket Native 0.6.6 -> 0.6.7: " + o.strip().splitlines()[-1])
-        check(open(pnd + "/pocket-native").read() == "pn-0.6.7\n"
-              and open(pnd + "/titles/0004000000055D00/profile.toml").read() == "name = 'Pokemon X 0.6.7'\n"
-              and open(pnd + "/VERSION").read().strip() == "0.6.7",
-              "Pocket Native updated to 0.6.7 with updated profiles")
-        check(row("pocketnative")[5:8] == ["0.6.7", "0.6.7", "installed"],
-              "list: Pocket Native 0.6.7 installed: %s" % row("pocketnative")[5:8])
-        # 4) Remove and fresh install from upstream
+        check(open(pnd + "/pocket-native").read() == "pn-0.7.5\n" and open(pnd + "/VERSION").read().strip() == "0.7.5"
+              and open(pn_shelf + "/Pocket Native/engine/VERSION").read() == "0.7.5\n",
+              "a failed update leaves 0.7.5 as it was")
+        # 3) Remove takes the app, not the saves, and it installs again on the same card
+        pn_lists(pn75)
         o = run("remove", "pocketnative")
-        check(o.strip().endswith("DONE") and not os.path.exists(pnd), "remove Pocket Native: the program gone")
-        check(open(pn_kit + "/Game.sh").read() == "the user's game\n"
-              and open(pn_kit + "/pocket-native/games/0004000000055D00/data/main").read() == "a 3ds save\n"
-              and open(pn_kit + "/pocket-native/config/settings.toml").read() == "layout = 'BigTop'\n",
-              "the kit's games, saves and config untouched")
-        check(row("pocketnative")[5:8] == ["", "0.6.7", "install"],
-              "list: Pocket Native 0.6.7 to install fresh: %s" % row("pocketnative")[5:8])
+        check(o.strip().endswith("DONE") and not os.path.exists(pnd) and not os.path.exists(pn_shelf + "/Pocket Native.sh"),
+              "remove Pocket Native: the program and the app gone")
+        check(open(pn_save).read() == "a 3ds save\n", "its saves untouched")
+        check(row("pocketnative")[5:8] == ["", "0.7.5", "install"],
+              "list: Pocket Native 0.7.5 to install fresh: %s" % row("pocketnative")[5:8])
         o = run("install", "pocketnative")
-        check(o.strip().splitlines()[-1] == "DONE 0.6.7", "fresh install Pocket Native: " + o.strip().splitlines()[-1])
-        check(os.access(pnd + "/pocket-native", os.X_OK) and os.access(pnd + "/power.sh", os.X_OK)
-              and os.path.isfile(pnd + "/titles/0004000000055D00/profile.toml")
-              and open(pnd + "/VERSION").read().strip() == "0.6.7",
-              "fresh install places executable pocket-native, power.sh, titles and VERSION")
-        o = run("remove", "pocketnative")
-        check(o.strip().endswith("DONE") and not os.path.exists(pnd), "remove Pocket Native after fresh install")
+        check(o.strip().splitlines()[-1] == "DONE 0.7.5" and os.path.isfile(pn_shelf + "/Pocket Native/engine/run")
+              and open(pn_save).read() == "a 3ds save\n", "fresh install Pocket Native: " + o.strip().splitlines()[-1])
+        run("remove", "pocketnative")
         with open(root + "/etc/banana/version", "w") as f:
             f.write("0.5.4.1\n")
         run("refresh")
@@ -1136,14 +1120,258 @@ print("RESULT installed " + ver)
         check(pre_rej and not os.path.exists(os.path.join(outside_dir, "created_outside")),
               "extract_zip rejects pre-existing escaping symlink without creating directories outside destination")
 
+        # BananaFileManager (acggxx/BananaFileManager): a package that carries its own VERSION. A version_match that
+        # reads a fixed number of segments cut a three-segment version short, and the Store answered "Wrong version
+        # inside" and installed nothing (#531): any number of segments must be read whole, and an install and an
+        # update across two shapes must both work.
+        # (the section before this one leaves the handheld an RG DS; BananaFileManager is for the RG DS Plus)
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"
+
+        def bfm_zip(v):
+            z = os.path.join(t, "dl", "v" + v, "BananaFileManager-%s-aarch64.zip" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("BananaFileManager/BananaFileManager.py", "print('files')\n")
+                zf.writestr("BananaFileManager/launch.sh", "#!/bin/sh\necho files\n")
+                zf.writestr("BananaFileManager/VERSION", v + "\n")
+                zf.writestr("BananaFileManager/images/icon-256.png", "png\n")
+            return {"name": os.path.basename(z), "size": os.path.getsize(z),
+                    "digest": "sha256:" + hashlib.sha256(open(z, "rb").read()).hexdigest()}
+
+        release("acggxx/BananaFileManager", "v2.1.1", [bfm_zip("2.1.1")])
+        run("refresh")
+        o = run("install", "bananafilemanager")
+        check(o.strip().splitlines()[-1] == "DONE 2.1.1",
+              "install BananaFileManager 2.1.1 (three segments): " + o.strip().splitlines()[-1])
+        bfm = root + "/data/store/apps/bananafilemanager"
+        check(os.path.isfile(bfm + "/VERSION") and open(bfm + "/VERSION").read() == "2.1.1\n",
+              "its own VERSION in place, the version the release is tagged with")
+        release("acggxx/BananaFileManager", "v2.3", [bfm_zip("2.3")])
+        run("refresh")
+        check(row("bananafilemanager")[5:8] == ["2.1.1", "2.3", "update"],
+              "list: 2.3 offered over 2.1.1: %s" % row("bananafilemanager")[5:8])
+        o = run("update", "bananafilemanager")
+        check(o.strip().splitlines()[-1] == "DONE 2.3",
+              "update to 2.3 (two segments): " + o.strip().splitlines()[-1])
+        o = run("remove", "bananafilemanager")
+        check(o.strip().endswith("DONE") and not os.path.exists(bfm + "/BananaFileManager.py"),
+              "remove BananaFileManager: " + o.strip().splitlines()[-1])
+        env["RNDS_STORE_DEVICE"] = "rgds"
+
+
+        # Balatro Native (jesussaves-dev/balatro-bananaos): its tarball as released, one folder
+        # (balatrobanana/) whose app.json says root "." for its own folder. That "." is the folder the
+        # app.json sits in, not the unpack folder: re-rooting there loses bin/love-banana beside the
+        # folder and refuses a complete package ("Package incomplete"). The catalog here pins a URL
+        # release, so this case serves the same layout as a GitHub release instead.
+        def balatro_tar(v):
+            z = os.path.join(t, "dl", "v" + v, "balatro-banana-%s-bananaos-aarch64.tar.gz" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with tarfile.open(z, "w:gz") as tf:
+                def add(name, data, mode=0o644):
+                    info = tarfile.TarInfo("balatrobanana/" + name)
+                    info.size = len(data)
+                    info.mode = mode
+                    tf.addfile(info, io.BytesIO(data.encode()))
+                add("app.json", json.dumps({"id": "balatrobanana", "root": ".", "check": "bin/love-banana",
+                            "version_file": "VERSION", "version_match": "([0-9][0-9.]*)",
+                            "executable": ["launch.sh", "bin/love-banana", "installer/balatro_setup.py"],
+                            "keep": ["balatro-banana.love", "game-source.sha256", "Balatro.exe"],
+                            "launch": "launch.sh", "system": "balatrobanana",
+                            "folder": "/storage/.config/rocknixds/apps/balatrobanana", "entry": "Balatro.sh"}))
+                add("VERSION", v + "\n")
+                add("images/balatrobanana-icon.png", "png\n")
+                add("bin/love-banana", "elf\n", 0o755)
+                add("launch.sh", "#!/bin/sh\necho balatro\n", 0o755)
+                add("installer/balatro_setup.py", "#!/usr/bin/env python3\n", 0o755)
+            return asset(z)
+
+        release("jesussaves-dev/balatro-bananaos", "v1.0.0", [balatro_tar("1.0.0")])
+        cat = json.load(open(os.path.join(share, "catalog.json")))
+        for a in cat["apps"]:
+            if a["id"] == "balatrobanana":
+                a["release"] = {"github": "jesussaves-dev/balatro-bananaos", "tag_prefix": "v",
+                                "asset": "balatro-banana-{version}-bananaos-aarch64.tar.gz"}
+        with open(os.path.join(share, "catalog.json"), "w") as f:
+            json.dump(cat, f)
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.7.0\n")
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"
+        run("refresh")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0",
+              "install Balatro Native (its app.json root '.'): " + o.strip().splitlines()[-1])
+        ba = root + "/data/store/apps/balatrobanana"
+        check(os.access(ba + "/bin/love-banana", os.X_OK) and os.access(ba + "/launch.sh", os.X_OK),
+              "Balatro Native in /data/store/apps/balatrobanana, its program and launcher runnable")
+        entry = root + "/data/store/tiles/Balatro.sh"
+        text = open(entry).read() if os.path.exists(entry) else ""
+        check("exec '%s/launch.sh'" % ba in text, "the Apps shelf's Balatro.sh starts its launch.sh")
+        check("<image>./images/balatrobanana-icon.png</image>" in open(root + "/data/store/tiles/gamelist.xml").read(),
+              "its line in the shelf's list has its picture")
+        check(row("balatrobanana")[5:8] == ["1.0.0", "1.0.0", "installed"], "list: Balatro Native 1.0.0 installed")
+        with open(ba + "/Balatro.exe", "w") as f:
+            f.write("the user's purchased game\n")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0"
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "reinstall Balatro Native: its Balatro.exe kept")
+        o = run("remove", "balatrobanana")
+        check(o.strip().endswith("DONE") and not os.path.exists(entry)
+              and not os.path.exists(ba + "/bin/love-banana")
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "remove Balatro Native: tile and program gone, its Balatro.exe kept")
         # the Store's own tile and the Apps shelf are never taken off the menu, whatever a catalog says
         cat = json.load(open(os.path.join(share, "catalog.json")))
         cat["apps"].append({"id": "shelf", "name": "Apps", "builtin": {"system": "storeapps"}})
+        cat["apps"].append({"id": "broken", "release": "malformed"})
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
         run("remove", "shelf")
         check("storeapps" not in open(hidden).read().lower(), "a builtin entry for the Apps shelf can't hide it")
+        # --- persistent release-list cache over HTTP: ETag/304, 403, 429, malformed, removal, corruption ---
+        import http.server, threading, time as _time
+        ok_body = json.dumps([{"tag_name": "v1.2.3", "body": "x", "assets": [
+            {"name": "eReaderDS-v1.2.3.zip", "size": os.path.getsize(z), "digest": "sha256:" + digest}]}]).encode()
+        srv_state = {"mode": "ok", "etag": '"v1"', "hits": [], "body": ok_body}
+
+        class _H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if not self.path.endswith("casualducko/eReaderDS.json"):
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                srv_state["hits"].append(self.headers.get("If-None-Match"))
+                mode = srv_state["mode"]
+                if mode == "403":
+                    self.send_response(403)
+                    self.send_header("x-ratelimit-reset", str(int(_time.time()) + 3600))
+                    self.end_headers()
+                elif mode == "429":
+                    self.send_response(429)
+                    self.send_header("Retry-After", "3600")
+                    self.end_headers()
+                elif self.headers.get("If-None-Match") == srv_state["etag"]:
+                    self.send_response(304)
+                    self.send_header("ETag", srv_state["etag"])
+                    self.end_headers()
+                else:
+                    self.send_response(200)
+                    self.send_header("ETag", srv_state["etag"])
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(srv_state["body"])
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        relcache_path = root + "/data/store/data/releases-cache.json"
+        latest_path = root + "/data/store/data/latest.json"
+        api_saved = env["RNDS_STORE_API"]
+        dev_saved = env.get("RNDS_STORE_DEVICE")
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"          # eReaderDS is rgds-plus only; the block above left rgds
+        env["RNDS_STORE_API"] = "http://127.0.0.1:%d/api/{repo}.json" % srv.server_address[1]
+
+        def unblock():
+            rc = json.load(open(relcache_path))
+            rc["casualducko/eReaderDS"]["blocked_until"] = 0
+            json.dump(rc, open(relcache_path, "w"))
+
+        def data_dir():
+            return os.path.dirname(latest_path)
+
+        try:
+            for path in (latest_path, relcache_path):
+                if os.path.exists(path):
+                    os.remove(path)
+            srv_state.update(body=b'[{"message":"temporary failure"}]')
+            run("refresh")
+            check(row("ereaderds")[7] == "unknown",
+                  "http cache: no release information is not a confirmed unreleased app")
+            srv_state.update(body=ok_body)
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"] and srv_state["hits"][-1] is None,
+                  "http cache: first fetch 200, eReaderDS 1.2.3 to install: %s hits=%s" % (row("ereaderds")[5:8], srv_state["hits"]))
+            run("refresh")
+            check(srv_state["hits"][-1] == '"v1"' and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: If-None-Match sent, 304 keeps 1.2.3: hits=%s" % srv_state["hits"])
+            srv_state["mode"] = "429"
+            run("refresh")
+            check(srv_state["hits"][-1] == '"v1"' and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: 429 falls back to cached list, still 1.2.3")
+            n = len(srv_state["hits"])
+            run("refresh")
+            check(len(srv_state["hits"]) == n and row("ereaderds")[7] == "install",
+                  "http cache: Retry-After respected, no new request while blocked")
+            unblock()
+            srv_state["mode"] = "403"
+            run("refresh")
+            check(len(srv_state["hits"]) == n + 1 and row("ereaderds")[5:8] == ["", "1.2.3", "install"],
+                  "http cache: 403 after reset falls back to cached list, still 1.2.3")
+            n = len(srv_state["hits"])
+            run("refresh")
+            check(len(srv_state["hits"]) == n, "http cache: x-ratelimit-reset respected, no new request while blocked")
+            unblock()
+            srv_state.update(mode="ok", etag='"v2"', body=b"this is not json{{")
+            run("refresh")
+            rc = json.load(open(relcache_path))
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and rc["casualducko/eReaderDS"]["body"][0]["tag_name"] == "v1.2.3",
+                  "http cache: malformed 200 keeps last-good list and etag/body untouched")
+            srv_state.update(body=b'[{"message":"temporarily unavailable"}]')
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and json.load(open(relcache_path))["casualducko/eReaderDS"]["etag"] == '"v1"',
+                  "http cache: JSON error list cannot replace last-good releases")
+            srv_state.update(body=b'[{"tag_name":"v9.9","assets":"bad"}]')
+            run("refresh")
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and json.load(open(relcache_path))["casualducko/eReaderDS"]["etag"] == '"v1"',
+                  "http cache: malformed asset list does not poison later installs")
+            srv_state.update(etag='"v3"', body=b"[]")
+            run("refresh")
+            lat = json.load(open(latest_path))
+            check(row("ereaderds")[7] == "unavailable" and "ereaderds" not in lat.get("apps", {}),
+                  "http cache: genuine removal (fresh empty list) drops it to unavailable and out of latest.json")
+            # obsolete entries pruned; corrupted caches recover; interrupted-write leftovers harmless
+            rc = json.load(open(relcache_path))
+            rc["gone/repo"] = {"etag": '"x"', "blocked_until": 0, "body": []}
+            json.dump(rc, open(relcache_path, "w"))
+            lat = json.load(open(latest_path))
+            lat["apps"]["goneapp"] = {"version": "9.9", "size": 1, "notes": ""}
+            json.dump(lat, open(latest_path, "w"))
+            srv_state.update(etag='"v4"', body=ok_body)
+            run("refresh")
+            rc = json.load(open(relcache_path))
+            lat = json.load(open(latest_path))
+            check("gone/repo" not in rc and "goneapp" not in lat.get("apps", {}),
+                  "http cache: obsolete repo/app entries pruned on refresh")
+            open(relcache_path, "w").write("{corrupt")
+            open(latest_path, "w").write("{corrupt")
+            open(os.path.join(data_dir(), "latest.json.tmp"), "w").write("{partial")
+            run("refresh")
+            json.load(open(latest_path))                      # parses again
+            check(row("ereaderds")[5:8] == ["", "1.2.3", "install"]
+                  and not [f for f in os.listdir(data_dir()) if f.endswith(".tmp")],
+                  "http cache: corrupted caches recover on refresh, no .tmp leftovers")
+            # install fallback: API unreachable and no cached list, but latest.json knows 1.2.3:
+            # resolve_version() builds the URL and the checksum comes from the asset's .sha256 sidecar
+            os.remove(relcache_path)
+            er_zip = os.path.join(t, "dl", "v1.2.3", "eReaderDS-v1.2.3.zip")
+            with open(er_zip + ".sha256", "w") as f:
+                f.write(hashlib.sha256(open(er_zip, "rb").read()).hexdigest() + "  eReaderDS-v1.2.3.zip\n")
+            env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
+            o = run("install", "ereaderds")
+            check(o.strip().splitlines()[-1] == "DONE 1.2.3" and row("ereaderds")[5:8] == ["1.2.3", "1.2.3", "installed"],
+                  "http cache: install falls back to last-known version, sidecar checksum verified: " + o.strip().splitlines()[-1])
+        finally:
+            srv.shutdown()
+            env["RNDS_STORE_API"] = api_saved
+            if dev_saved is not None:
+                env["RNDS_STORE_DEVICE"] = dev_saved
         # no network at all: OFFLINE, and what it knew is kept
         env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
         o = run("refresh")
